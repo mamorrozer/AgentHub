@@ -79,7 +79,7 @@
       <section class="tab-panel active" id="tab-home">
         <div class="panel ah-composer">
           <div class="panel-head"><h3>输入任务</h3><span class="hint">一句话描述目标；先生成计划，确认后再执行</span></div>
-          <textarea id="homeGoalText" placeholder="例如：实现一个计算器模块 calc.py，包含 add/sub/mul/div/clamp；约束：只用标准库，不联网"></textarea>
+          <textarea id="homeGoalText" aria-label="任务目标" placeholder="例如：整理项目需求，列出目标、约束和验收条件"></textarea>
           <div class="row">
             <button id="btnHomePick" class="btn btn-sm">选择工程</button>
             <button id="btnHomeAttach" class="btn btn-sm">附加文件</button>
@@ -93,14 +93,14 @@
             </label>
             <button id="btnHomePlan" class="btn btn-primary">预览计划 →</button>
           </div>
-          <div class="muted small first-run-note">首次使用：不会自动调用在线模型；默认只用 Local 确定性执行。Local 首发内置 calc.py 模板与测试/审查/汇总路径，其他实现目标需要已授权且完成在线验证的客户端。</div>
+          <div class="first-run-note"><strong>本地预览</strong><span>默认不调用在线模型。Local 支持确定性任务；代码生成等不支持的步骤可能被拒绝。</span></div>
         </div>
 
         <div id="homeEmpty" class="panel first-run-card" hidden>
           <div class="panel-head"><h3>三步开始</h3><span class="hint">不需要理解 DAG、Broker 或 Adapter</span></div>
           <ol class="first-run-steps">
             <li><b>描述目标</b>：在上面写下要交付的结果和约束。</li>
-            <li><b>确认计划</b>：在“项目 → 计划”里看步骤；点“一键改为 Local”得到首发可跑的纯本地方案。</li>
+            <li><b>确认计划</b>：在“项目 → 计划”里检查步骤和所需能力，再决定是否执行。</li>
             <li><b>执行与取回</b>：在“项目 → 执行”里开始，结果和产物在“项目 → 结果”。</li>
           </ol>
         </div>
@@ -182,7 +182,7 @@
           <div class="panel-head"><h3>对话</h3><span class="hint">自然语言描述目标；先出计划，确认后才执行</span></div>
           <div id="chatLog" class="chat-log"><p class="muted small">还没有对话。在下面描述你要做什么。</p></div>
           <div class="chat-input">
-            <textarea id="chatText" rows="4" placeholder="例如：实现一个计算器模块 calc.py，包含 add/sub/mul/div/clamp；约束：只用标准库，不联网"></textarea>
+            <textarea id="chatText" rows="4" aria-label="项目目标" placeholder="例如：整理项目需求，列出目标、约束和验收条件"></textarea>
             <div class="field-row three">
               <label class="field"><span>附件路径（可逗号分隔）</span><input id="chatAttach" placeholder="例如 C:\Users\Public\需求.md 或项目内相对路径"></label>
               <label class="field"><span>额外约束（可逗号分隔）</span><input id="chatConstraint" placeholder="不要联网, 只用标准库"></label>
@@ -225,7 +225,7 @@
           </div>
           <div class="actions">
             <button id="btnApplyPlan" class="btn btn-go">应用计划</button>
-            <button id="btnPlanLocal" class="btn">一键改为 Local（首发可用）</button>
+            <button id="btnPlanLocal" class="btn">切换到 Local（请检查能力）</button>
             <button id="btnDiscardPlan" class="btn btn-danger btn-sm">丢弃草稿</button>
           </div>
         </div>

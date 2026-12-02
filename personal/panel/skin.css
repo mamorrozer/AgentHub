@@ -565,7 +565,9 @@ a { color: var(--ah-primary); }
   padding: 6px 12px; border-radius: 999px; font-size: 12.5px; cursor: pointer;
 }
 .subnav.active { border-color: var(--ah-primary); color: var(--ah-primary); font-weight: 600; }
-.first-run-note { margin-top: 10px; }
+.first-run-note { margin-top: 14px; padding: 12px 14px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; border-radius: 10px; background: var(--ah-stage); color: var(--ah-text); font-size: 12.5px; line-height: 1.6; }
+.first-run-note strong { color: var(--ah-primary); white-space: nowrap; }
+.first-run-note span { flex: 1 1 220px; }
 .first-run-card { border-left: 3px solid var(--ah-primary); }
 .first-run-steps { margin: 6px 0 0 18px; line-height: 1.85; font-size: 13px; }
 .notice-panel { background: linear-gradient(180deg, rgba(64,110,220,.06), transparent); }

@@ -699,7 +699,7 @@
         } });
       }
       pushMessage('system', '已改为纯 Local 方案' + (hasIndependent ? '并去掉独立审查' : '') +
-        '；本地首发只内置 calc.py 模板。', 'decision');
+        '；Local 仅支持确定性任务，不支持的步骤可能被拒绝。', 'decision');
       toast('已改为纯 Local 方案');
       await loadDraft();
       await loadHome();
