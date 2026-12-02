@@ -1,0 +1,108 @@
+{
+  "plan_id": "P-DEMO-01",
+  "plan_version": "1.2.0",
+  "objective": "对一个虚构的巡检记录导出模块需求，生成结构化测试用例并完成程序校验与汇总，验证计划执行器可读取同一计划、串行执行依赖步骤、传递实际产物并受预算约束。",
+  "data_class": "FICTIONAL_TEXT",
+  "plan_md": "PLAN.md",
+  "plan_md_sha256": "7d7902de190650ba3323979312998a01eb7308155e7c6c6cc4aff059b148ec42",
+  "budget": {
+    "total_launches": 2,
+    "per_step_max_launches": 2,
+    "max_timeout_seconds": 180
+  },
+  "acceptance_authority": [
+    "user"
+  ],
+  "steps": [
+    {
+      "step_id": "STEP-01",
+      "seq": 1,
+      "task_id": "P-DEMO-01.STEP-01",
+      "execution_mode": "LOCAL_DETERMINISTIC",
+      "route_level": "L0",
+      "task_type": "requirement_analysis",
+      "handler": "requirement_intake",
+      "input_files": [
+        {
+          "path": "inputs/requirement.md",
+          "sha256": "218ce823af55a527227c023f90f1c0ba81524fe5cdab60c8750c4cde4aa8355a"
+        }
+      ],
+      "objective": "读取虚构需求文件，复核输入哈希，抽取 REQ 编号、需求文本与显式歧义标注。",
+      "output_schema": "requirement_intake/v1",
+      "acceptance_checks": [],
+      "dependencies": [],
+      "model_profile": null,
+      "budget": {
+        "max_launches": 0,
+        "timeout_seconds": 30
+      },
+      "escalation_conditions": [
+        "输入哈希不一致时直接 FAILED，不使用模型推测内容"
+      ]
+    },
+    {
+      "step_id": "STEP-02",
+      "seq": 2,
+      "task_id": "P-DEMO-01.STEP-02",
+      "execution_mode": "CLI_ARTIFACT_WORKER",
+      "route_level": "L1",
+      "task_type": "test_case_design",
+      "handler": null,
+      "input_files": [
+        {
+          "path": "inputs/requirement.md",
+          "sha256": "218ce823af55a527227c023f90f1c0ba81524fe5cdab60c8750c4cde4aa8355a"
+        }
+      ],
+      "objective": "根据虚构需求生成结构化测试用例：覆盖正常、边界与非法输入，标注需求歧义，每条用例可追溯到需求编号。",
+      "output_schema": "test_case_design/v1",
+      "acceptance_checks": [
+        "case_count_range",
+        "case_ids_sequential",
+        "categories_present",
+        "requirements_traceable",
+        "ambiguities_declared",
+        "case_steps_nonempty"
+      ],
+      "dependencies": [
+        "STEP-01"
+      ],
+      "model_profile": "doubao-low",
+      "budget": {
+        "max_launches": 2,
+        "timeout_seconds": 150
+      },
+      "escalation_conditions": [
+        "结构或客观规则校验失败时记录 FAILED，不自动重试",
+        "CLI 结论 UNCERTAIN 时停止 STEP-03，人工对账，禁止重放",
+        "预算不足时 BLOCKED，不切换更贵模型"
+      ]
+    },
+    {
+      "step_id": "STEP-03",
+      "seq": 3,
+      "task_id": "P-DEMO-01.STEP-03",
+      "execution_mode": "LOCAL_DETERMINISTIC",
+      "route_level": "L0",
+      "task_type": "test_case_validation",
+      "handler": "case_validation",
+      "input_files": [],
+      "objective": "校验 STEP-02 用例的编号、必要字段、类别覆盖、需求追踪与歧义声明，输出覆盖矩阵与汇总报告。",
+      "output_schema": "case_validation/v1",
+      "acceptance_checks": [],
+      "dependencies": [
+        "STEP-01",
+        "STEP-02"
+      ],
+      "model_profile": null,
+      "budget": {
+        "max_launches": 0,
+        "timeout_seconds": 30
+      },
+      "escalation_conditions": [
+        "依赖产物缺失时 BLOCKED_BY_DEPENDENCY，不生成虚假汇总"
+      ]
+    }
+  ]
+}

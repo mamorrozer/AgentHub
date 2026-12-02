@@ -1,0 +1,15 @@
+{
+  "schema": "agenthub.personal.authorization/1",
+  "updated_at": "2026-12-02",
+  "note": "Single source for the four entry-point gates. This file may add restrictions but can never remove a hard lock from personal/authorization.py.",
+  "offline": false,
+  "deny_unknown_clients": true,
+  "deny_unknown_models": true,
+  "global_forbid_clients": [],
+  "origin_forbid_clients": {
+    "token_saver": ["codex"],
+    "client_gate": ["codex"],
+    "registry": ["codex"],
+    "client_adapters": ["codex"]
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "schema": "agenthub.g02.thresholds/1",
+  "simple_task_ids": [
+    "S01_single_file_simple_edit",
+    "S02_single_module_bugfix",
+    "S10_offline_deterministic"
+  ],
+  "simple_task_max_fastpath_overhead_ms": 250.0,
+  "simple_task_max_simulated_overhead_ratio": 1.35,
+  "require_zero_antigravity_on_offline": true,
+  "require_fastpath_no_planner_on_simple": true,
+  "min_parallel_simulated_speedup_ratio": 1.25,
+  "min_antigravity_call_reduction_complex_pct": 30.0,
+  "min_poll_byte_reduction_pct": 80.0,
+  "max_auth_failure_retries": 0,
+  "max_timeout_retries": 1,
+  "require_zero_wasted_codex_calls_when_unavailable": true,
+  "require_unknown_tokens_when_unreported": true,
+  "strict_live_tokens": false,
+  "live_token_reduction_target_pct": 30.0,
+  "simulation_cost_model": {
+    "agy_step_seconds": 30.0,
+    "external_worker_seconds": 18.0,
+    "local_step_seconds": 0.35,
+    "direct_startup_seconds": 0.0,
+    "native_subsession_spawn_seconds": 3.0,
+    "fastpath_startup_seconds": 2.0,
+    "dag_startup_seconds": 8.0,
+    "dag_handoff_seconds": 4.0,
+    "repair_overhead_seconds": 6.0
+  }
+}

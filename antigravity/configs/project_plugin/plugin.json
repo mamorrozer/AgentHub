@@ -1,0 +1,8 @@
+{
+  "name": "agenthub-antigravity-tools",
+  "version": "1.0.0",
+  "description": "Project-scoped Antigravity plugin template providing a read-only local AgentHub MCP gateway and AgentHub worker skills.",
+  "author": {
+    "name": "AgentHub V1 Personal"
+  }
+}

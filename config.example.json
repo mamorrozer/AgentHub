@@ -1,0 +1,22 @@
+{
+  "schema": "agenthub.personal.config/1",
+  "mode": "PERSONAL_LOCAL",
+  "workspace_root": "demo/workspace",
+  "max_parallel": 2,
+  "timeout_seconds": 120,
+  "launch_budget": 4,
+  "agents": ["local", "doubao"],
+  "panel": {
+    "host": "127.0.0.1",
+    "port": 8765
+  },
+  "notes": [
+    "PERSONAL_LOCAL runs entirely on this machine using only the standard library.",
+    "No credentials, API keys, tokens or private endpoints are stored in this file.",
+    "workspace_root is relative to the project root and must stay inside it.",
+    "Copy this file to config.json only if the CLI you are using asks for it.",
+    "agents lists 'local' (offline) and 'doubao' (verified) by default.",
+    "OpenCode is currently QUOTA_BLOCKED and is NOT enabled by default; only add it manually after its quota is restored.",
+    "Keep every path in this file relative to the project root; do not add build-machine absolute paths."
+  ]
+}

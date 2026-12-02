@@ -1,0 +1,25 @@
+# AgentHub V1.4.2 Personal Edition - locked requirements
+#
+# These are the REAL dependencies required by engine/ (not fabricated):
+cryptography==50.0.2
+cffi==2.1.1
+pycparser==3.12
+#
+# The personal CLI itself uses only the standard library; the pinned packages
+# above are needed by engine/agenthub.py and its Ed25519 authority code.
+#
+# Target Python: 3.12 / 3.13 (both accepted by install.cmd)
+#   - Verified on 3.12.10: independent venv + --with-deps + doctor PASS.
+#   - Verified on 3.13.x in the previous release build.
+#   - Scripts always prefer the project-level .venv interpreter:
+#     .venv\Scripts\python.exe
+#   - install.cmd resolves an official interpreter in this order:
+#     --python > AGENTHUB_PYTHON > py -3.13 > py -3.12 > py -3 > PATH python.
+#   - WorkBuddy-bundled, agent-sandbox and developer-workspace interpreters
+#     are rejected on purpose. Never copy another machine's .venv.
+#
+# install.cmd is offline by default and skips pip. Use --with-deps to install
+# the pins above; if pip cannot reach an index it warns and continues, and the
+# panel plus Local execution keep working without cryptography.
+#
+# No credentials, tokens or private index URLs belong in this file.

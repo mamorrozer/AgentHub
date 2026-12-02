@@ -1,0 +1,56 @@
+{
+  "enabled": false,
+  "enable_env_var": "AH_DISPATCHER_DOUBAO_REAL_ENABLE",
+  "executable": "C:/path/to/doubao.exe",
+  "client_version": "2.38.2",
+  "model_id": "seed-lite-7b",
+  "effort": "low",
+  "permission_mode": "ask_risky",
+  "identity_agent_id": "doubao",
+  "work_dir": "<WORK_ROOT>/state/cli_work/native",
+  "default_execution_mode": "NATIVE_MCP_WORKER",
+  "mcp_config_entry": "NONE",
+  "mcp_config_note": "Official 2.38.2 CLI has no CLI/project-level MCP config entry. mcpServers is an ACP client request field only. NATIVE_MCP_WORKER therefore needs a client-level capability evidence file (mcp_capability_evidence); a per-task submission record is no longer required before the first launch.",
+  "mcp_capability_evidence": null,
+  "mcp_required_tools": [
+    "claim_task",
+    "get_task",
+    "report_progress",
+    "submit_result",
+    "release_task"
+  ],
+  "allowed_tools": [
+    "claim_task",
+    "get_task",
+    "report_progress",
+    "submit_result",
+    "release_task"
+  ],
+  "canary_evidence": null,
+  "canary_marker": "EXAMPLE_NOT_A_REAL_CANARY",
+  "timeout_seconds": 300,
+  "prompt_template": "Worker agent_id=doubao，请完成 task_id={task_id}：{prompt}。你必须自行通过已配置的 MCP 连接器依次调用 claim_task、get_task、report_progress、submit_result；不得要求外部脚本代替你领取或提交。",
+  "artifact_worker": {
+    "enabled": false,
+    "enable_env_var": "AH_DISPATCHER_CLI_ARTIFACT_ENABLE",
+    "user_allowance_file": null,
+    "allowed_models": [
+      "seed-lite-7b"
+    ],
+    "allowed_efforts": [
+      "low"
+    ],
+    "model_id": "seed-lite-7b",
+    "effort": "low",
+    "permission_mode": "ask_risky",
+    "timeout_seconds": 300,
+    "max_timeout_seconds": 600,
+    "max_prompt_chars": 12000,
+    "work_dir_default": "<WORK_ROOT>/state/cli_work",
+    "allowed_work_roots": [
+      "<WORK_ROOT>/state/cli_work"
+    ],
+    "canary_evidence": null,
+    "canary_marker": "EXAMPLE_NOT_A_REAL_CANARY"
+  }
+}

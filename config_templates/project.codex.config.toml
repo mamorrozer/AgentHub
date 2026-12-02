@@ -1,0 +1,14 @@
+# Project-scoped MCP configuration. Replace every placeholder before use.
+[mcp_servers.agenthub-controller]
+command = "<PYTHON_EXE>"
+args = ["-u", "<AGENTHUB_ROOT>/personal/controller/mcp_server.py"]
+startup_timeout_sec = 20
+tool_timeout_sec = 900
+enabled = true
+
+[mcp_servers.agenthub-controller.env]
+AGENTHUB_HOME = "<AGENTHUB_ROOT>"
+AGENTHUB_PROJECTS_ROOT = "<PROJECTS_DIRECTORY>"
+PYTHONPATH = "<AGENTHUB_ROOT>"
+PYTHONUTF8 = "1"
+PYTHONIOENCODING = "utf-8"

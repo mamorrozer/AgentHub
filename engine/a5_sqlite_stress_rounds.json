@@ -1,0 +1,356 @@
+{
+  "rounds": 50,
+  "workers": 4,
+  "records": [
+    {
+      "round": 1,
+      "kind": "authority",
+      "ok": true,
+      "tables": 4,
+      "seconds": 0.542
+    },
+    {
+      "round": 2,
+      "kind": "plan",
+      "ok": true,
+      "tables": 9,
+      "seconds": 0.596
+    },
+    {
+      "round": 3,
+      "kind": "authority",
+      "ok": true,
+      "tables": 4,
+      "seconds": 0.546
+    },
+    {
+      "round": 4,
+      "kind": "plan",
+      "ok": true,
+      "tables": 9,
+      "seconds": 0.566
+    },
+    {
+      "round": 5,
+      "kind": "authority",
+      "ok": true,
+      "tables": 4,
+      "seconds": 0.59
+    },
+    {
+      "round": 6,
+      "kind": "plan",
+      "ok": true,
+      "tables": 9,
+      "seconds": 0.576
+    },
+    {
+      "round": 7,
+      "kind": "authority",
+      "ok": true,
+      "tables": 4,
+      "seconds": 0.632
+    },
+    {
+      "round": 8,
+      "kind": "plan",
+      "ok": true,
+      "tables": 9,
+      "seconds": 0.528
+    },
+    {
+      "round": 9,
+      "kind": "authority",
+      "ok": true,
+      "tables": 4,
+      "seconds": 0.597
+    },
+    {
+      "round": 10,
+      "kind": "plan",
+      "ok": true,
+      "tables": 9,
+      "seconds": 0.565
+    },
+    {
+      "round": 11,
+      "kind": "authority",
+      "ok": true,
+      "tables": 4,
+      "seconds": 0.541
+    },
+    {
+      "round": 12,
+      "kind": "plan",
+      "ok": true,
+      "tables": 9,
+      "seconds": 0.558
+    },
+    {
+      "round": 13,
+      "kind": "authority",
+      "ok": true,
+      "tables": 4,
+      "seconds": 0.517
+    },
+    {
+      "round": 14,
+      "kind": "plan",
+      "ok": true,
+      "tables": 9,
+      "seconds": 0.687
+    },
+    {
+      "round": 15,
+      "kind": "authority",
+      "ok": true,
+      "tables": 4,
+      "seconds": 0.556
+    },
+    {
+      "round": 16,
+      "kind": "plan",
+      "ok": true,
+      "tables": 9,
+      "seconds": 0.593
+    },
+    {
+      "round": 17,
+      "kind": "authority",
+      "ok": true,
+      "tables": 4,
+      "seconds": 0.621
+    },
+    {
+      "round": 18,
+      "kind": "plan",
+      "ok": true,
+      "tables": 9,
+      "seconds": 0.549
+    },
+    {
+      "round": 19,
+      "kind": "authority",
+      "ok": true,
+      "tables": 4,
+      "seconds": 0.681
+    },
+    {
+      "round": 20,
+      "kind": "plan",
+      "ok": true,
+      "tables": 9,
+      "seconds": 0.576
+    },
+    {
+      "round": 21,
+      "kind": "authority",
+      "ok": true,
+      "tables": 4,
+      "seconds": 0.619
+    },
+    {
+      "round": 22,
+      "kind": "plan",
+      "ok": true,
+      "tables": 9,
+      "seconds": 0.614
+    },
+    {
+      "round": 23,
+      "kind": "authority",
+      "ok": true,
+      "tables": 4,
+      "seconds": 0.607
+    },
+    {
+      "round": 24,
+      "kind": "plan",
+      "ok": true,
+      "tables": 9,
+      "seconds": 0.561
+    },
+    {
+      "round": 25,
+      "kind": "authority",
+      "ok": true,
+      "tables": 4,
+      "seconds": 0.597
+    },
+    {
+      "round": 26,
+      "kind": "plan",
+      "ok": true,
+      "tables": 9,
+      "seconds": 0.668
+    },
+    {
+      "round": 27,
+      "kind": "authority",
+      "ok": true,
+      "tables": 4,
+      "seconds": 0.674
+    },
+    {
+      "round": 28,
+      "kind": "plan",
+      "ok": true,
+      "tables": 9,
+      "seconds": 0.622
+    },
+    {
+      "round": 29,
+      "kind": "authority",
+      "ok": true,
+      "tables": 4,
+      "seconds": 0.604
+    },
+    {
+      "round": 30,
+      "kind": "plan",
+      "ok": true,
+      "tables": 9,
+      "seconds": 0.693
+    },
+    {
+      "round": 31,
+      "kind": "authority",
+      "ok": true,
+      "tables": 4,
+      "seconds": 0.575
+    },
+    {
+      "round": 32,
+      "kind": "plan",
+      "ok": true,
+      "tables": 9,
+      "seconds": 0.654
+    },
+    {
+      "round": 33,
+      "kind": "authority",
+      "ok": true,
+      "tables": 4,
+      "seconds": 0.589
+    },
+    {
+      "round": 34,
+      "kind": "plan",
+      "ok": true,
+      "tables": 9,
+      "seconds": 0.623
+    },
+    {
+      "round": 35,
+      "kind": "authority",
+      "ok": true,
+      "tables": 4,
+      "seconds": 0.62
+    },
+    {
+      "round": 36,
+      "kind": "plan",
+      "ok": true,
+      "tables": 9,
+      "seconds": 0.76
+    },
+    {
+      "round": 37,
+      "kind": "authority",
+      "ok": true,
+      "tables": 4,
+      "seconds": 0.607
+    },
+    {
+      "round": 38,
+      "kind": "plan",
+      "ok": true,
+      "tables": 9,
+      "seconds": 0.735
+    },
+    {
+      "round": 39,
+      "kind": "authority",
+      "ok": true,
+      "tables": 4,
+      "seconds": 0.619
+    },
+    {
+      "round": 40,
+      "kind": "plan",
+      "ok": true,
+      "tables": 9,
+      "seconds": 0.748
+    },
+    {
+      "round": 41,
+      "kind": "authority",
+      "ok": true,
+      "tables": 4,
+      "seconds": 0.571
+    },
+    {
+      "round": 42,
+      "kind": "plan",
+      "ok": true,
+      "tables": 9,
+      "seconds": 0.586
+    },
+    {
+      "round": 43,
+      "kind": "authority",
+      "ok": true,
+      "tables": 4,
+      "seconds": 0.637
+    },
+    {
+      "round": 44,
+      "kind": "plan",
+      "ok": true,
+      "tables": 9,
+      "seconds": 0.598
+    },
+    {
+      "round": 45,
+      "kind": "authority",
+      "ok": true,
+      "tables": 4,
+      "seconds": 0.542
+    },
+    {
+      "round": 46,
+      "kind": "plan",
+      "ok": true,
+      "tables": 9,
+      "seconds": 0.579
+    },
+    {
+      "round": 47,
+      "kind": "authority",
+      "ok": true,
+      "tables": 4,
+      "seconds": 0.712
+    },
+    {
+      "round": 48,
+      "kind": "plan",
+      "ok": true,
+      "tables": 9,
+      "seconds": 0.566
+    },
+    {
+      "round": 49,
+      "kind": "authority",
+      "ok": true,
+      "tables": 4,
+      "seconds": 0.665
+    },
+    {
+      "round": 50,
+      "kind": "plan",
+      "ok": true,
+      "tables": 9,
+      "seconds": 0.529
+    }
+  ]
+}

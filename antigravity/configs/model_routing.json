@@ -1,0 +1,77 @@
+{
+  "schema": "agenthub.antigravity.model-routing/1",
+  "discovery_source": "agy.exe models (v1.5.20, 2026-12-01)",
+  "paid_overage_enabled": false,
+  "allow_paid_overages": false,
+  "telemetry_rules": {
+    "record_requested_separately_from_reported": true,
+    "unknown_reported_model_value": "unknown",
+    "never_infer_reported_from_requested": true
+  },
+  "forbidden_families": ["codex", "gpt-*", "o1", "o3", "o4", "openai"],
+  "premium_opt_in_only": [
+    "gemini-4-neon-high",
+    "gemini-4-neon-xhigh",
+    "gemini-4-carbon-high",
+    "claude-sonnet-5-5-high",
+    "claude-opus-5-5-low",
+    "claude-opus-5-5-medium",
+    "claude-opus-5-5-high",
+    "gemini-pro-orchestrator-neon",
+    "gemini-pro-orchestrator",
+    "gemini-pro-orchestrator-argon"
+  ],
+  "profiles": {
+    "fast_implementation": {
+      "primary_model": "gemini-4-hydrogen-medium",
+      "fallback_models": ["gemini-4-hydrogen-low", "flash"],
+      "cost_tier": "economy",
+      "mode": "accept-edits",
+      "rationale": "Fast everyday implementation and boilerplate without consuming premium Neon/Opus quota."
+    },
+    "complex_coding": {
+      "primary_model": "gemini-4-neon-medium",
+      "fallback_models": ["claude-sonnet-5-5-medium", "gemini-4-hydrogen-high", "pro"],
+      "cost_tier": "standard",
+      "mode": "accept-edits",
+      "rationale": "Stronger reasoning for multi-module refactors, embedded drivers, and quantization math; avoids xhigh/Opus by default."
+    },
+    "independent_review": {
+      "primary_model": "claude-sonnet-5-5-medium",
+      "fallback_models": ["gemini-4-neon-medium", "gemini-4-carbon-medium"],
+      "cross_family_alt": "gemini-4-neon-medium",
+      "cost_tier": "standard",
+      "mode": "plan",
+      "rationale": "Cross-family review (Claude reviews Gemini code; Gemini Neon reviews Claude code) using medium tier to conserve Opus quota."
+    },
+    "testing_and_repair": {
+      "primary_model": "gemini-4-hydrogen-high",
+      "fallback_models": ["gemini-4-neon-low", "gemini-4-hydrogen-medium", "flash"],
+      "cost_tier": "economy",
+      "mode": "accept-edits",
+      "rationale": "Balanced fast reasoning for unit tests, bug reproduction, and targeted regression fixes."
+    }
+  },
+  "discovered_models": [
+    "gemini-4-neon-high",
+    "gemini-4-neon-xhigh",
+    "gemini-4-neon-medium",
+    "gemini-4-neon-low",
+    "gemini-4-carbon-medium",
+    "gemini-4-carbon-high",
+    "gemini-4-carbon-low",
+    "gemini-4-hydrogen-high",
+    "gemini-4-hydrogen-xhigh",
+    "gemini-4-hydrogen-medium",
+    "gemini-4-hydrogen-low",
+    "gemini-pro-orchestrator-neon",
+    "gemini-pro-orchestrator",
+    "gemini-pro-orchestrator-argon",
+    "claude-opus-5-5-low",
+    "claude-opus-5-5-medium",
+    "claude-opus-5-5-high",
+    "claude-sonnet-5-5-low",
+    "claude-sonnet-5-5-medium",
+    "claude-sonnet-5-5-high"
+  ]
+}

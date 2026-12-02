@@ -1,0 +1,24 @@
+{
+  "defaults": {
+    "max_launches": 1,
+    "timeout_seconds": 300,
+    "max_input_chars": 200000,
+    "max_output_chars": 200000
+  },
+  "rules": {
+    "deterministic_types": ["hash", "compile", "test", "package", "parse_logs", "reconcile"],
+    "l1_types": ["docs", "format", "simple_test_design", "text_extract"],
+    "l2_types": ["code_dev", "bug_triage", "review"],
+    "l3_risk_levels": ["P0", "P1"],
+    "l3_flags": [
+      "security", "permission", "identity", "auth",
+      "db_migration", "frozen_version", "production_integration", "requirement_conflict"
+    ]
+  },
+  "route_to_profile": {
+    "L1": "doubao-low",
+    "L2": "opencode-available",
+    "L3": "codex-manual",
+    "GUI": "workbuddy-gui"
+  }
+}

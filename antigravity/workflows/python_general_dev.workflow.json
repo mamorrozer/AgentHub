@@ -1,0 +1,17 @@
+{
+  "name": "python_general_dev",
+  "description": "Reusable dynamic workflow for Python and general software development: plan -> parallel implement -> test -> cross-family review.",
+  "args": {
+    "type": "object",
+    "required": ["specification"],
+    "properties": {
+      "task_id": {"type": "string", "default": "TASK-PYDEV-001"},
+      "run_id": {"type": "string", "default": "RUN-PYDEV-001"},
+      "specification": {"type": "string"},
+      "target_modules": {"type": "array", "items": {"type": "string"}, "default": ["module.py"]},
+      "output_dir": {"type": "string", "default": "outputs"},
+      "complex": {"type": "boolean", "default": false},
+      "workspace": {"type": "string", "default": "inherit"}
+    }
+  }
+}

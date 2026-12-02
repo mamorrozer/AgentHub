@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AgentHub v0.1.0-preview · 统一 AI 工作台</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/v14.css">
+  <link rel="stylesheet" href="/skin.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">AH</span>
+      <div>
+        <h1>AgentHub <span class="preview-badge">v0.1.0-preview</span></h1>
+        <p class="sub">统一 AI 工具入口 · 项目管理 · 本地确定性执行</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <button id="sideToggle" class="side-toggle" aria-label="显示项目列表">☰ 项目</button>
+      <label class="mode-pick">
+        <span>执行模式</span>
+        <select id="modeSelect">
+          <option value="fast">快速</option>
+          <option value="balanced" selected>平衡</option>
+          <option value="deep">深度</option>
+        </select>
+      </label>
+      <span id="connBadge" class="badge badge-idle">未连接</span>
+      <button id="btnDoctor" class="btn btn-sm">环境自检</button>
+      <button id="btnImport" class="btn btn-sm">导入工程</button>
+      <button id="btnNewProject" class="btn btn-primary btn-sm">新建项目</button>
+    </div>
+  </header>
+
+  <div id="msgBox" class="msgbox" hidden></div>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="side-head">
+        <h2>项目</h2>
+        <button id="btnRefreshProjects" class="btn btn-ghost btn-sm">刷新</button>
+      </div>
+      <input id="projectSearch" class="side-search" placeholder="搜索项目名或目标">
+      <div id="projectList" class="project-list"><p class="muted">正在读取项目…</p></div>
+
+      <div class="side-foot">
+        <div id="sideQuota" class="quota-mini">额度 UNKNOWN · 不自动购买</div>
+        <div class="muted small">仅监听 127.0.0.1 · 本地优先</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <nav class="primary-nav" aria-label="主导航">
+        <button class="pnav active" data-view="home">首页</button>
+        <button class="pnav" data-view="clients">客户端</button>
+        <button class="pnav" data-view="projects">项目</button>
+        <button class="pnav" data-view="settings">设置</button>
+      </nav>
+
+      <nav id="projectSubnav" class="project-subnav" hidden aria-label="项目子导航">
+        <button class="subnav active" data-tab="chat">计划</button>
+        <button class="subnav" data-tab="run">执行</button>
+        <button class="subnav" data-tab="artifacts">结果</button>
+        <button class="subnav" data-tab="memory">历史</button>
+      </nav>
+
+      <section class="project-head">
+        <div>
+          <div class="eyebrow">当前项目</div>
+          <h2 id="projectName">未选择项目</h2>
+          <div id="projectPath" class="muted">在首页描述目标即可创建项目，或从左侧选择已有项目。</div>
+        </div>
+        <div id="projectBadges" class="badges"></div>
+      </section>
+
+      <!-- ============ 首页 ============ -->
+      <section class="tab-panel active" id="tab-home">
+        <div class="panel ah-composer">
+          <div class="panel-head"><h3>输入任务</h3><span class="hint">一句话描述目标；先生成计划，确认后再执行</span></div>
+          <textarea id="homeGoalText" placeholder="例如：实现一个计算器模块 calc.py，包含 add/sub/mul/div/clamp；约束：只用标准库，不联网"></textarea>
+          <div class="row">
+            <button id="btnHomePick" class="btn btn-sm">选择工程</button>
+            <button id="btnHomeAttach" class="btn btn-sm">附加文件</button>
+            <div class="grow"></div>
+            <label class="field"><span>执行模式</span>
+              <select id="homeMode">
+                <option value="fast">快速</option>
+                <option value="balanced" selected>平衡</option>
+                <option value="deep">深度</option>
+              </select>
+            </label>
+            <button id="btnHomePlan" class="btn btn-primary">预览计划 →</button>
+          </div>
+          <div class="muted small first-run-note">首次使用：不会自动调用在线模型；默认只用 Local 确定性执行。Local 首发内置 calc.py 模板与测试/审查/汇总路径，其他实现目标需要已授权且完成在线验证的客户端。</div>
+        </div>
+
+        <div id="homeEmpty" class="panel first-run-card" hidden>
+          <div class="panel-head"><h3>三步开始</h3><span class="hint">不需要理解 DAG、Broker 或 Adapter</span></div>
+          <ol class="first-run-steps">
+            <li><b>描述目标</b>：在上面写下要交付的结果和约束。</li>
+            <li><b>确认计划</b>：在“项目 → 计划”里看步骤；点“一键改为 Local”得到首发可跑的纯本地方案。</li>
+            <li><b>执行与取回</b>：在“项目 → 执行”里开始，结果和产物在“项目 → 结果”。</li>
+          </ol>
+        </div>
+
+        <div class="stat-grid" id="homeStats"></div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>当前项目目标</h3><span class="hint">来自项目 state 与 inputs/goal.md</span></div>
+          <div id="homeGoal" class="goal-box muted">尚未选择项目。</div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>下一步计划</h3><span class="hint">由草稿与任务状态推导，不是预测</span></div>
+          <div id="homeNext" class="next-list"><p class="muted">暂无。</p></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>正在运行的任务</h3><span class="hint">state RUNNING + 面板进程记录</span></div>
+          <div id="homeRunning" class="inline-info muted">没有正在运行的步骤。</div>
+        </div>
+
+        <details class="panel fold-panel">
+          <summary>本项目 AI 分工（可选）</summary>
+          <div id="homeDivision" class="table-box"></div>
+        </details>
+
+        <div class="panel">
+          <div class="panel-head"><h3>待处理的错误与下一步</h3><span class="hint">原因码 → 可读解释 → 建议动作；不承诺未验证的自动修复</span></div>
+          <div id="homeErrors" class="list-box"><p class="muted">没有待处理错误。</p></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>实际成果</h3><span class="hint">产物存在性与 SHA-256 绑定校验</span></div>
+          <div id="homeArtifacts" class="artifact-list"><p class="muted">暂无产物。</p></div>
+        </div>
+
+        <details class="panel fold-panel">
+          <summary>额度与运行统计</summary>
+          <div id="homeStatsQuota" class="telemetry-box"></div>
+        </details>
+      </section>
+
+      <!-- ============ 客户端 ============ -->
+      <section class="tab-panel" id="tab-clients">
+        <div class="panel notice-panel">
+          <div class="panel-head"><h3>客户端状态说明</h3><span class="hint">“已安装”“已登录”“预算已授权”“在线已验证”是四件不同的事</span></div>
+          <p class="muted small">本预览版没有对任何外部客户端执行真实在线派发。历史快照里显示“已登录”的客户端，仍会明确标注“未在线验证”。未验证的客户端不能算已接入成功。</p>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>执行模式与预算</h3><span class="hint">来自 /api/v14/modes；预算与模型上限由后端定义</span></div>
+          <div id="resourceModes" class="res-grid"><p class="muted">读取中…</p></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>客户端：认证 / 可用性 / 计费来源</h3><span class="hint">状态来自能力快照，不代表此刻可调用；面板不读取凭据</span></div>
+          <div id="resourceClients" class="table-box"><p class="muted">读取中…</p></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>如何配置 AI 客户端</h3><span class="hint">首发只开放 Local；外部客户端需要显式授权与在线验证</span></div>
+          <div class="client-config-grid">
+            <div class="config-card"><h4>Local（首发可用）</h4><p>本机确定性执行，不调用模型、不产生费用。无需登录，项目创建后即可使用。</p></div>
+            <div class="config-card"><h4>豆包 / Codex / Antigravity / OpenCode</h4><p>先在对应客户端完成登录，再由项目所有者在“设置 → 授权与预算”显式授权；未完成真实在线验证前，状态保持“未验证”。</p></div>
+            <div class="config-card"><h4>WorkBuddy</h4><p>桌面人工接管模式，没有已证实的非交互接口；首发只做交接说明，不自动派发。</p></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>并行集成状态</h3><span class="hint">上游适配器是否真正接管；未回传一律标记 PENDING</span></div>
+          <div id="resourceAdapters" class="list-box"><p class="muted">读取中…</p></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>额度与统计</h3><span class="hint">模型请求次数与 Token 分开显示；不可观察的数值保持 UNKNOWN</span></div>
+          <div id="resourceQuota" class="list-box"><p class="muted">读取中…</p></div>
+        </div>
+      </section>
+
+      <!-- ============ 项目：计划 ============ -->
+      <section class="tab-panel" id="tab-chat">
+        <div class="panel">
+          <div class="panel-head"><h3>对话</h3><span class="hint">自然语言描述目标；先出计划，确认后才执行</span></div>
+          <div id="chatLog" class="chat-log"><p class="muted small">还没有对话。在下面描述你要做什么。</p></div>
+          <div class="chat-input">
+            <textarea id="chatText" rows="4" placeholder="例如：实现一个计算器模块 calc.py，包含 add/sub/mul/div/clamp；约束：只用标准库，不联网"></textarea>
+            <div class="field-row three">
+              <label class="field"><span>附件路径（可逗号分隔）</span><input id="chatAttach" placeholder="例如 C:\Users\Public\需求.md 或项目内相对路径"></label>
+              <label class="field"><span>额外约束（可逗号分隔）</span><input id="chatConstraint" placeholder="不要联网, 只用标准库"></label>
+              <label class="field"><span>项目名（可选）</span><input id="chatName" placeholder="留空则自动命名"></label>
+            </div>
+            <div class="actions">
+              <button id="btnChatSend" class="btn btn-primary">生成计划</button>
+              <button id="btnChatClear" class="btn btn-sm">清空对话</button>
+              <span id="chatHint" class="hint"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>计划草稿</h3><span class="hint">草稿不写入任务状态；点“应用计划”才落到任务 DAG</span></div>
+          <div id="planRoute" class="plan-route muted">还没有计划草稿。</div>
+          <div id="planMeta" class="inline-info muted">还没有计划草稿。</div>
+          <div id="planTable" class="table-box"></div>
+
+          <details id="planTune" class="tune-box">
+            <summary>调整执行者 / 模型 / 推理档（可选）</summary>
+            <div class="field-row tune-grid">
+              <label class="field"><span>客户端</span><select id="tuneAgent"><option value="">保持原计划</option></select></label>
+              <label class="field"><span>模型</span><select id="tuneModel"><option value="">客户端默认</option></select></label>
+              <label class="field"><span>reasoning_effort</span><select id="tuneEffort"><option value="">客户端默认</option></select></label>
+              <label class="field"><span>作用范围</span><select id="tuneScope">
+                <option value="implement">实现步骤</option>
+                <option value="tests">测试步骤</option>
+                <option value="review">审查步骤</option>
+                <option value="all">实现 + 测试 + 审查</option>
+              </select></label>
+              <button id="btnTuneApply" class="btn btn-sm" type="button">应用到草稿</button>
+            </div>
+            <div id="tuneHint" class="hint">只改草稿；应用后仍可在运行前检查。不可用客户端会显示原因。</div>
+          </details>
+
+          <div class="field-row">
+            <input id="reviseText" placeholder="要改哪里？例如：把实现换成豆包 / 去掉独立审查 / 改成深度模式">
+            <button id="btnRevise" class="btn btn-sm">修改计划</button>
+          </div>
+          <div class="actions">
+            <button id="btnApplyPlan" class="btn btn-go">应用计划</button>
+            <button id="btnPlanLocal" class="btn">一键改为 Local（首发可用）</button>
+            <button id="btnDiscardPlan" class="btn btn-danger btn-sm">丢弃草稿</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 项目：执行 ============ -->
+      <section class="tab-panel" id="tab-run">
+        <div class="stat-grid" id="runStats"></div>
+        <div class="toolbar">
+          <button id="btnStart" class="btn btn-go">开始执行（当前模式）</button>
+          <button id="btnPause" class="btn">暂停</button>
+          <button id="btnResume" class="btn">恢复</button>
+          <button id="btnStop" class="btn btn-danger">取消</button>
+          <span class="spacer"></span>
+          <button id="btnRefreshRun" class="btn btn-sm">刷新</button>
+          <label class="auto"><input id="autoRefresh" type="checkbox" checked> 自动刷新（2s）</label>
+          <span id="runStatus" class="badge badge-muted">未运行</span>
+        </div>
+        <div id="kanban" class="kanban"></div>
+        <div class="panel">
+          <div class="panel-head"><h3>任务明细</h3><span class="hint">状态、Agent、模型、尝试次数与错误原因</span></div>
+          <div id="taskTable" class="table-box"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>失败原因与下一步建议</h3><span class="hint">来自 state 的原因码；不推断未记录的原因</span></div>
+          <div id="failureBox" class="next-list"><p class="muted">没有失败步骤。</p></div>
+        </div>
+        <details class="panel fold-panel">
+          <summary>运行进程与日志（排障）</summary>
+          <div id="processBox" class="inline-info">尚无运行进程。</div>
+          <pre id="runLog" class="pre log-pre">暂无日志。</pre>
+          <pre id="execLog" class="pre log-pre">暂无执行记录。</pre>
+          <pre id="eventLog" class="pre log-pre">暂无事件。</pre>
+        </details>
+      </section>
+
+      <!-- ============ 项目：结果 ============ -->
+      <section class="tab-panel" id="tab-artifacts">
+        <div class="panel">
+          <div class="panel-head"><h3>测试结果</h3><span class="hint">来自 results/test_results.json 与真实日志</span></div>
+          <div id="testResultBox"><p class="muted">尚未读取。</p></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>产物清单</h3><span class="hint">路径与 SHA-256 来自 state；缺失会显式标记</span></div>
+          <div id="artifactList" class="artifact-list"><p class="muted">暂无产物。</p></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>产物预览与下载</h3><span class="hint">下载走真实文件接口；缺失/越界会被拒绝</span></div>
+          <div class="filter-row">
+            <input id="artifactPath" placeholder="选择或输入产物相对路径">
+            <button id="btnPreview" class="btn btn-sm">预览</button>
+            <button id="btnDownload" class="btn btn-sm">下载</button>
+          </div>
+          <pre id="artifactPreview" class="pre log-pre">尚未选择产物。</pre>
+        </div>
+      </section>
+
+      <!-- ============ 项目：历史 ============ -->
+      <section class="tab-panel" id="tab-memory">
+        <div class="panel">
+          <div class="panel-head"><h3>当前会话与历史会话</h3><span class="hint">跨会话恢复只读 state 与会话文件，不自动重放</span></div>
+          <div class="actions">
+            <button id="btnNewSession" class="btn btn-sm">开始新会话</button>
+            <span id="sessionHint" class="hint">当前：未选择</span>
+          </div>
+          <div id="resumeBox" class="inline-info muted">尚未读取。</div>
+          <div id="sessionList" class="list-box"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>项目记忆</h3><span class="hint">目标、约束、决策、教训；只属于当前项目</span></div>
+          <div class="filter-row">
+            <input id="memoryQuery" placeholder="搜索记忆（例如：失败 审查 约束）">
+            <button id="btnMemorySearch" class="btn btn-sm">搜索</button>
+            <button id="btnMemoryReset" class="btn btn-sm">全部</button>
+          </div>
+          <div id="memoryList" class="list-box"><p class="muted">暂无记忆。</p></div>
+        </div>
+      </section>
+
+      <!-- ============ 设置 ============ -->
+      <section class="tab-panel" id="tab-settings">
+        <div class="panel">
+          <div class="panel-head"><h3>授权与预算</h3><span class="hint">当前项目与全局策略的只读汇总；显式授权才会增加预算</span></div>
+          <div id="settingsStatus" class="inline-info muted">读取中…</div>
+          <div id="settingsAuth" class="table-box"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>客户端授权（当前项目）</h3><span class="hint">只允许项目所有者显式增加本项目的执行预算；不自动购买、不自动重放</span></div>
+          <div class="field-row grant-row">
+            <label class="field"><span>客户端</span><select id="grantClient">
+              <option value="codex">Codex</option>
+              <option value="doubao">豆包</option>
+              <option value="antigravity">Antigravity</option>
+              <option value="opencode">OpenCode</option>
+              <option value="workbuddy">WorkBuddy</option>
+            </select></label>
+            <label class="field"><span>增加执行次数</span><input id="grantAmount" type="number" min="1" max="5" value="1"></label>
+            <button id="btnGrant" class="btn btn-primary btn-sm">显式授权</button>
+            <button id="btnRefreshSettings" class="btn btn-sm">刷新</button>
+          </div>
+          <div id="grantResult" class="inline-info muted">授权只写当前项目运行区的账本；不会调用客户端，也不会改变全局预算文件。</div>
+          <div id="settingsBudget" class="table-box"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>高级功能（默认折叠）</h3><span class="hint">普通使用不需要打开；这里的内容用于排障与开发者操作</span></div>
+          <div class="actions">
+            <button id="btnShowAdvanced" class="btn btn-ghost btn-sm" type="button">跳到高级 DAG</button>
+            <button id="tabBtnDag" class="btn btn-ghost btn-sm" hidden type="button">高级 DAG</button>
+            <span id="advancedEntry" class="muted small">高级 DAG、工具调用、并行状态都在下方折叠区，默认收起。</span>
+          </div>
+
+          <details id="advDag" class="advanced-box">
+            <summary>高级 DAG（开发者）</summary>
+            <div class="panel-head"><h3>任务 DAG（JSON）</h3><span class="hint">普通用户可忽略；仍然可以手工编辑</span></div>
+            <div class="actions">
+              <button id="btnLoadDag" class="btn btn-sm">载入当前 DAG</button>
+              <button id="btnSaveDag" class="btn btn-primary btn-sm">保存 DAG</button>
+              <button id="btnRouting" class="btn btn-sm">获取路由建议</button>
+            </div>
+            <div class="field-row three">
+              <label class="field"><span>任务类型</span><select id="routingType"></select></label>
+              <label class="field"><span>角色</span><select id="routingRole"></select></label>
+            </div>
+            <textarea id="dagJson" class="json-editor" rows="14" placeholder="点击“载入当前 DAG”"></textarea>
+            <div id="routingResult" class="routing-result muted small"></div>
+            <div id="dagBox" class="dag-box"><p class="muted">暂无任务。</p></div>
+          </details>
+
+          <details id="advTools" class="advanced-box">
+            <summary>工具与工作流（实验性）</summary>
+            <div class="panel-head"><h3>可用工具</h3><span class="hint">只接入实际需要的工具，不修改全局 MCP</span></div>
+            <div id="toolGrid" class="template-grid"></div>
+            <div class="actions">
+              <button class="btn btn-sm" data-tool="analyze">文件分析</button>
+              <button class="btn btn-sm" data-tool="git_diff">Git diff</button>
+              <button class="btn btn-sm" data-tool="run_tests">本地跑测试</button>
+              <button class="btn btn-sm" data-tool="mcp_setup">配置项目级 MCP</button>
+              <button class="btn btn-sm" data-tool="mcp_probe">MCP ping 验证</button>
+            </div>
+            <pre id="toolOutput" class="pre log-pre">尚未调用工具。</pre>
+            <div class="panel-head"><h3>五套工作流模板</h3><span class="hint">一键载入为可编辑 DAG，不预置产物</span></div>
+            <div id="templateGrid" class="template-grid"></div>
+          </details>
+
+          <details id="advRuntime" class="advanced-box">
+            <summary>运行时状态（并行与适配器）</summary>
+            <div class="side-block">
+              <h3>并行运行</h3>
+              <div id="parallelBox" class="mini-box"><p class="muted small">读取中…</p></div>
+            </div>
+            <div class="side-block">
+              <h3>并行集成</h3>
+              <div id="adapterBox" class="mini-box"><p class="muted small">读取中…</p></div>
+            </div>
+          </details>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>关于本版本</h3><span class="hint">预览版边界；不承诺未验证的在线执行或 Token 节省</span></div>
+          <div id="settingsAbout" class="kv-list muted">读取中…</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 新建项目 -->
+  <div id="modalProject" class="modal" hidden>
+    <div class="modal-card">
+      <div class="modal-head"><h3>新建项目</h3><button class="icon-btn" data-close="modalProject">×</button></div>
+      <label class="field"><span>项目名称</span><input id="newProjectName" placeholder="例如：串口协议测试"></label>
+      <label class="field"><span>项目目标</span><textarea id="newProjectGoal" rows="4" placeholder="要交付什么、验收标准"></textarea></label>
+      <label class="field"><span>载入模板（可选）</span><select id="newProjectTemplate"><option value="">空白 DAG</option></select></label>
+      <div class="actions"><button id="btnCreateProject" class="btn btn-primary">创建</button></div>
+    </div>
+  </div>
+
+  <!-- 导入工程 -->
+  <div id="modalImport" class="modal" hidden>
+    <div class="modal-card">
+      <div class="modal-head"><h3>导入外部工程</h3><button class="icon-btn" data-close="modalImport">×</button></div>
+      <label class="field"><span>工程目录（绝对路径）</span><input id="importSource" placeholder="例如 C:\Users\Public\my-project"></label>
+      <label class="field"><span>显示名（可选）</span><input id="importName" placeholder="留空用目录名"></label>
+      <label class="field"><span>目标（可选）</span><textarea id="importGoal" rows="3" placeholder="留空则从 README/pyproject 推断"></textarea></label>
+      <label class="field"><span>导入方式</span><select id="importMode">
+        <option value="copy">复制到 projects/（推荐，原目录不改动）</option>
+        <option value="link">就地初始化（会在原目录写 .agenthub_personal）</option>
+      </select></label>
+      <div class="actions"><button id="btnDoImport" class="btn btn-primary">导入</button></div>
+    </div>
+  </div>
+
+  <!-- 通用详情 -->
+  <div id="modalDetail" class="modal" hidden>
+    <div class="modal-card wide">
+      <div class="modal-head"><h3 id="detailTitle">详情</h3><button class="icon-btn" data-close="modalDetail">×</button></div>
+      <div id="detailBody" class="detail-body"></div>
+    </div>
+  </div>
+
+  <datalist id="modelList"></datalist>
+  <button id="themeToggle" class="theme-toggle" aria-label="切换深浅色">◐ 切换深浅色</button>
+  <script src="/app.js"></script>
+</body>
+</html>

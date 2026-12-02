@@ -1,0 +1,53 @@
+name: offline-tests
+
+# 只跑离线检查：不启动真实模型、不访问模型 API、不消耗任何额度。
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows / 全量离线回归
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: 离线回归（结构 + 可移植 + 负向对照 + 单元测试）
+        env:
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: "utf-8"
+        run: python tests/offline/run_offline.py --json offline_report.json
+      - name: 上传报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-report-windows
+          path: offline_report.json
+          if-no-files-found: ignore
+
+  linux-static:
+    name: Linux / 静态与可移植检查
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: 静态检查（不跑仅 Windows 的单元测试）
+        env:
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: "utf-8"
+        run: python tests/offline/run_offline.py --fast --json offline_report_linux.json
+      - name: 上传报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-report-linux
+          path: offline_report_linux.json
+          if-no-files-found: ignore

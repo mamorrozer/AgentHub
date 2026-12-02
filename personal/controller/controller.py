@@ -1,0 +1,620 @@
+# -*- coding: utf-8 -*-
+"""AgentHub Controller API: project read, task create, batch dispatch, status,
+artifacts, cancel, resume, summarize. All state stays in personal.core state.json."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from personal import core, telemetry
+from personal.controller import client_adapters, handoff_contract, scheduler, session_index
+
+WORKSPACE = Path(__file__).resolve().parents[2]
+STATE_NAME = ".agenthub_personal"
+TERMINAL = {"COMPLETED", "FAILED", "BLOCKED", "CANCELLED", "UNCERTAIN"}
+MAX_ARTIFACT_CHARS = 4000
+_PROCS: dict[int, subprocess.Popen] = {}
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _proj(project) -> Path:
+    p = Path(project).expanduser()
+    if not p.is_absolute():
+        p = WORKSPACE / p
+    return p.resolve()
+
+
+def _ctl_dir(project: Path) -> Path:
+    d = project / STATE_NAME / "controller"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _runs_doc(project: Path) -> dict:
+    try:
+        return json.loads((_ctl_dir(project) / "runs.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"runs": []}
+
+
+def _save_runs(project: Path, doc: dict) -> None:
+    (_ctl_dir(project) / "runs.json").write_text(
+        json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def _pid_alive(pid: int) -> bool:
+    if not pid:
+        return False
+    proc = _PROCS.get(int(pid))
+    if proc is not None:
+        if proc.poll() is None:
+            return True
+        _PROCS.pop(int(pid), None)
+        return False
+    if os.name == "nt":
+        import ctypes
+        k = ctypes.windll.kernel32
+        h = k.OpenProcess(0x1000, False, int(pid))  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return False
+        code = ctypes.c_ulong()
+        k.GetExitCodeProcess(h, ctypes.byref(code))
+        k.CloseHandle(h)
+        return code.value == 259  # STILL_ACTIVE
+    try:
+        os.kill(int(pid), 0)
+        return True
+    except OSError:
+        return False
+
+
+def _active_run(project: Path) -> dict | None:
+    for r in reversed(_runs_doc(project)["runs"]):
+        if r.get("ended_at") is None and _pid_alive(int(r.get("pid") or 0)):
+            return r
+    return None
+
+
+def _counts(state: dict) -> dict:
+    c: dict[str, int] = {}
+    for s in state.get("steps") or []:
+        c[s.get("status")] = c.get(s.get("status"), 0) + 1
+    c["total"] = len(state.get("steps") or [])
+    return c
+
+
+def _ledger_budget(project) -> dict:
+    """Budget shown to business callers comes from the durable SQLite ledger."""
+    from personal import quota
+    snap = quota.snapshot(project)
+    buckets = [b for b in snap.get("buckets", []) if b.get("client") != "local"]
+    if not buckets:
+        return {"source": "sqlite_ledger", "limit": 0, "spent": 0,
+                "reserved": 0, "remaining": 0, "buckets": []}
+    limit = sum(max(0, int(b.get("limit", 0))) for b in buckets)
+    spent = sum(int(b.get("spent", 0)) for b in buckets)
+    reserved = sum(int(b.get("reserved", 0)) for b in buckets)
+    return {"source": "sqlite_ledger", "limit": limit, "spent": spent,
+            "reserved": reserved, "remaining": limit - spent - reserved,
+            "buckets": buckets}
+
+
+# ---------------------------------------------------------------- project
+def list_projects() -> dict:
+    from personal import workbench
+    return workbench.list_projects()
+
+
+def project_read(project, *, with_handoff: bool = False) -> dict:
+    p = _proj(project)
+    if not (p / STATE_NAME / "state.json").is_file():
+        return {"ok": False, "status": "NOT_INITIALIZED", "project": str(p),
+                "hint": "call project_init(goal)"}
+    state = core.load_state(p)
+    out = {
+        "ok": True, "schema": "agenthub.controller.project/1", "project": str(p),
+        "goal": state.get("goal", ""), "counts": _counts(state),
+        "budget": _ledger_budget(p), "control": state.get("control"),
+        "steps": [{"step_id": s["step_id"], "agent": s.get("agent"), "role": s.get("role"),
+                   "status": s.get("status"), "depends_on": s.get("depends_on")}
+                  for s in state.get("steps") or []],
+        "active_run": _active_run(p),
+        "resume": session_index.get_resume_plan(p)["can_auto_resume"],
+    }
+    if with_handoff:
+        out["handoff"] = _handoff_pack(p)
+    return out
+
+
+def _handoff_pack(p: Path) -> dict:
+    try:
+        from personal.v14 import memory as m
+        mod = m._load_upstream()
+        if mod is not None and hasattr(mod, "build_handoff"):
+            pack = mod.build_handoff(str(p), to_model="leader", from_model="controller")
+            return {"source": "TASK41", "pack_id": pack.get("pack_id"),
+                    "chars": len(pack.get("text", "")), "text": pack.get("text", "")[:3600]}
+    except Exception as exc:  # noqa: BLE001
+        return {"source": "UNAVAILABLE", "error": f"{type(exc).__name__}: {exc}"}
+    return {"source": "UNAVAILABLE"}
+
+
+def project_init(project, goal: str) -> dict:
+    p = _proj(project)
+    p.mkdir(parents=True, exist_ok=True)
+    if (p / STATE_NAME / "state.json").is_file():
+        return {"ok": True, "already_initialized": True, "project": str(p)}
+    core.project_init(p, goal)
+    from personal.v14 import memory
+    memory.remember(p, "goal", goal)
+    return {"ok": True, "already_initialized": False, "project": str(p)}
+
+
+# ------------------------------------------------------------------ tasks
+def task_create(project, specs: list[dict], *, replace: bool = False, goal: str | None = None,
+                auto_assign: bool = False, entrypoint: str = "controller") -> dict:
+    """Create tasks (DAG steps). Default appends to the existing DAG."""
+    p = _proj(project)
+    state = core.load_state(p)
+    if any(s["status"] == "RUNNING" for s in state["steps"]):
+        return {"ok": False, "error": "RUNNING steps exist; cancel or wait first"}
+    if auto_assign:
+        specs = _apply_assignment(p, specs, state)
+    if replace:
+        return {"ok": True, **core.configure_steps(p, specs, goal=goal,
+                                                    entrypoint=entrypoint)}
+    new = core.build_steps(specs, state.get("goal", ""), entrypoint=entrypoint,
+                           project=p)
+    have = {s["step_id"] for s in state["steps"]}
+    dup = [s["step_id"] for s in new if s["step_id"] in have]
+    if dup:
+        return {"ok": False, "error": f"duplicate step ids: {dup}"}
+    # validate deps/cycle across merged set via build_steps on merged specs
+    # Legacy TASK43 steps may omit optional keys; normalize instead of KeyError.
+    merged_specs = [{"step_id": s.get("step_id"),
+                     "role": s.get("role") or "implement",
+                     "agent": s.get("agent"),
+                     "model": s.get("model") or None,
+                     "reasoning_effort": s.get("reasoning_effort") or None,
+                     "depends_on": s.get("depends_on") or [],
+                     "expected_artifacts": s.get("expected_artifacts") or [],
+                     "title": s.get("title") or s.get("step_id")}
+                    for s in state["steps"]] + specs
+    try:
+        core.build_steps(merged_specs, state.get("goal", ""), entrypoint=entrypoint,
+                         project=p)
+    except (ValueError, PermissionError) as exc:
+        return {"ok": False, "error": str(exc)}
+    state["steps"].extend(new)
+    state["config"]["agents"] = sorted({s["agent"] for s in state["steps"]})
+    core.save_state(p, state)
+    core.append_event(p, {"kind": "CONTROLLER_TASKS_CREATED", "steps": [s["step_id"] for s in new]})
+    return {"ok": True, "created": [s["step_id"] for s in new], "total": len(state["steps"])}
+
+
+def _health() -> dict:
+    caps = client_adapters.list_client_capabilities(include_models=False)["clients"]
+    return caps
+
+
+def _apply_assignment(p: Path, specs: list[dict], state: dict) -> list[dict]:
+    budget = _ledger_budget(p)
+    left = int(budget.get("remaining", 0))
+    steps_for_cp = [{"step_id": s["step_id"], "depends_on": s.get("depends_on") or [],
+                     "role": s.get("role", "implement"), "agent": s.get("agent")} for s in specs]
+    plan = scheduler.assign_plan(p, steps_for_cp, _health(), budget_left=left)
+    chosen = {d["step_id"]: d for d in plan}
+    out = []
+    for s in specs:
+        d = chosen.get(s["step_id"]) or {}
+        s = dict(s)
+        if d.get("chosen"):
+            s["agent"] = d["chosen"]
+            s.setdefault("_assignment", d)
+        out.append({k: v for k, v in s.items() if not k.startswith("_")})
+    return out
+
+
+def assignment_preview(project, specs: list[dict]) -> dict:
+    p = _proj(project)
+    state = core.load_state(p)
+    b = _ledger_budget(p)
+    left = int(b.get("remaining", 0))
+    return {"ok": True, "budget_left": left,
+            "assignments": scheduler.assign_plan(p, [dict(s) for s in specs], _health(),
+                                                 budget_left=left)}
+
+
+# --------------------------------------------------------------- dispatch
+def dispatch_batch(project, *, wait: bool = False, step_ids: list[str] | None = None,
+                   timeout: int = 900) -> dict:
+    """Start the DAG (all ready steps, parallel per config). Background by default."""
+    p = _proj(project)
+    if _active_run(p):
+        return {"ok": False, "error": "a dispatch is already running", "run": _active_run(p)}
+    state = core.load_state(p)
+    if step_ids:  # restrict: park other PENDING steps so they are not launched
+        keep = set(step_ids)
+        parked = []
+        for s in state["steps"]:
+            if s["status"] == "PENDING" and s["step_id"] not in keep:
+                s["status"] = "PAUSED_BY_CONTROLLER"
+                parked.append(s["step_id"])
+        core.save_state(p, state)
+        core.append_event(p, {"kind": "CONTROLLER_PARKED", "steps": parked})
+    state["control"] = {"paused": False, "stop_requested": False}
+    core.save_state(p, state)
+    # compact handoff written per ready step (contract+hashes, no history)
+    handoffs = []
+    for s in state["steps"]:
+        if s["status"] == "PENDING" and all(
+                d in {x["step_id"] for x in state["steps"] if x["status"] == "COMPLETED"}
+                for d in s["depends_on"]):
+            h = handoff_contract.build_worker_handoff(p, s)
+            handoffs.append({"step_id": s["step_id"], **h["metrics"]})
+    cmd = [sys.executable, "-B", "-X", "utf8", str(WORKSPACE / "personal" / "cli.py"),
+           "--project", str(p), "--json", "run"]
+    log = _ctl_dir(p) / f"dispatch_{int(time.time())}.log"
+    env = {**os.environ, "PYTHONPATH": str(WORKSPACE), "PYTHONIOENCODING": "utf-8",
+           "AGY_CLI_DISABLE_AUTO_UPDATE": "true"}
+    flags = (subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW) if os.name == "nt" else 0
+    with log.open("a", encoding="utf-8") as fh:
+        proc = subprocess.Popen(cmd, cwd=str(WORKSPACE), stdout=fh, stderr=subprocess.STDOUT,
+                                stdin=subprocess.DEVNULL, env=env, creationflags=flags)
+    _PROCS[proc.pid] = proc
+    run = {"run_id": f"CTL-{int(time.time())}", "pid": proc.pid, "log": str(log),
+           "started_at": _now(), "ended_at": None}
+    doc = _runs_doc(p)
+    doc["runs"] = (doc["runs"] + [run])[-30:]
+    _save_runs(p, doc)
+    core.append_event(p, {"kind": "CONTROLLER_DISPATCH", "pid": proc.pid, "run_id": run["run_id"]})
+    out = {"ok": True, "run": run, "handoffs": handoffs}
+    if wait:
+        out["wait"] = wait_for(p, timeout=timeout)
+    return out
+
+
+def wait_for(project, *, timeout: int = 600, poll: float = 1.0) -> dict:
+    p = _proj(project)
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if not _active_run(p):
+            _finalize_runs(p)
+            return {"finished": True, **status(p, brief=True)}
+        time.sleep(poll)
+    return {"finished": False, "timeout": timeout, **status(p, brief=True)}
+
+
+def _finalize_runs(p: Path) -> None:
+    doc = _runs_doc(p)
+    for r in doc["runs"]:
+        if r.get("ended_at") is None and not _pid_alive(int(r.get("pid") or 0)):
+            r["ended_at"] = _now()
+    _save_runs(p, doc)
+    scheduler.refresh_stats_from_state(p)
+    session_index.sync_from_project_state(p)
+
+
+def status(project, *, brief: bool = False) -> dict:
+    p = _proj(project)
+    state = core.load_state(p)
+    active = _active_run(p)
+    dead_running = []
+    if not active:
+        for s in state["steps"]:
+            if s["status"] == "RUNNING":
+                dead_running.append(s["step_id"])
+        if dead_running:  # orphaned: never replay; mark UNCERTAIN
+            for s in state["steps"]:
+                if s["step_id"] in dead_running:
+                    s["status"] = "UNCERTAIN"
+                    s["reason_code"] = "CONTROLLER_RUN_LOST"
+            core.save_state(p, state)
+            core.append_event(p, {"kind": "CONTROLLER_ORPHAN_UNCERTAIN", "steps": dead_running})
+    rows = []
+    for s in state["steps"]:
+        row = {"step_id": s["step_id"], "agent": s["agent"], "status": s["status"]}
+        if not brief:
+            row.update(title=s.get("title"), reason_code=s.get("reason_code"),
+                       attempt=s.get("attempt"), error=str(s.get("error") or "")[:200],
+                       artifacts=[a.get("path") for a in s.get("artifacts") or []],
+                       duration_seconds=(s.get("metrics") or {}).get("duration_seconds"))
+        rows.append(row)
+    c = _counts(state)
+    done = c.get("COMPLETED", 0) == c["total"] and c["total"] > 0
+    return {"ok": True, "project": str(p), "running": bool(active), "counts": c,
+            "all_completed": done, "budget": _ledger_budget(p), "steps": rows,
+            "needs_attention": [r["step_id"] for r in rows
+                                if r["status"] in ("FAILED", "BLOCKED", "UNCERTAIN")]}
+
+
+# -------------------------------------------------------------- artifacts
+def artifacts(project, step_id: str | None = None, *, include_content: bool = False,
+              max_chars: int = MAX_ARTIFACT_CHARS) -> dict:
+    p = _proj(project)
+    state = core.load_state(p)
+    items = []
+    for s in state["steps"]:
+        if step_id and s["step_id"] != step_id:
+            continue
+        for a in s.get("artifacts") or []:
+            path = (p / a.get("path", "")).resolve()
+            try:
+                path.relative_to(p)
+            except ValueError:
+                continue
+            exists = path.is_file()
+            cur = core.sha256_file(path) if exists else None
+            item = {"step_id": s["step_id"], "path": a.get("path"), "bytes": a.get("bytes"),
+                    "sha256": a.get("sha256"), "exists": exists,
+                    "verified": bool(exists and cur and cur == a.get("sha256"))}
+            if include_content and exists and (path.suffix.lower() in
+                                               {".py", ".md", ".txt", ".json", ".log", ".yml", ".toml"}):
+                item["content"] = path.read_text(encoding="utf-8", errors="replace")[:max_chars]
+            items.append(item)
+    return {"ok": True, "count": len(items), "artifacts": items}
+
+
+# ----------------------------------------------------------- cancel/resume
+def _kill_tree(pid: int) -> bool:
+    if not _pid_alive(pid):
+        return False
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
+    else:
+        os.kill(pid, 15)
+    return True
+
+
+def cancel(project, *, grace: float = 3.0) -> dict:
+    p = _proj(project)
+    core.set_control(p, "stop")  # dispatch loop sees stop_requested; in-proc cancel if available
+    run = _active_run(p)
+    killed = False
+    if run:
+        deadline = time.monotonic() + grace
+        while time.monotonic() < deadline and _pid_alive(int(run["pid"])):
+            time.sleep(0.2)
+        killed = _kill_tree(int(run["pid"]))
+        _finalize_runs(p)
+    state = core.load_state(p)
+    for s in state["steps"]:
+        if s["status"] == "RUNNING":  # killed mid-flight: outcome unknown => UNCERTAIN, no replay
+            s["status"] = "UNCERTAIN"
+            s["reason_code"] = "CONTROLLER_CANCEL_MIDFLIGHT"
+    core.save_state(p, state)
+    core.append_event(p, {"kind": "CONTROLLER_CANCEL", "killed": killed})
+    return {"ok": True, "killed_process": killed, **status(p, brief=True)}
+
+
+def regress_step(project, step_id: str) -> dict:
+    """Local-only regression hook used after a Codex repair."""
+    return core.regress_step(_proj(project), step_id)
+
+
+def resume(project, *, reopen_cancelled: bool = True, wait: bool = False) -> dict:
+    """Clear stop/pause, re-open CANCELLED/PARKED steps, dispatch. UNCERTAIN is never replayed."""
+    p = _proj(project)
+    if _active_run(p):
+        return {"ok": False, "error": "already running"}
+    state = core.load_state(p)
+    reopened, skipped = [], []
+    for s in state["steps"]:
+        if s["status"] == "PAUSED_BY_CONTROLLER" or (reopen_cancelled and s["status"] == "CANCELLED"):
+            s["status"] = "PENDING"
+            s["reason_code"] = "CONTROLLER_RESUME"
+            reopened.append(s["step_id"])
+        elif s["status"] == "UNCERTAIN":
+            skipped.append(s["step_id"])
+    state["control"] = {"paused": False, "stop_requested": False}
+    core.save_state(p, state)
+    out = dispatch_batch(p, wait=wait)
+    out.update(reopened=reopened, uncertain_not_replayed=skipped)
+    return out
+
+
+def repair(project, step_id: str, prompt: str, *, agent: str | None = None,
+           model: str | None = None) -> dict:
+    """Explicit single repair (FAILED/BLOCKED only). Never auto-invoked on UNCERTAIN."""
+    return {"ok": True, **core.repair_step(_proj(project), step_id, prompt=prompt,
+                                           agent=agent, model=model, note="controller")}
+
+
+# -------------------------------------------------------------- summarize
+def summarize(project) -> dict:
+    p = _proj(project)
+    scheduler.refresh_stats_from_state(p)
+    state = core.load_state(p)
+    snap = telemetry.project_snapshot(state)
+    arts = artifacts(p)
+    return {
+        "ok": True, "schema": "agenthub.controller.summary/1", "project": str(p),
+        "goal": state.get("goal", "")[:300], "counts": _counts(state),
+        "all_completed": all(s["status"] == "COMPLETED" for s in state["steps"]) and bool(state["steps"]),
+        "failed": [{"step_id": s["step_id"], "reason": s.get("reason_code"),
+                    "error": str(s.get("error") or "")[:160]}
+                   for s in state["steps"] if s["status"] in ("FAILED", "BLOCKED")],
+        "uncertain": [s["step_id"] for s in state["steps"] if s["status"] == "UNCERTAIN"],
+        "artifacts_verified": sum(1 for a in arts["artifacts"] if a["verified"]),
+        "artifacts_total": arts["count"],
+        "telemetry": {k: snap.get(k) for k in ("model_requests", "local_launches",
+                                               "total_duration_seconds", "tokens",
+                                               "tokens_known_steps", "tokens_unknown_steps")},
+        "agent_stats": scheduler.load_stats(p),
+        "token_note": "tokens stay UNKNOWN when the client does not report usage",
+    }
+
+
+def sessions(project) -> dict:
+    p = _proj(project)
+    session_index.sync_from_project_state(p)
+    return session_index.get_resume_plan(p)
+
+
+_FASTPATH_HOLD_MARKERS = (
+    "同时", "分别", "并行", "并且", "另外", "以及", "批量", "多模块", "跨模块",
+    "重构", "架构", "并发", "状态机", "审查", "复核", "审计", "review", "设计", "迁移",
+)
+_FASTPATH_LOCAL_MARKERS = (
+    "运行测试", "执行测试", "跑测试", "执行现有测试", "格式检查", "静态检查",
+    "语法检查", "健康检查", "列出文件",
+)
+
+
+def _fastpath_plan(goal: str, *, mode_key: str, constraints, project):
+    """B01 单目标快路径：只有能证明是单目标时才绕过完整 DAG。
+
+    复用 ``tools/engineering_ops.fastpath`` 的规则表，不另建一套调度判定。
+    返回 ``(steps, info)``；判不准或规则表给出 dag 时返回 ``(None, info)``，
+    由现有 planner 生成完整计划。
+    """
+    if os.environ.get("AGENTHUB_FASTPATH", "on").strip().lower() in {"off", "0", "false"}:
+        return None, {"enabled": False}
+    from personal.v14 import modes, planner
+    from tools.engineering_ops import fastpath
+
+    text = str(goal or "").strip()
+    parsed = planner.parse_goal(text)
+    if constraints or parsed.get("complex"):
+        return None, {"route": "dag", "reason": "complex or constrained"}
+    if any(marker in text for marker in _FASTPATH_HOLD_MARKERS):
+        return None, {"route": "dag", "reason": "multiple objectives or review"}
+    if len(re.findall(r"[A-Za-z0-9_./-]+\.(?:py|md|json|html|js|ts|txt|yaml|yml)", text)) >= 2:
+        return None, {"route": "dag", "reason": "multiple artifact paths"}
+    local = any(marker in text for marker in _FASTPATH_LOCAL_MARKERS) and not any(
+        word in text for word in ("实现", "编写", "新增", "生成", "修改", "修复", "创建"))
+    task = fastpath.Task(task_id="goal", kind="test_run" if local else "build",
+                         modules=1, independent_tracks=1, dependency_depth=1,
+                         run_only=local)
+    route = fastpath.decide(task)
+    if route.route not in ("local", "fastpath"):
+        return None, route.as_dict()
+    artifacts = planner._artifacts_for(parsed)
+    if local:
+        step = {"step_id": "STEP-01", "title": "执行目标中的确定性命令",
+                "role": "execute", "agent": "local", "task_type": "deterministic_execution",
+                "expected_artifacts": ["outputs/command.log"], "depends_on": [],
+                "prompt": text + "\n执行后把输出写入 outputs/command.log（目录不存在时创建）。"}
+    else:
+        agent = (modes.get(mode_key) or {}).get("default_implement_agent") or "codex"
+        step = {"step_id": "STEP-01", "title": "实现 %s" % artifacts["impl"],
+                "role": "implement", "agent": agent, "task_type": "simple_implementation",
+                "expected_artifacts": [artifacts["impl"]], "depends_on": [],
+                "prompt": "总体目标：%s\n只完成这一个目标，产物：%s。\n%s" % (
+                    parsed["goal"], artifacts["impl"],
+                    planner._constraints_block(parsed["constraints"]))}
+    steps = planner._with_contract([step], mode_key, parsed["constraints"])
+    return steps, {"route": route.route, "model_calls": route.model_calls,
+                   "reasons": route.reasons, "source": "FASTPATH_B01",
+                   "dag_bypassed": True}
+
+
+
+def create_from_goal(
+    project,
+    goal: str,
+    *,
+    mode: str = "balanced",
+    constraints: list[str] | None = None,
+    auto_assign: bool = True,
+    replace: bool = True,
+    entrypoint: str = "controller",
+) -> dict:
+    """Create/plan a project DAG from natural language using v14.planner + scheduler."""
+    from personal.v14 import conversation, modes, planner
+
+    p = _proj(project)
+    init_res = project_init(p, goal)
+    mode_key = modes.normalize(mode)
+    fast_steps, fast_info = _fastpath_plan(
+        goal, mode_key=mode_key, constraints=(constraints or []), project=p)
+    if fast_steps:
+        plan_doc = {"source": "FASTPATH_B01", "steps": fast_steps,
+                    "notes": ["B01 单目标快路径：跳过完整 DAG 规划"],
+                    "step_count": len(fast_steps)}
+        auto_assign = False
+    else:
+        plan_doc = planner.plan(goal, mode=mode_key, constraints=constraints or [], project=p)
+    specs = list(plan_doc.get("steps") or [])
+    if auto_assign:
+        state = core.load_state(p)
+        specs = _apply_assignment(p, specs, state)
+    # Enforce Gemini Neon on complex/review Antigravity steps if not explicitly set
+    for s in specs:
+        if s.get("agent") == "antigravity" and not s.get("model"):
+            if s.get("role") in ("complex_coding", "architect") or mode_key == "deep":
+                s["model"] = "gemini-4-neon-high"
+            elif s.get("role") == "review":
+                s["model"] = "claude-sonnet-5-5-medium"
+            else:
+                s["model"] = "gemini-4-hydrogen-medium"
+    res = task_create(p, specs, replace=replace, goal=goal, auto_assign=False,
+                      entrypoint=entrypoint)
+    state = core.load_state(p)
+    modes.apply_to_state(state, mode_key)
+    core.save_state(p, state)
+    conversation.write_contract(p, goal, constraints or [], state["steps"])
+    return {
+        "ok": bool(res.get("ok")),
+        "project": str(p),
+        "initialized": not init_res.get("already_initialized", True),
+        "mode": mode_key,
+        "planner_source": plan_doc.get("source"),
+        "fastpath": fast_info,
+        "steps": [s["step_id"] for s in state["steps"]],
+        "assignments": [{"step_id": s["step_id"], "agent": s["agent"], "model": s.get("model") or ""} for s in state["steps"]],
+    }
+
+
+def dispatch_projects_batch(
+    projects: list[str | Path],
+    *,
+    max_concurrent_projects: int = 2,
+    wait: bool = True,
+    timeout: int = 900,
+) -> dict:
+    """Dispatch multiple projects concurrently bounded by max_concurrent_projects."""
+    import concurrent.futures
+
+    cap = max(1, min(4, int(max_concurrent_projects)))
+    results: list[dict[str, Any]] = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=cap, thread_name_prefix="ah-ctl-batch") as pool:
+        futs = {pool.submit(dispatch_batch, proj, wait=wait, timeout=timeout): str(proj) for proj in projects}
+        for fut in concurrent.futures.as_completed(futs):
+            proj_ref = futs[fut]
+            try:
+                res = fut.result()
+                results.append({"project": proj_ref, **res})
+            except Exception as exc:  # noqa: BLE001
+                results.append({"project": proj_ref, "ok": False, "error": f"{type(exc).__name__}: {exc}"})
+    return {
+        "ok": all(r.get("ok") for r in results),
+        "count": len(results),
+        "max_concurrent_projects": cap,
+        "results": results,
+    }
+
+
+def reconcile(project, step_id: str, *, by: str = "leader", reason: str = "explicit reconcile",
+              launch_evidence: bool | None = None) -> dict:
+    """Explicitly reconcile an UNCERTAIN step before resuming."""
+    p = _proj(project)
+    res = core.reconcile_manual(p, step_id, by, reason,
+                                launch_evidence=launch_evidence)
+    session_index.sync_from_project_state(p)
+    return {"ok": True, **res}
+
+
+def client_capabilities(*, include_models: bool = False) -> dict:
+    return client_adapters.list_client_capabilities(include_models=include_models)
+

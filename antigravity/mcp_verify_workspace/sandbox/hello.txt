@@ -1,0 +1,2 @@
+AgentHub TASK38 safe project-scoped MCP sandbox file.
+No credentials, no production competition access.

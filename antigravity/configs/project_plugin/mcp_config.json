@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "agenthub-readonly-gateway": {
+      "command": "python",
+      "args": [
+        "-m",
+        "agenthub_mcp_gateway",
+        "--read-only",
+        "--workspace-root",
+        "."
+      ],
+      "env": {
+        "AGENTHUB_MCP_READONLY": "true",
+        "AGENTHUB_CREDENTIAL_ACCESS": "forbidden"
+      }
+    }
+  }
+}

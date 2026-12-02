@@ -1,0 +1,18 @@
+{
+  "schema": "agenthub.personal.quota/1",
+  "updated_at": "2026-12-02",
+  "offline": false,
+  "project_allowlist": [],
+  "note": "One durable ledger for every model send. Local execution is unlimited and never counts as a model call. Online budgets are per project and survive restart.",
+  "budgets": {
+    "antigravity": {"execute": 0, "plan": 0, "review": 0},
+    "antigravity-cli": {"execute": 0, "plan": 0, "review": 0},
+    "antigravity-cli-test": {"execute": 0, "plan": 0, "review": 0},
+    "codex": {"execute": 0, "plan": 0, "review": 0},
+    "doubao": {"execute": 0, "plan": 0, "review": 0},
+    "workbuddy": {"execute": 0, "plan": 0, "review": 0},
+    "opencode": {"execute": 0, "plan": 0, "review": 0},
+    "local": {"execute": -1, "plan": -1, "review": -1}
+  },
+  "approvals": []
+}

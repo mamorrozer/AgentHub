@@ -1,0 +1,15 @@
+{
+  "name": "bug_repro_regression",
+  "description": "Reusable dynamic workflow: minimal failing reproduction -> surgical fix -> regression suite + artifact.",
+  "args": {
+    "type": "object",
+    "required": ["bug_summary", "target_module"],
+    "properties": {
+      "task_id": {"type": "string", "default": "TASK-REPRO-001"},
+      "run_id": {"type": "string", "default": "RUN-REPRO-001"},
+      "bug_summary": {"type": "string"},
+      "target_module": {"type": "string"},
+      "output_dir": {"type": "string", "default": "outputs"}
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "schema": "agenthub.antigravity.project-template/1",
+  "id": "05_embedded_ai_projects",
+  "title": "Embedded AI Projects (TinyML / Edge NPU / Quantized Inference)",
+  "language": "zh-CN / en",
+  "surfaces": ["agy-cli", "run_workflow", "skill", "small-swarm"],
+  "context_discipline": {
+    "max_history_turns": 0,
+    "handoff_mode": "artifact_ref",
+    "note": "Pass only quantized tensor-arena budget JSON, operator compatibility table, and accuracy delta metrics between stages."
+  },
+  "stages": [
+    {
+      "stage": "budget_and_pipeline",
+      "routing_profile": "complex_coding",
+      "default_model": "gemini-4-neon-medium",
+      "outputs": ["infer_pipeline.py", "budget_report.json"]
+    },
+    {
+      "stage": "quantization_and_parity_test",
+      "routing_profile": "testing_and_repair",
+      "default_model": "gemini-4-hydrogen-high",
+      "outputs": ["test_infer_pipeline.py"]
+    },
+    {
+      "stage": "independent_review",
+      "routing_profile": "independent_review",
+      "default_model": "claude-sonnet-5-5-medium",
+      "outputs": ["review.json", "artifact.json"]
+    }
+  ],
+  "paid_overage_enabled": false
+}

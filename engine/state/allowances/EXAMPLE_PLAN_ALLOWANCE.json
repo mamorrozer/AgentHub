@@ -1,0 +1,27 @@
+{
+  "schema": "ah-plan-allowance/1",
+  "allow": false,
+  "granted_by": "TEMPLATE_NOT_A_GRANT",
+  "reference": "DISABLED TEMPLATE ONLY — copy locally, set allow=true only after an explicit user decision, bind the real PLAN.json hash and step/max_runs",
+  "scope": "CLI_ARTIFACT_WORKER",
+  "issued_at": "YYYY-MM-DD",
+  "plan": {
+    "plan_id": "P-EXAMPLE",
+    "plan_version": "0.0.0",
+    "plan_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "total_model_launches": 0,
+    "steps": {
+      "STEP-02": {
+        "max_runs": 0,
+        "route_level": "L1",
+        "model_id": "seed-lite-7b",
+        "effort": "low"
+      }
+    }
+  },
+  "boundaries": [
+    "模板不授予任何执行权限",
+    "禁止通配符；每一步必须显式列出",
+    "复制后由用户显式填写 allow=true、plan_sha256、step 与 max_runs"
+  ]
+}

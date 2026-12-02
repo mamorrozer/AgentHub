@@ -1,0 +1,194 @@
+{
+  "schema": "agenthub.g05.controller-mcp-contract/1",
+  "server_name": "agenthub-controller",
+  "protocol_version": "2025-06-18",
+  "sources": {
+    "task43_core": "personal/controller/mcp_server.py",
+    "task45_facade": "personal/controller/task45_tools.py",
+    "schema_dir": "<用户主目录>/.gemini/antigravity/mcp/agenthub-controller"
+  },
+  "minimal_context_rules": {
+    "status_always_brief": true,
+    "artifacts_default_include_content": false,
+    "evidence_default_kind": "summary",
+    "evidence_max_chars": 2000,
+    "memory_default_limit": 5,
+    "read_project_default_with_handoff": false,
+    "dispatch_default_wait": true,
+    "worker_anti_recursion": {
+      "planning_depth": 1,
+      "allow_sub_planning": false
+    }
+  },
+  "status_semantics": {
+    "COMPLETED": "Terminal success only when required expected_artifacts exist and verified=true.",
+    "FAILED": "Terminal failure; inspect bounded evidence (kind=summary/stderr) before repair.",
+    "BLOCKED": "Precheck or dependency block; inspect reason_code; never fake completion.",
+    "CANCELLED": "Stopped by user/controller; reopenable via agenthub_resume(reopen_cancelled=true).",
+    "UNCERTAIN": "Mid-flight cancel/orphan/timeout; NEVER auto-replay; inspect and call agenthub_reconcile first.",
+    "UNKNOWN": "Unobserved outcome or unreported token/cost; keep literal UNKNOWN, never extrapolate.",
+    "RUNNING": "In progress; wait via agenthub_dispatch_batch(wait=true) or check brief status.",
+    "PAUSED_BY_CONTROLLER": "Parked by step_ids filter; resume via agenthub_resume."
+  },
+  "tools": {
+    "agenthub_list_projects": {
+      "layer": "task43_core",
+      "required": [],
+      "optional": {},
+      "minimal_call": {},
+      "notes": "List registered projects with status counts."
+    },
+    "agenthub_project_locate": {
+      "layer": "task45_facade",
+      "required": ["query"],
+      "optional": {},
+      "types": {"query": "string"},
+      "minimal_call": {"query": "<name_or_path>"},
+      "notes": "Filter registered projects by substring; returns at most 20 matches."
+    },
+    "agenthub_project_init": {
+      "layer": "task45_facade",
+      "required": ["goal"],
+      "optional": {"project": "string", "workspace": "string"},
+      "minimal_call": {"goal": "<short goal>", "project": "<dir>"},
+      "notes": "Initialize project in TASK43 state.json and write project-local MCP/policy config."
+    },
+    "agenthub_read_project": {
+      "layer": "task43_core",
+      "required": ["project"],
+      "optional": {"with_handoff": "boolean"},
+      "minimal_call": {"project": "<dir>", "with_handoff": false},
+      "notes": "Set with_handoff=true only when handing off or resuming across models."
+    },
+    "agenthub_read_memory": {
+      "layer": "task45_facade",
+      "required": ["project"],
+      "optional": {"query": "string", "limit": "integer"},
+      "minimal_call": {"project": "<dir>", "query": "", "limit": 5},
+      "notes": "Compact TASK41 memory recall (bounded to 1..30, default 8 in server, 5 recommended)."
+    },
+    "agenthub_create_task": {
+      "layer": "task43_core",
+      "required": ["project"],
+      "optional": {
+        "goal": "string",
+        "specs": "array[object]",
+        "mode": "enum(fast,balanced,deep)",
+        "constraints": "array[string]",
+        "replace": "boolean",
+        "auto_assign": "boolean"
+      },
+      "minimal_call": {
+        "project": "<dir>",
+        "specs": [
+          {
+            "step_id": "STEP-01",
+            "title": "<short title>",
+            "role": "implement|repair|tests|build|verify|analyze|summarize",
+            "agent": "codex|local",
+            "depends_on": [],
+            "inputs": [],
+            "expected_artifacts": ["<relative/path>"],
+            "acceptance_criteria": ["<deterministic command>"]
+          }
+        ],
+        "replace": true
+      },
+      "notes": "When user supplied a plan, pass specs directly and omit AI re-planning. TASK45 normalizes empty/auto agents: implement/repair->codex, tests/build/verify->local."
+    },
+    "agenthub_dispatch_batch": {
+      "layer": "task43_core+task45_brief",
+      "required": [],
+      "optional": {
+        "project": "string",
+        "projects": "array[string]",
+        "step_ids": "array[string]",
+        "wait": "boolean",
+        "timeout": "integer",
+        "max_concurrent_projects": "integer"
+      },
+      "minimal_call": {"project": "<dir>", "wait": true, "timeout": 180},
+      "notes": "Pass wait=true explicitly (TASK43 defaults wait=false, TASK45 defaults wait=true). TASK45 returns brief status + summary + recovery without raw logs."
+    },
+    "agenthub_get_status": {
+      "layer": "task43_core",
+      "required": ["project"],
+      "optional": {"brief": "boolean"},
+      "minimal_call": {"project": "<dir>", "brief": true},
+      "notes": "ALWAYS pass brief=true for routine checks (server defaults brief=false, which includes error snippets and artifact lists)."
+    },
+    "agenthub_get_status_batch": {
+      "layer": "task45_facade",
+      "required": ["projects"],
+      "optional": {"brief": "boolean"},
+      "minimal_call": {"projects": ["<dir1>", "<dir2>"], "brief": true},
+      "notes": "Server defaults brief=true; capped at 50 projects."
+    },
+    "agenthub_get_artifacts": {
+      "layer": "task43_core",
+      "required": ["project"],
+      "optional": {"step_id": "string", "include_content": "boolean", "max_chars": "integer"},
+      "minimal_call": {"project": "<dir>", "include_content": false},
+      "notes": "Verify exists and sha256 first with include_content=false. Only pass step_id + include_content=true when inspection is required."
+    },
+    "agenthub_get_execution_evidence": {
+      "layer": "task45_facade",
+      "required": ["project", "step_id", "attempt"],
+      "optional": {
+        "kind": "enum(summary,stdout,stderr,codex_message)",
+        "max_chars": "integer"
+      },
+      "minimal_call": {"project": "<dir>", "step_id": "STEP-01", "attempt": 1, "kind": "summary"},
+      "notes": "Call ONLY on failure, UNCERTAIN, or verification mismatch. Use kind=summary first; fetch stdout/stderr/codex_message (bounded 200..8000 chars) only if summary is insufficient."
+    },
+    "agenthub_cancel": {
+      "layer": "task43_core",
+      "required": ["project"],
+      "optional": {"grace": "number"},
+      "minimal_call": {"project": "<dir>", "grace": 3.0},
+      "notes": "Mid-flight steps become UNCERTAIN (never fabricated)."
+    },
+    "agenthub_resume": {
+      "layer": "task43_core",
+      "required": ["project"],
+      "optional": {"reopen_cancelled": "boolean", "wait": "boolean"},
+      "minimal_call": {"project": "<dir>", "reopen_cancelled": true, "wait": true},
+      "notes": "Resumes PAUSED_BY_CONTROLLER/CANCELLED steps; NEVER auto-replays UNCERTAIN steps."
+    },
+    "agenthub_reconcile": {
+      "layer": "task43_core",
+      "required": ["project", "step_id", "reason"],
+      "optional": {"by": "string"},
+      "minimal_call": {"project": "<dir>", "step_id": "STEP-01", "by": "leader", "reason": "<verified reason>"},
+      "notes": "Required before resuming any UNCERTAIN step."
+    },
+    "agenthub_summarize": {
+      "layer": "task43_core",
+      "required": ["project"],
+      "optional": {},
+      "minimal_call": {"project": "<dir>"},
+      "notes": "Final completion counts, verified artifact totals, telemetry, and honest token status (UNKNOWN if omitted)."
+    },
+    "agenthub_sessions": {
+      "layer": "task43_core",
+      "required": ["project"],
+      "optional": {},
+      "minimal_call": {"project": "<dir>"},
+      "notes": "Check resumable native sessions before launching a new session; never auto-resume UNCERTAIN/UNKNOWN."
+    },
+    "agenthub_memory_handoff": {
+      "layer": "task43_core",
+      "required": ["project", "step_id"],
+      "optional": {"max_chars": "integer"},
+      "minimal_call": {"project": "<dir>", "step_id": "STEP-01", "max_chars": 2400},
+      "notes": "Build compact worker contract (task_id, contract_ref sha256, file_refs sha256, planning_depth=1, allow_sub_planning=false)."
+    },
+    "agenthub_client_capabilities": {
+      "layer": "task43_core+task45_codex",
+      "required": [],
+      "optional": {"include_models": "boolean"},
+      "minimal_call": {"include_models": false},
+      "notes": "Probe available/verified workers without probing live models or spending quota."
+    }
+  }
+}

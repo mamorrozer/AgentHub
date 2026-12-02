@@ -1,0 +1,243 @@
+{
+  "schema": "agenthub.h05.tool-contract/1",
+  "generated_at": "2026-12-02T07:32:36.997219+00:00",
+  "root": "<dev-root>\\lab\\v142_rc12_parallel\\H05_leader\\runtime_root",
+  "python": "<user-profile>\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+  "server_info": {
+    "name": "agenthub-controller-mcp",
+    "version": "1.5.0"
+  },
+  "protocol_version": "2025-06-18",
+  "count": 18,
+  "tools": [
+    {
+      "name": "agenthub_list_projects",
+      "description": "List registered AgentHub projects with status counts.",
+      "required": [],
+      "properties": [],
+      "schema_sha256": "efddc7bd8bbcef73a14eb1ace1ffdaec81e518ef1e13c1e9271d0b8acb694a49"
+    },
+    {
+      "name": "agenthub_read_project",
+      "description": "Read an AgentHub project's goal, step statuses, budget, and optional compact TASK41 handoff.",
+      "required": [
+        "project"
+      ],
+      "properties": [
+        "project",
+        "with_handoff"
+      ],
+      "schema_sha256": "dce2113bc2ae1ae3154c17e9c89f4b998e0380c1321653673ef8f9a4c330e9be"
+    },
+    {
+      "name": "agenthub_create_task",
+      "description": "Create or replace tasks in an AgentHub project from explicit step specs or a natural-language goal.",
+      "required": [
+        "project"
+      ],
+      "properties": [
+        "auto_assign",
+        "constraints",
+        "goal",
+        "mode",
+        "project",
+        "replace",
+        "specs"
+      ],
+      "schema_sha256": "c587464a87e203852369baa821d7580ea6a82754889a471af512ab831808d533"
+    },
+    {
+      "name": "agenthub_dispatch_batch",
+      "description": "Dispatch ready steps for one project or multiple projects concurrently.",
+      "required": [],
+      "properties": [
+        "max_concurrent_projects",
+        "project",
+        "projects",
+        "step_ids",
+        "timeout",
+        "wait"
+      ],
+      "schema_sha256": "d884b05625e94bc8a16cb0d11781479b46c77587f429d8f4be9218bcdc7ce42f"
+    },
+    {
+      "name": "agenthub_get_status",
+      "description": "Get live status of a project's steps, active processes, and items needing attention.",
+      "required": [
+        "project"
+      ],
+      "properties": [
+        "brief",
+        "project"
+      ],
+      "schema_sha256": "79c7d946ad630aee70b265a508adf8269399d0af90ece346fd05f889ee1c8384"
+    },
+    {
+      "name": "agenthub_get_artifacts",
+      "description": "List and SHA-256 verify artifacts for a project or step, with optional bounded text preview.",
+      "required": [
+        "project"
+      ],
+      "properties": [
+        "include_content",
+        "max_chars",
+        "project",
+        "step_id"
+      ],
+      "schema_sha256": "0c25df28eff9b9aa0a21be4b8380b6c2c41b3f218f535ca5860138ab1ebfdead"
+    },
+    {
+      "name": "agenthub_cancel",
+      "description": "Cancel an active AgentHub dispatch; mid-flight steps become UNCERTAIN (never fabricated).",
+      "required": [
+        "project"
+      ],
+      "properties": [
+        "grace",
+        "project"
+      ],
+      "schema_sha256": "d79c4fdd7e90f60ead5719fd8659c3c36e820cbf0786743ea7a321f4151a83e2"
+    },
+    {
+      "name": "agenthub_resume",
+      "description": "Resume paused or cancelled steps; UNCERTAIN steps are never auto-replayed.",
+      "required": [
+        "project"
+      ],
+      "properties": [
+        "project",
+        "reopen_cancelled",
+        "wait"
+      ],
+      "schema_sha256": "d0d10524b969813d9b090b65e9cf22ff0ba5ffdbac249178ed567a847c679b16"
+    },
+    {
+      "name": "agenthub_reconcile",
+      "description": "Explicitly reconcile an UNCERTAIN step before resuming.",
+      "required": [
+        "project",
+        "reason",
+        "step_id"
+      ],
+      "properties": [
+        "by",
+        "project",
+        "reason",
+        "step_id"
+      ],
+      "schema_sha256": "f71d5bfb18feb0954d83453546c76bd147e04a24b531e987180c3243bcc2a840"
+    },
+    {
+      "name": "agenthub_summarize",
+      "description": "Summarize project completion, verified artifacts, telemetry, and honest token status.",
+      "required": [
+        "project"
+      ],
+      "properties": [
+        "project"
+      ],
+      "schema_sha256": "45dbba3dc46a8289bc0e24e80fb8ea3fa34d8106170c2fd78c0718a6f7b10404"
+    },
+    {
+      "name": "agenthub_sessions",
+      "description": "Retrieve per-client session resume index for a project.",
+      "required": [
+        "project"
+      ],
+      "properties": [
+        "project"
+      ],
+      "schema_sha256": "45dbba3dc46a8289bc0e24e80fb8ea3fa34d8106170c2fd78c0718a6f7b10404"
+    },
+    {
+      "name": "agenthub_memory_handoff",
+      "description": "Build a compact worker handoff contract (task ID, file refs, memory summary) for a step.",
+      "required": [
+        "project",
+        "step_id"
+      ],
+      "properties": [
+        "max_chars",
+        "project",
+        "step_id"
+      ],
+      "schema_sha256": "116e21e224c5bf0cac4ab8ec7b7071879848e8a64af2095ac67cb5c6fbfb03c8"
+    },
+    {
+      "name": "agenthub_client_capabilities",
+      "description": "List external worker capabilities, health, and TASK46 adapter extension status.",
+      "required": [],
+      "properties": [
+        "include_models"
+      ],
+      "schema_sha256": "fdfc0853ed188af71f41442401ad009930bd17f37adfe8df21f376aa335a39ac"
+    },
+    {
+      "name": "agenthub_project_init",
+      "description": "Initialize an AgentHub project in the existing Controller state store.",
+      "required": [
+        "goal"
+      ],
+      "properties": [
+        "goal",
+        "project",
+        "workspace"
+      ],
+      "schema_sha256": "d6bbb67dfa0dd51a23ed8c41ebbf74996cde809e78d97c27d0ac2d6ea8d26791"
+    },
+    {
+      "name": "agenthub_project_locate",
+      "description": "Find registered AgentHub projects by path or name.",
+      "required": [
+        "query"
+      ],
+      "properties": [
+        "query"
+      ],
+      "schema_sha256": "1dc63095e8672403bbe40fa26719d175e695c0167f6daad6b9655f6506491f01"
+    },
+    {
+      "name": "agenthub_get_status_batch",
+      "description": "Query compact Controller status for several projects.",
+      "required": [
+        "projects"
+      ],
+      "properties": [
+        "brief",
+        "projects"
+      ],
+      "schema_sha256": "90f1aad53ad0e704692538816f34f8338a8851b28bcc6ba77e1da4c3179db0fb"
+    },
+    {
+      "name": "agenthub_read_memory",
+      "description": "Read compact project memory through the MemoryHook.",
+      "required": [
+        "project"
+      ],
+      "properties": [
+        "limit",
+        "project",
+        "query"
+      ],
+      "schema_sha256": "97ef3fb68f2e24bc1d7ce2ccacc9e3cf5ee171a32eb25e5182398b9b92dbf2bd"
+    },
+    {
+      "name": "agenthub_get_execution_evidence",
+      "description": "Read bounded execution evidence by step/attempt reference; full logs are never returned by default.",
+      "required": [
+        "attempt",
+        "project",
+        "step_id"
+      ],
+      "properties": [
+        "attempt",
+        "kind",
+        "max_chars",
+        "project",
+        "step_id"
+      ],
+      "schema_sha256": "32f46e4458f1176a363c4af7700c6bcab5820a14d3bd195da8db0e54c023b588"
+    }
+  ],
+  "contract_sha256": "8a55cc02b63fbe8ceb513c1d00efa03b5edc260a83bdbedb23e4d9f74e1d61a4"
+}

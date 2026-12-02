@@ -1,0 +1,38 @@
+{
+  "schema": "agenthub.h05.controller-mcp-compat/1",
+  "server_name": "agenthub-controller-mcp",
+  "min_version": "1.4.2",
+  "max_version_exclusive": "2.0.0",
+  "protocol_versions": ["2024-11-05", "2025-06-18"],
+  "preferred_protocol": "2025-06-18",
+  "tool_count": 18,
+  "required_tools": [
+    "agenthub_list_projects",
+    "agenthub_read_project",
+    "agenthub_create_task",
+    "agenthub_dispatch_batch",
+    "agenthub_get_status",
+    "agenthub_get_artifacts",
+    "agenthub_cancel",
+    "agenthub_resume",
+    "agenthub_reconcile",
+    "agenthub_summarize",
+    "agenthub_sessions",
+    "agenthub_memory_handoff",
+    "agenthub_client_capabilities",
+    "agenthub_project_init",
+    "agenthub_project_locate",
+    "agenthub_get_status_batch",
+    "agenthub_read_memory",
+    "agenthub_get_execution_evidence"
+  ],
+  "known_incompatible": [
+    {
+      "server_name": "agenthub-mcp-gateway-mock",
+      "version": "0.3.3-f10",
+      "reason": "retired AG-MCP gateway (lab/ah_mcp_live_poc); different tools and protocol surface"
+    }
+  ],
+  "tool_list_policy": "fail_closed_default",
+  "drift_override_flag": "--allow-tool-drift"
+}

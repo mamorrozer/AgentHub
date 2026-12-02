@@ -1,0 +1,10 @@
+{
+  "schema": "agenthub.project/1",
+  "version": "0.3.2",
+  "active_plan": "plans/P-SOFTWARE-01/PLAN.json",
+  "adapter": "local",
+  "models_path": null,
+  "adapter_config": null,
+  "max_remediations": 1,
+  "data_policy": "SYNTHETIC_ONLY_UNTIL_OS_ISOLATION"
+}

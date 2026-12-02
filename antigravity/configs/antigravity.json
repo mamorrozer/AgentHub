@@ -1,0 +1,153 @@
+{
+  "schema": "agenthub.antigravity.clients/2",
+  "profile": "PERSONAL_LOCAL",
+  "paid_overage_enabled": false,
+  "note": "Antigravity Native Worker configuration for AgentHub V1.2. Uses standalone agy.exe v1.5.20 (installed in <dev-root>\\tools\\agy\\bin\\agy.exe without altering global PATH) as primary CLI worker, and keeps Antigravity 2.0 ConversationService as verified fallback. Codex and paid overages are strictly disabled.",
+  "antigravity": {
+    "argv_prefix": [],
+    "model": "gemini-4-hydrogen-medium",
+    "timeout_seconds": 120,
+    "max_launches": 1,
+    "retry": "FORBIDDEN",
+    "env_allowlist": [],
+    "allow_paid_overages": false,
+    "paid_overage_enabled": false
+  },
+  "antigravity-cli": {
+    "executable": "<dev-root>/tools/agy/bin/agy.exe",
+    "executable_sha256": "60C16388D756F661F0286EEF2A1911BDA8D6E4ED82E810EEE528803B2FED709D",
+    "client_version": "1.5.20",
+    "status": "INSTALLED",
+    "output_format": "stream-json",
+    "mode": "accept-edits",
+    "allow_file_tools": true,
+    "allow_mcp_tools": false,
+    "allow_tier_fallback": false,
+    "timeout_seconds": 120,
+    "max_launches": 1,
+    "retry": "FORBIDDEN",
+    "env_allowlist": []
+  },
+  "antigravity-local": {
+    "executable": "D:/tmp/agy-clean-install/resources/bin/language_server.exe",
+    "executable_sha256": "A8895EEBA5C358B02EF369CE239E334AA4627B2A4E95763497B5242E098EBDEE",
+    "protocol": "Connect HTTP+JSON",
+    "service": "product.v1.ConversationService",
+    "timeout_seconds": 120,
+    "max_launches": 1,
+    "retry": "FORBIDDEN",
+    "archive_on_cleanup": true,
+    "env_allowlist": []
+  },
+  "routing_profiles": {
+    "fast_implementation": {
+      "primary_model": "gemini-4-hydrogen-medium",
+      "fallback_models": ["gemini-4-hydrogen-low", "flash"],
+      "cost_tier": "economy"
+    },
+    "complex_coding": {
+      "primary_model": "gemini-4-neon-medium",
+      "fallback_models": ["claude-sonnet-5-5-medium", "gemini-4-hydrogen-high", "pro"],
+      "cost_tier": "standard"
+    },
+    "independent_review": {
+      "primary_model": "claude-sonnet-5-5-medium",
+      "fallback_models": ["gemini-4-neon-medium", "gemini-4-carbon-medium"],
+      "cross_family_alt": "gemini-4-neon-medium",
+      "cost_tier": "standard"
+    },
+    "testing_and_repair": {
+      "primary_model": "gemini-4-hydrogen-high",
+      "fallback_models": ["gemini-4-neon-low", "gemini-4-hydrogen-medium", "flash"],
+      "cost_tier": "economy"
+    }
+  },
+  "clients": {
+    "antigravity-cli": {
+      "adapter_kind": "antigravity-cli",
+      "enabled": true,
+      "real_mode": true,
+      "real_preflight_approved": true,
+      "profile": "PERSONAL_LOCAL",
+      "routing_profile": "fast_implementation",
+      "model": "gemini-4-hydrogen-medium",
+      "mode": "accept-edits",
+      "output_format": "stream-json",
+      "timeout_seconds": 120,
+      "max_launches": 1,
+      "retry": "FORBIDDEN"
+    },
+    "antigravity-cli-complex": {
+      "adapter_kind": "antigravity-cli",
+      "enabled": true,
+      "real_mode": true,
+      "real_preflight_approved": true,
+      "profile": "PERSONAL_LOCAL",
+      "routing_profile": "complex_coding",
+      "model": "gemini-4-neon-medium",
+      "mode": "accept-edits",
+      "output_format": "stream-json",
+      "timeout_seconds": 180,
+      "max_launches": 1,
+      "retry": "FORBIDDEN"
+    },
+    "antigravity-cli-review": {
+      "adapter_kind": "antigravity-cli",
+      "enabled": true,
+      "real_mode": true,
+      "real_preflight_approved": true,
+      "profile": "PERSONAL_LOCAL",
+      "routing_profile": "independent_review",
+      "model": "claude-sonnet-5-5-medium",
+      "mode": "plan",
+      "allow_file_tools": true,
+      "output_format": "stream-json",
+      "timeout_seconds": 150,
+      "max_launches": 1,
+      "retry": "FORBIDDEN"
+    },
+    "antigravity-cli-test": {
+      "adapter_kind": "antigravity-cli",
+      "enabled": true,
+      "real_mode": true,
+      "real_preflight_approved": true,
+      "profile": "PERSONAL_LOCAL",
+      "routing_profile": "testing_and_repair",
+      "model": "gemini-4-hydrogen-high",
+      "mode": "accept-edits",
+      "output_format": "stream-json",
+      "timeout_seconds": 150,
+      "max_launches": 1,
+      "retry": "FORBIDDEN"
+    },
+    "antigravity-local": {
+      "adapter_kind": "antigravity-local",
+      "enabled": true,
+      "real_mode": true,
+      "real_preflight_approved": true,
+      "profile": "PERSONAL_LOCAL",
+      "model": "flash",
+      "timeout_seconds": 120,
+      "max_launches": 1,
+      "retry": "FORBIDDEN",
+      "archive_on_cleanup": true
+    },
+    "antigravity-local-claude": {
+      "adapter_kind": "antigravity-local",
+      "enabled": true,
+      "real_mode": true,
+      "real_preflight_approved": true,
+      "profile": "PERSONAL_LOCAL",
+      "model": "claude-sonnet-5-5-medium",
+      "timeout_seconds": 120,
+      "max_launches": 1,
+      "retry": "FORBIDDEN"
+    },
+    "codex": {
+      "adapter_kind": "codex",
+      "enabled": false,
+      "real_mode": false,
+      "reason_code": "DISABLED_BY_TASK"
+    }
+  }
+}

@@ -1,0 +1,391 @@
+{
+  "tools": [
+    {
+      "name": "agenthub_list_projects",
+      "description": "List registered AgentHub projects with status counts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "agenthub_read_project",
+      "description": "Read an AgentHub project's goal, step statuses, budget, and optional compact TASK41 handoff.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "with_handoff": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "project"
+        ]
+      }
+    },
+    {
+      "name": "agenthub_create_task",
+      "description": "Create or replace tasks in an AgentHub project from explicit step specs or a natural-language goal.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "specs": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "fast",
+              "balanced",
+              "deep"
+            ]
+          },
+          "constraints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "replace": {
+            "type": "boolean"
+          },
+          "auto_assign": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "project"
+        ]
+      }
+    },
+    {
+      "name": "agenthub_dispatch_batch",
+      "description": "Dispatch ready steps for one project or multiple projects concurrently.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "step_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "wait": {
+            "type": "boolean"
+          },
+          "timeout": {
+            "type": "integer"
+          },
+          "max_concurrent_projects": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "name": "agenthub_get_status",
+      "description": "Get live status of a project's steps, active processes, and items needing attention.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "brief": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "project"
+        ]
+      }
+    },
+    {
+      "name": "agenthub_get_artifacts",
+      "description": "List and SHA-256 verify artifacts for a project or step, with optional bounded text preview.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "step_id": {
+            "type": "string"
+          },
+          "include_content": {
+            "type": "boolean"
+          },
+          "max_chars": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project"
+        ]
+      }
+    },
+    {
+      "name": "agenthub_cancel",
+      "description": "Cancel an active AgentHub dispatch; mid-flight steps become UNCERTAIN (never fabricated).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "grace": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "project"
+        ]
+      }
+    },
+    {
+      "name": "agenthub_resume",
+      "description": "Resume paused or cancelled steps; UNCERTAIN steps are never auto-replayed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "reopen_cancelled": {
+            "type": "boolean"
+          },
+          "wait": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "project"
+        ]
+      }
+    },
+    {
+      "name": "agenthub_reconcile",
+      "description": "Explicitly reconcile an UNCERTAIN step before resuming.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "step_id": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "step_id",
+          "reason"
+        ]
+      }
+    },
+    {
+      "name": "agenthub_summarize",
+      "description": "Summarize project completion, verified artifacts, telemetry, and honest token status.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project"
+        ]
+      }
+    },
+    {
+      "name": "agenthub_sessions",
+      "description": "Retrieve per-client session resume index for a project.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project"
+        ]
+      }
+    },
+    {
+      "name": "agenthub_memory_handoff",
+      "description": "Build a compact worker handoff contract (task ID, file refs, memory summary) for a step.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "step_id": {
+            "type": "string"
+          },
+          "max_chars": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project",
+          "step_id"
+        ]
+      }
+    },
+    {
+      "name": "agenthub_client_capabilities",
+      "description": "List external worker capabilities, health, and TASK46 adapter extension status.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "include_models": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "name": "agenthub_project_init",
+      "description": "Initialize an AgentHub project in the existing Controller state store.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "workspace": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "goal"
+        ]
+      }
+    },
+    {
+      "name": "agenthub_project_locate",
+      "description": "Find registered AgentHub projects by path or name.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "agenthub_get_status_batch",
+      "description": "Query compact Controller status for several projects.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "brief": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "projects"
+        ]
+      }
+    },
+    {
+      "name": "agenthub_read_memory",
+      "description": "Read compact project memory through the MemoryHook.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project"
+        ]
+      }
+    },
+    {
+      "name": "agenthub_get_execution_evidence",
+      "description": "Read bounded execution evidence by step/attempt reference; full logs are never returned by default.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "step_id": {
+            "type": "string"
+          },
+          "attempt": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "summary",
+              "stdout",
+              "stderr",
+              "codex_message"
+            ]
+          },
+          "max_chars": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project",
+          "step_id",
+          "attempt"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AgentHub G02 Benchmark Report",
+  "type": "object",
+  "required": [
+    "schema",
+    "generated_at",
+    "verdict",
+    "harness_acceptance_verdict",
+    "live_token_savings_verdict",
+    "evaluation",
+    "historical_recompute",
+    "runs"
+  ],
+  "properties": {
+    "schema": { "const": "agenthub.g02.report/1" },
+    "verdict": { "enum": ["PASS", "FAIL"] },
+    "harness_acceptance_verdict": { "enum": ["PASS", "FAIL"] },
+    "live_token_savings_verdict": { "enum": ["NOT_MEASURED_OFFLINE", "MEASURED", "FAIL"] },
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["scenario_id", "path", "measured", "simulated"]
+      }
+    }
+  }
+}

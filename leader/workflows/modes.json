@@ -1,0 +1,138 @@
+{
+  "schema": "agenthub.g05.workflow-modes/1",
+  "version": "1.0.0",
+  "defaults": {
+    "status_brief": true,
+    "artifacts_include_content": false,
+    "evidence_default_kind": "summary",
+    "evidence_max_chars": 2000,
+    "handoff_max_chars": 2400,
+    "memory_limit": 5,
+    "reuse_native_session": true,
+    "skip_planner_on_user_plan": true,
+    "forbid_recursive_leader": true,
+    "cst_dedicated_line_touch": false
+  },
+  "modes": {
+    "daily_dev": {
+      "label": "日常开发",
+      "controller_mode": "balanced",
+      "description": "Single Codex worker for simple tasks; Implement(Codex)->Verify(Local) when tests are requested. Reuses native sessions and keeps Gemini out of routine coding.",
+      "planner": {
+        "skip_if_user_plan": true,
+        "allow_high_tier_gemini": "only_on_ambiguous_or_risk_decision"
+      },
+      "routing": {
+        "deterministic_agent": "local",
+        "ordinary_coding_agent": "codex",
+        "simple_task_single_worker": true,
+        "enable_parallel_dag_when": {
+          "min_modules": 2,
+          "min_independent_tracks": 2,
+          "or_dependency_depth": 3,
+          "or_risk": ["high", "critical"]
+        }
+      },
+      "limits": {
+        "max_parallel": 2,
+        "max_repair_rounds": 2,
+        "step_timeout_sec": 180,
+        "dispatch_wait": true
+      },
+      "fallback": {
+        "automatic_expensive_fallback": false,
+        "require_user_approval_for_high_tier_gemini": true
+      }
+    },
+    "complex_eng": {
+      "label": "复杂工程",
+      "controller_mode": "deep",
+      "description": "Enables parallel DAG for multi-module/high-risk engineering. High-tier Gemini handles initial DAG decomposition (if no user plan) and critical architecture/security gates; Codex implements/repairs leaves; Local builds/tests/verifies.",
+      "planner": {
+        "skip_if_user_plan": true,
+        "allow_high_tier_gemini": "architecture_and_high_risk_decisions"
+      },
+      "routing": {
+        "deterministic_agent": "local",
+        "ordinary_coding_agent": "codex",
+        "simple_task_single_worker": true,
+        "enable_parallel_dag_when": {
+          "min_modules": 2,
+          "min_independent_tracks": 2,
+          "or_dependency_depth": 2,
+          "or_risk": ["medium", "high", "critical"],
+          "or_needs_review": true
+        }
+      },
+      "limits": {
+        "max_parallel": 3,
+        "max_repair_rounds": 2,
+        "step_timeout_sec": 300,
+        "dispatch_wait": true
+      },
+      "fallback": {
+        "automatic_expensive_fallback": false,
+        "require_user_approval_for_high_tier_gemini": true
+      }
+    },
+    "quota_saver": {
+      "label": "节约额度",
+      "controller_mode": "fast",
+      "description": "Zero-waste mode: deterministic work strictly Local (0 model calls), user plans reused without planner calls, simple tasks capped to 1 leaf worker, no parallel DAG overhead, strict brief/delta outputs.",
+      "planner": {
+        "skip_if_user_plan": true,
+        "allow_high_tier_gemini": "never_auto"
+      },
+      "routing": {
+        "deterministic_agent": "local",
+        "ordinary_coding_agent": "codex",
+        "simple_task_single_worker": true,
+        "enable_parallel_dag_when": {
+          "disabled": true,
+          "reason": "Avoid multi-step planner and handoff overhead; split manually only if unavoidable."
+        }
+      },
+      "limits": {
+        "max_parallel": 1,
+        "max_repair_rounds": 1,
+        "step_timeout_sec": 120,
+        "dispatch_wait": true
+      },
+      "fallback": {
+        "automatic_expensive_fallback": false,
+        "require_user_approval_for_high_tier_gemini": true
+      }
+    },
+    "timed_contest": {
+      "label": "限时比赛",
+      "controller_mode": "fast",
+      "description": "Generic timed-competition Leader policy (does NOT modify CST dedicated line or competition tools). Prioritizes deterministic Local checks, fast single-worker or shallow 2-track DAG, short timeouts, session reuse, and fail-fast on UNCERTAIN/BLOCKED.",
+      "policy_scope": "generic_leader_only_no_cst_modification",
+      "planner": {
+        "skip_if_user_plan": true,
+        "allow_high_tier_gemini": "only_on_critical_tiebreak_or_blocker"
+      },
+      "routing": {
+        "deterministic_agent": "local",
+        "ordinary_coding_agent": "codex",
+        "simple_task_single_worker": true,
+        "enable_parallel_dag_when": {
+          "min_modules": 2,
+          "min_independent_tracks": 2,
+          "max_dag_depth": 2
+        }
+      },
+      "limits": {
+        "max_parallel": 2,
+        "max_repair_rounds": 1,
+        "step_timeout_sec": 90,
+        "dispatch_wait": true
+      },
+      "fallback": {
+        "automatic_expensive_fallback": false,
+        "offline_local_safe_degrade": true,
+        "require_user_approval_for_high_tier_gemini": true
+      }
+    }
+  }
+}

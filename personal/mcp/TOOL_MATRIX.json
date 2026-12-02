@@ -1,0 +1,179 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2026-12-01T04:35:19Z",
+  "project": "AgentHub V1.0 personal / E 组 MCP 与工具接入",
+  "gateway": "personal/mcp/gateway.py",
+  "interfaces": {
+    "discover": "discover(config_path: str | None = None) -> list[dict]",
+    "invoke": "invoke(tool_id: str, arguments: dict, timeout_seconds: int = 10) -> dict"
+  },
+  "status_definitions": {
+    "VERIFIED_LOCAL": "本地测试工具，已在本机实测通过；证据见 evidence/invocations.jsonl 与 evidence/test_results.json。",
+    "BLOCKED": "不可用或未获授权；不执行。必须携带 blocker/reason/alternative。",
+    "PENDING_VERIFICATION": "声明存在但未实测；不允许作为能力证据。",
+    "ERROR": "参数或执行错误，已结构化捕获，不拖垮主线。",
+    "TIMEOUT": "超过 timeout_seconds，已 cooperative 取消，不无限重试。"
+  },
+  "config_policy": {
+    "default_config": "<dev-root>/lab/agenthub_v1_personal/config.example.json",
+    "read_only": true,
+    "missing_behavior": "配置缺失或无效时配置驱动部分返回空列表；discover 仍返回内建 VERIFIED_LOCAL 工具。",
+    "global_mcp_config": "NEVER_TOUCHED",
+    "credentials": "NEVER_READ",
+    "official_platform": "NEVER_ACCESSED"
+  },
+  "tools": [
+    {
+      "tool_id": "local.echo",
+      "status": "VERIFIED_LOCAL",
+      "verification_status": "实测通过",
+      "description": "本地回显，验证参数传递与超时路径。",
+      "schema": {"text": "str 必填，<=16384 字符", "delay_seconds": "number 可选，0..5"},
+      "limits": {"network": false, "filesystem": false, "max_delay_seconds": 5.0, "retry": "FORBIDDEN"},
+      "evidence": ["personal/mcp/evidence/invocations.jsonl", "personal/mcp/evidence/test_results.json"],
+      "alternative": null
+    },
+    {
+      "tool_id": "local.read_local_file",
+      "status": "VERIFIED_LOCAL",
+      "verification_status": "实测通过",
+      "description": "读取 personal/mcp/sandbox 内只读文件，拒绝绝对路径与目录穿越。",
+      "schema": {"path": "str 必填，sandbox 内相对路径"},
+      "limits": {"network": false, "filesystem": "sandbox-read-only", "max_file_bytes": 65536, "max_text_chars": 16384},
+      "evidence": ["personal/mcp/evidence/invocations.jsonl", "personal/mcp/evidence/test_results.json"],
+      "alternative": null
+    },
+    {
+      "tool_id": "external.fetch_profile",
+      "status": "BLOCKED",
+      "verification_status": "未实测（仅配置声明示例）",
+      "description": "示例外部工具；仅用于验证配置驱动的 BLOCKED 路径。",
+      "blocker": "REAL_CLIENT_NOT_VERIFIED",
+      "reason": "无本地可验证执行通道，未获得客户端授权，不发起网络或外部进程。",
+      "alternative": "使用 local.echo / local.read_local_file；真实客户端需 preflight 与显式授权。",
+      "evidence": ["personal/mcp/evidence/test_results.json", "upstream/task28/REAL_INTEGRATION_PREREQUISITES.md"],
+      "limits": {"execution": "BLOCKED", "retry": "FORBIDDEN"}
+    },
+    {
+      "tool_id": "claim_task",
+      "status": "BLOCKED",
+      "verification_status": "未实测",
+      "description": "赛事平台任务领取（来自 engine/configs/doubao_cli.json 的 allowed_tools）。",
+      "blocker": "REAL_CLIENT_NOT_VERIFIED",
+      "reason": "正式赛事平台不可访问；mcp_config_entry=NONE，无真实客户端能力证据。",
+      "alternative": "本地只读验证使用 local.echo / local.read_local_file；不得绕过权限或访问正式平台。",
+      "evidence": ["personal/mcp/evidence/sources.json", "upstream/task28/ADAPTER_CAPABILITY_MATRIX.json"],
+      "limits": {"execution": "BLOCKED", "official_platform": "NEVER_ACCESSED"}
+    },
+    {
+      "tool_id": "get_task",
+      "status": "BLOCKED",
+      "verification_status": "未实测",
+      "blocker": "REAL_CLIENT_NOT_VERIFIED",
+      "reason": "与 claim_task 同：无授权客户端能力证据，不访问正式平台。",
+      "alternative": "使用 local.echo / local.read_local_file 做本地验证。",
+      "evidence": ["engine/configs/doubao_cli.json", "personal/mcp/evidence/sources.json"],
+      "limits": {"execution": "BLOCKED", "official_platform": "NEVER_ACCESSED"}
+    },
+    {
+      "tool_id": "report_progress",
+      "status": "BLOCKED",
+      "verification_status": "未实测",
+      "blocker": "REAL_CLIENT_NOT_VERIFIED",
+      "reason": "需要真实 MCP 客户端连接与授权，当前未验证。",
+      "alternative": "使用本地 VERIFIED_LOCAL 工具；真实客户端 preflight 后再验证。",
+      "evidence": ["engine/configs/doubao_cli.json", "personal/mcp/evidence/sources.json"],
+      "limits": {"execution": "BLOCKED"}
+    },
+    {
+      "tool_id": "submit_result",
+      "status": "BLOCKED",
+      "verification_status": "未实测",
+      "blocker": "REAL_CLIENT_NOT_VERIFIED",
+      "reason": "提交动作不可由本地网关代做；无权威 Leader 授权证据。",
+      "alternative": "仅做本地证据留存；不伪造提交，不绕过权限。",
+      "evidence": ["ah_mcp_gateway_poc_v034/server.py (AH-GW-008/010)", "personal/mcp/evidence/sources.json"],
+      "limits": {"execution": "BLOCKED", "fabrication": "FORBIDDEN"}
+    },
+    {
+      "tool_id": "release_task",
+      "status": "BLOCKED",
+      "verification_status": "未实测",
+      "blocker": "REAL_CLIENT_NOT_VERIFIED",
+      "reason": "需要真实客户端会话，当前未验证。",
+      "alternative": "使用本地 VERIFIED_LOCAL 工具。",
+      "evidence": ["engine/configs/doubao_cli.json", "personal/mcp/evidence/sources.json"],
+      "limits": {"execution": "BLOCKED"}
+    },
+    {
+      "tool_id": "codex.run",
+      "status": "BLOCKED",
+      "verification_status": "未实测（策略禁用）",
+      "blocker": "CODEX_DISABLED",
+      "reason": "task28 适配器矩阵明确 Codex DISABLED，无自动派发路由。",
+      "alternative": "改用本地 VERIFIED_LOCAL 工具；不得绕过禁用策略。",
+      "evidence": ["upstream/task28/ADAPTER_CAPABILITY_MATRIX.md", "upstream/task28/ADAPTER_CAPABILITY_MATRIX.json"],
+      "limits": {"execution": "BLOCKED", "auto_dispatch": false}
+    },
+    {
+      "tool_id": "opencode-cli-adapter",
+      "status": "BLOCKED",
+      "verification_status": "未实测（TEST_ONLY）",
+      "blocker": "REAL_PREFLIGHT_NOT_RUN",
+      "reason": "仅合成 STDIO 客户端验证过；真实客户端 NOT_RUN / NOT_VERIFIED。",
+      "alternative": "本地 VERIFIED_LOCAL 工具；真实 preflight 后再评估。",
+      "evidence": ["upstream/task28/ADAPTER_CAPABILITY_MATRIX.json"],
+      "limits": {"execution": "BLOCKED", "auto_dispatch": "CONDITIONAL", "retry": "FORBIDDEN"}
+    },
+    {
+      "tool_id": "doubao-cli-adapter",
+      "status": "BLOCKED",
+      "verification_status": "未实测（TEST_ONLY）",
+      "blocker": "REAL_PREFLIGHT_NOT_RUN",
+      "reason": "真实客户端/quota/Host Launch Broker grant 未验证。",
+      "alternative": "本地 VERIFIED_LOCAL 工具；真实 preflight 后再评估。",
+      "evidence": ["upstream/task28/ADAPTER_CAPABILITY_MATRIX.json", "engine/configs/doubao_cli.json"],
+      "limits": {"execution": "BLOCKED", "auto_dispatch": "CONDITIONAL", "retry": "FORBIDDEN"}
+    },
+    {
+      "tool_id": "workbuddy-acp",
+      "status": "BLOCKED",
+      "verification_status": "未实测",
+      "blocker": "ACP_INITIALIZE_UNPROVEN",
+      "reason": "未捕获真实 initialize 响应；合成握手仅证明 framing。",
+      "alternative": "本地 VERIFIED_LOCAL 工具；等待真实 initialize 证据。",
+      "evidence": ["upstream/task28/ADAPTER_CAPABILITY_MATRIX.md"],
+      "limits": {"execution": "BLOCKED", "auto_dispatch": false}
+    },
+    {
+      "tool_id": "workbuddy-manual",
+      "status": "BLOCKED",
+      "verification_status": "未实测",
+      "blocker": "NO_VERIFIED_TERMINAL_SESSION_CONTRACT",
+      "reason": "仅 MANUAL_REQUIRED，无自动派发与已验证的终端会话契约。",
+      "alternative": "本地 VERIFIED_LOCAL 工具；人工流程需单独授权。",
+      "evidence": ["upstream/task28/ADAPTER_CAPABILITY_MATRIX.md"],
+      "limits": {"execution": "BLOCKED", "auto_dispatch": false}
+    },
+    {
+      "tool_id": "disabled.tool",
+      "status": "BLOCKED",
+      "verification_status": "未实测（配置禁用）",
+      "blocker": "TOOL_DISABLED_IN_CONFIG",
+      "reason": "项目级配置 enabled=false。",
+      "alternative": "由配置方显式启用并授权后重试；当前使用 local.echo / local.read_local_file。",
+      "evidence": ["personal/mcp/evidence/test_results.json"],
+      "limits": {"execution": "BLOCKED"}
+    }
+  ],
+  "test_summary": {
+    "script": "personal/mcp/test_gateway.py",
+    "results": "personal/mcp/evidence/test_results.json",
+    "total": 10,
+    "passed": 10,
+    "failed": 0,
+    "exit_code": 0,
+    "paths_covered": ["SUCCESS", "TIMEOUT", "BLOCKED", "ERROR", "sandbox_traversal_rejection"]
+  },
+  "source_evidence": "personal/mcp/evidence/sources.json"
+}

@@ -1,0 +1,17 @@
+{
+  "name": "embedded_software_testing",
+  "description": "Reusable dynamic workflow for embedded firmware host-side unit testing, fault injection, and cross-model review.",
+  "args": {
+    "type": "object",
+    "required": ["target_mcu", "source_files"],
+    "properties": {
+      "task_id": {"type": "string", "default": "TASK-EMB-TEST-001"},
+      "run_id": {"type": "string", "default": "RUN-EMB-TEST-001"},
+      "target_mcu": {"type": "string"},
+      "source_files": {"type": "array", "items": {"type": "string"}},
+      "output_dir": {"type": "string", "default": "outputs"},
+      "test_model": {"type": "string", "default": "flash"},
+      "review_model": {"type": "string", "default": "flash"}
+    }
+  }
+}

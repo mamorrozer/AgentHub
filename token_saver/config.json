@@ -1,0 +1,310 @@
+{
+  "version": "1.1.1",
+  "default_mode": "balanced",
+  "mode_aliases": {
+    "经济": "economy",
+    "均衡": "balanced",
+    "高质量": "high_quality",
+    "economy": "economy",
+    "balanced": "balanced",
+    "high_quality": "high_quality"
+  },
+  "allowed_models": [
+    "flash_lite",
+    "flash",
+    "pro"
+  ],
+  "security": {
+    "allow_inherit_model": false,
+    "allow_claude": false,
+    "require_user_approval_for_claude": true,
+    "forbid_codex": true,
+    "forbid_swarm": true,
+    "restrict_to_workdir": true,
+    "restrict_workdir_to_workspaces": true,
+    "forbid_privilege_escalation": true,
+    "require_evidence_for_pass": true,
+    "force_strict_file_hashing_for_scoped_or_high_risk": true
+  },
+  "limits": {
+    "default_max_concurrency": 2,
+    "hard_max_concurrency": 4,
+    "default_max_repair_rounds": 2,
+    "hard_max_repair_rounds": 3,
+    "default_max_agent_calls": 8,
+    "hard_max_agent_calls": 16,
+    "default_max_context_chars": 12000,
+    "default_max_file_preview_chars": 2400,
+    "default_max_tree_entries": 60,
+    "default_verify_timeout_sec": 120,
+    "default_max_evidence_chars": 3000,
+    "default_file_hash_mode": "strict",
+    "stop_on_repeated_root_cause": true
+  },
+  "deterministic_route": {
+    "enabled": true,
+    "allow_zero_agent_calls": true,
+    "force_review_on_high_risk": true
+  },
+  "repair_policy": {
+    "initial_model": "flash",
+    "escalate_to_pro_on_round": 2,
+    "escalate_on_high_risk": true,
+    "escalate_on_high_quality": true,
+    "escalate_on_high_severity": true,
+    "forbid_claude": true
+  },
+  "modes": {
+    "economy": {
+      "limits_override": {
+        "max_concurrency": 2,
+        "max_repair_rounds": 1,
+        "max_agent_calls": 5
+      },
+      "routes": {
+        "simple": {
+          "strategy": "single",
+          "executor_model": "flash_lite",
+          "reviewer_model": "flash",
+          "require_review": false
+        },
+        "normal": {
+          "strategy": "execute_review",
+          "executor_model": "flash",
+          "reviewer_model": "flash",
+          "require_review": false
+        },
+        "complex": {
+          "strategy": "plan_execute_review",
+          "planner_model": "flash",
+          "executor_model": "flash",
+          "reviewer_model": "flash",
+          "require_review": true,
+          "max_subtasks": 3
+        }
+      }
+    },
+    "balanced": {
+      "limits_override": {
+        "max_concurrency": 2,
+        "max_repair_rounds": 2,
+        "max_agent_calls": 8
+      },
+      "routes": {
+        "simple": {
+          "strategy": "single",
+          "executor_model": "flash_lite",
+          "reviewer_model": "flash",
+          "require_review": false
+        },
+        "normal": {
+          "strategy": "execute_review",
+          "executor_model": "flash",
+          "reviewer_model": "flash",
+          "require_review": true
+        },
+        "complex": {
+          "strategy": "plan_execute_review",
+          "planner_model": "pro",
+          "executor_model": "flash",
+          "reviewer_model": "pro",
+          "require_review": true,
+          "max_subtasks": 4
+        }
+      }
+    },
+    "high_quality": {
+      "limits_override": {
+        "max_concurrency": 2,
+        "max_repair_rounds": 2,
+        "max_agent_calls": 12
+      },
+      "routes": {
+        "simple": {
+          "strategy": "single",
+          "executor_model": "flash",
+          "reviewer_model": "pro",
+          "require_review": true
+        },
+        "normal": {
+          "strategy": "execute_review",
+          "executor_model": "flash",
+          "reviewer_model": "pro",
+          "require_review": true
+        },
+        "complex": {
+          "strategy": "plan_execute_review",
+          "planner_model": "pro",
+          "executor_model": "flash",
+          "reviewer_model": "pro",
+          "require_review": true,
+          "max_subtasks": 5
+        }
+      }
+    }
+  },
+  "high_risk_policy": {
+    "force_review": true,
+    "reviewer_model": "pro",
+    "planner_model": "pro",
+    "upgrade_simple_executor_to": "flash",
+    "require_security_audit": true
+  },
+  "routing_heuristics": {
+    "benign_exclusions": [
+      "token-saver",
+      "token_saver",
+      "低\\s*token",
+      "省\\s*token",
+      "token\\s*消耗",
+      "token\\s*budget",
+      "token\\s*usage",
+      "token\\s*limit",
+      "token\\s*count",
+      "tokenization",
+      "tokenizer",
+      "authorship",
+      "权限说明",
+      "安全文档"
+    ],
+    "high_risk_patterns": [
+      "\\b(?:auth|authentication|authorization|oauth|jwt|rbac|acl)\\b",
+      "\\b(?:secret|credential|password|crypto|encryption|vulnerability)\\b",
+      "\\b(?:access[-_\\s]token|refresh[-_\\s]token|api[-_\\s]key|auth[-_\\s]token|bearer[-_\\s]token|jwt[-_\\s]token)\\b",
+      "\\b(?:database\\s+schema|drop\\s+table|production\\s+deploy|privilege\\s+escalation|sandbox\\s+escape)\\b",
+      "\\b(?:payment|billing|delete\\s+(?:prod|production|database|table|all\\s+users))\\b"
+    ],
+    "high_risk_keywords": [
+      "authentication",
+      "authorization",
+      "oauth",
+      "jwt",
+      "rbac",
+      "acl",
+      "credential",
+      "password",
+      "encryption",
+      "vulnerability",
+      "database schema",
+      "drop table",
+      "production deploy",
+      "payment",
+      "billing",
+      "privilege escalation",
+      "权限控制",
+      "权限校验",
+      "权限边界",
+      "鉴权",
+      "身份认证",
+      "密钥",
+      "加密",
+      "漏洞",
+      "数据库迁移",
+      "生产环境",
+      "生产部署",
+      "支付",
+      "提权",
+      "沙箱逃逸"
+    ],
+    "complex_keywords": [
+      "architecture",
+      "refactor",
+      "cross-module",
+      "multi-file",
+      "pipeline",
+      "workflow",
+      "orchestrate",
+      "distributed",
+      "concurrency",
+      "async",
+      "end-to-end",
+      "integration",
+      "performance optimization",
+      "redesign",
+      "架构",
+      "重构",
+      "跨模块",
+      "多文件",
+      "并发",
+      "异步",
+      "端到端",
+      "集成",
+      "性能优化",
+      "重新设计"
+    ],
+    "simple_keywords": [
+      "typo",
+      "rename",
+      "comment",
+      "docstring",
+      "format",
+      "readme",
+      "changelog",
+      "single function",
+      "one file",
+      "small fix",
+      "explain",
+      "summarize",
+      "错别字",
+      "重命名",
+      "注释",
+      "格式化",
+      "单文件",
+      "小修",
+      "解释",
+      "总结"
+    ],
+    "parallel_workspace_mode": "inherit"
+  },
+  "context_scan": {
+    "ignore_dirs": [
+      ".git",
+      "node_modules",
+      "__pycache__",
+      ".venv",
+      "venv",
+      "dist",
+      "build",
+      "target",
+      ".next",
+      ".cache",
+      ".idea",
+      ".vscode"
+    ],
+    "reusable_asset_names": [
+      "README.md",
+      "Makefile",
+      "package.json",
+      "pyproject.toml",
+      "Cargo.toml",
+      "go.mod",
+      "pom.xml",
+      "CMakeLists.txt"
+    ],
+    "reusable_dir_names": [
+      "tests",
+      "test",
+      "scripts",
+      "tools",
+      "docs",
+      "examples"
+    ]
+  },
+  "agenthub_backend": {
+    "enabled": true,
+    "default_execution_backend": "hybrid",
+    "supported_backends": [
+      "antigravity_native",
+      "agenthub",
+      "hybrid"
+    ],
+    "agenthub_root": "",
+    "external_workers": [
+      "local"
+    ],
+    "allow_codex_worker": false,
+    "forbid_recursive_planning": true,
+    "max_planning_depth": 1,
+    "max_handoff_chars": 2400
+  }
+}

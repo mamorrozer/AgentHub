@@ -1,0 +1,68 @@
+{
+  "schema": "agenthub.antigravity.workflow/1",
+  "name": "agenthub-review",
+  "description": "Reusable AgentHub multi-angle code review workflow supporting configurable Gemini & Claude cross-model review.",
+  "entry": "review_workflow.py",
+  "python_min_version": "3.8",
+  "paid_overage_enabled": false,
+  "args": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "task_id": {
+        "type": "string",
+        "default": "TASK-REV-001",
+        "description": "AgentHub task identifier."
+      },
+      "run_id": {
+        "type": "string",
+        "default": "RUN-REV-001",
+        "description": "AgentHub run identifier."
+      },
+      "target_files": {
+        "type": "array",
+        "items": { "type": "string", "minLength": 1 },
+        "default": ["module.py", "test_module.py"],
+        "description": "Files to review."
+      },
+      "review_angles": {
+        "type": "array",
+        "items": { "type": "string", "minLength": 1 },
+        "default": ["correctness", "edge-cases", "security-hygiene", "test-coverage"],
+        "description": "Parallel review angles."
+      },
+      "model": {
+        "type": "string",
+        "default": "claude-sonnet-5-5",
+        "enum": [
+          "inherit",
+          "flash_lite",
+          "flash",
+          "pro",
+          "gemini-3.8-flash-high",
+          "gemini-4-hydrogen",
+          "gemini-4-neon",
+          "gemini-4-argon",
+          "gemini-4-carbon",
+          "gemini-pro-orchestrator",
+          "claude-sonnet-5-5",
+          "claude-sonnet-5-5-medium",
+          "claude-opus-5-5",
+          "claude-opus-5-5-medium"
+        ],
+        "description": "Configurable Gemini or Claude model/tier (defaults to claude-sonnet-5-5 for cross-model review; Codex forbidden)."
+      },
+      "effort": {
+        "type": "string",
+        "default": "medium",
+        "enum": ["low", "medium", "high"],
+        "description": "Reasoning effort hint for effort-capable Gemini/Claude models."
+      },
+      "output_dir": {
+        "type": "string",
+        "default": "outputs",
+        "description": "Scoped output directory for review.json and artifact.json."
+      }
+    }
+  }
+}

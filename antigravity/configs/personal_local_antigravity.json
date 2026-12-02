@@ -1,0 +1,17 @@
+{
+  "schema": "agenthub.personal-local-overlay/2",
+  "profile": "PERSONAL_LOCAL",
+  "paid_overage_enabled": false,
+  "allowed_adapters": [
+    "antigravity-cli",
+    "antigravity-cli-complex",
+    "antigravity-cli-review",
+    "antigravity-cli-test",
+    "antigravity-local",
+    "antigravity-local-claude"
+  ],
+  "forbidden_adapters": ["codex"],
+  "max_launches_per_attempt": 1,
+  "retry_policy": "FORBIDDEN",
+  "default_routing_profile": "fast_implementation"
+}

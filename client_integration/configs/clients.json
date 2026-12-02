@@ -1,0 +1,256 @@
+{
+  "schema": "agenthub.client-integration.clients/1",
+  "profile": "PERSONAL_LOCAL",
+  "note": "Verified status as of 2026-12-01: Doubao CLI was actually launched through the Host broker and verified real (RESULT_READY, answer=42, outcome artifact sha256 verified); OpenCode free quota is exhausted so its live status is QUOTA_BLOCKED and no further request is sent; WorkBuddy ACP initialize remains unproven and keeps a manual handoff; Codex is disabled by task. TASK33 Antigravity is integrated as a code path; in this session it is unavailable (NO_SESSION_CONTEXT / AGY_CLI_NOT_INSTALLED) and fails closed.",
+  "opencode": {
+    "executable": "<npm-global>/node_modules/opencode-ai/bin/opencode.exe",
+    "executable_sha256": "D7B473388CB62555970E400CE54CDFB6D6573608BEEA6F8FDF382CD1A698A3FA",
+    "version": "1.19.5",
+    "argv_prefix": [],
+    "agent": "ah_worker",
+    "timeout_seconds": 75,
+    "max_launches": 1,
+    "retry": "FORBIDDEN",
+    "env_allowlist": [],
+    "real_status": "QUOTA_BLOCKED",
+    "status_reason": "FREE_QUOTA_EXHAUSTED",
+    "live_request_sent": false
+  },
+  "doubao": {
+    "executable": "<user-profile>/AppData/Local/doubao_cli/app/current/doubao.exe",
+    "executable_sha256": "BD4CEBC2F79EF92D3844D21702D82E9267915FB30E220972B754540908C01AB4",
+    "version": "verified via --help on 2026-12-01",
+    "argv_prefix": [],
+    "effort": "low",
+    "permission_mode": "ask_always",
+    "timeout_seconds": 75,
+    "max_launches": 1,
+    "retry": "FORBIDDEN",
+    "env_allowlist": [],
+    "real_status": "VERIFIED_REAL_REQUEST",
+    "status_reason": "HOST_FACT_VERIFIED_RESULT_READY",
+    "verified_evidence_note": "historical run evidence is kept outside the distribution; no run directory ships",
+  },
+  "antigravity": {
+    "profile": "PERSONAL_LOCAL",
+    "model": "gemini-4-hydrogen-medium",
+    "timeout_seconds": 120,
+    "max_launches": 1,
+    "retry": "FORBIDDEN",
+    "env_allowlist": [],
+    "paid_overage_enabled": false
+  },
+  "antigravity-cli": {
+    "executable": "<dev-root>/tools/agy/bin/agy.exe",
+    "executable_sha256": "60C16388D756F661F0286EEF2A1911BDA8D6E4ED82E810EEE528803B2FED709D",
+    "client_version": "1.5.20",
+    "status": "INSTALLED",
+    "output_format": "stream-json",
+    "mode": "accept-edits",
+    "print_timeout": "280s",
+    "allow_file_tools": true,
+    "allow_mcp_tools": false,
+    "allow_tier_fallback": false,
+    "timeout_seconds": 300,
+    "max_launches": 1,
+    "retry": "FORBIDDEN",
+    "env_allowlist": [],
+    "paid_overage_enabled": false
+  },
+  "routing_profiles": {
+    "fast_implementation": {
+      "primary_model": "gemini-4-hydrogen-medium",
+      "fallback_models": [
+        "gemini-4-hydrogen-low",
+        "flash"
+      ],
+      "effort": null
+    },
+    "complex_coding": {
+      "primary_model": "gemini-4-neon-medium",
+      "fallback_models": [
+        "claude-sonnet-5-5-medium",
+        "gemini-4-hydrogen-high",
+        "pro"
+      ],
+      "effort": null
+    },
+    "independent_review": {
+      "primary_model": "claude-sonnet-5-5-medium",
+      "fallback_models": [
+        "gemini-4-neon-medium",
+        "gemini-4-carbon-medium"
+      ],
+      "cross_family_alt": "gemini-4-neon-medium",
+      "effort": null
+    },
+    "testing_and_repair": {
+      "primary_model": "gemini-4-hydrogen-high",
+      "fallback_models": [
+        "gemini-4-neon-low",
+        "gemini-4-hydrogen-medium",
+        "flash"
+      ],
+      "effort": null
+    }
+  },
+  "antigravity-local": {
+    "protocol": "Connect HTTP+JSON",
+    "service": "product.v1.ConversationService",
+    "timeout_seconds": 120,
+    "max_launches": 1,
+    "retry": "FORBIDDEN",
+    "archive_on_cleanup": true,
+    "env_allowlist": [],
+    "requires_session_context": [
+      "ANTIGRAVITY_LS_ADDRESS",
+      "ANTIGRAVITY_CSRF_TOKEN",
+      "ANTIGRAVITY_PROJECT_ID"
+    ],
+    "note": "No executable is hardcoded: the LS binary is discovered from the authenticated session, and no credential is read by this integration."
+  },
+  "clients": {
+    "opencode-cli": {
+      "adapter_kind": "opencode-cli",
+      "enabled": true,
+      "real_mode": true,
+      "real_preflight_approved": true,
+      "profile": "PERSONAL_LOCAL",
+      "model": "opencode/mimo-v2.6-flash-free",
+      "client_version": "1.19.5",
+      "real_status": "QUOTA_BLOCKED",
+      "status_reason": "FREE_QUOTA_EXHAUSTED",
+      "live_request_sent": false
+    },
+    "opencode-cli-b": {
+      "adapter_kind": "opencode-cli",
+      "enabled": true,
+      "real_mode": true,
+      "real_preflight_approved": true,
+      "profile": "PERSONAL_LOCAL",
+      "model": "opencode/hy4-flash-free",
+      "client_version": "1.19.5",
+      "real_status": "QUOTA_BLOCKED",
+      "status_reason": "FREE_QUOTA_EXHAUSTED",
+      "live_request_sent": false
+    },
+    "doubao-cli": {
+      "adapter_kind": "doubao-cli",
+      "enabled": true,
+      "real_mode": true,
+      "real_preflight_approved": true,
+      "profile": "PERSONAL_LOCAL",
+      "model": "seed-lite-7b",
+      "client_version": "verified-2026-12-01",
+      "real_status": "VERIFIED_REAL_REQUEST",
+      "status_reason": "HOST_FACT_VERIFIED_RESULT_READY"
+    },
+    "workbuddy-acp": {
+      "adapter_kind": "workbuddy-acp",
+      "enabled": false,
+      "real_mode": false,
+      "reason_code": "ACP_INITIALIZE_UNPROVEN",
+      "real_status": "NOT_PROVEN",
+      "status_reason": "MANUAL_HANDOFF_RETAINED",
+      "handoff": "workbuddy-manual"
+    },
+    "workbuddy-manual": {
+      "adapter_kind": "workbuddy-manual",
+      "enabled": true,
+      "real_mode": false,
+      "reason_code": "MANUAL_ONLY",
+      "real_status": "MANUAL_HANDOFF",
+      "handoff": "operator-receipt"
+    },
+    "codex": {
+      "adapter_kind": "codex",
+      "enabled": false,
+      "real_mode": false,
+      "reason_code": "DISABLED_BY_TASK",
+      "real_status": "DISABLED_BY_TASK",
+      "handoff": "manual_review"
+    },
+    "antigravity-cli": {
+      "adapter_kind": "antigravity-cli",
+      "enabled": true,
+      "real_mode": true,
+      "real_preflight_approved": true,
+      "profile": "PERSONAL_LOCAL",
+      "model": "gemini-4-hydrogen-medium",
+      "routing_profile": "fast_implementation",
+      "client_version": "1.5.20",
+      "real_status": "VERIFIED_REAL_REQUEST",
+      "status_reason": "TASK38_LIVE_CODING_AND_LIFECYCLE_EVIDENCE",
+      "live_request_sent": true,
+      "handoff": null
+    },
+    "antigravity-cli-complex": {
+      "adapter_kind": "antigravity-cli",
+      "enabled": true,
+      "real_mode": true,
+      "real_preflight_approved": true,
+      "profile": "PERSONAL_LOCAL",
+      "model": "gemini-4-neon-medium",
+      "routing_profile": "complex_coding",
+      "client_version": "1.5.20",
+      "real_status": "AVAILABLE_ROUTING_PROFILE",
+      "status_reason": "COMPLEX_CODING_PROFILE",
+      "live_request_sent": false
+    },
+    "antigravity-cli-review": {
+      "adapter_kind": "antigravity-cli",
+      "enabled": true,
+      "real_mode": true,
+      "real_preflight_approved": true,
+      "profile": "PERSONAL_LOCAL",
+      "model": "claude-sonnet-5-5-medium",
+      "routing_profile": "independent_review",
+      "client_version": "1.5.20",
+      "real_status": "AVAILABLE_ROUTING_PROFILE",
+      "status_reason": "INDEPENDENT_REVIEW_PROFILE",
+      "live_request_sent": false
+    },
+    "antigravity-cli-test": {
+      "adapter_kind": "antigravity-cli",
+      "enabled": true,
+      "real_mode": true,
+      "real_preflight_approved": true,
+      "profile": "PERSONAL_LOCAL",
+      "model": "gemini-4-hydrogen-high",
+      "routing_profile": "testing_and_repair",
+      "client_version": "1.5.20",
+      "real_status": "AVAILABLE_ROUTING_PROFILE",
+      "status_reason": "TESTING_AND_REPAIR_PROFILE",
+      "live_request_sent": false
+    },
+    "antigravity-local": {
+      "adapter_kind": "antigravity-local",
+      "enabled": true,
+      "real_mode": true,
+      "real_preflight_approved": true,
+      "profile": "PERSONAL_LOCAL",
+      "model": "flash",
+      "requires_session_context": true,
+      "reason_code": "NO_SESSION_CONTEXT",
+      "real_status": "NOT_RUN_IN_THIS_SESSION",
+      "status_reason": "NEEDS_VALID_LS_CONTEXT_IN_EXECUTING_PROCESS",
+      "handoff": "fail_closed_without_context",
+      "live_request_sent": false
+    },
+    "antigravity-local-claude": {
+      "adapter_kind": "antigravity-local",
+      "enabled": true,
+      "real_mode": true,
+      "real_preflight_approved": true,
+      "profile": "PERSONAL_LOCAL",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "requires_session_context": true,
+      "reason_code": "NO_SESSION_CONTEXT",
+      "real_status": "NOT_RUN_IN_THIS_SESSION",
+      "status_reason": "NEEDS_VALID_LS_CONTEXT_IN_EXECUTING_PROCESS",
+      "handoff": "fail_closed_without_context",
+      "live_request_sent": false
+    }
+  }
+}

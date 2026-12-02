@@ -1,0 +1,96 @@
+{
+  "schema_version": "1.0.0",
+  "profile_id": "agent-performance-initial",
+  "observations": [
+    {
+      "status": "PROVISIONAL",
+      "subject": {
+        "agent": "opencode",
+        "model": null
+      },
+      "dimensions": {
+        "relative_speed": "fastest_observed",
+        "task_fit": [
+          "time-sensitive small tasks",
+          "quick checks",
+          "independent-review candidate"
+        ]
+      },
+      "provenance": {
+        "source": "AH_NEXT_13_PLAN_AND_AGENT_PERFORMANCE_PROFILE.md",
+        "date": "2026-11-29",
+        "source_kind": "USER_REPORT"
+      },
+      "observation_type": "USER_OBSERVED"
+    },
+    {
+      "status": "PROVISIONAL",
+      "subject": {
+        "agent": "workbuddy",
+        "model": null
+      },
+      "dimensions": {
+        "relative_speed": "second_fastest_observed",
+        "task_fit": [
+          "desktop operations",
+          "local environment operations",
+          "local context"
+        ]
+      },
+      "provenance": {
+        "source": "AH_NEXT_13_PLAN_AND_AGENT_PERFORMANCE_PROFILE.md",
+        "date": "2026-11-29",
+        "source_kind": "USER_REPORT"
+      },
+      "observation_type": "USER_OBSERVED"
+    },
+    {
+      "status": "PROVISIONAL",
+      "subject": {
+        "agent": "doubao",
+        "model": null
+      },
+      "dimensions": {
+        "relative_speed": "slowest_observed",
+        "task_fit": [
+          "asynchronous tasks",
+          "non-urgent tasks"
+        ]
+      },
+      "provenance": {
+        "source": "AH_NEXT_13_PLAN_AND_AGENT_PERFORMANCE_PROFILE.md",
+        "date": "2026-11-29",
+        "source_kind": "USER_REPORT"
+      },
+      "observation_type": "USER_OBSERVED"
+    },
+    {
+      "status": "PROVISIONAL",
+      "subject": {
+        "agent": "codex",
+        "model": null
+      },
+      "dimensions": {
+        "relative_speed": "possibly_slower_than_workbuddy",
+        "ordering_vs": {
+          "opencode": "UNKNOWN",
+          "doubao": "UNKNOWN"
+        },
+        "perceived_capabilities": [
+          "architecture",
+          "complex reasoning",
+          "debugging",
+          "integration",
+          "final decision"
+        ]
+      },
+      "provenance": {
+        "source": "AH_NEXT_13_PLAN_AND_AGENT_PERFORMANCE_PROFILE.md",
+        "date": "2026-11-29",
+        "source_kind": "USER_REPORT"
+      },
+      "observation_type": "USER_OBSERVED"
+    }
+  ],
+  "measurements": []
+}

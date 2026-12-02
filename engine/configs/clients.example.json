@@ -1,0 +1,26 @@
+{
+  "doubao-cli": {
+    "enabled": false,
+    "preflight_approved": false,
+    "executable": null,
+    "sha256": null,
+    "version": null,
+    "max_launches": 1,
+    "timeout_seconds": 75
+  },
+  "opencode-cli": {
+    "enabled": false,
+    "preflight_approved": false,
+    "executable": null,
+    "sha256": null,
+    "version": null,
+    "max_launches": 1,
+    "timeout_seconds": 75
+  },
+  "workbuddy-gui": {
+    "executable": null
+  },
+  "doubao-desktop": {
+    "executable": null
+  }
+}

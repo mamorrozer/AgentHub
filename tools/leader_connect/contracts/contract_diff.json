@@ -1,0 +1,71 @@
+{
+  "tool_list": {
+    "status": "TOOL_LIST_OK",
+    "count_expected": 18,
+    "count_actual": 18,
+    "missing": [],
+    "extra": [],
+    "schema_changed": [],
+    "expected_names": [
+      "agenthub_list_projects",
+      "agenthub_read_project",
+      "agenthub_create_task",
+      "agenthub_dispatch_batch",
+      "agenthub_get_status",
+      "agenthub_get_artifacts",
+      "agenthub_cancel",
+      "agenthub_resume",
+      "agenthub_reconcile",
+      "agenthub_summarize",
+      "agenthub_sessions",
+      "agenthub_memory_handoff",
+      "agenthub_client_capabilities",
+      "agenthub_project_init",
+      "agenthub_project_locate",
+      "agenthub_get_status_batch",
+      "agenthub_read_memory",
+      "agenthub_get_execution_evidence"
+    ],
+    "actual_names": [
+      "agenthub_cancel",
+      "agenthub_client_capabilities",
+      "agenthub_create_task",
+      "agenthub_dispatch_batch",
+      "agenthub_get_artifacts",
+      "agenthub_get_execution_evidence",
+      "agenthub_get_status",
+      "agenthub_get_status_batch",
+      "agenthub_list_projects",
+      "agenthub_memory_handoff",
+      "agenthub_project_init",
+      "agenthub_project_locate",
+      "agenthub_read_memory",
+      "agenthub_read_project",
+      "agenthub_reconcile",
+      "agenthub_resume",
+      "agenthub_sessions",
+      "agenthub_summarize"
+    ]
+  },
+  "doc_contract": {
+    "status": "DOC_CONTRACT_OK",
+    "doc_server_name": "agenthub-controller",
+    "actual_server_name": "agenthub-controller-mcp",
+    "server_name_matches": false,
+    "doc_tool_count": 18,
+    "actual_tool_count": 18,
+    "missing_in_actual": [],
+    "extra_in_actual": [],
+    "signature_mismatches": []
+  },
+  "server_info": {
+    "name": "agenthub-controller-mcp",
+    "version": "1.5.0"
+  },
+  "protocol_version": "2025-06-18",
+  "process": {
+    "returncode": 0
+  },
+  "transcript": "<dev-root>\\lab\\v142_rc12_parallel\\H05_leader\\evidence\\snapshot_1796196756.jsonl",
+  "stderr_log": "<dev-root>\\lab\\v142_rc12_parallel\\H05_leader\\evidence\\snapshot_1796196756.stderr.log"
+}

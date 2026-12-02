@@ -1,0 +1,16 @@
+{
+  "name": "embedded_ai_projects",
+  "description": "Reusable dynamic workflow for Embedded AI: memory/NPU budget -> quantized inference pipeline -> parity tests -> cross-family review.",
+  "args": {
+    "type": "object",
+    "required": ["model_spec", "target_mcu"],
+    "properties": {
+      "task_id": {"type": "string", "default": "TASK-EMBAI-001"},
+      "run_id": {"type": "string", "default": "RUN-EMBAI-001"},
+      "model_spec": {"type": "string"},
+      "target_mcu": {"type": "string"},
+      "sram_kb": {"type": "integer", "default": 256},
+      "output_dir": {"type": "string", "default": "outputs"}
+    }
+  }
+}

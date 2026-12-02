@@ -1,0 +1,36 @@
+{
+  "schema": "agenthub.antigravity.project-template/1",
+  "id": "04_code_review_repair",
+  "title": "Independent Code Review & Repair",
+  "language": "zh-CN / en",
+  "surfaces": ["agy-cli", "run_workflow", "skill", "small-swarm"],
+  "context_discipline": {
+    "max_history_turns": 0,
+    "handoff_mode": "artifact_ref",
+    "note": "Review stage emits structured findings JSON; repair stage reads only findings + target files; re-review checks only fixed hunks."
+  },
+  "stages": [
+    {
+      "stage": "independent_review",
+      "routing_profile": "independent_review",
+      "default_model": "claude-sonnet-5-5-medium",
+      "mode": "plan",
+      "outputs": ["review.json"]
+    },
+    {
+      "stage": "repair",
+      "routing_profile": "testing_and_repair",
+      "default_model": "gemini-4-hydrogen-high",
+      "mode": "accept-edits",
+      "outputs": ["repair_report.json"]
+    },
+    {
+      "stage": "verify_and_signoff",
+      "routing_profile": "independent_review",
+      "default_model": "claude-sonnet-5-5-medium",
+      "mode": "plan",
+      "outputs": ["artifact.json"]
+    }
+  ],
+  "paid_overage_enabled": false
+}

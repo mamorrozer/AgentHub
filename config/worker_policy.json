@@ -1,0 +1,49 @@
+{
+  "schema": "agenthub.external-workers.config/1",
+  "updated_at": "2026-12-02",
+  "default_project": "agenthub",
+  "defaults": {
+    "codex": {
+      "enabled": false,
+      "subscription_status": "unknown",
+      "sandbox": "workspace-write",
+      "timeout_seconds": 300
+    },
+    "workbuddy": {
+      "enabled": false,
+      "permission_mode": "default",
+      "tools": "Read,Glob,Grep",
+      "timeout_seconds": 240
+    },
+    "doubao": {
+      "enabled": false,
+      "effort": "low",
+      "permission_mode": "ask_always",
+      "timeout_seconds": 180
+    },
+    "fallback_order": ["workbuddy", "doubao", "antigravity"]
+  },
+  "projects": {
+    "agenthub": {
+      "project_id": "agenthub-personal",
+      "preferred_clients": ["codex", "local"],
+      "codex": {
+        "enabled": false,
+        "enabled_by": "install wizard; enable only after the owner confirms the Codex subscription",
+        "subscription_status": "unknown",
+        "sandbox": "workspace-write",
+        "timeout_seconds": 300
+      },
+      "local": {
+        "enabled": true,
+        "enabled_by": "built-in deterministic adapter"
+      },
+      "automatic_fallback": false,
+      "computer_use": {
+        "prefer_local_api": true,
+        "allow_clients": [],
+        "exclusive_desktop": true
+      }
+    }
+  }
+}

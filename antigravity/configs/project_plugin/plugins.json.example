@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "path": "lab/agenthub_v1_parallel/antigravity/configs",
+      "include_only": [
+        "project_plugin"
+      ]
+    }
+  ]
+}

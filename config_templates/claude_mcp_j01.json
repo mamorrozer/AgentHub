@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "agenthub-controller": {
+      "command": "<PYTHON_EXE>",
+      "args": ["-u", "<AGENTHUB_ROOT>/personal/controller/mcp_server.py"],
+      "env": {
+        "PYTHONPATH": "<AGENTHUB_ROOT>",
+        "PYTHONUTF8": "1",
+        "PYTHONIOENCODING": "utf-8",
+        "AGENTHUB_HOME": "<AGENTHUB_ROOT>",
+        "AGENTHUB_PROJECTS_ROOT": "<PROJECTS_DIRECTORY>"
+      },
+      "cwd": "<AGENTHUB_ROOT>"
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "schema": "agenthub.antigravity.project-template/1",
+  "id": "02_python_general_dev",
+  "title": "Python & General Software Development",
+  "language": "zh-CN / en",
+  "surfaces": ["agy-cli", "run_workflow", "skill"],
+  "context_discipline": {
+    "max_history_turns": 0,
+    "handoff_mode": "artifact_ref",
+    "note": "Transfer only compact module paths, SHA-256 digests, and test pass summaries across implement -> test -> review."
+  },
+  "stages": [
+    {
+      "stage": "implement",
+      "routing_profile": "fast_implementation",
+      "escalate_profile": "complex_coding",
+      "default_model": "gemini-4-hydrogen-medium",
+      "outputs": ["<target_module>", "artifact.json"]
+    },
+    {
+      "stage": "test",
+      "routing_profile": "testing_and_repair",
+      "default_model": "gemini-4-hydrogen-high",
+      "outputs": ["<test_file>", "artifact.json"]
+    },
+    {
+      "stage": "independent_review",
+      "routing_profile": "independent_review",
+      "default_model": "claude-sonnet-5-5-medium",
+      "outputs": ["review.json", "artifact.json"]
+    }
+  ],
+  "paid_overage_enabled": false
+}

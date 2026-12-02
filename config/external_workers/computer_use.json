@@ -1,0 +1,19 @@
+{
+  "schema": "agenthub.external-workers.computer-use/1",
+  "updated_at": "2026-12-01T19:00:00+08:00",
+  "policy": {
+    "prefer_local_api": true,
+    "require_exclusive_desktop": true,
+    "lock_ttl_seconds": 120,
+    "lock_heartbeat_seconds": 15,
+    "forbid_real_event_platforms": true,
+    "allowed_windows": ["AgentHub CU Probe"],
+    "max_probe_seconds": 45,
+    "notes": "Only harmless windows created by this harness may be driven. Real competition platforms and production desktops are out of scope."
+  },
+  "local_api": {
+    "primitives": ["list_windows", "find_window", "focus_window", "send_text", "send_key", "click", "screenshot"],
+    "implementation": "win32 user32 + System.Drawing (no third-party packages)"
+  },
+  "client_order": ["local_api", "workbuddy", "doubao", "codex"]
+}

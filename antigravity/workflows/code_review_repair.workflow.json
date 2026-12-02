@@ -1,0 +1,15 @@
+{
+  "name": "code_review_repair",
+  "description": "Reusable dynamic workflow: parallel independent review (correctness, security, tests) -> targeted repair -> verification artifact.",
+  "args": {
+    "type": "object",
+    "required": ["target_files"],
+    "properties": {
+      "task_id": {"type": "string", "default": "TASK-REVREP-001"},
+      "run_id": {"type": "string", "default": "RUN-REVREP-001"},
+      "target_files": {"type": "array", "items": {"type": "string"}},
+      "output_dir": {"type": "string", "default": "outputs"},
+      "auto_repair": {"type": "boolean", "default": true}
+    }
+  }
+}

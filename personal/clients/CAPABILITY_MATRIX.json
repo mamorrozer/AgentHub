@@ -1,0 +1,61 @@
+{
+  "schema": "agenthub.personal.client-capability-matrix/1",
+  "production_eligible": false,
+  "note": "Distribution defaults; external client installation, login, and online execution are unverified.",
+  "clients": [
+    {
+      "agent": "opencode",
+      "client_family": "opencode",
+      "real_status": "NOT_RUN",
+      "installed": false,
+      "limitations": [
+        "External execution is disabled by default."
+      ]
+    },
+    {
+      "agent": "doubao",
+      "client_family": "doubao",
+      "real_status": "NOT_RUN",
+      "installed": false,
+      "limitations": [
+        "External execution is disabled by default."
+      ]
+    },
+    {
+      "agent": "antigravity",
+      "client_family": "antigravity",
+      "real_status": "NOT_RUN",
+      "installed": false,
+      "limitations": [
+        "External execution is disabled by default."
+      ]
+    },
+    {
+      "agent": "workbuddy",
+      "client_family": "workbuddy",
+      "real_status": "NOT_RUN",
+      "installed": false,
+      "limitations": [
+        "External execution is disabled by default."
+      ]
+    },
+    {
+      "agent": "codex",
+      "client_family": "codex",
+      "real_status": "NOT_RUN",
+      "installed": false,
+      "limitations": [
+        "External execution is disabled by default."
+      ]
+    },
+    {
+      "agent": "local",
+      "client_family": "local",
+      "real_status": "NOT_RUN",
+      "installed": true,
+      "limitations": [
+        "Deterministic Local tasks only."
+      ]
+    }
+  ]
+}

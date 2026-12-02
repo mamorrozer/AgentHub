@@ -1,0 +1,66 @@
+{
+  "schema": "agenthub.external-workers.config/1",
+  "updated_at": "2026-12-01T19:00:00+08:00",
+  "default_project": "agenthub",
+  "defaults": {
+    "codex": {
+      "enabled": false,
+      "subscription_status": "unknown",
+      "sandbox": "workspace-write",
+      "timeout_seconds": 300
+    },
+    "workbuddy": {
+      "enabled": false,
+      "permission_mode": "default",
+      "tools": "Read,Glob,Grep",
+      "timeout_seconds": 240
+    },
+    "doubao": {
+      "enabled": false,
+      "effort": "low",
+      "permission_mode": "ask_always",
+      "timeout_seconds": 180
+    },
+    "fallback_order": ["workbuddy", "doubao", "codex"]
+  },
+  "projects": {
+    "agenthub": {
+      "project_id": "agenthub-personal",
+      "preferred_clients": ["codex", "workbuddy", "doubao"],
+      "codex": {
+        "enabled": false,
+        "enabled_by": "default",
+        "subscription_status": "unknown",
+        "sandbox": "workspace-write",
+        "timeout_seconds": 300
+      },
+      "workbuddy": {
+        "enabled": false,
+        "permission_mode": "default",
+        "tools": "Read,Glob,Grep",
+        "timeout_seconds": 240
+      },
+      "doubao": {
+        "enabled": false,
+        "effort": "low",
+        "permission_mode": "ask_always",
+        "timeout_seconds": 180
+      },
+      "computer_use": {
+        "prefer_local_api": true,
+        "allow_clients": ["workbuddy", "doubao"],
+        "exclusive_desktop": true
+      }
+    },
+    "codex_subscription_down": {
+      "project_id": "demo-codex-unavailable",
+      "preferred_clients": ["codex", "workbuddy", "doubao"],
+      "codex": {
+        "enabled": false,
+        "subscription_status": "unavailable"
+      },
+      "workbuddy": {"enabled": false},
+      "doubao": {"enabled": false}
+    }
+  }
+}

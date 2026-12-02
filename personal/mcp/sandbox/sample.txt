@@ -1,0 +1,3 @@
+AgentHub V1.0 personal / E 组 MCP sandbox sample.
+This file is read-only test material for local.read_local_file.
+No credentials and no real platform data are stored here.

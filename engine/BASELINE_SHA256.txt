@@ -1,0 +1,6 @@
+# AgentHub v0.3.2 frozen baseline (v0.3.1 source ZIP)
+# frozen_zip=<dev-root>/handoff/LATEST/AH_NEXT_13/DISPATCHER_V031_SOURCE.zip
+796710aade81e5b849804c55ad32bc7117d47053e5e3b1e8fbd12e68d21325d5  DISPATCHER_V031_SOURCE.zip
+# source_archive_sha256_verified_before_extraction=True
+# runtime DB/log state from the frozen ZIP was NOT copied into v0.3.2
+

@@ -1,0 +1,36 @@
+{
+  "profiles": {
+    "doubao-low": {
+      "adapter": "doubao-cli",
+      "model_id": "AUTO_OR_EXPLICITLY_VERIFIED",
+      "route_level": "L1",
+      "agent_id": "doubao",
+      "enabled": false,
+      "reason": "DISABLED EXAMPLE ONLY. Not a launch authorisation; a local copy must be explicitly enabled and gated."
+    },
+    "opencode-available": {
+      "adapter": "opencode-cli",
+      "model_id": null,
+      "route_level": "L2",
+      "agent_id": "agent-opencode-l2",
+      "enabled": false,
+      "reason": "Enable only after live model availability probe confirms identity/quota"
+    },
+    "codex-manual": {
+      "adapter": "manual",
+      "model_id": "GPT-6.2",
+      "route_level": "L3",
+      "agent_id": "agent-codex-l3",
+      "enabled": false,
+      "reason": "Manual escalation only; no automatic invocation"
+    },
+    "workbuddy-gui": {
+      "adapter": "workbuddy-gui",
+      "model_id": null,
+      "route_level": "L1",
+      "agent_id": "agent-workbuddy-gui",
+      "enabled": false,
+      "reason": "DISABLED EXAMPLE ONLY. Not a launch authorisation; a local copy must be explicitly enabled and gated."
+    }
+  }
+}

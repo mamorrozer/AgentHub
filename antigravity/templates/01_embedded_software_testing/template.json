@@ -1,0 +1,33 @@
+{
+  "schema": "agenthub.antigravity.project-template/1",
+  "id": "01_embedded_software_testing",
+  "title": "Embedded Software Testing (MCU / RTOS / HAL)",
+  "language": "zh-CN / en",
+  "surfaces": ["agy-cli", "run_workflow", "skill", "small-swarm"],
+  "context_discipline": {
+    "max_history_turns": 0,
+    "handoff_mode": "artifact_ref",
+    "note": "Transfer only compact artifact paths, SHA-256 digests, and <400-char summaries between stages; never replay full conversation history."
+  },
+  "stages": [
+    {
+      "stage": "harness_design",
+      "routing_profile": "testing_and_repair",
+      "default_model": "gemini-4-hydrogen-high",
+      "outputs": ["emb_test_harness.py", "artifact.json"]
+    },
+    {
+      "stage": "fault_and_boundary_test",
+      "routing_profile": "testing_and_repair",
+      "default_model": "gemini-4-hydrogen-medium",
+      "outputs": ["emb_test_report.json"]
+    },
+    {
+      "stage": "independent_review",
+      "routing_profile": "independent_review",
+      "default_model": "claude-sonnet-5-5-medium",
+      "outputs": ["review.json", "artifact.json"]
+    }
+  ],
+  "paid_overage_enabled": false
+}

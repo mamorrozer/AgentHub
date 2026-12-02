@@ -1,0 +1,97 @@
+"""G06/H07 first-run config wizard (CLI only, no UI). Never writes credentials.
+
+Default is offline: agents=["local"], mode=PERSONAL_LOCAL. The client the friend intends to use
+is recorded in the receipt, not silently enabled. If the requested client is not available on
+this machine, the wizard says so explicitly and keeps the Local offline configuration.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from . import clients
+
+CLIENT_AGENTS = {
+    "local": ["local"],
+    "codex": ["local", "codex"],
+    "antigravity": ["local", "antigravity"],
+    "doubao": ["local", "doubao"],
+    "multi": ["local", "codex", "antigravity", "doubao"],
+}
+MODE_ALIASES = {"offline": False, "online": True, "low_cost": True, "efficiency": True,
+                "personal_local": False}
+OFFLINE_NOTES = ("默认离线：只有 agents 中出现非 local 客户端时才会请求在线模型；"
+                 "在线前请自行登录官方客户端并确认比赛/订阅规则允许。")
+
+
+def build_config(template: dict, *, client: str = "local", online: bool = False) -> dict:
+    client = (client or "local").lower()
+    if client not in CLIENT_AGENTS:
+        raise ValueError("UNKNOWN_CLIENT:%s" % client)
+    doc = json.loads(json.dumps(template, ensure_ascii=False))
+    doc["mode"] = "PERSONAL_LOCAL"
+    doc["agents"] = list(CLIENT_AGENTS[client]) if online else ["local"]
+    notes = list(doc.get("notes") or [])
+    notes.append("首次配置向导：preferred_client=%s, online=%s；未写入任何凭据。" % (client, online))
+    notes.append(OFFLINE_NOTES)
+    doc["notes"] = notes
+    return doc
+
+
+def write_config(root, *, client: str = "local", mode: str = "offline", workspace: str = "demo/workspace",
+                 force: bool = False, probe_fn=None) -> dict:
+    root = Path(root).resolve()
+    mode_key = (mode or "offline").lower()
+    if mode_key not in MODE_ALIASES:
+        return {"ok": False, "error": "UNKNOWN_MODE:%s" % mode, "allowed": sorted(MODE_ALIASES)}
+    online = MODE_ALIASES[mode_key]
+    target = root / "config.json"
+    if target.is_file() and not force:
+        return {"ok": False, "error": "CONFIG_EXISTS", "path": str(target),
+                "hint": "加 --force 覆盖，或保留现有配置"}
+    template_path = root / "config.example.json"
+    if not template_path.is_file():
+        return {"ok": False, "error": "TEMPLATE_MISSING", "path": str(template_path)}
+    template = json.loads(template_path.read_text(encoding="utf-8-sig"))
+    doc = build_config(template, client=client, online=online)
+    probe = probe_fn or clients.probe
+    client_doc = probe(client, root) if client != "local" else probe("local", root)
+    degraded = bool(online and client != "local" and client_doc.get("status") != clients.AVAILABLE)
+    warnings = []
+    if client != "local" and client_doc.get("status") != clients.AVAILABLE:
+        label = clients.CLIENT_LABELS.get(client, client)
+        warnings = [
+            "客户端 %s 当前不可用：%s" % (label, client_doc.get("detail") or "未确认"),
+            "提示：%s" % client_doc.get("hint", ""),
+            "已保持纯 Local 离线配置；客户端可用后重新运行 wizard.cmd --client %s --force。" % client,
+        ]
+    if degraded:
+        # Never enable an unconfirmed client just because --mode online was passed.
+        doc["agents"] = ["local"]
+        doc["notes"].append("客户端 %s 不可用：已降级为 Local 离线配置，未启用在线模型。" % client)
+    if client != "local":
+        doc["notes"].append("客户端探测：%s -> %s；%s" % (
+            client, client_doc.get("status"), client_doc.get("detail", "")))
+    if workspace:
+        doc["workspace_root"] = str(workspace).replace("\\", "/")
+        # A first-run config that points at a missing workspace makes the
+        # panel look broken. Create it for relative paths; absolute paths are
+        # left to the user so the config can never escape the project root.
+        workspace_path = Path(workspace)
+        if not workspace_path.is_absolute():
+            try:
+                (root / workspace_path).mkdir(parents=True, exist_ok=True)
+            except OSError:
+                pass
+    target.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    receipt = {"schema": "agenthub.first-run/1", "preferred_client": client,
+               "mode_requested": mode_key, "online_enabled": online and not degraded,
+               "effective_mode": doc["mode"], "agents": doc["agents"],
+               "workspace_root": doc["workspace_root"],
+               "client_status": client_doc.get("status"),
+               "client_detail": client_doc.get("detail", ""),
+               "client_hint": client_doc.get("hint", ""),
+               "degraded_to_local": degraded, "warnings": warnings,
+               "credentials_written": False, "created": str(target)}
+    (root / "first_run.receipt.json").write_text(json.dumps(receipt, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"ok": True, "config": doc, "receipt": receipt}

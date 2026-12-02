@@ -1,0 +1,38 @@
+{
+  "schema": "agenthub.personal-local-policy/1",
+  "mode": "PERSONAL_LOCAL",
+  "authorization": "Operator's own logged-in client session on this machine; no shared account, no elevated privilege.",
+  "client_session": {
+    "uses_existing_login": true,
+    "reads_credentials": false,
+    "modifies_system_permissions": false,
+    "network_scope": "client's own approved model endpoint only",
+    "filesystem_scope": "attempt work and outputs directories only"
+  },
+  "dispatch": {
+    "requires_host_launch_broker": true,
+    "requires_verified_host_launch_fact": true,
+    "max_launches_per_attempt": 1,
+    "automatic_replay": "FORBIDDEN",
+    "uncertain_retry": "FORBIDDEN"
+  },
+  "allowed_adapters": ["opencode-cli", "opencode-cli-b", "doubao-cli", "workbuddy-manual", "antigravity-local", "antigravity-local-claude", "antigravity-cli", "antigravity-cli-complex", "antigravity-cli-review", "antigravity-cli-test"],
+  "reserved_adapters": [],
+  "manual_handoff_adapters": ["workbuddy-manual"],
+  "conditional_adapters": {
+    "antigravity-local": "Optional desktop ConversationService fallback; requires ANTIGRAVITY_LS_ADDRESS + ANTIGRAVITY_CSRF_TOKEN + ANTIGRAVITY_PROJECT_ID in the executing process, otherwise fail closed with NO_SESSION_CONTEXT.",
+    "antigravity-local-claude": "Same desktop-session requirement; model value is only a request value, not a measured model.",
+    "antigravity-cli": "V1.3 primary path: standalone agy.exe discovered at <dev-root>/tools/agy/bin/agy.exe (or AGENTHUB_AGY_EXE / PATH) and SHA-256 pinned before launch; no ANTIGRAVITY_* environment variables required.",
+    "antigravity-cli-complex": "Same agy.exe path with the complex_coding routing profile (Gemini Neon); no paid overage.",
+    "antigravity-cli-review": "Same agy.exe path with the independent_review routing profile (Claude Sonnet when available).",
+    "antigravity-cli-test": "Same agy.exe path with the testing_and_repair routing profile (Hydrogen High)."
+  },
+  "forbidden": [
+    "codex",
+    "competition_platform",
+    "credential_read",
+    "system_permission_change",
+    "cross_account_access"
+  ],
+  "isolation_claim": "PROCESS_LIFECYCLE_ONLY_NOT_A_SANDBOX"
+}

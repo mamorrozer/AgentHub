@@ -1,0 +1,18 @@
+{
+  "schema": "agenthub.authority.policy/1",
+  "updated_at": "2026-12-02",
+  "note": "Online clients require an explicit project policy; Token-Saver Codex restrictions are scoped to its entry point.",
+  "global_forbid_clients": [],
+  "origin_forbid_clients": {
+    "client_gate": ["codex"],
+    "registry": ["codex"],
+    "client_adapters": ["codex"]
+  },
+  "require_explicit_project_for_online": true,
+  "require_model_for_online": true,
+  "require_auth_for_online": true,
+  "require_subscription_for_online": true,
+  "require_runtime_verified": true,
+  "require_billing_source": false,
+  "allow_local_for_unknown_projects": true
+}

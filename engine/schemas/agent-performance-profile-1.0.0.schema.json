@@ -1,0 +1,337 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agenthub.local/schemas/agent-performance-profile-1.0.0.json",
+  "title": "Agent Performance Profile",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "profile_id",
+    "observations",
+    "measurements"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "profile_id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "observations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/observation"
+      }
+    },
+    "measurements": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/measurement"
+      }
+    }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "subject": {
+      "type": "object",
+      "required": [
+        "agent",
+        "model"
+      ],
+      "properties": {
+        "agent": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "observation": {
+      "type": "object",
+      "required": [
+        "observation_type",
+        "status",
+        "subject",
+        "dimensions",
+        "provenance"
+      ],
+      "properties": {
+        "observation_type": {
+          "const": "USER_OBSERVED"
+        },
+        "status": {
+          "const": "PROVISIONAL"
+        },
+        "subject": {
+          "$ref": "#/$defs/subject"
+        },
+        "dimensions": {
+          "type": "object"
+        },
+        "provenance": {
+          "type": "object",
+          "required": [
+            "source",
+            "date",
+            "source_kind"
+          ],
+          "properties": {
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "date": {
+              "type": "string",
+              "format": "date"
+            },
+            "source_kind": {
+              "const": "USER_REPORT"
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "measurement": {
+      "type": "object",
+      "required": [
+        "observation_type",
+        "record_id",
+        "agent",
+        "client_version",
+        "model",
+        "effort",
+        "task_class",
+        "complexity",
+        "outcome",
+        "accepted",
+        "latency_ms",
+        "duration_ms",
+        "cost_usd",
+        "input_tokens",
+        "output_tokens",
+        "dimensions",
+        "provenance"
+      ],
+      "properties": {
+        "observation_type": {
+          "enum": [
+            "BENCHMARK_MEASURED",
+            "PRODUCTION_MEASURED"
+          ]
+        },
+        "record_id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "agent": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "client_version": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "effort": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "task_class": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "complexity": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "outcome": {
+          "enum": [
+            "SUCCESS",
+            "FAILURE",
+            "UNCERTAIN"
+          ]
+        },
+        "accepted": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "latency_ms": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "duration_ms": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "cost_usd": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "input_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "output_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "dimensions": {
+          "type": "object"
+        },
+        "provenance": {
+          "type": "object",
+          "required": [
+            "source_kind",
+            "run_ref",
+            "attempt_ref",
+            "evidence_uri",
+            "evidence_sha256"
+          ],
+          "properties": {
+            "source_kind": {
+              "enum": [
+                "BENCHMARK_MEASURED",
+                "PRODUCTION_MEASURED"
+              ]
+            },
+            "run_ref": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "attempt_ref": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "started_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "finished_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "evidence_uri": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "evidence_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{64}$"
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      "anyOf": [
+        {
+          "properties": {
+            "provenance": {
+              "required": [
+                "started_at",
+                "finished_at"
+              ]
+            }
+          }
+        },
+        {
+          "properties": {
+            "duration_ms": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        }
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "observation_type": {
+                "const": "BENCHMARK_MEASURED"
+              }
+            },
+            "required": [
+              "observation_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "provenance": {
+                "properties": {
+                  "source_kind": {
+                    "const": "BENCHMARK_MEASURED"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "observation_type": {
+                "const": "PRODUCTION_MEASURED"
+              }
+            },
+            "required": [
+              "observation_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "provenance": {
+                "properties": {
+                  "source_kind": {
+                    "const": "PRODUCTION_MEASURED"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "additionalProperties": true
+    }
+  }
+}
