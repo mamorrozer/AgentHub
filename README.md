@@ -1,6 +1,22 @@
-# AgentHub v0.2.0-preview
+<p align="center">
+  <img src="docs/assets/agenthub-console-preview.svg" alt="AgentHub 八页控制台界面示意" width="100%">
+</p>
 
-AgentHub v0.2.0-preview 是本地优先的个人预览候选：把 L01–L05 的 Worker、协作、Workspace、Browser/LocalBridge 与八页控制台整合到一套 Controller、授权和配额账本。它不是稳定版，也不是多租户服务。
+<h1 align="center">AgentHub</h1>
+
+<p align="center"><strong>本地优先的个人 Agent 工作台</strong><br>把 Worker、协作、Workspace 与 Browser / LocalBridge 放进一套 Controller。</p>
+
+<p align="center">
+  <a href="https://github.com/mamorrozer/AgentHub/releases/tag/v0.2.0-preview">v0.2.0-preview</a>
+  · <a href="START_HERE.md">快速开始</a>
+  · <a href="REPORT_v0.2.0-preview.md">验收报告</a>
+</p>
+
+> 当前为个人预览候选，不是稳定版，也不是多租户服务。在线 Worker 默认禁用，在线预算为 0。
+
+---
+
+AgentHub v0.2.0-preview 将 L01–L05 的 Worker、协作、Workspace、Browser / LocalBridge 与八页控制台整合到一套 Controller、授权和配额账本。
 
 最短步骤见 [START_HERE.md](START_HERE.md)，本轮实测与边界见 [REPORT_v0.2.0-preview.md](REPORT_v0.2.0-preview.md)。
 
