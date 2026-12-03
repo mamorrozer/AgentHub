@@ -1,0 +1,20 @@
+{
+  "name": "agenthub-browser-workspace",
+  "version": "0.1.0",
+  "private": true,
+  "description": "K06 AgentHub Browser Workspace - isolated browser adapter, MCP interface, offline demo and tests",
+  "type": "module",
+  "main": "src/adapter.mjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "mcp": "node mcp/server.mjs",
+    "demo": "node demo/run_demo.mjs",
+    "site": "node fixtures/site/server.mjs",
+    "test": "node --test --test-concurrency=1 tests/adapter.test.mjs tests/mcp.test.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "1.64.0"
+  }
+}

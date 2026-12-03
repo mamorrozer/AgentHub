@@ -1,0 +1,35 @@
+{
+  "schema": "k04.registry/1",
+  "generated_at": "2026-12-02T00:00:00+08:00",
+  "host": {
+    "os": "Windows 11",
+    "cpu": "AMD Ryzen 9 8945HX (16C/32T)",
+    "screens": [
+      { "id": "DISPLAY1", "role": "side", "x": -1707, "y": 0, "width": 1707, "height": 1067 },
+      { "id": "DISPLAY2", "role": "main", "x": 0, "y": 0, "width": 2560, "height": 1440 }
+    ]
+  },
+  "panel": {
+    "host": "127.0.0.1",
+    "port": 8799,
+    "display": { "x": -1707, "y": 0, "width": 1707, "height": 1019 }
+  },
+  "active_task": {
+    "title": "L02 Workspace x Computer Use 联调",
+    "detail": "同一任务 ID / capability / nonce / 停止闸门",
+    "workspace": "l02-guest-01"
+  },
+  "workspaces": [
+    {
+      "name": "l02-guest-01",
+      "kind": "process",
+      "host": "127.0.0.1",
+      "port": 8770,
+      "allow_host_simulation": false,
+      "labels": ["loopback", "synthetic-display", "dry-run-input", "k04-agent"],
+      "task": "L02 integration rehearsal: K04 workspace manager + K05 CU on one agent",
+      "risk": "agent 跑在主机回环口；显示为合成画面，输入 dry-run，不截取宿主桌面、不注入宿主输入",
+      "enabled": true
+    }
+  ]
+}

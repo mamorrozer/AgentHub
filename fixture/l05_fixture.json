@@ -1,0 +1,1869 @@
+{
+  "schema": "agenthub.l05.fixture/1",
+  "note": "Synthetic data for L05 UI validation only. Never a LIVE state, never written to a quota ledger or billing record.",
+  "project": "fixture/demo-pay",
+  "views": {
+    "home": {
+      "summary": {
+        "project": "fixture/demo-pay",
+        "display_name": "支付对账工作台",
+        "goal": "三个客户端协作完成支付对账工具，要求可复现、可审查、成本可见",
+        "project_count": 4,
+        "running": 2,
+        "failed": 2,
+        "percent": 62.5,
+        "ai_selectable": 3,
+        "ai_total": 5,
+        "workspace_state": "connected",
+        "cost_state": "observed"
+      },
+      "blocks": {
+        "stats": [
+          {
+            "id": "projects",
+            "label": "工程",
+            "value": 4,
+            "hint": "L05 可见项目"
+          },
+          {
+            "id": "running",
+            "label": "运行中",
+            "value": 2,
+            "hint": "2 个并行会话"
+          },
+          {
+            "id": "failed",
+            "label": "待处理失败",
+            "value": 2,
+            "hint": "1 FAILED · 1 UNCERTAIN"
+          },
+          {
+            "id": "completion",
+            "label": "当前完成度",
+            "value": 62.5,
+            "suffix": "%",
+            "hint": "5 / 8 步"
+          },
+          {
+            "id": "ai",
+            "label": "可选 AI",
+            "value": 3,
+            "hint": "共 5 个客户端"
+          }
+        ],
+        "pipeline": [
+          {
+            "id": "ai",
+            "label": "AI",
+            "state": "connected",
+            "detail": "3 个可用，2 个已在线验证"
+          },
+          {
+            "id": "tasks",
+            "label": "任务",
+            "state": "running",
+            "detail": "5 步完成 · 1 失败 · 2 执行"
+          },
+          {
+            "id": "workspace",
+            "label": "工作区",
+            "state": "connected",
+            "detail": "2 个会话在线"
+          },
+          {
+            "id": "cost",
+            "label": "成本",
+            "state": "observed",
+            "detail": "42 次调用 · 128.4K Token"
+          }
+        ],
+        "next": {
+          "step_id": "STEP-04",
+          "title": "真实运行对账测试",
+          "agent": "local",
+          "project": "fixture/demo-pay"
+        },
+        "alerts": [
+          {
+            "project": "fixture/demo-pay",
+            "step_id": "STEP-05B",
+            "title": "独立审查报告",
+            "status": "FAILED",
+            "reason_code": "ARTIFACT_MISSING",
+            "reason": "声明的 results/independent_review.md 不存在"
+          },
+          {
+            "project": "fixture/invoice",
+            "step_id": "STEP-03",
+            "title": "汇总发票差异",
+            "status": "UNCERTAIN",
+            "reason_code": "UNCERTAIN",
+            "reason": "启动事实不确定，需要人工接管"
+          }
+        ],
+        "artifacts": [
+          {
+            "project": "fixture/demo-pay",
+            "step_id": "STEP-03",
+            "path": "results/pay_reconcile.json",
+            "sha256": "9f2c70c1b6f4a0e8d3a1f7c9d2e4b6a8c0d1e3f5a7b9c1d3e5f7a9b1c3d5e7f9",
+            "bytes": 18432,
+            "verified": true,
+            "missing": false
+          },
+          {
+            "project": "fixture/demo-pay",
+            "step_id": "STEP-04",
+            "path": "results/test_results.json",
+            "sha256": "4b7d1e9f2a6c8e0b3d5f7a9c1e3b5d7f9a1c3e5b7d9f1a3c5e7b9d1f3a5c7e9b",
+            "bytes": 2201,
+            "verified": true,
+            "missing": false
+          }
+        ],
+        "projects": [
+          {
+            "path": "fixture/demo-pay",
+            "name": "支付对账工作台",
+            "goal": "三客户端协作对账",
+            "counts": {
+              "total": 8,
+              "completed": 5,
+              "running": 2,
+              "failed": 1
+            }
+          },
+          {
+            "path": "fixture/invoice",
+            "name": "发票差异复核",
+            "goal": "识别差异并给出证据",
+            "counts": {
+              "total": 5,
+              "completed": 3,
+              "running": 0,
+              "failed": 2
+            }
+          },
+          {
+            "path": "fixture/queue",
+            "name": "排队中的清理任务",
+            "goal": "清理临时产物",
+            "counts": {
+              "total": 4,
+              "completed": 0,
+              "running": 0,
+              "failed": 0
+            }
+          },
+          {
+            "path": "fixture/docs",
+            "name": "发布文档校对",
+            "goal": "校对发布说明",
+            "counts": {
+              "total": 6,
+              "completed": 5,
+              "running": 0,
+              "failed": 0
+            }
+          }
+        ],
+        "activity": [
+          {
+            "at": "2026-12-02T18:42:10+08:00",
+            "actor": "k10-panel",
+            "action": "project_open",
+            "target": "fixture/demo-pay",
+            "result": "ok"
+          },
+          {
+            "at": "2026-12-02T18:41:02+08:00",
+            "actor": "k10-panel",
+            "action": "settings_mode",
+            "target": "advanced",
+            "result": "ok"
+          }
+        ],
+        "l05": {
+          "matrix": [
+            {
+              "id": "L01",
+              "label": "Worker 能力与状态",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成客户端矩阵；不请求真实 Worker"
+            },
+            {
+              "id": "L02",
+              "label": "Workspace / Computer Use",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成桌面会话；非真实截图"
+            },
+            {
+              "id": "L03",
+              "label": "Browser / Local Bridge",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成浏览器会话；未连接桥接"
+            },
+            {
+              "id": "L04",
+              "label": "协作调度 / 成本画像",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成调用量与费用；不写账本"
+            },
+            {
+              "id": "L05",
+              "label": "综合控制台",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "Fixture 界面，仅用于验收"
+            }
+          ],
+          "guard": "fixture=true；未连接核心",
+          "session_registry": {
+            "registered": 2,
+            "authorized": 2
+          }
+        }
+      },
+      "provenance": {
+        "mode": "fixture",
+        "live": [],
+        "estimated": [],
+        "fixture": true,
+        "unavailable": [
+          "all"
+        ]
+      }
+    },
+    "ai": {
+      "summary": {
+        "total": 5,
+        "connected": 3,
+        "verified_online": 2,
+        "blocked": 1,
+        "mode": "balanced"
+      },
+      "blocks": {
+        "clients": [
+          {
+            "agent": "local",
+            "label": "Local",
+            "connection": "connected",
+            "state_reason": "本机确定性执行，离线已验证",
+            "installed": true,
+            "version": "内置",
+            "executable": "本机已发现（路径已隐藏）",
+            "roles": [
+              "requirements",
+              "implement",
+              "tests",
+              "verify",
+              "review",
+              "summarize"
+            ],
+            "models": [
+              {
+                "id": "local/deterministic",
+                "label": "确定性进程",
+                "allowed": true
+              }
+            ],
+            "auth": {
+              "state": "NOT_REQUIRED",
+              "label": "无需认证",
+              "evidence": "进程内执行"
+            },
+            "billing": {
+              "source": "本机进程",
+              "price": "0（无模型计费）"
+            },
+            "quota": {
+              "execute_limit": -1,
+              "spent": 0,
+              "reserved": 0,
+              "remaining": "不限",
+              "remaining_state": "known"
+            },
+            "online_verified": true,
+            "verification": {
+              "label": "离线确定性已验证",
+              "online": true
+            },
+            "selectable": true,
+            "block_reason": ""
+          },
+          {
+            "agent": "doubao",
+            "label": "豆包",
+            "connection": "connected",
+            "state_reason": "认证快照可用，未完成在线验证",
+            "installed": true,
+            "version": "2.38.2",
+            "executable": "本机已发现（路径已隐藏）",
+            "roles": [
+              "implement",
+              "tests",
+              "review"
+            ],
+            "models": [
+              {
+                "id": "seed-lite-7b",
+                "label": "客户端默认",
+                "allowed": true
+              }
+            ],
+            "auth": {
+              "state": "VERIFIED",
+              "label": "已登录（历史证据）",
+              "evidence": "login_evidence"
+            },
+            "billing": {
+              "source": "客户端订阅",
+              "price": "UNKNOWN"
+            },
+            "quota": {
+              "execute_limit": 4,
+              "spent": 2,
+              "reserved": 1,
+              "remaining": 1,
+              "remaining_state": "known"
+            },
+            "online_verified": false,
+            "verification": {
+              "label": "未在线验证",
+              "online": false
+            },
+            "selectable": true,
+            "block_reason": ""
+          },
+          {
+            "agent": "antigravity",
+            "label": "Antigravity",
+            "connection": "connected_unverified",
+            "state_reason": "历史真实请求证据，当前会话未复验",
+            "installed": true,
+            "version": "1.5.20",
+            "executable": "本机已发现（路径已隐藏）",
+            "roles": [
+              "implement",
+              "review"
+            ],
+            "models": [
+              {
+                "id": "gemini-4-hydrogen-medium",
+                "label": "Gemini Hydrogen · medium",
+                "allowed": true
+              },
+              {
+                "id": "claude-sonnet-5-5-medium",
+                "label": "Claude Sonnet 5.5",
+                "allowed": true
+              }
+            ],
+            "auth": {
+              "state": "VERIFIED",
+              "label": "已认证",
+              "evidence": "TASK38_LIVE_CODING"
+            },
+            "billing": {
+              "source": "Antigravity 账户",
+              "price": "UNKNOWN"
+            },
+            "quota": {
+              "execute_limit": 6,
+              "spent": 3,
+              "reserved": 0,
+              "remaining": 3,
+              "remaining_state": "known"
+            },
+            "online_verified": true,
+            "verification": {
+              "label": "历史在线已验证",
+              "online": true
+            },
+            "selectable": true,
+            "block_reason": ""
+          },
+          {
+            "agent": "codex",
+            "label": "Codex",
+            "connection": "blocked",
+            "state_reason": "预算 0 且被首发任务占用",
+            "installed": true,
+            "version": "UNKNOWN",
+            "executable": "本机已发现（路径已隐藏）",
+            "roles": [
+              "implement"
+            ],
+            "models": [],
+            "auth": {
+              "state": "UNKNOWN",
+              "label": "未检查",
+              "evidence": ""
+            },
+            "billing": {
+              "source": "OpenAI 订阅",
+              "price": "UNKNOWN"
+            },
+            "quota": {
+              "execute_limit": 0,
+              "spent": 0,
+              "reserved": 0,
+              "remaining": 0,
+              "remaining_state": "known"
+            },
+            "online_verified": false,
+            "verification": {
+              "label": "未在线验证",
+              "online": false
+            },
+            "selectable": false,
+            "block_reason": "执行预算为 0；Codex 保留给首发集成"
+          },
+          {
+            "agent": "workbuddy",
+            "label": "WorkBuddy",
+            "connection": "unavailable",
+            "state_reason": "Headless 未登录，ACP 未验证",
+            "installed": true,
+            "version": "5.11.3",
+            "executable": "本机已发现（路径已隐藏）",
+            "roles": [
+              "implement",
+              "review"
+            ],
+            "models": [],
+            "auth": {
+              "state": "MANUAL_REQUIRED",
+              "label": "需要人工登录",
+              "evidence": "ACP_INITIALIZE_UNPROVEN"
+            },
+            "billing": {
+              "source": "客户端订阅",
+              "price": "UNKNOWN"
+            },
+            "quota": {
+              "execute_limit": 0,
+              "spent": "UNKNOWN",
+              "reserved": "UNKNOWN",
+              "remaining": "UNKNOWN",
+              "remaining_state": "UNKNOWN"
+            },
+            "online_verified": false,
+            "verification": {
+              "label": "未在线验证",
+              "online": false
+            },
+            "selectable": false,
+            "block_reason": "需要人工登录与单独验收"
+          }
+        ],
+        "modes": {
+          "default_mode": "balanced",
+          "modes": [
+            {
+              "mode": "fast",
+              "label": "快速",
+              "budget": 6,
+              "max_parallel": 2,
+              "review_policy_label": "仅本地确定性复核",
+              "allowed_agents": [
+                "local",
+                "doubao"
+              ]
+            },
+            {
+              "mode": "balanced",
+              "label": "平衡",
+              "budget": 10,
+              "max_parallel": 2,
+              "review_policy_label": "本地 + 跨模型审查",
+              "allowed_agents": [
+                "local",
+                "doubao",
+                "antigravity"
+              ]
+            },
+            {
+              "mode": "deep",
+              "label": "深度",
+              "budget": 16,
+              "max_parallel": 3,
+              "review_policy_label": "双路审查",
+              "allowed_agents": [
+                "local",
+                "doubao",
+                "antigravity"
+              ]
+            }
+          ]
+        },
+        "notes": [
+          "“已安装”“已登录”“预算已授权”“在线已验证”是四种独立状态。",
+          "Fixture 数据用于界面验证，不代表真实客户端此刻可用。"
+        ],
+        "l05": {
+          "matrix": [
+            {
+              "id": "L01",
+              "label": "Worker 能力与状态",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成客户端矩阵；不请求真实 Worker"
+            },
+            {
+              "id": "L02",
+              "label": "Workspace / Computer Use",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成桌面会话；非真实截图"
+            },
+            {
+              "id": "L03",
+              "label": "Browser / Local Bridge",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成浏览器会话；未连接桥接"
+            },
+            {
+              "id": "L04",
+              "label": "协作调度 / 成本画像",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成调用量与费用；不写账本"
+            },
+            {
+              "id": "L05",
+              "label": "综合控制台",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "Fixture 界面，仅用于验收"
+            }
+          ],
+          "guard": "fixture=true；未连接核心",
+          "session_registry": {
+            "registered": 2,
+            "authorized": 2
+          }
+        }
+      },
+      "provenance": {
+        "mode": "fixture",
+        "live": [],
+        "estimated": [],
+        "fixture": true,
+        "unavailable": [
+          "all"
+        ]
+      }
+    },
+    "tasks": {
+      "summary": {
+        "project": "fixture/demo-pay",
+        "display_name": "支付对账工作台",
+        "running": 2,
+        "failed": 2,
+        "queued": 2,
+        "completed": 5,
+        "parallel_limit": 3,
+        "process_running": true
+      },
+      "blocks": {
+        "current": {
+          "counts": {
+            "total": 8,
+            "completed": 5,
+            "running": 2,
+            "failed": 1,
+            "pending": 0
+          },
+          "config": {
+            "parallel": 3,
+            "timeout_seconds": 240
+          },
+          "control": {
+            "paused": false,
+            "stop_requested": false
+          },
+          "process": {
+            "running": true,
+            "pid": 48210,
+            "run_id": "run_fixture_01"
+          }
+        },
+        "groups": {
+          "running": [
+            {
+              "project": "fixture/demo-pay",
+              "step_id": "STEP-04",
+              "title": "真实运行对账测试",
+              "agent": "local",
+              "role": "verify",
+              "status": "RUNNING",
+              "reason_code": "",
+              "reason": "执行中",
+              "artifacts": [],
+              "takeover": {
+                "available": false,
+                "reason": "运行中不可接管"
+              }
+            },
+            {
+              "project": "fixture/demo-pay",
+              "step_id": "STEP-05",
+              "title": "跨模型独立审查",
+              "agent": "antigravity",
+              "role": "review",
+              "status": "RUNNING",
+              "reason_code": "",
+              "reason": "执行中",
+              "artifacts": [],
+              "takeover": {
+                "available": false,
+                "reason": "运行中不可接管"
+              }
+            }
+          ],
+          "failed": [
+            {
+              "project": "fixture/invoice",
+              "step_id": "STEP-03",
+              "title": "汇总发票差异",
+              "agent": "doubao",
+              "role": "implement",
+              "status": "FAILED",
+              "reason_code": "ARTIFACT_MISSING",
+              "reason": "声明的 results/diff.json 不存在",
+              "error": "artifact not found: results/diff.json",
+              "artifacts": [],
+              "takeover": {
+                "available": false,
+                "reason": "FAILED 需修复后重跑；仅 UNCERTAIN 可 reconcile"
+              }
+            },
+            {
+              "project": "fixture/invoice",
+              "step_id": "STEP-04",
+              "title": "人工核对收据",
+              "agent": "local",
+              "role": "verify",
+              "status": "UNCERTAIN",
+              "reason_code": "UNCERTAIN",
+              "reason": "启动事实不确定，需要人工接管",
+              "artifacts": [],
+              "takeover": {
+                "available": true,
+                "reason": "可人工核对并接管"
+              }
+            }
+          ],
+          "queued": [
+            {
+              "project": "fixture/queue",
+              "step_id": "STEP-01",
+              "title": "清点临时目录",
+              "agent": "local",
+              "role": "requirements",
+              "status": "PENDING",
+              "reason_code": "",
+              "reason": "等待执行",
+              "artifacts": []
+            },
+            {
+              "project": "fixture/queue",
+              "step_id": "STEP-02",
+              "title": "生成清理清单",
+              "agent": "local",
+              "role": "implement",
+              "status": "PENDING",
+              "reason_code": "",
+              "reason": "等待前置步骤",
+              "artifacts": []
+            }
+          ],
+          "done": [
+            {
+              "project": "fixture/demo-pay",
+              "step_id": "STEP-01",
+              "title": "读取对账契约",
+              "agent": "local",
+              "role": "requirements",
+              "status": "COMPLETED",
+              "reason_code": "OK",
+              "reason": "步骤完成",
+              "artifacts": [
+                {
+                  "path": "inputs/reconcile_contract.json",
+                  "verified": true
+                }
+              ]
+            },
+            {
+              "project": "fixture/demo-pay",
+              "step_id": "STEP-02",
+              "title": "实现对账器",
+              "agent": "antigravity",
+              "role": "implement",
+              "status": "COMPLETED",
+              "reason_code": "OK",
+              "reason": "步骤完成",
+              "artifacts": [
+                {
+                  "path": "src/reconcile.py",
+                  "verified": true
+                }
+              ]
+            },
+            {
+              "project": "fixture/demo-pay",
+              "step_id": "STEP-03",
+              "title": "生成对账报告",
+              "agent": "antigravity",
+              "role": "implement",
+              "status": "COMPLETED",
+              "reason_code": "OK",
+              "reason": "步骤完成",
+              "artifacts": [
+                {
+                  "path": "results/pay_reconcile.json",
+                  "verified": true
+                }
+              ]
+            },
+            {
+              "project": "fixture/invoice",
+              "step_id": "STEP-01",
+              "title": "读取发票批次",
+              "agent": "local",
+              "role": "requirements",
+              "status": "COMPLETED",
+              "reason_code": "OK",
+              "reason": "步骤完成",
+              "artifacts": [
+                {
+                  "path": "inputs/invoices.json",
+                  "verified": true
+                }
+              ]
+            },
+            {
+              "project": "fixture/invoice",
+              "step_id": "STEP-02",
+              "title": "解析发票字段",
+              "agent": "doubao",
+              "role": "implement",
+              "status": "COMPLETED",
+              "reason_code": "OK",
+              "reason": "步骤完成",
+              "artifacts": [
+                {
+                  "path": "results/invoice_fields.json",
+                  "verified": true
+                }
+              ]
+            }
+          ]
+        },
+        "parallel": [
+          {
+            "project": "fixture/demo-pay",
+            "name": "支付对账工作台",
+            "counts": {
+              "running": 2,
+              "pending": 0,
+              "completed": 5,
+              "failed": 1
+            },
+            "active": true
+          },
+          {
+            "project": "fixture/queue",
+            "name": "排队中的清理任务",
+            "counts": {
+              "running": 0,
+              "pending": 4,
+              "completed": 0,
+              "failed": 0
+            },
+            "active": true
+          },
+          {
+            "project": "fixture/invoice",
+            "name": "发票差异复核",
+            "counts": {
+              "running": 0,
+              "pending": 0,
+              "completed": 3,
+              "failed": 2
+            },
+            "active": false
+          }
+        ],
+        "artifacts": [
+          {
+            "project": "fixture/demo-pay",
+            "step_id": "STEP-03",
+            "path": "results/pay_reconcile.json",
+            "sha256": "9f2c70c1b6f4a0e8d3a1f7c9d2e4b6a8c0d1e3f5a7b9c1d3e5f7a9b1c3d5e7f9",
+            "bytes": 18432,
+            "verified": true,
+            "missing": false
+          }
+        ],
+        "l05": {
+          "matrix": [
+            {
+              "id": "L01",
+              "label": "Worker 能力与状态",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成客户端矩阵；不请求真实 Worker"
+            },
+            {
+              "id": "L02",
+              "label": "Workspace / Computer Use",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成桌面会话；非真实截图"
+            },
+            {
+              "id": "L03",
+              "label": "Browser / Local Bridge",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成浏览器会话；未连接桥接"
+            },
+            {
+              "id": "L04",
+              "label": "协作调度 / 成本画像",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成调用量与费用；不写账本"
+            },
+            {
+              "id": "L05",
+              "label": "综合控制台",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "Fixture 界面，仅用于验收"
+            }
+          ],
+          "guard": "fixture=true；未连接核心",
+          "session_registry": {
+            "registered": 2,
+            "authorized": 2
+          }
+        }
+      },
+      "provenance": {
+        "mode": "fixture",
+        "live": [],
+        "estimated": [],
+        "fixture": true,
+        "unavailable": [
+          "all"
+        ]
+      }
+    },
+    "workspace": {
+      "summary": {
+        "overall": "connected",
+        "connected": 2,
+        "experimental": 1,
+        "unavailable": 1
+      },
+      "blocks": {
+        "environments": [
+          {
+            "id": "host_headless",
+            "label": "主机 Headless",
+            "state": "connected",
+            "reason": "会话 host-01 正在执行（Fixture 模拟）",
+            "evidence": {
+              "session": "host-01",
+              "cpu": "18%",
+              "memory": "412 MB"
+            },
+            "controls": {
+              "pause": true,
+              "stop": true
+            }
+          },
+          {
+            "id": "browser",
+            "label": "浏览器",
+            "state": "connected",
+            "reason": "会话 browser-02 连接 CDP 9333（Fixture 模拟）",
+            "evidence": {
+              "session": "browser-02",
+              "url": "about:blank"
+            },
+            "controls": {
+              "pause": true,
+              "stop": true
+            }
+          },
+          {
+            "id": "vmware",
+            "label": "VMware AI Desktop",
+            "state": "experimental",
+            "reason": "已安装 vmrun，未注册 AI Desktop（Fixture 模拟）",
+            "evidence": {
+              "vmrun": "present"
+            },
+            "controls": {
+              "pause": false,
+              "stop": false
+            }
+          },
+          {
+            "id": "managed_desktop",
+            "label": "实时截图",
+            "state": "unavailable",
+            "reason": "没有托管的桌面会话",
+            "evidence": {},
+            "controls": {
+              "pause": false,
+              "stop": false
+            }
+          }
+        ],
+        "screenshot": {
+          "state": "fixture",
+          "url": "/fixture/desktop_fixture.svg",
+          "captured_at": "2026-12-02T18:40:00+08:00",
+          "reason": "Fixture 合成画面，非真实截图"
+        },
+        "k_services": [
+          {
+            "id": "K01",
+            "label": "K01 控制面",
+            "contract": "agenthub.k10.adapter/1",
+            "state": "unconfigured",
+            "detail": "未配置 endpoint"
+          },
+          {
+            "id": "K02",
+            "label": "K02 浏览器控制",
+            "contract": "agenthub.k10.adapter/1",
+            "state": "unconfigured",
+            "detail": "未配置 endpoint"
+          },
+          {
+            "id": "K03",
+            "label": "K03 VM 桌面",
+            "contract": "agenthub.k10.adapter/1",
+            "state": "unconfigured",
+            "detail": "未配置 endpoint"
+          },
+          {
+            "id": "K04",
+            "label": "K04 成本账本",
+            "contract": "agenthub.k10.adapter/1",
+            "state": "unconfigured",
+            "detail": "未配置 endpoint"
+          },
+          {
+            "id": "K05",
+            "label": "K05 文件权限",
+            "contract": "agenthub.k10.adapter/1",
+            "state": "unconfigured",
+            "detail": "未配置 endpoint"
+          }
+        ],
+        "host": {
+          "platform": "Fixture/Windows",
+          "python": "3.13.x",
+          "process_count": 128
+        },
+        "l05": {
+          "matrix": [
+            {
+              "id": "L01",
+              "label": "Worker 能力与状态",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成客户端矩阵；不请求真实 Worker"
+            },
+            {
+              "id": "L02",
+              "label": "Workspace / Computer Use",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成桌面会话；非真实截图"
+            },
+            {
+              "id": "L03",
+              "label": "Browser / Local Bridge",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成浏览器会话；未连接桥接"
+            },
+            {
+              "id": "L04",
+              "label": "协作调度 / 成本画像",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成调用量与费用；不写账本"
+            },
+            {
+              "id": "L05",
+              "label": "综合控制台",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "Fixture 界面，仅用于验收"
+            }
+          ],
+          "guard": "fixture=true；未连接核心",
+          "session_registry": {
+            "registered": 2,
+            "authorized": 2
+          }
+        },
+        "sessions": {
+          "registered": 2,
+          "authorized": 2,
+          "note": "合成会话；不是真实桌面，LIVE 无托管会话时不可用。"
+        }
+      },
+      "provenance": {
+        "mode": "fixture",
+        "live": [],
+        "estimated": [],
+        "fixture": true,
+        "unavailable": [
+          "all"
+        ]
+      }
+    },
+    "cost": {
+      "summary": {
+        "model_calls": 42,
+        "local_launches": 31,
+        "tokens": 128420,
+        "tokens_state": "observed",
+        "estimate": 1.87,
+        "estimate_state": "estimated",
+        "ledger_records": 42,
+        "unknown_clients": 2,
+        "currency": "CNY"
+      },
+      "blocks": {
+        "kpis": [
+          {
+            "id": "calls",
+            "label": "真实模型调用",
+            "value": 42,
+            "state": "live",
+            "hint": "来自 run-result；Local 启动 31 次不计模型调用"
+          },
+          {
+            "id": "tokens",
+            "label": "Token",
+            "value": 128420,
+            "state": "observed",
+            "hint": "input 96.2K / output 32.2K"
+          },
+          {
+            "id": "cost",
+            "label": "估算费用",
+            "value": 1.87,
+            "state": "estimated",
+            "hint": "按 ¥14.56/1K tokens 的本地假设，不是账单"
+          },
+          {
+            "id": "budget",
+            "label": "项目预算",
+            "value": 16,
+            "state": "live",
+            "hint": "已用 9 / 预留 2"
+          }
+        ],
+        "by_client": [
+          {
+            "client": "doubao",
+            "role": "execute",
+            "limit": 6,
+            "spent": 4,
+            "reserved": 1,
+            "remaining": 1,
+            "state": "known"
+          },
+          {
+            "client": "antigravity",
+            "role": "execute",
+            "limit": 6,
+            "spent": 5,
+            "reserved": 1,
+            "remaining": 0,
+            "state": "known"
+          },
+          {
+            "client": "codex",
+            "role": "execute",
+            "limit": 0,
+            "spent": 0,
+            "reserved": 0,
+            "remaining": 0,
+            "state": "known"
+          },
+          {
+            "client": "workbuddy",
+            "role": "execute",
+            "limit": 0,
+            "spent": "UNKNOWN",
+            "reserved": "UNKNOWN",
+            "remaining": "UNKNOWN",
+            "state": "no_ledger"
+          }
+        ],
+        "usage_by_client": [
+          {
+            "client": "antigravity",
+            "requests": 24,
+            "local_launches": 0,
+            "steps": 6
+          },
+          {
+            "client": "doubao",
+            "requests": 18,
+            "local_launches": 0,
+            "steps": 5
+          },
+          {
+            "client": "local",
+            "requests": 0,
+            "local_launches": 31,
+            "steps": 17
+          }
+        ],
+        "ledger": {
+          "records": 42,
+          "duplicates": 0,
+          "coverage": 0.78,
+          "error": ""
+        },
+        "unknown": {
+          "clients": [
+            "workbuddy",
+            "opencode"
+          ],
+          "note": "没有 usage 的客户端保持 UNKNOWN；不按 0 计。"
+        },
+        "pricing": {
+          "config": {
+            "currency": "CNY",
+            "default_per_1k_tokens": 14.56
+          },
+          "note": "Fixture 价格假设，仅用于界面验证。"
+        },
+        "l05": {
+          "matrix": [
+            {
+              "id": "L01",
+              "label": "Worker 能力与状态",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成客户端矩阵；不请求真实 Worker"
+            },
+            {
+              "id": "L02",
+              "label": "Workspace / Computer Use",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成桌面会话；非真实截图"
+            },
+            {
+              "id": "L03",
+              "label": "Browser / Local Bridge",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成浏览器会话；未连接桥接"
+            },
+            {
+              "id": "L04",
+              "label": "协作调度 / 成本画像",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成调用量与费用；不写账本"
+            },
+            {
+              "id": "L05",
+              "label": "综合控制台",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "Fixture 界面，仅用于验收"
+            }
+          ],
+          "guard": "fixture=true；未连接核心",
+          "session_registry": {
+            "registered": 2,
+            "authorized": 2
+          }
+        },
+        "split": {
+          "worker_usage": {
+            "state": "fixture",
+            "model_calls": 42,
+            "local_launches": 17,
+            "tokens": 128400,
+            "source": "fixture（合成，不是观测）"
+          },
+          "model_estimate": {
+            "state": "fixture",
+            "amount": 3.852,
+            "currency": "CNY",
+            "basis": "fixture price assumption",
+            "source": "fixture"
+          },
+          "actual_billing": {
+            "state": "fixture",
+            "amount": 4.1,
+            "currency": "CNY",
+            "source": "fixture（合成，不是账单）"
+          },
+          "guard": "Fixture 数字只用于界面校验；LIVE 下三账分离且不写账本。"
+        },
+        "approvals": {
+          "pending": [
+            {
+              "id": "BR-FIXTURE",
+              "project": "fixture/demo-pay",
+              "client": "antigravity",
+              "role": "execute",
+              "amount": 2,
+              "requested_by": "fixture-owner",
+              "requested_at": "2026-12-02T18:22:00+08:00",
+              "expires_at": "2026-12-02T18:37:00+08:00",
+              "status": "pending",
+              "confirm_phrase": "批准 fixture/demo-pay antigravity 2 次"
+            }
+          ],
+          "requests": [],
+          "owner": "fixture-owner"
+        }
+      },
+      "provenance": {
+        "mode": "fixture",
+        "live": [],
+        "estimated": [],
+        "fixture": true,
+        "unavailable": [
+          "all"
+        ]
+      }
+    },
+    "files": {
+      "summary": {
+        "projects": 4,
+        "authorized": 3,
+        "revoked": 1,
+        "file_service": "unconfigured"
+      },
+      "blocks": {
+        "projects": [
+          {
+            "project": "fixture/demo-pay",
+            "name": "支付对账工作台",
+            "authorized": true,
+            "visible": true,
+            "read_scope": [
+              "fixture/demo-pay"
+            ],
+            "write_scope": [
+              "fixture/demo-pay/results"
+            ],
+            "updated_at": "2026-12-02T18:41:00+08:00",
+            "counts": {
+              "total": 8,
+              "completed": 5
+            },
+            "grant_source": "workbench registry",
+            "auth_state": "authorized",
+            "auth_reason": "合成：核心授权策略存在项目块",
+            "auth_source": "fixture",
+            "revoked": false
+          },
+          {
+            "project": "fixture/invoice",
+            "name": "发票差异复核",
+            "authorized": true,
+            "visible": true,
+            "read_scope": [
+              "fixture/invoice"
+            ],
+            "write_scope": [
+              "fixture/invoice/results"
+            ],
+            "updated_at": "2026-12-02T18:20:00+08:00",
+            "counts": {
+              "total": 5,
+              "completed": 3
+            },
+            "grant_source": "workbench registry",
+            "auth_state": "authorized",
+            "auth_reason": "合成：核心授权策略存在项目块",
+            "auth_source": "fixture",
+            "revoked": false
+          },
+          {
+            "project": "fixture/queue",
+            "name": "排队中的清理任务",
+            "authorized": true,
+            "visible": true,
+            "read_scope": [
+              "fixture/queue"
+            ],
+            "write_scope": [
+              "fixture/queue/results"
+            ],
+            "updated_at": "2026-12-02T17:55:00+08:00",
+            "counts": {
+              "total": 4,
+              "completed": 0
+            },
+            "grant_source": "workbench registry",
+            "auth_state": "authorized",
+            "auth_reason": "合成：核心授权策略存在项目块",
+            "auth_source": "fixture",
+            "revoked": false
+          },
+          {
+            "project": "fixture/legacy",
+            "name": "旧实验工程",
+            "authorized": false,
+            "visible": false,
+            "read_scope": [
+              "fixture/legacy"
+            ],
+            "write_scope": [],
+            "updated_at": "2026-11-28T10:00:00+08:00",
+            "counts": {
+              "total": 3,
+              "completed": 3
+            },
+            "grant_source": "fixture",
+            "auth_state": "revoked",
+            "auth_reason": "合成：项目授权已撤销",
+            "auth_source": "fixture",
+            "revoked": true
+          }
+        ],
+        "revoke": {
+          "available": true,
+          "scope": "fixture",
+          "law": "Fixture 模拟；真实撤销调用 core.authorization",
+          "reason": "Fixture 只改变合成界面，不写入核心授权策略。"
+        },
+        "read_only": [
+          "项目目录之外一律拒绝",
+          "产物预览/下载只允许项目内相对路径",
+          "不读取账号凭据与系统目录"
+        ],
+        "audit": [
+          {
+            "at": "2026-12-02T18:42:10+08:00",
+            "actor": "k10-panel",
+            "action": "project_open",
+            "target": "fixture/demo-pay",
+            "result": "ok"
+          },
+          {
+            "at": "2026-12-02T18:30:22+08:00",
+            "actor": "k10-panel",
+            "action": "artifact_preview",
+            "target": "fixture/demo-pay/results/pay_reconcile.json",
+            "result": "ok"
+          },
+          {
+            "at": "2026-12-02T18:21:40+08:00",
+            "actor": "k10-panel",
+            "action": "project_revoke",
+            "target": "fixture/legacy",
+            "result": "ok",
+            "detail": {
+              "scope": "k10_panel_only"
+            }
+          }
+        ],
+        "core_events": [
+          {
+            "project": "fixture/demo-pay",
+            "kind": "V14_PLAN_APPLIED",
+            "at": "2026-12-02T18:05:00+08:00",
+            "step": ""
+          },
+          {
+            "project": "fixture/invoice",
+            "kind": "STEP_FAILED",
+            "at": "2026-12-02T18:12:00+08:00",
+            "step": "STEP-03"
+          }
+        ],
+        "l05": {
+          "matrix": [
+            {
+              "id": "L01",
+              "label": "Worker 能力与状态",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成客户端矩阵；不请求真实 Worker"
+            },
+            {
+              "id": "L02",
+              "label": "Workspace / Computer Use",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成桌面会话；非真实截图"
+            },
+            {
+              "id": "L03",
+              "label": "Browser / Local Bridge",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成浏览器会话；未连接桥接"
+            },
+            {
+              "id": "L04",
+              "label": "协作调度 / 成本画像",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成调用量与费用；不写账本"
+            },
+            {
+              "id": "L05",
+              "label": "综合控制台",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "Fixture 界面，仅用于验收"
+            }
+          ],
+          "guard": "fixture=true；未连接核心",
+          "session_registry": {
+            "registered": 2,
+            "authorized": 2
+          }
+        },
+        "l05_authz": {
+          "scope": "fixture",
+          "note": "真实模式撤销/恢复均调用核心授权层。"
+        }
+      },
+      "provenance": {
+        "mode": "fixture",
+        "live": [],
+        "estimated": [],
+        "fixture": true,
+        "unavailable": [
+          "all"
+        ]
+      }
+    },
+    "history": {
+      "summary": {
+        "project": "fixture/demo-pay",
+        "sessions": 3,
+        "memory_records": 9,
+        "handoffs": 0,
+        "counts": {
+          "total": 8,
+          "completed": 5,
+          "failed": 1
+        }
+      },
+      "blocks": {
+        "sessions": [
+          {
+            "id": "SES-20261202-1802",
+            "title": "支付对账三客户端协作",
+            "mode": "balanced",
+            "status": "OPEN",
+            "created_at": "2026-12-02T18:02:00+08:00",
+            "updated_at": "2026-12-02T18:42:00+08:00",
+            "message_count": 12,
+            "run_count": 2,
+            "last_text": "独立审查正在运行。"
+          },
+          {
+            "id": "SES-20261202-1710",
+            "title": "修正对账字段映射",
+            "mode": "fast",
+            "status": "CLOSED",
+            "created_at": "2026-12-02T17:10:00+08:00",
+            "updated_at": "2026-12-02T17:44:00+08:00",
+            "message_count": 8,
+            "run_count": 1,
+            "last_text": "已完成字段映射修复。"
+          },
+          {
+            "id": "SES-20261201-2210",
+            "title": "初始需求梳理",
+            "mode": "deep",
+            "status": "CLOSED",
+            "created_at": "2026-12-01T22:10:00+08:00",
+            "updated_at": "2026-12-01T23:02:00+08:00",
+            "message_count": 20,
+            "run_count": 0,
+            "last_text": "确认三个客户端分工。"
+          }
+        ],
+        "memory": [
+          {
+            "id": "MEM-01",
+            "kind": "goal",
+            "text": "三个客户端协作完成支付对账工具",
+            "at": "2026-12-01T22:10:00+08:00"
+          },
+          {
+            "id": "MEM-02",
+            "kind": "constraint",
+            "text": "不联网、仅用标准库",
+            "at": "2026-12-01T22:11:00+08:00"
+          },
+          {
+            "id": "MEM-03",
+            "kind": "decision",
+            "text": "豆包写测试，Antigravity 做实现",
+            "at": "2026-12-02T18:05:00+08:00"
+          }
+        ],
+        "handoff": {
+          "available": true,
+          "preview": "# L05 精简交接 · 支付对账工作台\n\n- 完成度：5 / 8\n- 失败：STEP-05B ARTIFACT_MISSING\n- 下一步：修复独立审查产物后重跑",
+          "existing": []
+        },
+        "timeline": [
+          {
+            "kind": "V14_PLAN_APPLIED",
+            "at": "2026-12-02T18:05:00+08:00",
+            "step": ""
+          },
+          {
+            "kind": "STEP_FAILED",
+            "at": "2026-12-02T18:31:00+08:00",
+            "step": "STEP-05B"
+          },
+          {
+            "kind": "STEP_STARTED",
+            "at": "2026-12-02T18:40:00+08:00",
+            "step": "STEP-04"
+          }
+        ],
+        "l05": {
+          "matrix": [
+            {
+              "id": "L01",
+              "label": "Worker 能力与状态",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成客户端矩阵；不请求真实 Worker"
+            },
+            {
+              "id": "L02",
+              "label": "Workspace / Computer Use",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成桌面会话；非真实截图"
+            },
+            {
+              "id": "L03",
+              "label": "Browser / Local Bridge",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成浏览器会话；未连接桥接"
+            },
+            {
+              "id": "L04",
+              "label": "协作调度 / 成本画像",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成调用量与费用；不写账本"
+            },
+            {
+              "id": "L05",
+              "label": "综合控制台",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "Fixture 界面，仅用于验收"
+            }
+          ],
+          "guard": "fixture=true；未连接核心",
+          "session_registry": {
+            "registered": 2,
+            "authorized": 2
+          }
+        }
+      },
+      "provenance": {
+        "mode": "fixture",
+        "live": [],
+        "estimated": [],
+        "fixture": true,
+        "unavailable": [
+          "all"
+        ]
+      }
+    },
+    "settings": {
+      "summary": {
+        "ui_mode": "basic",
+        "mode": "balanced",
+        "k_services": 5,
+        "authorization_deny_unknown": true
+      },
+      "blocks": {
+        "ui": {
+          "schema": "agenthub.k10.settings/1",
+          "ui_mode": "basic",
+          "default_view": "home",
+          "updated_at": "2026-12-02T18:00:00+08:00"
+        },
+        "runtime": {
+          "version": "0.5.0-l05-fixture",
+          "python": "3.13.x",
+          "data_root": "<L05_DATA>",
+          "core_root": "<REUSED_CORE>"
+        },
+        "modes": {
+          "default_mode": "balanced",
+          "modes": [
+            {
+              "mode": "fast",
+              "label": "快速",
+              "budget": 6,
+              "max_parallel": 2
+            },
+            {
+              "mode": "balanced",
+              "label": "平衡",
+              "budget": 10,
+              "max_parallel": 2
+            },
+            {
+              "mode": "deep",
+              "label": "深度",
+              "budget": 16,
+              "max_parallel": 3
+            }
+          ]
+        },
+        "routing": {
+          "schema": "fixture",
+          "matrix": {
+            "fast": "doubao",
+            "balanced": "antigravity",
+            "deep": "antigravity",
+            "review": "antigravity"
+          }
+        },
+        "authorization": {
+          "policy": {
+            "require_explicit_project_for_online": true
+          },
+          "grant_api": "两步审批：request → owner 输入一次性代码与确认短语 → quota.grant",
+          "revoke_api": "核心项目授权策略 + authorization.evaluate 复核",
+          "panel_grant_endpoint": "REMOVED_410"
+        },
+        "features": [
+          {
+            "id": "basic",
+            "label": "普通模式",
+            "state": "live",
+            "detail": "默认低密度界面"
+          },
+          {
+            "id": "advanced_dag",
+            "label": "高级 DAG",
+            "state": "experimental",
+            "detail": "只读展示 state.steps"
+          },
+          {
+            "id": "model_routing",
+            "label": "模型路由",
+            "state": "read_only",
+            "detail": "展示 routing matrix"
+          },
+          {
+            "id": "grant",
+            "label": "授权管理",
+            "state": "live",
+            "detail": "复用 quota.grant"
+          },
+          {
+            "id": "k01_k09",
+            "label": "K01-K09 联调",
+            "state": "unconfigured",
+            "detail": "endpoints 未配置"
+          }
+        ],
+        "advanced_dag": {
+          "project": "fixture/demo-pay",
+          "steps": [
+            {
+              "step_id": "STEP-01",
+              "title": "读取对账契约",
+              "status": "COMPLETED",
+              "depends_on": []
+            },
+            {
+              "step_id": "STEP-02",
+              "title": "实现对账器",
+              "status": "COMPLETED",
+              "depends_on": [
+                "STEP-01"
+              ]
+            },
+            {
+              "step_id": "STEP-03",
+              "title": "运行对账",
+              "status": "COMPLETED",
+              "depends_on": [
+                "STEP-02"
+              ]
+            },
+            {
+              "step_id": "STEP-04",
+              "title": "真实运行测试",
+              "status": "RUNNING",
+              "depends_on": [
+                "STEP-03"
+              ]
+            },
+            {
+              "step_id": "STEP-05",
+              "title": "跨模型审查",
+              "status": "RUNNING",
+              "depends_on": [
+                "STEP-04"
+              ]
+            }
+          ]
+        },
+        "k_services": [
+          {
+            "id": "K01",
+            "label": "K01 控制面",
+            "contract": "agenthub.k10.adapter/1",
+            "state": "unconfigured",
+            "detail": "未配置 endpoint"
+          },
+          {
+            "id": "K02",
+            "label": "K02 浏览器控制",
+            "contract": "agenthub.k10.adapter/1",
+            "state": "unconfigured",
+            "detail": "未配置 endpoint"
+          },
+          {
+            "id": "K03",
+            "label": "K03 VM 桌面",
+            "contract": "agenthub.k10.adapter/1",
+            "state": "unconfigured",
+            "detail": "未配置 endpoint"
+          },
+          {
+            "id": "K04",
+            "label": "K04 成本账本",
+            "contract": "agenthub.k10.adapter/1",
+            "state": "unconfigured",
+            "detail": "未配置 endpoint"
+          },
+          {
+            "id": "K05",
+            "label": "K05 文件权限",
+            "contract": "agenthub.k10.adapter/1",
+            "state": "unconfigured",
+            "detail": "未配置 endpoint"
+          }
+        ],
+        "l05": {
+          "matrix": [
+            {
+              "id": "L01",
+              "label": "Worker 能力与状态",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成客户端矩阵；不请求真实 Worker"
+            },
+            {
+              "id": "L02",
+              "label": "Workspace / Computer Use",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成桌面会话；非真实截图"
+            },
+            {
+              "id": "L03",
+              "label": "Browser / Local Bridge",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成浏览器会话；未连接桥接"
+            },
+            {
+              "id": "L04",
+              "label": "协作调度 / 成本画像",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "合成调用量与费用；不写账本"
+            },
+            {
+              "id": "L05",
+              "label": "综合控制台",
+              "state": "fixture",
+              "source": "fixture/l05_fixture.json",
+              "detail": "Fixture 界面，仅用于验收"
+            }
+          ],
+          "guard": "fixture=true；未连接核心",
+          "session_registry": {
+            "registered": 2,
+            "authorized": 2
+          }
+        },
+        "security": {
+          "bind": "127.0.0.1 only",
+          "origin": "POST 必须同源 Origin + Sec-Fetch-Site",
+          "session": "HttpOnly SameSite=Strict cookie + X-L05-Token",
+          "body_limit": 65536,
+          "project_scope": "只允许 data/projects 下已初始化项目",
+          "fixture": "独立数据源；不读核心、不写账本"
+        },
+        "l_services": [
+          {
+            "id": "L01",
+            "state": "fixture",
+            "detail": "合成"
+          },
+          {
+            "id": "L02",
+            "state": "fixture",
+            "detail": "合成"
+          },
+          {
+            "id": "L03",
+            "state": "fixture",
+            "detail": "合成"
+          },
+          {
+            "id": "L04",
+            "state": "fixture",
+            "detail": "合成"
+          }
+        ]
+      },
+      "provenance": {
+        "mode": "fixture",
+        "live": [],
+        "estimated": [],
+        "fixture": true,
+        "unavailable": [
+          "all"
+        ]
+      }
+    }
+  },
+  "fixture": true
+}

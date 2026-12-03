@@ -1,0 +1,30 @@
+{
+  "schema": "ah-lb.config/2",
+  "revision": "example",
+  "projects": [],
+  "defaults": {
+    "limits": {
+      "maxFileBytes": 2000000,
+      "maxReadLines": 2000,
+      "maxSearchResults": 200,
+      "maxDepth": 12,
+      "maxResponseBytes": 1000000,
+      "maxConcurrent": 8,
+      "maxSearchMs": 5000,
+      "maxScanFiles": 5000,
+      "auditMaxBytes": 1000000
+    },
+    "filters": {
+      "contentGuard": "deny",
+      "denyNames": [],
+      "denyExtensions": []
+    }
+  },
+  "agentHub": {
+    "enabled": false,
+    "registry": "",
+    "releaseRoot": "",
+    "includeUnregistered": false,
+    "idPrefix": "ah"
+  }
+}

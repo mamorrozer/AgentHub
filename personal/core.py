@@ -27,6 +27,24 @@ ENGINE = ROOT / "engine"
 STATE_NAME = ".agenthub_personal"
 SCHEMA = "agenthub.personal.state/1"
 MODE = "PERSONAL_LOCAL"
+_L01_WORKERS = frozenset({"deepseek", "codex-deep", "doubao-k03",
+                          "workbuddy-k03", "opencode-k03"})
+_L01_WORKER_ALIASES = {
+    "deepseek": "deepseek", "codex": "codex-deep",
+    "codex-deep": "codex", "doubao": "doubao",
+    "doubao-k03": "doubao", "workbuddy": "workbuddy",
+    "workbuddy-k03": "workbuddy", "opencode": "opencode",
+    "opencode-k03": "opencode"}
+
+def _is_l01_agent(project, agent):
+    if agent in _L01_WORKERS:
+        return True
+    target = _L01_WORKER_ALIASES.get(agent)
+    if not target:
+        return False
+    root = Path(project) / STATE_NAME / "workers"
+    return any((root / (name + ".json")).exists()
+               for name in (agent, target))
 # 真实模型步骤常常超过 Broker 事实的 120s 默认有效期；个人版在进程入口处
 # 统一放开到 1800s（仍需在 launch_broker 被导入之前设置）。这是生命周期参数，
 # 不改 Broker 的签名/校验语义。
@@ -1093,6 +1111,7 @@ def build_steps(specs: list[dict], goal: str = "", *,
         profile = spec.get("routing_profile") or (rec.get("routing_profile") if agent == "antigravity" else None)
         auth = authorization.decide(
             client=agent, model=model or None, role=role, entrypoint=entrypoint,
+            reasoning_effort=str(spec.get("reasoning_effort") or "") or None,
             allow_deferred_model=True, project=project)
         if not auth["allowed"]:
             raise PermissionError("%s: %s" % (auth["code"], auth["reason"]))
@@ -1374,6 +1393,10 @@ def _request_for(project: Path, step: dict) -> dict:
                            if s.get("step_id") == step["session_from"]), None)
             if source:
                 session_id = source.get("antigravity_session_id")
+    elif _is_l01_agent(project, agent):
+        # L01 owns argv and lifecycle; the symbol below is never executed by
+        # the controller, it only keeps the request shape stable.
+        command = ["L01_BRIDGE"]
     else:
         registry = _clients()
         command = None
@@ -1486,6 +1509,9 @@ def _apply_result(project: Path, step: dict, result: dict, reserved: bool) -> No
                                   "bytes": path.stat().st_size})
             else:
                 artifacts.append({"path": rel, "sha256": None, "bytes": 0, "missing": True})
+        if result.get("session_id"):
+            target["client_session_id"] = result["session_id"]
+            target["client_transport"] = result.get("transport")
         target["artifacts"] = artifacts
         # Independent fail-closed check: a bridge claiming RESULT_READY without
         # every declared artifact is never allowed to become COMPLETED.
@@ -1633,6 +1659,9 @@ def dispatch(project: Path) -> dict:
                                        "command": request["command"]})
                 if step["agent"] == "antigravity":
                     result = _run_antigravity_step(project, request)
+                elif _is_l01_agent(project, step["agent"]):
+                    from l01.bridge import execute_step as l01_execute_step
+                    result = l01_execute_step(request)
                 else:
                     # local / doubao / opencode keep the exact V1.1 path.
                     result = bridge.execute_step(request)

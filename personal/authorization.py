@@ -51,7 +51,7 @@ ENTRYPOINTS = (
 )
 
 ONLINE_CLIENTS = {
-    "antigravity", "codex", "doubao", "workbuddy", "opencode",
+    "antigravity", "codex", "deepseek", "doubao", "workbuddy", "opencode",
 }
 LOCAL_CLIENTS = {
     "local", "local-only", "local_deterministic", "localdeterministic",
@@ -65,6 +65,9 @@ POLICY_CLIENT = {
     "antigravity-local": "antigravity",
     "antigravity-local-claude": "antigravity",
     "codex": "codex",
+    "codex-deep": "codex",
+    "deepseek": "deepseek",
+    "deepseek-cli": "deepseek",
     "doubao": "doubao",
     "workbuddy": "workbuddy",
     "opencode": "opencode",
@@ -73,6 +76,7 @@ POLICY_CLIENT = {
 
 CLIENT_CAPABILITIES = {
     "codex": ("text", "code", "file_write", "run", "review"),
+    "deepseek": ("text", "code", "file_write", "run", "review"),
     "doubao": ("text", "code", "file_write", "run"),
     "workbuddy": ("text", "code", "file_write", "gui"),
     "opencode": ("text", "code", "file_write", "run"),
@@ -134,7 +138,7 @@ def _family(client: Any) -> str:
     text = str(client or "").strip().lower()
     if text in LOCAL_CLIENTS:
         return "local"
-    for key in ("codex", "doubao", "workbuddy", "opencode", "antigravity"):
+    for key in ("deepseek", "codex", "doubao", "workbuddy", "opencode", "antigravity"):
         if text == key or text.startswith(key + "-") or text.startswith(key + "_"):
             return key
     return text
@@ -835,7 +839,8 @@ def authorize(*, project, client: str, entrypoint: str = "worker",
         entrypoint=result["entrypoint"], project=project_dir,
         client=quota_client, model=result.get("model") or None,
         role=result["role"], task_id=task_id, step_id=step_id,
-        origin=effective_origin)
+        origin=effective_origin, runtime=runtime, discovery=discovery,
+        reasoning_effort=reasoning_effort)
     result["quota"] = decision
     if not decision.get("allowed"):
         result["allowed"] = False
@@ -863,7 +868,8 @@ def _candidate_order(policy: dict, candidates: Iterable[str] | None) -> list[str
     for layer in policy.get("layers") or []:
         defaults = layer.get("defaults") if isinstance(layer.get("defaults"), dict) else {}
         order.extend(defaults.get("fallback_order") or [])
-    order.extend(["codex", "doubao", "workbuddy", "opencode", "antigravity", "local"])
+    order.extend(["deepseek", "codex", "doubao", "workbuddy", "opencode",
+                  "antigravity", "local"])
     unique: list[str] = []
     for item in order:
         item = str(item).strip().lower()
@@ -1009,7 +1015,10 @@ def capability_decision(*, client: str, role: str = "execute",
 def decide(*, client: str, entrypoint: str = "hybrid", model: str | None = None,
            role: str = "execute", origin: str | None = None, project=None,
            allow_deferred_model: bool = False,
-           strict_model: bool = False) -> dict:
+           strict_model: bool = False,
+           runtime: dict | None = None,
+           discovery: dict | None = None,
+           reasoning_effort: str | None = None) -> dict:
     entry = "controller" if entrypoint == "hybrid" else entrypoint
     if project is None:
         # Token-Saver may hand work to an online Worker only for a concrete,
@@ -1038,7 +1047,9 @@ def decide(*, client: str, entrypoint: str = "hybrid", model: str | None = None,
     else:
         result = evaluate(project=project, client=client, entrypoint=entry,
                           role=role, model=model, origin=origin,
-                          allow_deferred_model=allow_deferred_model)
+                          reasoning_effort=reasoning_effort,
+                          allow_deferred_model=allow_deferred_model,
+                          runtime=runtime, discovery=discovery)
     result.setdefault("reason_code", result.get("code"))
     result.setdefault("reason_detail", result.get("reason"))
     return result

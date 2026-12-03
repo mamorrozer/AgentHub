@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>L03 上传</title></head>
+<body>
+<h1>上传</h1>
+<input id="file" type="file">
+<button id="upload">上传</button>
+<p id="result"></p>
+<script>
+document.getElementById('upload').addEventListener('click', async () => {
+  const f = document.getElementById('file').files[0];
+  if (!f) { document.getElementById('result').textContent = '没有文件'; return; }
+  const body = new FormData();
+  body.append('file', f);
+  const r = await fetch('/api/upload', { method: 'POST', body });
+  document.getElementById('result').textContent = await r.text();
+});
+</script>
+</body></html>

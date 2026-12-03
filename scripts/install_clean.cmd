@@ -11,7 +11,7 @@ REM fallback, no copied developer venv. No admin, no PATH/registry/service chang
 REM   install_clean.cmd [--python <exe>] [--with-deps] [--reuse-venv]
 REM                     [--allow-bundled-python]   (simulation only)
 REM
-REM Interpreter order: --python > AGENTHUB_PYTHON > py -3.13 > py -3.12 > py -3
+REM Interpreter order: --python > AGENTHUB_PYTHON > py -3.12 > python on PATH
 REM                    > every python.exe on PATH (bundled/sandbox/dev skipped)
 REM ==========================================================================
 
@@ -36,7 +36,7 @@ if defined PYARG (
   call :accept "!PYARG!"
   if not defined BASE (
     echo [ERROR] --python is not a usable official interpreter: !PYARG!
-    echo         Need official Python 3.12 or 3.13, not WorkBuddy/sandbox/dev.
+    echo         Need official Python 3.12 (the release baseline is 3.12.10), not WorkBuddy/sandbox/dev.
     exit /b 1
   )
   goto base_selected
@@ -52,7 +52,7 @@ if defined AGENTHUB_PYTHON (
 
 where py >nul 2>nul
 if not errorlevel 1 (
-  for %%s in ("-3.13" "-3.12" "-3") do (
+  for %%s in ("-3.12") do (
     if not defined PREFERRED (
       for /f "delims=" %%i in ('py %%s -c "import sys;print(sys.executable)" 2^>nul') do (
         if not defined PREFERRED call :accept "%%i"
@@ -66,10 +66,10 @@ if not defined PREFERRED (
   )
 )
 if not defined BASE (
-  echo [ERROR] No usable official Python 3.12 or 3.13 found.
+  echo [ERROR] No usable official Python 3.12 found.
   echo.
   echo   Fix it with one of these:
-  echo   1^) Install Python 3.12 or 3.13 from https://www.python.org/downloads/windows/
+  echo   1^) Install Python 3.12 from https://www.python.org/downloads/release/python-31210/
   echo      and tick "Add python.exe to PATH", then run install.cmd again.
   echo   2^) Already installed outside PATH:
   echo      install.cmd --python "%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
@@ -85,7 +85,7 @@ echo %BASE% | findstr /i "workbuddy .workbuddy" >nul
 if not errorlevel 1 if "%ALLOW%"=="0" (
   echo [ERROR] Refusing the WorkBuddy-bundled interpreter:
   echo         %BASE%
-  echo         Install official Python 3.12/3.13, or pass --allow-bundled-python for simulation only.
+  echo         Install official Python 3.12, or pass --allow-bundled-python for simulation only.
   exit /b 4
 )
 
@@ -124,7 +124,7 @@ if "%ALLOW%"=="1" set "ALLOWFLAG=--allow-bundled-python"
 "%ROOT%.venv\Scripts\python.exe" -B -X utf8 "%ROOT%scripts\install_bootstrap.py" --root "%ROOT:~0,-1%" --base "%BASE%" %ALLOWFLAG%
 if errorlevel 1 (
   echo [ERROR] install bootstrap failed; venv exists but its provenance is not safe to use.
-  echo         Remove .venv and rerun install.cmd with an official Python 3.12/3.13.
+  echo         Remove .venv and rerun install.cmd with an official Python 3.12.
   exit /b 3
 )
 
@@ -147,7 +147,7 @@ echo [NEXT] 2^) start.cmd    - open http://127.0.0.1:8765
 exit /b %DOCRC%
 
 REM --------------------------------------------------------------------------
-REM :accept <path>  keep the first usable candidate, prefer 3.12/3.13
+REM :accept <path>  keep the first usable official Python 3.12
 REM --------------------------------------------------------------------------
 :accept
 set "CAND=%~1"
@@ -163,22 +163,8 @@ if not errorlevel 1 (
   goto :eof
 )
 if not exist "%CAND%" goto :eof
-"%CAND%" -c "import sys;raise SystemExit(0 if sys.version_info>=(3,10) else 3)" >nul 2>nul
+"%CAND%" -c "import sys;raise SystemExit(0 if sys.version_info[:2]==(3,12) else 3)" >nul 2>nul
 if errorlevel 1 goto :eof
-
-set "CVER="
-for %%d in ("%CAND%") do (
-  pushd "%%~dpd"
-  for /f "delims=" %%v in ('%%~nxd -V 2^>nul') do set "CVER=%%v"
-  popd
-)
-echo !CVER! | findstr /r /c:"3\.12\." /c:"3\.13\." >nul
-if not errorlevel 1 (
-  if not defined PREFERRED (
-    set "BASE=%CAND%"
-    set "PREFERRED=1"
-  )
-  goto :eof
-)
-if not defined BASE set "BASE=%CAND%"
+set "BASE=%CAND%"
+set "PREFERRED=1"
 goto :eof

@@ -1,0 +1,6 @@
+config/projects.json
+config/demo.json
+var/
+evidence/RAW_TEST_LOG.txt
+evidence/TEST_RESULTS.json
+evidence/MCP_TOOL_LIST.json

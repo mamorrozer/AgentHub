@@ -1,0 +1,39 @@
+{
+  "schema": "agenthub.cu.policy/1",
+  "workspace": { "id": "l02", "evidence_dir": "evidence" },
+  "limits": {
+    "max_ops_per_second": 8,
+    "min_interval_ms": 80,
+    "max_ops_per_session": 800,
+    "default_timeout_ms": 8000,
+    "max_timeout_ms": 120000
+  },
+  "apps": [
+    {
+      "app_id": "l02_probe",
+      "title_prefix": "L02 Probe",
+      "title_glob": "",
+      "class_prefix": "L02Probe",
+      "exe": "l02_probe.exe",
+      "backend": "k04_guest",
+      "workspace": "l02",
+      "allowed_tools": [
+        "screenshot", "list_windows", "get_window", "launch_allowed_app",
+        "click", "double_click", "type_text", "press_key", "scroll",
+        "wait_for", "read_ui_tree", "stop_execution"
+      ],
+      "launch": {
+        "exe": "l02_probe.exe",
+        "args": ["--session", "{token}"],
+        "argument_slots": [0]
+      }
+    }
+  ],
+  "forbidden_fragments": [
+    "cst", "etest", "竞赛", "考试", "exam", "contest", "比赛", "定速巡航",
+    "支付", "收银", "付款", "checkout", "payment", "alipay", "支付宝",
+    "微信支付", "bank", "网银", "证券", "交易", "券商", "password", "密码"
+  ],
+  "front_input": { "enabled": false, "require_isolated_environment": true },
+  "allow_screen_capture_without_allowlist": false
+}

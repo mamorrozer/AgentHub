@@ -3,61 +3,45 @@ setlocal
 set "ROOT=%~dp0"
 cd /d "%ROOT%"
 
-REM --- Portable Python resolution -----------------------------------------
-REM Order: bundled .venv interpreter -> python on PATH -> 'py -3' launcher.
-REM No build-machine absolute path is ever hardcoded here.
-set "PY="
-if exist "%ROOT%.venv\Scripts\python.exe" (
-  set "PY=%ROOT%.venv\Scripts\python.exe"
-) else (
-  where python >nul 2>nul
-  if not errorlevel 1 (
-    set "PY=python"
-  ) else (
-    for /f "delims=" %%i in ('py -3 -c "import sys; print(sys.executable)" 2^>nul') do set "PY=%%i"
-  )
-)
-if not defined PY (
-  echo [ERROR] Python not found. Run install.cmd first ^(needs official Python 3.12/3.13^).
+set "PY=%ROOT%.venv\Scripts\python.exe"
+if not exist "%PY%" (
+  echo [ERROR] .venv is missing. Run install.cmd first ^(official Python 3.12^).
   exit /b 1
 )
-if not exist "%ROOT%.venv\Scripts\python.exe" (
-  echo [ERROR] .venv is missing. Run install.cmd first to build an independent environment.
-  exit /b 1
-)
-REM --- End portable Python resolution -------------------------------------
 
 if not exist "%ROOT%personal\cli.py" (
-  echo [ERROR] personal\cli.py not found. The release tree looks incomplete; re-extract the zip.
+  echo [ERROR] Core is missing. Re-extract the release zip.
+  exit /b 2
+)
+if not exist "%ROOT%app\server\l05_server.py" (
+  echo [ERROR] L05 console is missing. Re-extract the release zip.
   exit /b 2
 )
 
-echo ==================================================
-echo  AgentHub V1.4.2 Personal - starting
-echo ==================================================
-if not exist "%ROOT%config.json" (
-  echo [WARN] config.json not found yet.
-  echo        Run wizard.cmd once ^(default: client local, mode offline^).
-)
-echo [INFO] install root: %ROOT%
-echo [INFO] local-only panel, no model calls, no credentials required.
-
-REM Idempotent first-run bootstrap: writable dirs + two synthetic sample projects.
-"%PY%" -B -X utf8 "%ROOT%scripts\first_run_bootstrap.py" --root "%ROOT:~0,-1%"
-
 if not defined AGENTHUB_PANEL_PORT set "AGENTHUB_PANEL_PORT=8765"
-echo Launching AgentHub personal panel ^(127.0.0.1:%AGENTHUB_PANEL_PORT% only^) ...
-"%PY%" -B -X utf8 "%ROOT%scripts\panel_ctl.py" start
-set "RC=%ERRORLEVEL%"
-if not "%RC%"=="0" (
+set "AGENTHUB_DATA_DIR=%ROOT%data"
+
+echo ==================================================
+echo  AgentHub v0.2.0-preview - unified console
+echo ==================================================
+echo [INFO] root: %ROOT%
+echo [INFO] local only: 127.0.0.1:%AGENTHUB_PANEL_PORT%, no model call by default
+
+"%PY%" -B -X utf8 "%ROOT%scripts\first_run_bootstrap.py" --root "%ROOT:~0,-1%"
+if errorlevel 1 (
+  echo [ERROR] first-run bootstrap failed.
+  exit /b 3
+)
+
+"%PY%" -B -X utf8 "%ROOT%scripts\l05_ctl.py" --port %AGENTHUB_PANEL_PORT% start
+if errorlevel 1 (
   echo.
-  echo [HINT] Panel did not start. Fix it with one of these:
-  echo   - port busy:   set AGENTHUB_PANEL_PORT=8781 ^& start.cmd
-  echo   - read log:    type "%ROOT%scripts\state\panel.log"
-  echo   - diagnose:    doctor.cmd
-  exit /b %RC%
+  echo [HINT] port busy: set AGENTHUB_PANEL_PORT=8781 ^& start.cmd
+  echo [HINT] log: type "%ROOT%scripts\state\l05.log"
+  exit /b 4
 )
 echo.
-echo [OK] Panel: http://127.0.0.1:%AGENTHUB_PANEL_PORT%
-echo [NEXT] Local demo: run_demo.cmd    ^| Stop: stop.cmd    ^| Self-check: doctor.cmd
+echo [OK] Eight-page console: http://127.0.0.1:%AGENTHUB_PANEL_PORT%
+echo [NEXT] Manual budget approval: agenthub-admin.cmd budget-list
+echo [STOP] stop.cmd
 exit /b 0

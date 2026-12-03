@@ -2,6 +2,37 @@
 
 本文件记录 AgentHub 对外版本。格式参考 Keep a Changelog；版本号遵循 SemVer 的预览语义。
 
+## [0.2.0-preview] - 2026-12-03
+
+第二版个人预览候选（尚未公开发布）。以 GitHub `v0.1.0-preview`（commit `bba2163`）为基线，把 L01–L05 整合到统一 Controller、授权与配额账本；不覆盖首发包，不 push GitHub。
+
+### Added
+
+- L01 统一 Worker 注册、授权、配额、执行、会话与产物；L04 多 AI 协作、成本路由、跨进程幂等和失败恢复。
+- L02 Workspace / Computer Use 与 L03 Browser / LocalBridge MCP 随包捆绑；L05 八页统一控制台。
+- 独立人工审批通道：Panel HTTP grant/approve/reject 固定 `410`，审批只走 `agenthub-admin.cmd` 的真实控制台；并发审批原子幂等。
+- `install-browser.cmd`：使用随包 `playwright-core` 1.64.0 一键安装 Chromium，不修改全局 npm 配置。
+- `scripts/build_release.py`：构建干净 staging，排除运行态、数据库、预算覆盖、审计、索引、证据，生成 `MANIFEST.json` 和 `SHA256SUMS`。
+- M03 四个集成修复进入最终候选：K01 嵌套产物父目录、L01 project-relative inputs 解析、Codex `codex-deep` 别名、K03 `permission_mode/output_format` 注入。
+
+### Changed
+
+- 产品版本从 `v0.2.0-dev` 改为 `v0.2.0-preview`；中英文 README、CHANGELOG、START_HERE、Known Limitations 同步。
+- 八页控制台移除无效的 Panel 预算“拒绝”按钮；待审批行只提供“查看 CLI 命令”；服务 `ready_manual` / `ready_mcp` 明确标为“已捆绑·待手动 / 已捆绑·实验性”。
+- 默认在线 Worker 关闭、在线预算为 0、文件读取授权为空；首次启动只生成合成示例，不自动授予 K07 读取。
+
+### Fixed
+
+- L03 gateway 配置初始化顺序与 `browserHome` 未定义；demo 改为 Local 合法步骤。
+- L05 Windows 锁文件并发审批共享冲突；审批请求不再返回可直接使用的审批码。
+- L05 撤销同时作用于核心 `worker_policy.json` 和 K07 PolicyStore，恢复不覆盖撤销后新策略。
+- L02 `vmrun` 不再硬编码开发机路径，改为环境变量 / PATH / 标准 VMware 安装路径候选。
+- `.cmd` 文件统一 CRLF，修复 `install.cmd` 的 label/block 解析错误。
+
+### Known limitations
+
+见 [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md)。
+
 ## [0.1.0-preview] - 2026-12-02
 
 首个本地个人 Preview 候选（尚未公开发布）。基于内部 V1.4.2 集成树（H09 F05 FINAL4 基线）构建，产品名统一为 AgentHub。

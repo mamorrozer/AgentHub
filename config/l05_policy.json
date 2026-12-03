@@ -1,0 +1,17 @@
+{
+  "schema": "agenthub.l05.policy/1",
+  "owner": "current-windows-user",
+  "grant": {
+    "mode": "manual_cli_only",
+    "max_per_request": 5,
+    "expire_minutes": 15,
+    "direct_endpoint": "REMOVED_410",
+    "panel_endpoint": "REMOVED_410",
+    "approval_channel": "agenthub-admin.cmd"
+  },
+  "revoke": {
+    "mode": "core_authorization_project_policy",
+    "requires_confirmation": "REVOKE",
+    "verify": "authorization.evaluate"
+  }
+}

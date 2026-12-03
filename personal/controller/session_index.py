@@ -61,14 +61,21 @@ def project_index_path(project: str | Path) -> Path:
     return Path(project).resolve() / STATE_NAME / "sessions" / "client_sessions.json"
 
 
-def _is_resumable(client_id: str, status: str, session_id: str) -> bool:
+def _is_resumable(client_id: str, status: str, session_id: str,
+                  meta: dict | None = None) -> bool:
     st = str(status or "").upper()
     if st in _NON_RESUMABLE_STATUSES:
         return False
     if not str(session_id or "").strip():
         return False
-    if client_id in ("opencode", "workbuddy", "codex"):
+    meta = meta or {}
+    if meta.get("resumable") is True:
+        return st in ("ACTIVE", "PAUSED", "CANCELLED", "COMPLETED", "PENDING",
+                      "OPEN", "FAILED", "RESULT_READY")
+    if client_id in ("opencode", "workbuddy"):
         return False
+    if client_id == "codex":
+        return bool(meta.get("native_session"))
     return st in ("ACTIVE", "PAUSED", "CANCELLED", "COMPLETED", "PENDING", "OPEN", "FAILED")
 
 
@@ -82,6 +89,10 @@ def _resume_hint(client_id: str, status: str, session_id: str, step_id: str) -> 
         return f"agy.exe --conversation {session_id} (or set step session_from={step_id})"
     if client_id == "agenthub_v14" and session_id:
         return f"personal.cli chat --session {session_id} / controller.resume"
+    if client_id == "codex-deep" and session_id:
+        return f"codex exec resume {session_id} (native thread preserved)"
+    if client_id == "deepseek" and session_id:
+        return f"claude --resume {session_id} (K01 native CLI session)"
     if client_id == "workbuddy":
         return "MANUAL_REQUIRED: follow human handoff in results/ or TASK46 adapter."
     if client_id == "opencode":
@@ -101,6 +112,7 @@ def upsert_client_session(
     artifact_refs: list[dict[str, Any]] | None = None,
     checkpoint_sha256: str = "",
     meta: dict[str, Any] | None = None,
+    native_session_id: str = "",
     global_index_path: Path | None = None,
 ) -> dict[str, Any]:
     """Insert or update a per-client session pointer in both project and global indexes."""
@@ -110,7 +122,10 @@ def upsert_client_session(
     if not sid:
         raise ValueError("session_id is required")
 
-    resumable = _is_resumable(cid, status, sid)
+    meta = dict(meta or {})
+    if native_session_id:
+        meta.setdefault("native_session", native_session_id)
+    resumable = _is_resumable(cid, status, sid, meta)
     entry = {
         "client_id": cid,
         "session_id": sid,
@@ -125,7 +140,7 @@ def upsert_client_session(
         "artifact_refs": list(artifact_refs or []),
         "checkpoint_sha256": str(checkpoint_sha256 or ""),
         "resume_hint": _resume_hint(cid, status, sid, step_id),
-        "meta": dict(meta or {}),
+        "meta": meta,
         "updated_at": _now(),
     }
 
@@ -164,7 +179,9 @@ def sync_from_project_state(
         state = core.load_state(proj)
         for step in state.get("steps") or []:
             agent = str(step.get("agent") or "local").lower()
-            sid = str(step.get("antigravity_session_id") or step.get("run_id") or "").strip()
+            sid = str(step.get("client_session_id")
+                      or step.get("antigravity_session_id")
+                      or step.get("run_id") or "").strip()
             if not sid:
                 continue
             model = str(step.get("model_observed") or step.get("model") or "UNKNOWN")
@@ -184,7 +201,9 @@ def sync_from_project_state(
                 status=str(step.get("status") or "UNKNOWN"),
                 artifact_refs=art_refs,
                 checkpoint_sha256=ckpt,
-                meta={"attempt": step.get("attempt"), "reason_code": step.get("reason_code")},
+                meta={"attempt": step.get("attempt"), "reason_code": step.get("reason_code"),
+                      "native_session": step.get("client_session_id"),
+                      "transport": step.get("client_transport")},
                 global_index_path=global_index_path,
             ))
 

@@ -67,7 +67,7 @@ def _default_project():
 # 仅 UI 便利性：最近一次使用的 project 路径，非任务状态。
 SESSION = {"project": _default_project()}
 
-APP_VERSION = "0.1.0-preview"
+APP_VERSION = "0.2.0-preview"
 GRANT_CLIENTS = {"codex", "doubao", "antigravity", "opencode", "workbuddy"}
 
 

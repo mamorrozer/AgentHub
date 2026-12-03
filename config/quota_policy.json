@@ -3,6 +3,11 @@
   "updated_at": "2026-12-02",
   "offline": false,
   "project_allowlist": [],
+  "model_catalog": {
+    "codex-deep": ["gpt-6.1-terra", "client-default"],
+    "deepseek": ["deepseek-flash", "deepseek-v4-pro", "deepseek-v4-pro[1m]", "client-default"],
+    "doubao": ["seed-lite-7b", "client-default"]
+  },
   "note": "One durable ledger for every model send. Local execution is unlimited and never counts as a model call. Online budgets are per project and survive restart.",
   "budgets": {
     "antigravity": {"execute": 0, "plan": 0, "review": 0},

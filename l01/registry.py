@@ -1,0 +1,174 @@
+"""One production registry for the five external worker clients.
+
+This module does not replace `agenthub_workers.adapters`; it adds a stable
+front door and proves that merging K01/K02's `__init__.py` increments does not
+overwrite any existing adapter.  A duplicate key is a conflict, never a silent
+last-writer-wins.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable
+
+from . import bootstrap, capabilities
+
+
+class RegistryConflict(RuntimeError):
+    pass
+
+
+class ClientUnavailable(RuntimeError):
+    def __init__(self, code: str, detail: str):
+        super().__init__("%s: %s" % (code, detail))
+        self.code = code
+        self.detail = detail
+
+
+@dataclass(frozen=True)
+class ClientSpec:
+    key: str
+    adapter_id: str
+    client_id: str
+    family: str
+    transport: str
+    adapter_module: str
+    adapter_class: str
+    capabilities: dict = field(default_factory=dict)
+    production_eligible: bool = False
+    notes: tuple[str, ...] = ()
+
+
+SPECS = {
+    "deepseek": ClientSpec(
+        key="deepseek", adapter_id="deepseek-worker-adapter", client_id="deepseek",
+        family="deepseek", transport="stdio-jsonl",
+        adapter_module="k01.adapter", adapter_class="DeepSeekWorkerAdapter",
+    ),
+    "codex": ClientSpec(
+        key="codex", adapter_id="codex-deep-adapter", client_id="codex-deep",
+        family="codex", transport="stdio-jsonl+appserver-jsonrpc",
+        adapter_module="agenthub_codex.adapter", adapter_class="CodexDeepAdapter",
+    ),
+    "doubao": ClientSpec(
+        key="doubao", adapter_id="k03a-doubao-adapter", client_id="doubao",
+        family="doubao", transport="cli-print-json+acp-v1",
+        adapter_module="l01.adapters", adapter_class="K03WorkerAdapter",
+    ),
+    "workbuddy": ClientSpec(
+        key="workbuddy", adapter_id="k03b-workbuddy-adapter", client_id="workbuddy",
+        family="workbuddy", transport="manual-required",
+        adapter_module="l01.adapters", adapter_class="K03WorkerAdapter",
+    ),
+    "opencode": ClientSpec(
+        key="opencode", adapter_id="k03c-opencode-adapter", client_id="opencode",
+        family="opencode", transport="cooldown",
+        adapter_module="l01.adapters", adapter_class="K03WorkerAdapter",
+    ),
+}
+
+ALIASES = {
+    "deepseek": "deepseek",
+    "deepseek-cli": "deepseek",
+    "codex": "codex",
+    "codex-deep": "codex",
+    "doubao": "doubao",
+    "doubao-k03": "doubao",
+    "workbuddy": "workbuddy",
+    "workbuddy-k03": "workbuddy",
+    "opencode": "opencode",
+    "opencode-k03": "opencode",
+}
+
+
+def canonical(client_id: str) -> str:
+    text = str(client_id or "").strip().lower()
+    if text.startswith("deepseek"):
+        return "deepseek"
+    if text.startswith("codex"):
+        return "codex"
+    if text.startswith("doubao"):
+        return "doubao"
+    if text.startswith("workbuddy"):
+        return "workbuddy"
+    if text.startswith("opencode"):
+        return "opencode"
+    raise ClientUnavailable("UNKNOWN_CLIENT", "%r is not an L01 worker" % client_id)
+
+
+def spec(client_id: str) -> ClientSpec:
+    return SPECS[canonical(client_id)]
+
+
+def evidence() -> dict:
+    return capabilities.load()
+
+
+def production_view() -> dict:
+    doc = evidence()
+    out = {}
+    for key, item in SPECS.items():
+        cap = (doc.get("clients") or {}).get(key) or {}
+        out[key] = {
+            "adapter_id": item.adapter_id,
+            "client_id": item.client_id,
+            "family": item.family,
+            "transport": item.transport,
+            "contract": cap.get("contract", "agenthub.worker-result/1"),
+            "execution_verified": bool(cap.get("execution_verified")),
+            "runtime_verified": bool(cap.get("runtime_verified")),
+            "production_eligible": bool(cap.get("production_eligible")),
+            "blockers": list(cap.get("blockers") or []),
+            "auto_transport_candidate": bool(
+                (cap.get("k03") or {}).get("auto_transport_candidate")),
+        }
+    return {
+        "schema": "agenthub.l01.worker-registry/1",
+        "clients": out,
+        "aliases": dict(ALIASES),
+        "gemini_budget": 0,
+    }
+
+
+def merge_adapter_map(base: dict, *fragments: dict) -> dict:
+    """Merge adapter dictionaries without overwriting an existing class."""
+    merged = dict(base)
+    for fragment in fragments:
+        for key, value in dict(fragment).items():
+            if key in merged and merged[key] is not value and merged[key] != value:
+                raise RegistryConflict("adapter key %r would be overwritten" % key)
+            merged.setdefault(key, value)
+    return merged
+
+
+def merge_priority(base: tuple, additions: tuple) -> tuple:
+    out = list(base)
+    for item in additions:
+        if item not in out:
+            out.append(item)
+    return tuple(out)
+
+
+def create_adapter(client_id: str, config: dict, broker, state_root):
+    spec_value = spec(client_id)
+    if spec_value.adapter_module == "l01.adapters":
+        from .adapters import K03WorkerAdapter
+        return K03WorkerAdapter(config, broker, state_root, client_id=spec_value.client_id)
+    try:
+        module = __import__(spec_value.adapter_module, fromlist=[spec_value.adapter_class])
+        cls = getattr(module, spec_value.adapter_class)
+    except Exception as exc:  # noqa: BLE001 - unavailable is a typed refusal
+        raise ClientUnavailable(
+            "ADAPTER_IMPORT_FAILED",
+            "%s: %s" % (spec_value.adapter_module, exc)) from exc
+    if spec_value.client_id == "deepseek":
+        return cls(config, broker, state_root, client_id=spec_value.client_id)
+    return cls(config, broker, state_root)
+
+
+def available(client_id: str) -> bool:
+    spec_value = spec(client_id)
+    if spec_value.adapter_module == "l01.adapters":
+        return True
+    return bootstrap.module_available(spec_value.adapter_module)

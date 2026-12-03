@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "agenthub-local-bridge-v2": {
+      "command": "C:\\Program Files\\nodejs\\node.exe",
+      "args": [
+        "D:\\AI\\AgentHubLocalBridge_V2\\src\\server.mjs",
+        "stdio"
+      ],
+      "env": {
+        "AH_LB_CONFIG": "D:\\AI\\AgentHubLocalBridge_V2\\config\\demo.json"
+      }
+    }
+  }
+}

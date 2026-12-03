@@ -1,0 +1,30 @@
+{
+  "schema": "ah-l03-tools/1",
+  "capabilities": ["browser", "file_read"],
+  "home": "..\\var\\headed",
+  "browser": {
+    "command": "node",
+    "args": ["D:\\AI\\AgentHubBrowser\\mcp\\server.mjs"],
+    "cwd": "D:\\AI\\AgentHubBrowser",
+    "home": "..\\var\\headed\\browser",
+    "headless": false,
+    "networkPolicy": "local_only",
+    "allowLoopback": true,
+    "loopbackPorts": [],
+    "allowPrivateNetwork": false,
+    "allowedHosts": []
+  },
+  "fileBridge": {
+    "command": "node",
+    "args": ["D:\\AI\\AgentHubLocalBridge_V2\\src\\server.mjs", "stdio"],
+    "cwd": "D:\\AI\\AgentHubLocalBridge_V2",
+    "policy": "policy.synthetic.json"
+  },
+  "output": {
+    "maxStringChars": 320,
+    "maxArrayItems": 40,
+    "maxDepth": 6,
+    "maxBytes": 24000,
+    "rawTtlMinutes": 180
+  }
+}

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>弹窗页</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 32px; }
+    #dialog-result { margin-top: 16px; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>弹窗页</h1>
+  <button id="confirm-btn">确认弹窗</button>
+  <button id="alert-btn">提示弹窗</button>
+  <button id="prompt-btn">输入弹窗</button>
+  <div id="dialog-result"></div>
+
+<script>
+  const out = document.getElementById('dialog-result');
+  document.getElementById('confirm-btn').addEventListener('click', () => {
+    out.textContent = 'confirm:' + confirm('确认继续？');
+  });
+  document.getElementById('alert-btn').addEventListener('click', () => {
+    alert('提示信息');
+    out.textContent = 'alert:done';
+  });
+  document.getElementById('prompt-btn').addEventListener('click', () => {
+    out.textContent = 'prompt:' + prompt('请输入名称', '默认值');
+  });
+</script>
+</body>
+</html>

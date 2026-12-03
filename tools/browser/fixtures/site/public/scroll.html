@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>滚动页</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 32px; }
+    .filler { height: 3000px; background: linear-gradient(#fff, #eee); }
+    #bottom-btn { padding: 10px; }
+  </style>
+</head>
+<body>
+  <h1>滚动页</h1>
+  <div class="filler">向下滚动</div>
+  <button id="bottom-btn">底部按钮</button>
+  <div id="scroll-result"></div>
+<script>
+  document.getElementById('bottom-btn').addEventListener('click', () => {
+    document.getElementById('scroll-result').textContent = '底部按钮已点击';
+  });
+</script>
+</body>
+</html>

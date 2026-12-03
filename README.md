@@ -1,36 +1,61 @@
-# AgentHub v0.1.0-preview
+# AgentHub v0.2.0-preview
 
-AgentHub 是本地优先的个人项目预览版，提供 Panel、项目管理、MCP / CLI 和 Local 确定性任务。当前候选供个人本地使用，尚不是稳定版或公开发行版。
+AgentHub v0.2.0-preview 是本地优先的个人预览候选：把 L01–L05 的 Worker、协作、Workspace、Browser/LocalBridge 与八页控制台整合到一套 Controller、授权和配额账本。它不是稳定版，也不是多租户服务。
 
-当前 GitHub 候选清除了历史账号快照与运行编号；主要业务验收证据来自清理前的 J05 包。
+最短步骤见 [START_HERE.md](START_HERE.md)，本轮实测与边界见 [REPORT_v0.2.0-preview.md](REPORT_v0.2.0-preview.md)。
 
-## 开始使用
+## 环境要求
 
-需要 Windows 和官方 CPython 3.12 或 3.13。最终候选的独立安装实测使用了 Python 3.12.10。解压后运行：
+| 组件 | 版本 / 安装方式 | 用途 |
+| --- | --- | --- |
+| Windows | Windows 10/11 | 本地控制台与 Local 执行 |
+| CPython | 官方 3.12（实测 3.12.10）：`winget install --id Python.Python.3.12 -e`，或从 python.org 安装并勾选 Add Python to PATH | 核心、MCP、八页服务 |
+| Node.js | 22 LTS，建议 `winget install OpenJS.NodeJS.LTS` | Browser / LocalBridge MCP |
+| Playwright | 随包 `playwright-core` 1.64.0，无需 npm 安装 | 浏览器自动化客户端 |
+| Chromium | `install-browser.cmd` 一键安装 | 实际浏览器窗口 |
+
+`install.cmd` 只检测官方 Python 3.12，不会自动安装 Python 或修改 PATH；Node.js 同样需先单独安装。Playwright 客户端已随包，Chromium 由 `install-browser.cmd` 下载到当前用户缓存。Node.js 和 Chromium 只影响 Browser MCP；不安装也可使用八页控制台与 Local 任务。
+
+## 安装与启动
 
 ```bat
 install.cmd
-wizard.cmd --client local --mode offline
+install-browser.cmd
 doctor.cmd
 start.cmd
 ```
 
-打开 `http://127.0.0.1:8765`，创建项目并使用支持的 Local 确定性任务。已验证 `requirements` 任务可执行并校验产物；Local 不保证生成任意代码，不支持的步骤会被能力检查拒绝。详见 [快速开始](QUICKSTART.md)。
+打开 `http://127.0.0.1:8765`。停止用 `stop.cmd`。默认安装不联网；`doctor.cmd` 会报告可选 Python 包和浏览器依赖状态。
 
-默认安装不联网；基础 Panel 和已验证的 Local 路径不需要在线模型账号。`doctor.cmd` 会报告缺失的可选依赖。可选依赖的安装方式见 [依赖说明](docs/DEPENDENCY_STRATEGY.md)。
+## 八页控制台
 
-## 能力与边界
+Home / AI / Tasks / Workspace / Cost / Files / History / Settings。
 
-- Panel 支持本机项目管理、任务状态及产物预览；高级 DAG 默认折叠。
-- MCP Controller 提供 18 个工具；发行版本是 `0.1.0-preview`，兼容的 Controller `serverInfo.version` 为 `1.4.2`。
-- 在线 Worker 默认为禁用，在线预算为 0；显式授权也不代表该路径已经完成真实验收。Token-Saver 为实验功能。
-- Local 以当前用户权限运行，不提供操作系统沙箱。请仅对可信项目使用。
-- F05 结果仍为 BLOCKED，14 类阻断、17 项历史套件未验证；详细范围见 [验收报告](docs/J05_FINAL_ACCEPTANCE_REPORT.md)。
+- **Home**：一句话目标、生成计划、Local 试跑、当前项目与最近产物。
+- **AI**：客户端安装/认证/预算/在线验证分开显示；未验证不会显示成“可在线调用”。
+- **Tasks**：运行、失败、排队、完成分组；暂停/继续/停止只对真实存活进程开放。
+- **Workspace**：合成 Workspace 连接、截图、暂停/恢复/停止；真实 Windows VM 未验收。
+- **Cost**：LIVE / 估算 / UNKNOWN 分开；预算申请只能创建 pending。
+- **Files**：项目读取授权撤销/恢复；撤销写入核心授权层和 K07 PolicyStore。
+- **History**：会话接续、交接文档、事件时间线。
+- **Settings**：运行环境、模式、路由只读矩阵、L01–L04 接入状态。
 
-更多边界见 [已知限制](docs/KNOWN_LIMITATIONS.md) 和 [能力矩阵](docs/AGENT_CAPABILITY_MATRIX.md)。
+## 安全默认值
 
-## 权属
+- 在线 Worker 默认禁用；`config/worker_policy.json` 中 Codex / Doubao / WorkBuddy 均为 `enabled=false`。
+- 在线预算默认 0；只有 Local 的 `execute/plan/review` 为不限次数。
+- 文件读取授权默认为空；首次启动生成合成示例，但不会自动向 K07 授予读取权限。
+- Panel 的预算 grant / approve / reject HTTP 接口固定返回 `410`；审批只能在本机 `agenthub-admin.cmd` 的真实控制台完成。
+- Local 以当前用户权限运行，**不是操作系统沙箱**。只对可信项目使用。
 
-项目尚未选定许可证；公开发布前须确认项目源码及第三方材料的权属与分发条件。`client_integration/vendor/task27_src` 未纳入本包，依赖它的外部 Worker 不保证可用。现有第三方记录见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+## 当前限制
+
+- 在线 Worker 与真实 Windows VM 未验收；相关状态显示为实验性或未配置，不阻塞本地使用。
+- L02/L03 使用合成 Guest / 合成网页，不代表生产浏览器或真实 VM。
+- Browser 默认启用 DNS/回环防护；未在允许列表中的本地端口会被拒绝。
+- `doctor.cmd` 可能报告 `cryptography` 等可选依赖缺失；需要引擎签名时运行 `install.cmd --with-deps`。
+- 项目许可证尚未选定；公开发布前须确认源码与第三方材料权属。
+
+更多见 [已知限制](docs/KNOWN_LIMITATIONS.md) 和 [第三方声明](THIRD_PARTY_NOTICES.md)。
 
 English: [README.en.md](README.en.md)

@@ -1,0 +1,58 @@
+{
+  "schema": "l02.config/1",
+  "workspace": "l02-guest-01",
+  "task_profile": "interactive",
+  "agent": {
+    "host": "127.0.0.1",
+    "port": 8770,
+    "display": "synthetic",
+    "screen": [1280, 720],
+    "test_hooks": true,
+    "provision_test_caps": true
+  },
+  "screens": {
+    "side": { "id": "DISPLAY1", "role": "side", "x": -1707, "y": 0, "width": 1707, "height": 1067 },
+    "main": { "id": "DISPLAY2", "role": "main", "x": 0, "y": 0, "width": 2560, "height": 1440 }
+  },
+  "panel": {
+    "host": "127.0.0.1",
+    "port": 8799,
+    "display": { "x": -1707, "y": 0, "width": 1707, "height": 1019 },
+    "bootstrap_ttl_s": 10,
+    "refresh_ms": 1200,
+    "open_browser": true
+  },
+  "profiles": {
+    "read": ["screen.read", "proc.info", "file.get"],
+    "control": ["screen.read", "proc.info", "input.click", "input.key", "input.type"],
+    "interactive": [
+      "screen.read", "proc.info", "input.click", "input.key", "input.type",
+      "file.put", "file.get", "exec.app", "agent.lifecycle"
+    ]
+  },
+  "limits": {
+    "max_ops_per_second": 8,
+    "min_interval_ms": 80,
+    "max_ops_per_session": 800,
+    "default_timeout_ms": 8000,
+    "max_timeout_ms": 120000
+  },
+  "approvals": {
+    "require_session_start": true,
+    "require_app_launch": true,
+    "require_file_put": false
+  },
+  "guest_apps": [
+    {
+      "app_id": "l02_probe",
+      "title": "L02 Probe [workspace] - SYNTHETIC",
+      "class": "L02ProbeWindow",
+      "exe": "l02_probe.exe",
+      "launch": "synthetic_window"
+    }
+  ],
+  "deploy": {
+    "vm_name": "vm-l02-win",
+    "guest_agent_port": 8770
+  }
+}

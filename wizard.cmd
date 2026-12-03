@@ -1,6 +1,6 @@
 @echo off
 setlocal
 set "ROOT=%~dp0"
-if "%ROOT:~-1%" neq "\" set "ROOT=%ROOT%\"
+REM %~dp0 already ends with a backslash
 call "%ROOT%scripts\wizard.cmd" %*
 exit /b %ERRORLEVEL%

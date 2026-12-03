@@ -54,6 +54,24 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("projects", parents=[common], help="List registered AgentHub projects")
 
+    p = sub.add_parser("collab-capabilities", parents=[common],
+                       help="Report whether the optional L04 collaboration layer is installed")
+
+    p = sub.add_parser("collab-prepare", parents=[common],
+                       help="Plan a collaboration workflow through the L04 layer")
+    p.add_argument("--workflow", required=True)
+    p.add_argument("--replace", action="store_true")
+    p.add_argument("--no-reuse", action="store_true")
+
+    p = sub.add_parser("collab-run", parents=[common],
+                       help="Execute a prepared L04 collaboration plan")
+    p.add_argument("--workflow", default=None)
+    p.add_argument("--max-concurrency", type=int, default=None)
+    p.add_argument("--no-resume", action="store_true")
+
+    p = sub.add_parser("collab-report", parents=[common],
+                       help="Report an L04 collaboration run")
+
     p = sub.add_parser("read", parents=[common], help="Read project state and optional handoff")
     p.add_argument("--with-handoff", action="store_true")
 
@@ -131,6 +149,9 @@ def main(argv=None) -> int:
             res = controller.list_projects()
         elif cmd == "capabilities":
             res = controller.client_capabilities(include_models=args.include_models)
+        elif cmd == "collab-capabilities":
+            from personal.controller import collaboration
+            res = collaboration.available()
         elif cmd == "batch-dispatch":
             res = controller.dispatch_projects_batch(
                 args.projects,
@@ -141,7 +162,20 @@ def main(argv=None) -> int:
         else:
             if not args.project:
                 raise ValueError("--project is required for command: %s" % cmd)
-            if cmd == "read":
+            if cmd == "collab-prepare":
+                from personal.controller import collaboration
+                res = collaboration.prepare(args.project, args.workflow,
+                                            replace=args.replace,
+                                            reuse=not args.no_reuse)
+            elif cmd == "collab-run":
+                from personal.controller import collaboration
+                res = collaboration.run(args.project, args.workflow,
+                                        max_concurrency=args.max_concurrency,
+                                        resume=not args.no_resume)
+            elif cmd == "collab-report":
+                from personal.controller import collaboration
+                res = collaboration.report(args.project)
+            elif cmd == "read":
                 res = controller.project_read(args.project, with_handoff=args.with_handoff)
             elif cmd == "init":
                 res = controller.project_init(args.project, args.goal)

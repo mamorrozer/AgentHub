@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>L03 WebSocket</title></head>
+<body>
+<h1>WebSocket</h1>
+<button id="ws-ok">连接本站 WS</button>
+<button id="ws-blocked">连接站外 WS</button>
+<p id="status">idle</p>
+<script>
+const status = document.getElementById('status');
+document.getElementById('ws-ok').addEventListener('click', () => {
+  const ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen = () => { status.textContent = 'ok-open'; ws.send('hello'); };
+  ws.onmessage = (e) => { status.textContent = `ok-message:${e.data}`; };
+  ws.onerror = () => { status.textContent = 'ok-error'; };
+});
+document.getElementById('ws-blocked').addEventListener('click', () => {
+  const ws = new WebSocket('ws://example.com/ws');
+  ws.onopen = () => { status.textContent = 'blocked-open'; };
+  ws.onerror = () => { status.textContent = 'blocked-error'; };
+});
+</script>
+</body></html>

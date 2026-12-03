@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "agenthub-browser": {
+      "command": "node",
+      "args": ["D:\\AI\\AgentHubBrowser\\mcp\\server.mjs"],
+      "env": {
+        "AGENTHUB_BROWSER_HOME": "D:\\AI\\AgentHubBrowser\\var",
+        "AGENTHUB_BROWSER_HEADLESS": "1",
+        "AGENTHUB_BROWSER_NETWORK_POLICY": "sensitive_blocklist",
+        "AGENTHUB_BROWSER_MAX_TASKS": "4"
+      }
+    }
+  }
+}

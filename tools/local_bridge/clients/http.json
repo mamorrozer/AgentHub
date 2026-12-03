@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "agenthub-local-bridge-v2-http": {
+      "type": "http",
+      "url": "http://127.0.0.1:8767/mcp",
+      "headers": {
+        "Authorization": "Bearer <至少32字符随机token>"
+      }
+    }
+  }
+}

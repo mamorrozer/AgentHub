@@ -30,7 +30,7 @@ F02 的历史证据显示，旧 V1.4 安装同时存在：
 
 ## 3. venv 生命周期
 
-1. 选择本机解释器：显式 `--python` → `AGENTHUB_PYTHON` → `py -3.13` → `py -3` → PATH `python`。
+1. 选择本机解释器：显式 `--python` → `AGENTHUB_PYTHON` → `py -3.12` → PATH `python`。
 2. 默认拒绝 WorkBuddy、Agent 沙箱、开发机工作区；只有模拟验收才用 `--allow-bundled-python`。
 3. 旧 `.venv` 改名为 `.venv.previous-<random>`，不直接删除。
 4. `python -m venv .venv` 新建；不复制任何现有 venv。
@@ -82,14 +82,33 @@ install.cmd --with-deps
 
 不需要引擎签名时保持默认离线，不安装第三方包也能跑本地演示。
 
-## 5. 发布包策略
+### 用户侧安装入口
+
+| 组件 | 安装方式 | 是否随包 |
+| --- | --- | --- |
+| CPython 3.12 | `winget install --id Python.Python.3.12 -e`，或 python.org 安装器并勾选 Add Python to PATH | 否；`install.cmd` 只检测 |
+| Node.js 22 LTS | `winget install OpenJS.NodeJS.LTS` | 否；仅 Browser / LocalBridge MCP 需要 |
+| Playwright 客户端 | 随包 `playwright-core` 1.64.0，不执行 `npm install` | 是 |
+| Chromium | `install-browser.cmd` 调用随包 CLI 安装 `chromium-1248` | 否；装到当前用户 Playwright 缓存 |
+
+## 5. 浏览器依赖
+
+| 组件 | 版本 / 安装 | 说明 |
+| --- | --- | --- |
+| Node.js | 22 LTS，`winget install OpenJS.NodeJS.LTS` | Browser / LocalBridge MCP 运行时 |
+| playwright-core | 1.64.0，随包在 `tools/browser/node_modules` | 不执行 `npm install`，不修改全局 npm |
+| Chromium | `install-browser.cmd` | 调用随包 `playwright-core/cli.js install chromium` |
+
+`install-browser.cmd` 只下载/校验 Chromium 运行时（目标 `chromium-1248`），不发起模型请求。离线机器需要预先准备 Chromium 或设置可用的 Playwright 下载镜像；没有 Chromium 时八页和 Local 仍可用，Browser 会明确返回启动错误。
+
+## 6. 发布包策略
 
 - 发布包**不携带** `.venv`。
 - 发布包**不携带** `client_integration\.deps`；确需兼容旧安装时，只作为归档，不参与导入。
 - 发布包**不携带** `panel/state` 私人注册表、`projects` 真实用户数据、任何凭据文件。
 - 发布前跑 `scripts/release_guard.py`；出现 `SHIPPED_PERSONAL_STATE` 或 `SHIPPED_VENDORED_DEPS` 即阻断。
 
-## 6. 已知边界
+## 7. 已知边界
 
 - 候选包当前没有 `.deps`，所以 split-brain 由单元测试与 F02 历史证据覆盖，不是本轮候选实包复现。
 - 本机没有官方 python.org，验收 venv 的 base family 是 `AGENT_RUNTIME_BUNDLED`，报告中标记 `simulated=true`。

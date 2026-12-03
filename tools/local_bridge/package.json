@@ -1,0 +1,20 @@
+{
+  "name": "agenthub-local-bridge-v2",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Default-deny, per-project, read-only local MCP file bridge for Windows",
+  "scripts": {
+    "start:stdio": "node src/server.mjs stdio",
+    "start:http": "node src/server.mjs http",
+    "test": "node --test tests/*.test.mjs",
+    "lint:policy": "node tools/policy-lint.mjs",
+    "registry:preview": "node tools/agenthub-projects.mjs",
+    "probe:mcp": "node tools/mcp-probe.mjs",
+    "demo": "node tools/demo.mjs",
+    "capture:evidence": "node tools/capture-evidence.mjs",
+    "manifest": "node scripts/build-manifest.mjs",
+    "verify:manifest": "node scripts/verify-manifest.mjs"
+  },
+  "engines": { "node": ">=20.11" }
+}

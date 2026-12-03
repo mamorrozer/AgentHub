@@ -1,0 +1,6 @@
+{
+  "name": "l03-synthetic",
+  "mode": "read-only",
+  "owner": "fixture",
+  "limits": { "maxFiles": 5 }
+}

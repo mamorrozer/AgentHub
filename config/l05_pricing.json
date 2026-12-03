@@ -1,0 +1,6 @@
+{
+  "schema": "agenthub.l05.pricing/1",
+  "currency": "CNY",
+  "default_per_1k_tokens": 0.03,
+  "note": "Price assumption for *estimate* only. Never a bill. Actual billing stays UNKNOWN until a provider billing connector is configured."
+}

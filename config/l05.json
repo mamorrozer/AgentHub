@@ -1,0 +1,6 @@
+{
+  "schema": "agenthub.l05.config/1",
+  "core_dir": ".",
+  "data_dir": "data",
+  "note": "core_dir is relative to the install root and points at the single AgentHub Core shipped in this release; L05 owns ui/, config/ and data/ only."
+}

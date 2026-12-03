@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>异常恢复页</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 32px; }
+    #flaky-status { margin-top: 12px; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>异常恢复页</h1>
+  <p>首次请求返回 500，点击重试后恢复。</p>
+  <div id="flaky-status">加载中...</div>
+  <button id="retry" hidden>重试</button>
+
+<script>
+  async function load() {
+    const status = document.getElementById('flaky-status');
+    const retry = document.getElementById('retry');
+    retry.hidden = true;
+    status.textContent = '加载中...';
+    try {
+      const res = await fetch('/api/flaky');
+      const json = await res.json();
+      if (!res.ok) {
+        status.textContent = '加载失败 (' + res.status + ')';
+        retry.hidden = false;
+        return;
+      }
+      status.textContent = '加载成功 attempt ' + json.attempt;
+    } catch (err) {
+      status.textContent = '网络异常';
+      retry.hidden = false;
+    }
+  }
+  document.getElementById('retry').addEventListener('click', load);
+  load();
+</script>
+</body>
+</html>

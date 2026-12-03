@@ -1,0 +1,28 @@
+{
+  "schema": "ah-l03-tools/1",
+  "capabilities": ["headless", "file_read"],
+  "home": "../var",
+  "browser": {
+    "headless": true,
+    "home": "../../browser",
+    "networkPolicy": "local_only",
+    "resolveGuard": true,
+    "allowLoopback": true,
+    "loopbackPorts": [8765, 8767, 8770, 8799, 8877, 8910],
+    "allowPrivateNetwork": false,
+    "allowedHosts": [],
+    "maxTasks": 4
+  },
+  "fileBridge": {
+    "home": "../../local_bridge",
+    "policy": "../../local_bridge/config/projects.json"
+  },
+  "output": {
+    "maxStringChars": 320,
+    "maxArrayItems": 40,
+    "maxDepth": 6,
+    "maxBytes": 24000,
+    "rawTtlMinutes": 180
+  }
+}
+

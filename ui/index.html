@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AgentHub L05 · 综合控制台</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="rail" aria-label="主导航">
+      <div class="brand">
+        <span class="brand-mark">L05</span>
+        <div class="brand-text">
+          <strong>AgentHub</strong>
+          <span>CONSOLIDATED CONSOLE</span>
+        </div>
+      </div>
+
+      <nav class="nav" id="nav">
+        <button class="nav-item active" data-view="home" aria-label="首页">
+          <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg></span>
+          <span>首页</span><em>HOME</em>
+        </button>
+        <button class="nav-item" data-view="ai" aria-label="AI 管理">
+          <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="12" rx="3"/><circle cx="9" cy="13" r="1.4"/><circle cx="15" cy="13" r="1.4"/><path d="M12 3v4M8 19v2M16 19v2"/></svg></span>
+          <span>AI 管理</span><em>AI</em>
+        </button>
+        <button class="nav-item" data-view="tasks" aria-label="任务中心">
+          <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 5h14v14H5z"/><path d="M8 10h8M8 14h5"/></svg></span>
+          <span>任务中心</span><em>TASKS</em>
+        </button>
+        <button class="nav-item" data-view="workspace" aria-label="工作空间">
+          <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 20h6M12 17v3"/></svg></span>
+          <span>工作空间</span><em>SPACE</em>
+        </button>
+        <button class="nav-item" data-view="cost" aria-label="成本中心">
+          <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19V9m5 10V5m5 14V8m5 5v14"/></svg></span>
+          <span>成本中心</span><em>COST</em>
+        </button>
+        <button class="nav-item" data-view="files" aria-label="文件权限">
+          <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span>
+          <span>文件权限</span><em>FILES</em>
+        </button>
+        <button class="nav-item" data-view="history" aria-label="历史与记忆">
+          <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l4 2"/></svg></span>
+          <span>历史与记忆</span><em>MEMORY</em>
+        </button>
+        <button class="nav-item" data-view="settings" aria-label="设置">
+          <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></span>
+          <span>设置</span><em>SETUP</em>
+        </button>
+      </nav>
+
+      <div class="rail-foot">
+        <div id="railMode" class="rail-mode">LIVE</div>
+        <div class="rail-meta">127.0.0.1 · LOOPBACK</div>
+        <div class="rail-meta" id="railVersion">L05 · v0.2.0-preview</div>
+      </div>
+    </aside>
+
+    <header class="topbar">
+      <div class="crumbs">
+        <span class="crumb-root">WORKSPACE</span>
+        <span class="crumb-sep">/</span>
+        <span class="crumb-view" id="crumbView">首页</span>
+      </div>
+      <div class="topbar-tools">
+        <label class="project-pick">
+          <span>项目</span>
+          <select id="projectSelect" aria-label="选择项目"></select>
+        </label>
+        <div class="mode-switch" role="group" aria-label="数据模式">
+          <button type="button" data-mode="live" class="on">LIVE</button>
+          <button type="button" data-mode="fixture">FIXTURE</button>
+        </div>
+        <button class="icon-btn" id="btnRefresh" title="刷新当前页" aria-label="刷新">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg>
+        </button>
+        <span class="clock" id="clock">--:--:--</span>
+      </div>
+    </header>
+
+    <main class="main">
+      <div id="banner" class="banner" hidden></div>
+      <section id="view" class="view" aria-live="polite"></section>
+    </main>
+  </div>
+
+  <dialog id="modal" class="modal">
+    <form method="dialog" class="modal-card">
+      <header class="modal-head">
+        <h3 id="modalTitle">详情</h3>
+        <button class="icon-btn" value="close" aria-label="关闭">×</button>
+      </header>
+      <div id="modalBody" class="modal-body"></div>
+      <footer id="modalFoot" class="modal-foot"></footer>
+    </form>
+  </dialog>
+
+  <script src="/app.js"></script>
+</body>
+</html>
+

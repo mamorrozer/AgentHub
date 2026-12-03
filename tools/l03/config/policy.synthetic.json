@@ -1,0 +1,25 @@
+{
+  "schema": "ah-lb.config/2",
+  "revision": "synthetic-1",
+  "projects": [
+    {
+      "id": "synthetic-readonly",
+      "displayName": "L03 synthetic read-only project",
+      "roots": [
+        {
+          "alias": "src",
+          "path": "D:\\AgentHub\\lab\\next_integration\\L03_tools\\fixtures\\project"
+        }
+      ],
+      "limits": {},
+      "index": {
+        "enabled": true
+      },
+      "readOnly": true
+    }
+  ],
+  "defaults": {},
+  "agentHub": {
+    "enabled": false
+  }
+}

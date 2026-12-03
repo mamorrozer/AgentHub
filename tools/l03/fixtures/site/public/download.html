@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>L03 下载</title></head>
+<body>
+<h1>下载控制</h1>
+<button id="dl-normal" onclick="location.href='/api/download?name=invoice.txt'">普通下载</button>
+<button id="dl-evil" onclick="location.href='/api/download?name=..%2F..%2Fescape.txt'">穿越名下载</button>
+<button id="dl-abs" onclick="location.href='/api/download?name=C%3A%5Ctemp%5Cevil.txt'">绝对路径名下载</button>
+<a id="dl-link" href="/api/download?name=link.txt">链接下载</a>
+</body></html>

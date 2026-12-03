@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>L03 动态</title></head>
+<body>
+<h1>动态</h1>
+<button id="load">加载</button>
+<div id="panel"></div>
+<script>
+document.getElementById('load').addEventListener('click', () => {
+  setTimeout(() => {
+    const p = document.getElementById('panel');
+    p.innerHTML = '<p class="item">一</p><p class="item">二</p><p class="item">三</p><p id="done">加载完成</p>';
+  }, 300);
+});
+</script>
+</body></html>

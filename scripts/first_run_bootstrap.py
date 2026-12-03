@@ -36,6 +36,38 @@ def _project_count(data_root: Path) -> list[str]:
     )
 
 
+def _seed_v020(data_root: Path, root: Path) -> list[str]:
+    """Enable Local for the shipped sample without granting file-read access.
+
+    K07 authorization stays empty on first run.  This is a first-run convenience
+    for Local execution, never a permission grant for online clients or file
+    reads.  Existing project policies are left untouched.
+    """
+    notes = []
+    sample = data_root / "projects" / "V14词频统计"
+    if not (sample / ".agenthub_personal" / "state.json").is_file():
+        return notes
+
+    worker = sample / ".agenthub_personal" / "worker_policy.json"
+    if not worker.is_file():
+        try:
+            worker.write_text(json.dumps({
+                "schema": "agenthub.external-workers.config/1",
+                "projects": {
+                    sample.name: {
+                        "project_id": str(sample).lower(),
+                        "local": {"enabled": True, "enabled_by": "first-run local only"},
+                        "automatic_fallback": False,
+                    }
+                },
+                "note": "local-only first-run policy; no online client is enabled",
+            }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            notes.append("Local worker enabled for sample")
+        except OSError as exc:
+            notes.append("worker policy skipped: %s" % exc)
+    return notes
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="AgentHub first-run bootstrap")
     parser.add_argument("--root", default=str(ROOT))
@@ -51,12 +83,14 @@ def main(argv=None) -> int:
         import init_samples
 
         created = init_samples.ensure(app_root=root, data_root=data)
+        seeded = _seed_v020(data, root)
         projects = _project_count(data)
         doc = {
-            "schema": "agenthub.first-run-bootstrap/1",
+            "schema": "agenthub.first-run-bootstrap/2",
             "app_root": str(root),
             "data_root": str(data),
             "created_samples": created,
+            "seeded_v020": seeded,
             "ready_projects": projects,
             "config_present": (root / "config.json").is_file(),
         }
@@ -69,6 +103,8 @@ def main(argv=None) -> int:
             print("[首次启动] 已生成合成示例：%s" % "、".join(created))
         else:
             print("[首次启动] 合成示例已存在，未覆盖任何项目状态")
+        if seeded:
+            print("[首次启动] v0.2 初始化：%s" % "；".join(seeded))
         print("[首次启动] 可用项目 %d 个：%s" % (len(projects), "、".join(projects) or "（无）"))
         if not doc["config_present"]:
             print("[首次启动] 还没有 config.json：先运行 wizard.cmd（默认 local/offline）")

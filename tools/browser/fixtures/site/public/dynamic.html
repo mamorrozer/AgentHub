@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>动态页面</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 32px; }
+    #list li { margin: 4px 0; }
+    #status { margin-top: 12px; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>动态页面</h1>
+  <button id="load">加载列表</button>
+  <ul id="list"></ul>
+  <div id="status"></div>
+  <div id="async-panel" hidden>异步内容就绪</div>
+
+<script>
+  document.getElementById('load').addEventListener('click', () => {
+    document.getElementById('status').textContent = '加载中...';
+    setTimeout(() => {
+      const list = document.getElementById('list');
+      list.innerHTML = '';
+      for (let i = 1; i <= 3; i += 1) {
+        const li = document.createElement('li');
+        li.className = 'item';
+        li.textContent = '条目 ' + i;
+        list.appendChild(li);
+      }
+      document.getElementById('status').textContent = '加载完成';
+    }, 800);
+  });
+
+  setTimeout(() => {
+    document.getElementById('async-panel').hidden = false;
+  }, 1200);
+</script>
+</body>
+</html>

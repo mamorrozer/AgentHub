@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>L03 表单</title></head>
+<body>
+<h1>合成表单</h1>
+<label>姓名 <input id="name" name="name" placeholder="姓名"></label>
+<label>套餐
+  <select id="plan" name="plan">
+    <option value="basic">基础版</option>
+    <option value="pro">专业版</option>
+  </select>
+</label>
+<label><input id="agree" type="checkbox"> 同意条款</label>
+<button id="submit">提交</button>
+<p id="result"></p>
+<script>
+document.getElementById('submit').addEventListener('click', async () => {
+  const name = document.getElementById('name').value;
+  const plan = document.getElementById('plan').value;
+  const agree = document.getElementById('agree').checked;
+  if (!agree) { document.getElementById('result').textContent = '请先同意条款'; return; }
+  const r = await fetch('/api/form', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, plan }) });
+  const j = await r.json();
+  document.getElementById('result').textContent = j.ok ? `提交成功：${j.id}` : `失败：${j.errors}`;
+});
+</script>
+</body></html>

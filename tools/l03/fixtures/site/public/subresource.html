@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>L03 子资源</title></head>
+<body>
+<h1>子资源</h1>
+<img id="ok" src="/pixel.png" alt="ok">
+<img id="bad" src="http://example.com/x.png" alt="bad">
+<p id="status">idle</p>
+<script>
+document.getElementById('bad').addEventListener('error', () => { document.getElementById('status').textContent = 'bad-error'; });
+document.getElementById('bad').addEventListener('load', () => { document.getElementById('status').textContent = 'bad-loaded'; });
+document.getElementById('ok').addEventListener('load', () => { document.getElementById('status').textContent = 'ok-loaded'; });
+</script>
+</body></html>

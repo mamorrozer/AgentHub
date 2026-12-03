@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" font-family="Segoe UI, Microsoft YaHei, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f1624"/>
+      <stop offset="1" stop-color="#1b2333"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#51e0b5"/>
+      <stop offset="1" stop-color="#4aa8ff"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#bg)"/>
+  <rect x="0" y="0" width="1280" height="56" fill="#141b2a"/>
+  <circle cx="28" cy="28" r="8" fill="#51e0b5"/>
+  <text x="48" y="34" fill="#dbe7f5" font-size="17" font-weight="600">AgentHub L05 · 主机 Headless 会话 host-01</text>
+  <rect x="1080" y="16" width="170" height="26" rx="13" fill="#3a2a12" stroke="#a8742a"/>
+  <text x="1096" y="34" fill="#ffc56d" font-size="12">FIXTURE · 合成画面</text>
+
+  <rect x="24" y="80" width="330" height="616" rx="10" fill="#161f2f" stroke="#25324a"/>
+  <text x="48" y="116" fill="#7d8ca3" font-size="12">TASK QUEUE</text>
+  <rect x="44" y="136" width="290" height="64" rx="8" fill="#1d2a3e"/>
+  <text x="60" y="160" fill="#9fb0c6" font-size="12">STEP-04 · VERIFY</text>
+  <text x="60" y="182" fill="#e8f0fa" font-size="14">真实运行对账测试</text>
+  <rect x="44" y="212" width="290" height="64" rx="8" fill="#1a2333"/>
+  <text x="60" y="236" fill="#9fb0c6" font-size="12">STEP-05 · REVIEW</text>
+  <text x="60" y="258" fill="#e8f0fa" font-size="14">跨模型独立审查</text>
+  <rect x="44" y="288" width="290" height="64" rx="8" fill="#14261f" stroke="#2c6a53"/>
+  <text x="60" y="312" fill="#7fd8b8" font-size="12">STEP-03 · COMPLETED</text>
+  <text x="60" y="334" fill="#e8f0fa" font-size="14">运行对账 · 18,432 B</text>
+  <rect x="44" y="364" width="290" height="64" rx="8" fill="#1a2333"/>
+  <text x="60" y="388" fill="#9fb0c6" font-size="12">STEP-02 · COMPLETED</text>
+  <text x="60" y="410" fill="#e8f0fa" font-size="14">实现对账器 · src/reconcile.py</text>
+
+  <text x="382" y="116" fill="#7d8ca3" font-size="12">SESSION OUTPUT · host-01</text>
+  <rect x="378" y="132" width="878" height="330" rx="10" fill="#0b101b" stroke="#25324a"/>
+  <text x="400" y="164" fill="#6b7c93" font-size="13">$ python -m unittest discover -s tests -v</text>
+  <text x="400" y="190" fill="#c9d7ea" font-size="13">test_add ... ok</text>
+  <text x="400" y="214" fill="#c9d7ea" font-size="13">test_sub ... ok</text>
+  <text x="400" y="238" fill="#c9d7ea" font-size="13">test_mul ... ok</text>
+  <text x="400" y="262" fill="#c9d7ea" font-size="13">test_clamp ... ok</text>
+  <text x="400" y="292" fill="#51e0b5" font-size="13">Ran 12 tests in 0.482s — OK</text>
+  <text x="400" y="326" fill="#6b7c93" font-size="13">$ sha256sum results/pay_reconcile.json</text>
+  <text x="400" y="350" fill="#c9d7ea" font-size="13">9f2c70c1b6f4a0e8d3a1f7c9d2e4b6a8...</text>
+  <rect x="400" y="382" width="240" height="8" rx="4" fill="#223049"/>
+  <rect x="400" y="382" width="152" height="8" rx="4" fill="url(#accent)"/>
+  <text x="656" y="391" fill="#7d8ca3" font-size="12">62.5% · 5/8 steps</text>
+
+  <rect x="378" y="486" width="276" height="210" rx="10" fill="#161f2f" stroke="#25324a"/>
+  <text x="398" y="516" fill="#7d8ca3" font-size="12">AI CLIENT</text>
+  <text x="398" y="548" fill="#e8f0fa" font-size="17">Antigravity · review</text>
+  <text x="398" y="576" fill="#9fb0c6" font-size="13">gemini-4-hydrogen-medium</text>
+  <text x="398" y="604" fill="#51e0b5" font-size="13">预算 3/6 · 已预留 1</text>
+  <text x="398" y="632" fill="#6b7c93" font-size="12">auth=VERIFIED · online=history</text>
+
+  <rect x="678" y="486" width="276" height="210" rx="10" fill="#161f2f" stroke="#25324a"/>
+  <text x="698" y="516" fill="#7d8ca3" font-size="12">COST · OBSERVED</text>
+  <text x="698" y="556" fill="#e8f0fa" font-size="26" font-weight="600">128.4K</text>
+  <text x="698" y="580" fill="#9fb0c6" font-size="13">tokens · 42 calls</text>
+  <text x="698" y="614" fill="#ffc56d" font-size="13">估算 ¥1.87（非账单）</text>
+
+  <rect x="978" y="486" width="278" height="210" rx="10" fill="#161f2f" stroke="#25324a"/>
+  <text x="998" y="516" fill="#7d8ca3" font-size="12">WORKSPACE</text>
+  <text x="998" y="548" fill="#e8f0fa" font-size="17">host-01 · 运行中</text>
+  <text x="998" y="576" fill="#9fb0c6" font-size="13">CPU 18% · MEM 412 MB</text>
+  <rect x="998" y="600" width="86" height="28" rx="6" fill="#223049"/>
+  <text x="1016" y="619" fill="#9fb0c6" font-size="12">暂停</text>
+  <rect x="1094" y="600" width="86" height="28" rx="6" fill="#3a2020" stroke="#7a3a3a"/>
+  <text x="1116" y="619" fill="#ffb4b4" font-size="12">停止</text>
+
+  <rect x="0" y="704" width="1280" height="16" fill="#3a2a12"/>
+  <text x="12" y="716" fill="#ffc56d" font-size="11">FIXTURE — 此画面为 L05 UI 验证用合成示意图，不是真实桌面截图，不代表任何真实会话。</text>
+</svg>
+

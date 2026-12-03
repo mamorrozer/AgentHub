@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>表单页</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 32px; }
+    label { display: block; margin-top: 12px; }
+    .error { color: #b00020; font-size: 13px; }
+    #result { margin-top: 16px; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>报名表单</h1>
+  <form id="demo-form" novalidate>
+    <label for="name">姓名</label>
+    <input id="name" name="name" placeholder="请输入姓名" autocomplete="off">
+    <div id="name-error" class="error" hidden>姓名至少 2 个字</div>
+
+    <label for="email">邮箱</label>
+    <input id="email" name="email" type="email" placeholder="name@example.com" autocomplete="off">
+
+    <label for="plan">套餐</label>
+    <select id="plan" name="plan">
+      <option value="basic">基础版</option>
+      <option value="pro">专业版</option>
+    </select>
+
+    <label><input type="checkbox" id="agree" name="agree"> 同意条款</label>
+    <div>
+      <button type="submit" id="submit">提交</button>
+    </div>
+  </form>
+  <div id="result" hidden></div>
+
+<script>
+  const form = document.getElementById('demo-form');
+  const nameInput = document.getElementById('name');
+  const nameError = document.getElementById('name-error');
+  const result = document.getElementById('result');
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    nameError.hidden = true;
+    const name = nameInput.value.trim();
+    if (name.length < 2) {
+      nameError.hidden = false;
+      nameInput.focus();
+      return;
+    }
+    const body = {
+      name,
+      email: document.getElementById('email').value.trim(),
+      plan: document.getElementById('plan').value,
+      agree: document.getElementById('agree').checked
+    };
+    const res = await fetch('/api/form', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const json = await res.json();
+    if (json.ok) {
+      form.hidden = true;
+      result.hidden = false;
+      result.className = 'ok';
+      result.textContent = '提交成功：' + json.id;
+    } else {
+      result.hidden = false;
+      result.className = 'error';
+      result.textContent = '提交失败：' + json.errors.join(',');
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>上传页</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 32px; }
+    #upload-result { margin-top: 16px; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>上传页</h1>
+  <input type="file" id="file" name="file">
+  <button id="upload">上传</button>
+  <div id="upload-result"></div>
+
+<script>
+  document.getElementById('upload').addEventListener('click', async () => {
+    const input = document.getElementById('file');
+    const result = document.getElementById('upload-result');
+    if (!input.files.length) {
+      result.textContent = '请选择文件';
+      return;
+    }
+    const data = new FormData();
+    data.append('file', input.files[0]);
+    const res = await fetch('/api/upload', { method: 'POST', body: data });
+    const json = await res.json();
+    result.textContent = json.ok ? '上传成功：' + json.filename : '上传失败';
+  });
+</script>
+</body>
+</html>

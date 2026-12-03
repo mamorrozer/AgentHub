@@ -1,6 +1,6 @@
 # Third-party notices and licensing status
 
-Last updated: 2026-12-02 (V1.4.2 RC1.2 candidate)
+Last updated: 2026-12-03 (AgentHub v0.2.0-preview)
 
 The licence for AgentHub itself is **TBD**. Nothing here grants a right to redistribute
 AgentHub or its bundled components until the owner selects a licence and this file is updated.
@@ -16,6 +16,22 @@ AgentHub or its bundled components until the owner selects a licence and this fi
 Packages are **not vendored**; they are installed from PyPI into the user's own `.venv`.
 The authoritative licence text ships with each installed package. Verify the exact version
 metadata before publishing a binary distribution.
+
+## Browser runtime (vendored)
+
+| Component | Bundled version | Declared upstream licence | Use |
+| --- | --- | --- | --- |
+| playwright-core | 1.64.0 | Apache-2.0 | Browser adapter and MCP |
+
+`playwright-core` is vendored under `tools/browser/node_modules/playwright-core`. Its
+`LICENSE` and `NOTICE` are retained both in that package directory and under `licenses/`
+(`licenses/playwright-core-LICENSE`, `licenses/playwright-core-NOTICE`). The NOTICE
+records code derived from the Puppeteer project, also Apache-2.0.
+
+Chromium itself is **not** bundled in this ZIP. `install-browser.cmd` downloads the
+Playwright-pinned Chromium build (`chromium-1248`) into the user's Playwright cache;
+Chromium's own licence and third-party notices are installed with that browser build.
+Node.js is not bundled either; install Node.js 22 LTS separately.
 
 ## First-party code under `upstream/`
 
@@ -44,5 +60,6 @@ they contain no personal data.
 1. The owner selects the repository licence and adds a `LICENSE` file.
 2. Re-check each pinned package's licence metadata for the exact version.
 3. Confirm the staging tree has no client binary, private path, credential or internal run
-   evidence — see `audit/DISTRIBUTION_FILE_REVIEW.csv` and `audit/LICENSE_TBD.md`.
+   evidence — build it with `scripts/build_release.py` and inspect `MANIFEST.json` /
+   `SHA256SUMS`; `scripts/release_guard.py` remains a hygiene check.
 4. Treat an automated scan as a hygiene check only. It is **not** a rights or licence review.

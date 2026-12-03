@@ -1,0 +1,50 @@
+{
+  "schema": "agenthub.l05.endpoints/1",
+  "policy": {
+    "loopback_only": true,
+    "timeout_ms": 800,
+    "note": "Only http://127.0.0.1 or http://localhost is accepted; remote endpoints are rejected."
+  },
+  "services": [
+    {
+      "id": "L01",
+      "label": "Worker 能力与状态",
+      "contract": "agenthub.l01.workers/1",
+      "base_url": "",
+      "health": "",
+      "fallback": "core.client_catalog + authorization + quota"
+    },
+    {
+      "id": "L02",
+      "label": "Workspace / Computer Use",
+      "contract": "agenthub.l02.workspace/1",
+      "base_url": "",
+      "health": "",
+      "fallback": "managed session registry only"
+    },
+    {
+      "id": "L03",
+      "label": "Browser / Local Bridge",
+      "contract": "agenthub.l03.bridge/1",
+      "base_url": "",
+      "health": "",
+      "fallback": "unavailable until a bridge session is registered"
+    },
+    {
+      "id": "L04",
+      "label": "协作调度 / 成本画像",
+      "contract": "agenthub.l04.collaboration/1",
+      "base_url": "",
+      "health": "",
+      "fallback": "core.workbench.state + engineering_ops.cost_ledger"
+    },
+    {
+      "id": "AUTHZ",
+      "label": "实际授权层（可选）",
+      "contract": "agenthub.authz/1",
+      "base_url": "",
+      "revoke_path": "/v1/permissions/revoke",
+      "fallback": "core.authorization project policy + evaluate"
+    }
+  ]
+}

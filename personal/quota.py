@@ -42,6 +42,8 @@ DEFAULT_CATALOG = {
     "antigravity-cli": ["client-default"],
     "antigravity-cli-test": ["client-default"],
     "codex": ["codex-local", "client-default"],
+    "codex-deep": ["gpt-5", "gpt-5.1-codex", "client-default"],
+    "deepseek": ["deepseek-chat", "deepseek-reasoner", "client-default"],
     "doubao": ["seed-lite-7b", "client-default"],
     "workbuddy": ["client-default"],
     "opencode": ["client-default"],
@@ -61,6 +63,8 @@ DEFAULT_POLICY = {
         "antigravity-cli": {"execute": 0, "plan": 0, "review": 0},
         "antigravity-cli-test": {"execute": 0, "plan": 0, "review": 0},
         "codex": {"execute": 0, "plan": 0, "review": 0},
+        "codex-deep": {"execute": 0, "plan": 0, "review": 0},
+        "deepseek": {"execute": 0, "plan": 0, "review": 0},
         "doubao": {"execute": 0, "plan": 0, "review": 0},
         "workbuddy": {"execute": 0, "plan": 0, "review": 0},
         "opencode": {"execute": 0, "plan": 0, "review": 0},
@@ -167,7 +171,9 @@ def _model_for(client: str, model: str | None) -> str:
 
 def acquire(*, entrypoint: str, project, client: str, model: str | None = None,
             role: str = "execute", task_id: str | None = None,
-            step_id: str | None = None, origin: str | None = None) -> dict:
+            step_id: str | None = None, origin: str | None = None,
+            runtime: dict | None = None, discovery: dict | None = None,
+            reasoning_effort: str | None = None) -> dict:
     """Reserve quota before a send.  Returns the Gateway decision as a dict.
 
     Every call, including direct lower-layer calls, first consults the one
@@ -195,7 +201,8 @@ def acquire(*, entrypoint: str, project, client: str, model: str | None = None,
     auth = authorization.decide(
         client=client, entrypoint=entrypoint, model=model, role=role,
         origin=origin, project=project_dir, allow_deferred_model=False,
-        strict_model=True)
+        strict_model=True, runtime=runtime, discovery=discovery,
+        reasoning_effort=reasoning_effort)
     if not auth["allowed"]:
         return {
             "schema": "agenthub.g01.budget/2.decision", "allowed": False,
