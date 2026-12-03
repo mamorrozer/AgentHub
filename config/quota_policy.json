@@ -6,7 +6,8 @@
   "model_catalog": {
     "codex-deep": ["gpt-6.1-terra", "client-default"],
     "deepseek": ["deepseek-flash", "deepseek-v4-pro", "deepseek-v4-pro[1m]", "client-default"],
-    "doubao": ["seed-lite-7b", "client-default"]
+    "doubao": ["seed-lite-7b", "client-default"],
+    "workbuddy-intl": ["deepseek-v4.1-flash", "hy3", "client-default"]
   },
   "note": "One durable ledger for every model send. Local execution is unlimited and never counts as a model call. Online budgets are per project and survive restart.",
   "budgets": {
@@ -16,6 +17,7 @@
     "codex": {"execute": 0, "plan": 0, "review": 0},
     "doubao": {"execute": 0, "plan": 0, "review": 0},
     "workbuddy": {"execute": 0, "plan": 0, "review": 0},
+    "workbuddy-intl": {"execute": 0, "plan": 0, "review": 0},
     "opencode": {"execute": 0, "plan": 0, "review": 0},
     "local": {"execute": -1, "plan": -1, "review": -1}
   },

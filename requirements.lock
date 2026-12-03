@@ -1,25 +1,29 @@
-# AgentHub V1.4.2 Personal Edition - locked requirements
+# AgentHub v0.3.0-dev - locked requirements
 #
 # These are the REAL dependencies required by engine/ (not fabricated):
 cryptography==50.0.2
 cffi==2.1.1
 pycparser==3.12
 #
-# The personal CLI itself uses only the standard library; the pinned packages
-# above are needed by engine/agenthub.py and its Ed25519 authority code.
+# Why they are required: engine/agenthub.py imports
+# engine/os_identity/protocol.py, which needs cryptography's Ed25519 primitives.
+# engine/plan_runner.py imports that chain at module load time, so a missing
+# cryptography blocks Local task execution entirely (the N02 controller exits
+# with ModuleNotFoundError and the task ends UNCERTAIN, artifacts=[]).
 #
-# Target Python: 3.12 / 3.13 (both accepted by install.cmd)
-#   - Verified on 3.12.10: independent venv + --with-deps + doctor PASS.
-#   - Verified on 3.13.x in the previous release build.
-#   - Scripts always prefer the project-level .venv interpreter:
-#     .venv\Scripts\python.exe
-#   - install.cmd resolves an official interpreter in this order:
-#     --python > AGENTHUB_PYTHON > py -3.13 > py -3.12 > py -3 > PATH python.
-#   - WorkBuddy-bundled, agent-sandbox and developer-workspace interpreters
-#     are rejected on purpose. Never copy another machine's .venv.
+# Offline install (default): install.cmd runs
+#   .venv\Scripts\python.exe -m pip install --no-index --find-links wheels -r requirements.lock
+# The wheels/ folder in this package ships cp312/win_amd64 builds of all three
+# pins, so a clean machine installs them with no network access.
+# --with-deps additionally re-checks the pins against a package index.
 #
-# install.cmd is offline by default and skips pip. Use --with-deps to install
-# the pins above; if pip cannot reach an index it warns and continues, and the
-# panel plus Local execution keep working without cryptography.
+# Target Python: 3.12 (install.cmd enforces 3.12; 3.13 is not selected).
+# Scripts always prefer the project-level .venv interpreter:
+#   .venv\Scripts\python.exe
+# install.cmd resolves an official interpreter in this order:
+#   --python > AGENTHUB_PYTHON > %LOCALAPPDATA%\Programs\Python\Python312 >
+#   py -3.12 > PATH python. WorkBuddy-bundled, agent-sandbox and
+# developer-workspace interpreters are rejected on purpose. Never copy
+# another machine's .venv.
 #
 # No credentials, tokens or private index URLs belong in this file.

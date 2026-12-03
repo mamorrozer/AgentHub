@@ -2,6 +2,58 @@
 
 本文件记录 AgentHub 对外版本。格式参考 Keep a Changelog；版本号遵循 SemVer 的预览语义。
 
+## [0.4.0-preview] - 2026-12-03
+
+V02 最终产品集成：把 T01 的 S02–S09 与 T02 的统一界面接到真实后端契约 `agenthub.v040.model/1`，并合入 U07 的 GitHub Issue #1 修复。
+
+### Added
+
+- `agenthub_integration/model.py`：真实契约构建器，统一输出 `source/truth/generated_at/current_project/projects/home/tasks/ai/workspace/testing/dev/settings/services/sections`。
+- `agenthub_project_identity`：统一项目身份包（init/resolve/status/list），MCP、Panel、CLI 共用同一 project_id。
+- T02 统一界面 `ui/index.html|app.js|core.js|views.js|styles.css|assets/*`：8 个一级导航与 34 个子视图。
+
+### Changed
+
+- `/api/v040/model` 由真实数据根、S03 项目目录、N02 任务账本、S07 运行结果、S09 快照和运行时探针构建；开发 Harness 与 `ui/data/synthetic-model.json` 不作为正式后端，也不随包发行。
+- `start.cmd` / `agenthub-admin.cmd` 对 `AGENTHUB_DATA_DIR` fail-closed；首启自动生成 `taskcenter/config/task_center.json`。
+- `l05_ctl` 健康检查改为识别 T02 新首页的 `AgentHub` 标记，不再因旧 `L05` 字样缺失而误报启动失败。
+- S07 `run_unittest` 在发行包未携带 `tests/` 时记 `SKIPPED`，不再把“无自测目录”误判为任务失败。
+
+### Fixed
+
+- `/api/taskcenter/overview` 500：`project_bridge` 把 projects map 写成 str、配置加载未归一化；现写 Path 并强制 `Path(root)`。
+- `/api/l05/testing/*` 双层 envelope，前端读不到真实字段。
+- 设置页硬编码“T01 未接入/未挂载”，改为读取 `settings.integration` 真实状态。
+- 项目授权 scope 由字符串改为数组，项目页不再显示空白。
+- 开发协作页 `[object Object]`、`undefined` 渲染，以及 `conflict_errors` 缺失导致的 `READ_FAILED`。
+
+
+## [0.3.0-dev] - 2026-12-03
+
+开发版收口包：在 0.2.0-preview 之上合并 P02（客户端真实入口发现 + Controller-only 验收）与 P03（使用层：启动器、使用首页、界面增量），并统一程序版本、运行身份、模块加载路径与外部数据目录。
+
+### Added
+
+- **P03 使用层 `agenthub_ux`**：`/start.html` 使用首页（四步引导：选工作流 → 写目标 → 生成计划 → 本地试跑）、启动/停止/重启/打开、体检清单、项目创建与导入、交付报告；控制台新增「使用首页」入口与 `/api/l05/ux/*` 只读接口。
+- `scripts/gen_project_mcp.py` 与 `config_templates/project.mcp.v0.3.0.json`：只写项目级 `.mcp.json` 的 v0.3.0 MCP 模板（带外部数据根，不碰全局配置）。
+- `docs/DEPLOY_GUIDE_v0.3.0.md`、`RESULT.json`：本轮部署实测与交付清单。
+
+### Changed
+
+- 产品版本统一为 `0.3.0-dev`：`VERSION.json`、L05 控制台、Panel、使用层一致；Controller 的 `serverInfo.version` 仍是 MCP 协议兼容标签 `1.4.2`（leader 契约要求 `[1.4.2, 2.0.0)`），产品版本经 `initialize` 的 `productVersion` 暴露。
+- `agenthub_runtime.profile` 修正 L05 入口为 `app/server/l05_server.py`，并把 `agenthub_ux` 登记为受管组件。
+- GitHub UI 优化（commit `6ed13bf`）的 `ui/styles.css` 视觉刷新块与前端口视图参数只移植必要部分，不覆盖 N 系列页面。
+- 随包捆绑 `playwright-core` 1.64.0 到 `tools/browser/node_modules`，`install-browser.cmd` 可离线使用。
+- 随包捆绑 `wheels\`（`cryptography` 50.0.2 / `cffi` 2.1.1 / `pycparser` 3.12，cp312-win_amd64）：`install.cmd` 默认 `pip install --no-index --find-links wheels`，干净机器无需联网即可装齐引擎依赖。
+
+### Fixed
+
+- **P02 豆包发现缺口**：PATH shim 指向缺失包时，从 `%LOCALAPPDATA%\doubao_cli\app\current\doubao.exe` 解析真实入口，报告 `installed=true` / `APP_ENTRY_RESOLVED`，不再误判 `NOT_INSTALLED`。
+- **P02 验收路由旁路**：N03 `acceptance.execute` 不再 `subprocess.run` 直连客户端；计划必须声明 `execution_route=CONTROLLER_L01`，否则 fail-closed（`ROUTE_BYPASS_FORBIDDEN` / `CONTROLLER_ROUTE_REQUIRED`，0 次模型请求）。
+- `agenthub_n03.mcp.default_agenthub_root()` 去掉 `<AGENTHUB_LAB>\v020_integration\tree` 硬编码回退，改为包自身所在的程序根，安装后不会指向实验源码目录。
+- **安装副本 Local 任务链失败**：旧包默认跳过 `pip install`，缺 `cryptography` 时 `engine/agenthub.py` 在导入阶段即 `ModuleNotFoundError`，N02 任务以 `UNCERTAIN`/`artifacts=[]` 结束；改为随包 wheels 离线安装后，安装副本 35/35 PASS。
+- N04.1 共享状态锁统一走 `personal.core`（`STATE_SERIALIZATION = core/1`），`n041_bridge.runtime_patch` 只作未打补丁树的兜底。
+
 ## [0.2.0-preview] - 2026-12-03
 
 第二版个人预览候选（尚未公开发布）。以 GitHub `v0.1.0-preview`（commit `bba2163`）为基线，把 L01–L05 整合到统一 Controller、授权与配额账本；不覆盖首发包，不 push GitHub。
@@ -19,7 +71,7 @@
 
 - 产品版本从 `v0.2.0-dev` 改为 `v0.2.0-preview`；中英文 README、CHANGELOG、START_HERE、Known Limitations 同步。
 - 八页控制台移除无效的 Panel 预算“拒绝”按钮；待审批行只提供“查看 CLI 命令”；服务 `ready_manual` / `ready_mcp` 明确标为“已捆绑·待手动 / 已捆绑·实验性”。
-- 默认在线 Worker 关闭、在线预算为 0、文件读取授权为空；首次启动只生成合成示例，不自动授予 K07 读取。
+- 默认在线 Worker 关闭、在线预算为 0、文件读取授权为空；首次启动只登记合成示例。
 
 ### Fixed
 

@@ -1,0 +1,201 @@
+{
+  "schema": "l04.collaboration.workflow/1",
+  "name": "C_software_testing",
+  "execution": "lab",
+  "mode": "saver",
+  "goal": "对冻结的定价模块执行需求分析、用例设计、真实测试，输出缺陷证据与测试报告",
+  "constraints": [
+    "python 3",
+    "standard library only",
+    "no network",
+    "virtual workers only"
+  ],
+  "inputs": [
+    "inputs/interface.md"
+  ],
+  "task": {
+    "kind": "test",
+    "modules": 1,
+    "independent_tracks": 1,
+    "dependency_depth": 5,
+    "risk": "low",
+    "needs_review": false
+  },
+  "launch_budget": 4,
+  "reuse_plan": {
+    "enabled": true
+  },
+  "clients": [
+    {
+      "client": "local",
+      "kind": "local",
+      "billing": "none",
+      "vendor": "builtin",
+      "roles": [
+        "verify",
+        "summarize",
+        "deterministic"
+      ],
+      "capabilities": [
+        "test_run",
+        "file_write",
+        "text"
+      ],
+      "model": "local/deterministic",
+      "cost_tier": "none"
+    },
+    {
+      "client": "vw-req",
+      "kind": "virtual",
+      "billing": "virtual",
+      "vendor": "req",
+      "roles": [
+        "implement"
+      ],
+      "capabilities": [
+        "text",
+        "file_write"
+      ],
+      "model": "virtual/req-1",
+      "cost_tier": "economy",
+      "parallel_capable": true
+    },
+    {
+      "client": "vw-case",
+      "kind": "virtual",
+      "billing": "virtual",
+      "vendor": "case",
+      "roles": [
+        "tests"
+      ],
+      "capabilities": [
+        "text",
+        "file_write"
+      ],
+      "model": "virtual/case-1",
+      "cost_tier": "economy",
+      "parallel_capable": true
+    }
+  ],
+  "steps": [
+    {
+      "step_id": "C-REQ",
+      "title": "需求分析（N02 requirement_analysis/v1）",
+      "role": "implement",
+      "agent": "vw-req",
+      "depends_on": [],
+      "expected_artifacts": [
+        "results/requirement_analysis.json"
+      ],
+      "command": [],
+      "actions": [
+        {
+          "op": "copy",
+          "from": "inputs/payloads/C_software_testing/requirement_analysis.json",
+          "path": "results/requirement_analysis.json"
+        }
+      ],
+      "timeout": 90
+    },
+    {
+      "step_id": "C-CASE",
+      "title": "用例设计（N02 test_case_design/v1）",
+      "role": "tests",
+      "agent": "vw-case",
+      "depends_on": [
+        "C-REQ"
+      ],
+      "expected_artifacts": [
+        "results/test_cases.json"
+      ],
+      "command": [],
+      "actions": [
+        {
+          "op": "copy",
+          "from": "inputs/payloads/C_software_testing/test_cases.json",
+          "path": "results/test_cases.json"
+        }
+      ],
+      "timeout": 90
+    },
+    {
+      "step_id": "C-VALIDATE",
+      "title": "按 N02 协议校验需求与用例",
+      "role": "verify",
+      "agent": "local",
+      "depends_on": [
+        "C-REQ",
+        "C-CASE"
+      ],
+      "expected_artifacts": [
+        "results/protocol_validation.json"
+      ],
+      "command": [
+        "@PYTHON@",
+        "tools/validate_protocol.py"
+      ],
+      "actions": [],
+      "timeout": 60
+    },
+    {
+      "step_id": "C-RUN",
+      "title": "真实执行 unittest 并记录结果",
+      "role": "verify",
+      "agent": "local",
+      "depends_on": [
+        "C-VALIDATE"
+      ],
+      "expected_artifacts": [
+        "results/test_outcome.json",
+        "results/test_run.log"
+      ],
+      "command": [
+        "@PYTHON@",
+        "tools/run_tests_record.py",
+        "--label",
+        "full"
+      ],
+      "actions": [],
+      "timeout": 90
+    },
+    {
+      "step_id": "C-DEFECT",
+      "title": "从真实日志提取缺陷证据",
+      "role": "verify",
+      "agent": "local",
+      "depends_on": [
+        "C-RUN"
+      ],
+      "expected_artifacts": [
+        "results/defect_evidence.json"
+      ],
+      "command": [
+        "@PYTHON@",
+        "tools/defect_evidence.py"
+      ],
+      "actions": [],
+      "timeout": 60
+    },
+    {
+      "step_id": "C-REPORT",
+      "title": "生成测试报告",
+      "role": "summarize",
+      "agent": "local",
+      "depends_on": [
+        "C-DEFECT"
+      ],
+      "expected_artifacts": [
+        "results/TEST_REPORT.md"
+      ],
+      "command": [
+        "@PYTHON@",
+        "tools/test_report.py"
+      ],
+      "actions": [],
+      "timeout": 60
+    }
+  ],
+  "review": {
+    "required": false
+  }
+}

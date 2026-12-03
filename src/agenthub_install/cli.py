@@ -41,6 +41,12 @@ def main(argv=None) -> int:
     p.add_argument("--client", default="local", choices=sorted(first_run.CLIENT_AGENTS))
     p.add_argument("--mode", default="offline")
     p.add_argument("--workspace", default="demo/workspace")
+    p.add_argument("--data-root", default=None,
+                   help="absolute external data root; default is the per-user suggestion")
+    p.add_argument("--force-data-root", action="store_true",
+                   help="replace an existing data-root selection (never migrates data)")
+    p.add_argument("--keep-data-root", action="store_true",
+                   help="keep the existing data-root configuration untouched")
     p.add_argument("--force", action="store_true")
 
     p = sub.add_parser("deps", help="dependency strategy / lock check")
@@ -76,7 +82,10 @@ def main(argv=None) -> int:
         return 0 if doc["status"] == "PASS" else 1
     if args.cmd == "wizard":
         doc = first_run.write_config(args.root, client=args.client, mode=args.mode,
-                                     workspace=args.workspace, force=args.force)
+                                     workspace=args.workspace, force=args.force,
+                                     data_root=args.data_root,
+                                     force_data_root=args.force_data_root,
+                                     keep_data_root=args.keep_data_root)
         _print(doc)
         for line in (doc.get("receipt") or {}).get("warnings") or []:
             print("[WARN] %s" % line, file=sys.stderr)

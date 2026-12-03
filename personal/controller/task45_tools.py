@@ -26,14 +26,49 @@ from personal.controller import controller as API  # noqa: E402
 
 EXTRA_TOOLS: list[dict[str, Any]] = [
     {"name": "agenthub_project_init",
-     "description": "Initialize an AgentHub project in the existing Controller state store.",
+     "description": ("Initialize an AgentHub project. `workspace` is the real code "
+                     "project; state/artifacts live in `state_root` (default "
+                     "<AGENTHUB_DATA_DIR>/projects/<project>). Returns project_id, "
+                     "canonical state_root and workspace_root; re-running is idempotent."),
      "inputSchema": {"type": "object", "properties": {
-         "project": {"type": "string"}, "goal": {"type": "string"},
-         "workspace": {"type": "string"}}, "required": ["goal"]}},
+         "project": {"type": "string", "description": "short name -> <data>/projects/<name>"},
+         "goal": {"type": "string"},
+         "workspace": {"type": "string", "description": "absolute code project directory"},
+         "display_name": {"type": "string"},
+         "state_root": {"type": "string", "description": "explicit state directory"},
+         "authorize_external": {"type": "boolean"}},
+         "required": ["goal"]}},
     {"name": "agenthub_project_locate",
-     "description": "Find registered AgentHub projects by path or name.",
+     "description": "Find projects by project_id / short name / alias / registered path.",
      "inputSchema": {"type": "object", "properties": {"query": {"type": "string"}},
                      "required": ["query"]}},
+    {"name": "agenthub_project_identity",
+     "description": "Return the canonical identity (project_id, state_root, workspace_root) for one project reference.",
+     "inputSchema": {"type": "object", "properties": {"project": {"type": "string"}},
+                     "required": ["project"]}},
+    {"name": "agenthub_project_register",
+     "description": ("Register an existing (external or legacy) project in place. External "
+                     "projects require `authorize: true`. Registration grants identity only, "
+                     "not file access."),
+     "inputSchema": {"type": "object", "properties": {
+         "project": {"type": "string"},
+         "state_root": {"type": "string"},
+         "workspace": {"type": "string"},
+         "display_name": {"type": "string"},
+         "short_name": {"type": "string"},
+         "authorize": {"type": "boolean"},
+         "origin": {"type": "string"},
+         "note": {"type": "string"}}}},
+    {"name": "agenthub_project_migrate",
+     "description": ("Preview / apply / roll back a state-root move for a legacy project. "
+                     "`apply` requires approve=true and the approval_token from preview."),
+     "inputSchema": {"type": "object", "properties": {
+         "project": {"type": "string"},
+         "action": {"type": "string", "enum": ["preview", "apply", "rollback"]},
+         "approval_token": {"type": "string"},
+         "approve": {"type": "boolean"},
+         "delete_copy": {"type": "boolean"}},
+         "required": ["project"]}},
     {"name": "agenthub_get_status_batch",
      "description": "Query compact Controller status for several projects.",
      "inputSchema": {"type": "object", "properties": {
@@ -250,10 +285,12 @@ def _execution_record(project: Path, step_id: str, attempt: int) -> dict[str, An
     if record is not None:
         return record
     # H05: Local steps are executed through PersonalLocalHostBroker and write
-    # their evidence under personal/workers/evidence, not task45_worker_runs.
-    # Without this fallback agenthub_get_execution_evidence always reports
-    # "not found" for a perfectly successful Local step.
-    base = (_ROOT / "personal" / "workers" / "evidence").resolve()
+    # their evidence under <data root>/workers/evidence, not task45_worker_runs.
+    # V08: resolve through personal.runtime so an external AGENTHUB_DATA_DIR is
+    # honoured; the old hard-coded program-root path made every Local lookup
+    # return "not found".
+    from personal import runtime as _runtime
+    base = (_runtime.workers_root() / "evidence").resolve()
     if not base.is_dir():
         return None
     candidates = []
@@ -271,8 +308,14 @@ def _execution_record(project: Path, step_id: str, attempt: int) -> dict[str, An
         cwd = str(request.get("cwd") or "")
         leader_task = str(identity.get("leader_task_id") or "")
         anchored = artifact_root or cwd
-        if anchored:
-            if Path(artifact_root or cwd).resolve() != Path(project).resolve():
+        # V08: Local workers run inside an isolated
+        # <data>/workers/runs/runs/<run>/work directory, so artifact_root is
+        # never the project path. Match on the leader task id (which embeds the
+        # project name) first, then fall back to the artifact root.
+        if project.name and project.name in leader_task:
+            pass
+        elif anchored:
+            if Path(anchored).resolve() != Path(project).resolve():
                 continue
         elif project.name not in leader_task:
             continue
@@ -341,8 +384,9 @@ def _read_evidence(args: dict[str, Any]) -> dict[str, Any]:
     run_root_raw = record.get("task46_run_root")
     local_evidence_raw = record.get("_local_evidence_dir")
     if local_evidence_raw:
+        from personal import runtime as _runtime
         evidence_root = Path(local_evidence_raw).resolve()
-        allowed_root = (_ROOT / "personal" / "workers" / "evidence").resolve()
+        allowed_root = (_runtime.workers_root() / "evidence").resolve()
         if not evidence_root.is_relative_to(allowed_root):
             return {"ok": False, "error": "evidence reference outside distribution"}
         files = {"stdout": evidence_root / "stdout.log",
@@ -387,29 +431,109 @@ def _read_evidence(args: dict[str, Any]) -> dict[str, Any]:
             "text": text}
 
 
+def _resolver():
+    from agenthub_project_identity import Resolver
+    return Resolver()
+
+
+def _identity_error(exc: Exception) -> dict[str, Any]:
+    from agenthub_project_identity import errors as identity_errors
+    if isinstance(exc, identity_errors.IdentityError):
+        payload = {"ok": False, "error": str(exc), "code": exc.code, "detail": exc.detail}
+    else:
+        payload = {"ok": False, "error": "%s: %s" % (type(exc).__name__, exc),
+                   "code": "E_UNEXPECTED", "detail": {}}
+    return {"content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False, indent=2)}],
+            "structuredContent": payload, "isError": True}
+
+
+def _project_init(args: dict[str, Any]) -> dict[str, Any]:
+    project = args.get("project") or None
+    workspace = args.get("workspace") or None
+    goal = str(args.get("goal") or "")
+    if not project and not workspace and not args.get("state_root"):
+        slug = re.sub(r"[^A-Za-z0-9._-]+", "-", goal)[:40].strip("-._") or "project"
+        project = slug
+    result = API.project_init(project, goal, workspace=workspace,
+                              display_name=args.get("display_name") or None,
+                              state_root=args.get("state_root") or None,
+                              authorize_external=bool(args.get("authorize_external", False)))
+    try:
+        write_project_mcp_config(result["state_root"])
+    except Exception:  # noqa: BLE001 - config write is a convenience, not the contract
+        pass
+    return result
+
+
+def _project_register(args: dict[str, Any]) -> dict[str, Any]:
+    from agenthub_project_identity import MissingArgument
+    from agenthub_project_identity import paths as _paths
+    state_root = args.get("state_root") or args.get("project")
+    if not state_root:
+        # W08: schema cannot express "one of state_root/project", so keep the
+        # runtime failure a typed contract error instead of E_UNEXPECTED.
+        raise MissingArgument("state_root or project is required")
+    text = _paths.clean(state_root)
+    if not _paths.is_absolute(text) or _paths.has_separator(text):
+        # a bare name is allowed only when it already lives in the projects root
+        resolved = _resolver().resolve(text, allow_unregistered_path=True)
+        text = resolved["state_root"]
+    record = _resolver().register(
+        state_root=text, workspace_root=args.get("workspace") or None,
+        display_name=args.get("display_name") or None,
+        short_name=args.get("short_name") or None,
+        authorize=bool(args.get("authorize", False)),
+        origin=str(args.get("origin") or "mcp_register"),
+        note=args.get("note") or None)
+    return {"ok": True, "project": record}
+
+
+def _project_migrate(args: dict[str, Any]) -> dict[str, Any]:
+    from agenthub_project_identity import Migrator
+    action = str(args.get("action") or "preview").lower()
+    migrator = Migrator(_resolver())
+    project = args["project"]
+    if action == "preview":
+        return migrator.preview(project)
+    if action == "apply":
+        return migrator.apply(project, approval_token=str(args.get("approval_token") or ""),
+                              approve=bool(args.get("approve", False)))
+    if action == "rollback":
+        return migrator.rollback(project, delete_copy=bool(args.get("delete_copy", False)))
+    raise ValueError("unknown action: %s" % action)
+
+
 def call(name: str, args: dict[str, Any], base: Any) -> tuple[bool, dict[str, Any]]:
     """Handle a TASK45 tool; return (handled, response)."""
     args = args if isinstance(args, dict) else {}
     if name == "agenthub_project_init":
-        project = args.get("project")
-        if not project:
-            root = Path(args.get("workspace")
-                        or os.environ.get("AGENTHUB_PROJECTS_ROOT")
-                        or (_ROOT / "runtime" / "projects")).resolve()
-            slug = re.sub(r"[^A-Za-z0-9._-]+", "-", str(args["goal"]))[:40].strip("-._") \
-                or "project"
-            project = str(root / slug)
-        payload = API.project_init(project, str(args["goal"]))
-        if payload.get("ok"):
-            write_project_mcp_config(project)
-        return True, _ok(payload)
+        try:
+            return True, _ok(_project_init(args))
+        except Exception as exc:  # noqa: BLE001 - identity codes must reach the caller
+            return True, _identity_error(exc)
+    if name == "agenthub_project_register":
+        try:
+            return True, _ok(_project_register(args))
+        except Exception as exc:  # noqa: BLE001
+            return True, _identity_error(exc)
+    if name == "agenthub_project_migrate":
+        try:
+            return True, _ok(_project_migrate(args))
+        except Exception as exc:  # noqa: BLE001
+            return True, _identity_error(exc)
+    if name == "agenthub_project_identity":
+        try:
+            return True, _ok({"ok": True, "project": API.project_identity(args["project"])})
+        except Exception as exc:  # noqa: BLE001
+            return True, _identity_error(exc)
     if name == "agenthub_project_locate":
-        query = str(args["query"]).lower()
-        listed = API.list_projects()
-        rows = listed.get("projects") if isinstance(listed, dict) else listed
-        rows = rows if isinstance(rows, list) else []
-        matches = [row for row in rows if query in json.dumps(row, ensure_ascii=False).lower()]
-        return True, _ok({"count": len(matches), "projects": matches[:20]})
+        try:
+            located = _resolver().locate(str(args.get("query") or ""))
+        except Exception as exc:  # noqa: BLE001
+            return True, _identity_error(exc)
+        projects = located.get("matches") or []
+        return True, _ok({"count": len(projects), "projects": projects,
+                          "exact": located.get("exact"), "query": located.get("query")})
     if name == "agenthub_get_status_batch":
         projects = [str(item) for item in (args.get("projects") or [])][:50]
         return True, _ok({"count": len(projects), "results": [

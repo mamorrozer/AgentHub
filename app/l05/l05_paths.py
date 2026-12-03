@@ -39,9 +39,19 @@ def core_dir() -> Path:
 
 
 def data_dir() -> Path:
-    env = os.environ.get("L05_DATA_DIR", "").strip().strip('"')
-    root = Path(env) if env else (L05_ROOT / "data")
-    return root.resolve()
+    """Mutable state root: delegated to the single authority.
+
+    ``L05_DATA_DIR`` is an alias only.  If it disagrees with the declared
+    root the authority refuses with ``DATA_ROOT_PATH_CONFLICT``.
+    """
+    import sys as _sys
+    if str(L05_ROOT) not in _sys.path:
+        _sys.path.insert(0, str(L05_ROOT))
+    from agenthub_data_root import DataRootRefusal, resolve
+    try:
+        return resolve("panel", app_root_override=L05_ROOT)
+    except DataRootRefusal as exc:
+        raise RuntimeError("%s: %s" % (exc.code, exc.message))
 
 
 def ensure_dirs() -> Path:

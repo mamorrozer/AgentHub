@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>S05 · 文件下载</title>
+  <link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="badge">DOWNLOAD</span><h1>文件下载</h1></div>
+    <div class="hint"><a href="/index.html">← 返回工作台</a></div>
+  </header>
+  <main>
+    <p class="muted">下载只能落在工作空间的授权下载目录；文件名会按安全规则清洗。</p>
+    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px">
+      <button id="dl-report" class="primary">下载测试报告 CSV</button>
+      <a class="card" style="max-width:220px" href="/download/invoice.txt">
+        <h3>下载发票 TXT</h3>
+        <span class="go">直接链接 →</span>
+      </a>
+    </div>
+    <p id="note" class="muted" style="margin-top:14px">尚未下载</p>
+  </main>
+  <script>
+    document.getElementById('dl-report').addEventListener('click', () => {
+      document.getElementById('note').textContent = '已触发 CSV 下载：' + new Date().toLocaleTimeString();
+      window.location.assign('/download/report.csv');
+    });
+  </script>
+</body>
+</html>

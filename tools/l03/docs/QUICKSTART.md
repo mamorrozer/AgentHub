@@ -10,9 +10,9 @@
     "agenthub-tools": {
       "command": "node",
       "args": [
-        "<dev-root>\\lab\\next_integration\\L03_tools\\mcp\\server.mjs",
+        "<AGENTHUB_LAB>\\next_integration\\L03_tools\\mcp\\server.mjs",
         "--config",
-        "<dev-root>\\lab\\next_integration\\L03_tools\\config\\l03.config.json"
+        "<AGENTHUB_LAB>\\next_integration\\L03_tools\\config\\l03.config.json"
       ]
     }
   }

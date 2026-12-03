@@ -7,7 +7,13 @@ this machine, the wizard says so explicitly and keeps the Local offline configur
 from __future__ import annotations
 
 import json
+import os
+import sys
 from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parents[2]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
 
 from . import clients
 
@@ -39,8 +45,12 @@ def build_config(template: dict, *, client: str = "local", online: bool = False)
 
 
 def write_config(root, *, client: str = "local", mode: str = "offline", workspace: str = "demo/workspace",
-                 force: bool = False, probe_fn=None) -> dict:
+                 force: bool = False, data_root: str | None = None,
+                 force_data_root: bool = False, keep_data_root: bool = False,
+                 probe_fn=None) -> dict:
     root = Path(root).resolve()
+    from agenthub_data_root import (DataRootRefusal, suggested_root,
+                                    write_config as write_data_root)
     mode_key = (mode or "offline").lower()
     if mode_key not in MODE_ALIASES:
         return {"ok": False, "error": "UNKNOWN_MODE:%s" % mode, "allowed": sorted(MODE_ALIASES)}
@@ -84,6 +94,22 @@ def write_config(root, *, client: str = "local", mode: str = "offline", workspac
             except OSError:
                 pass
     target.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    # --- external data root: explicit, version-bound, never migrated -------
+    data_selection = {}
+    try:
+        existing = root / "config" / "data_root.json"
+        if keep_data_root and existing.is_file():
+            data_selection = {"ok": True, "conserved": True, "config": str(existing)}
+        else:
+            from agenthub_data_root import prepare_selection
+            selected = Path(data_root).expanduser() if data_root else suggested_root()
+            selected = prepare_selection(root, selected, create=True)
+            data_selection = write_data_root(root, selected, force=force_data_root,
+                                             selected_by="installer", write_meta=True)
+    except DataRootRefusal as exc:
+        return {"ok": False, "error": exc.code, "detail": exc.message,
+                "config_written": str(target)}
     receipt = {"schema": "agenthub.first-run/1", "preferred_client": client,
                "mode_requested": mode_key, "online_enabled": online and not degraded,
                "effective_mode": doc["mode"], "agents": doc["agents"],
@@ -92,6 +118,7 @@ def write_config(root, *, client: str = "local", mode: str = "offline", workspac
                "client_detail": client_doc.get("detail", ""),
                "client_hint": client_doc.get("hint", ""),
                "degraded_to_local": degraded, "warnings": warnings,
+               "data_root": data_selection,
                "credentials_written": False, "created": str(target)}
     (root / "first_run.receipt.json").write_text(json.dumps(receipt, ensure_ascii=False, indent=2), encoding="utf-8")
     return {"ok": True, "config": doc, "receipt": receipt}

@@ -1,0 +1,8 @@
+{
+  "schema": "agenthub.browser.vendor/1",
+  "source": "tools/browser/node_modules",
+  "package": "playwright-core",
+  "version": "1.64.0",
+  "file_count": 119,
+  "note": "Single vendored source. No second copy under vendor/; install-browser.cmd must use this tree only."
+}

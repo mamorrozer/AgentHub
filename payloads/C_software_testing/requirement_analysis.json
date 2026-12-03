@@ -1,0 +1,20 @@
+{
+  "requirements": [
+    {
+      "requirement_id": "REQ-01",
+      "summary": "订单合计必须先扣减折扣，再按税率计算税费，最后保留两位小数",
+      "acceptance": "小计 200、折扣 50、税率 10% 时，合计应为 165.00"
+    },
+    {
+      "requirement_id": "REQ-02",
+      "summary": "折扣大于小计时必须拒绝并抛出 ValueError，不能出现负合计",
+      "acceptance": "小计 10、折扣 20 时抛出 ValueError，且不返回负数"
+    }
+  ],
+  "ambiguities": [
+    {
+      "requirement_id": "REQ-02",
+      "question": "折扣恰好等于小计时应返回 0 还是也视为非法？"
+    }
+  ]
+}

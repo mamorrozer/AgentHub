@@ -40,16 +40,26 @@ set "PYTHONPATH=%ROOT%src"
 "%VENV%\Scripts\python.exe" -B -X utf8 "%ROOT%scripts\install_bootstrap.py" --root "%ROOT:~0,-1%" --base "%PY%"
 if errorlevel 1 exit /b 3
 
-if /i "%~1"=="--with-deps" (
-  echo [4/4] Installing locked requirements ...
-  "%VENV%\Scripts\python.exe" -m pip install -r "%ROOT%requirements.lock"
-  if errorlevel 1 echo [WARN] pip install failed; local panel still runs.
+set "WHEELS=%ROOT%wheels"
+echo [4/4] Installing locked requirements from bundled wheels (offline) ...
+if exist "%WHEELS%\*.whl" (
+  "%VENV%\Scripts\python.exe" -m pip install --no-index --find-links "%WHEELS%" -r "%ROOT%requirements.lock"
+  if errorlevel 1 echo [WARN] Bundled wheel install failed; run install.cmd --with-deps.
 ) else (
-  echo [4/4] Offline-safe: skipped pip. Use --with-deps if engine signatures are needed.
+  echo [WARN] Bundled wheels missing; run install.cmd --with-deps.
+)
+if /i "%~1"=="--with-deps" (
+  echo [4/4] Re-checking pins against the package index ...
+  "%VENV%\Scripts\python.exe" -m pip install -r "%ROOT%requirements.lock"
+  if errorlevel 1 echo [WARN] Index install failed; bundled wheels kept.
 )
 
 call "%ROOT%scripts\doctor_clean.cmd"
+
+echo [NEXT] Select the external data root (one per installation):
+echo        wizard.cmd --data-root ^<absolute path^>
+echo        default suggestion: %%LOCALAPPDATA%%\AgentHub\data\v0.4.0-preview
 echo.
 echo [DONE] AgentHub installed at %ROOT%
-echo [NEXT] start.cmd
+echo [NEXT] wizard.cmd, then start.cmd
 exit /b 0

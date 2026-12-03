@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AgentHub · AI 协作任务中心</title>
+  <link rel="stylesheet" href="/task_center.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="rail">
+      <div class="brand">
+        <span class="brand-mark">S02</span>
+        <div class="brand-text">
+          <strong>协作任务中心</strong>
+          <span>TASK CENTRE · READ-ONLY</span>
+        </div>
+      </div>
+
+      <nav class="nav" id="nav">
+        <button class="nav-item active" data-view="overview">
+          <span class="dot"></span><span>任务总览</span><em>OVERVIEW</em>
+        </button>
+        <button class="nav-item" data-view="form">
+          <span class="dot"></span><span>新建草稿</span><em>DRAFTS</em>
+        </button>
+        <button class="nav-item" data-view="reports">
+          <span class="dot"></span><span>报告与交接</span><em>REPORT</span>
+        </button>
+        <button class="nav-item" data-view="plans">
+          <span class="dot"></span><span>批次与暂存</span><em>PLANS</em>
+        </button>
+        <button class="nav-item" data-view="about">
+          <span class="dot"></span><span>边界说明</span><em>BOUNDARY</em>
+        </button>
+      </nav>
+
+      <div class="rail-foot">
+        <a href="/index.html">返回 L05 控制台</a>
+        <span id="rail-version">—</span>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="top">
+        <div class="top-left">
+          <h1 id="page-title">任务总览</h1>
+          <p id="page-sub">远程草稿、待审批、运行中、完成、失败与 UNCERTAIN 的统一视图（只读聚合 N02 账本与 N04 工程工作流）</p>
+        </div>
+        <div class="top-right">
+          <label class="src">
+            <span>来源</span>
+            <select id="source-select"></select>
+          </label>
+          <button class="btn ghost" id="btn-refresh">刷新</button>
+        </div>
+      </header>
+
+      <div class="banner" id="banner" hidden></div>
+
+      <section class="view" id="view-overview">
+        <div class="counts" id="counts"></div>
+        <div class="toolbar">
+          <input id="f-q" placeholder="搜索任务号 / 目标 / 工程" />
+          <select id="f-project"><option value="">全部工程</option></select>
+          <select id="f-client"><option value="">全部客户端</option></select>
+          <select id="f-template"><option value="">全部模板</option></select>
+          <label class="check"><input type="checkbox" id="f-stale" /> 显示收件箱残留草稿</label>
+          <span class="spacer"></span>
+          <span class="meta" id="ov-meta"></span>
+        </div>
+        <div class="split">
+          <div class="table-wrap">
+            <table class="grid" id="task-table">
+              <thead>
+                <tr>
+                  <th>状态</th><th>任务</th><th>工程</th><th>模板 · 优先级</th>
+                  <th>依赖</th><th>实际客户端 / 模型</th><th>DAG · 预算</th><th>更新时间</th>
+                </tr>
+              </thead>
+              <tbody id="task-rows"></tbody>
+            </table>
+          </div>
+          <aside class="detail" id="detail"></aside>
+        </div>
+      </section>
+
+      <section class="view" id="view-form" hidden>
+        <div class="templates" id="template-cards"></div>
+        <div class="panel">
+          <div class="panel-head">
+            <h3>草稿表单</h3>
+            <div class="row-actions">
+              <label class="check"><input type="checkbox" id="batch-mode" /> 批量模式（同一批次多任务）</label>
+              <button class="btn ghost" id="btn-validate">校验</button>
+              <button class="btn ghost" id="btn-stage">只暂存</button>
+              <button class="btn primary" id="btn-write">写入 N02 草稿箱</button>
+            </div>
+          </div>
+          <div class="grid2">
+            <label>来源<select id="f-source"></select></label>
+            <label>工程<select id="f-form-project"></select></label>
+            <label>模板<select id="f-template-sel"></select></label>
+            <label>优先级<select id="f-priority"></select></label>
+            <label>有效期（小时）<input id="f-hours" type="number" min="1" max="168" /></label>
+            <label>Worker 偏好<input id="f-worker" readonly /></label>
+          </div>
+          <label class="full">目标（会写进草稿 goal）
+            <textarea id="f-goal" rows="3"></textarea>
+          </label>
+          <div class="full">允许输入文件（默认按 src/tests/docs 顺序勾选前 8 个；只会暂存被声明的文件）
+            <div class="filelist" id="f-files"></div>
+          </div>
+          <label class="full">额外约束（每行一条，最多与表单合计 10 行；priority / depends_on / form 由任务中心自动追加）
+            <textarea id="f-constraints" rows="2"></textarea>
+          </label>
+          <div class="hint" id="form-hint"></div>
+        </div>
+
+        <div class="panel" id="batch-panel" hidden>
+          <div class="panel-head">
+            <h3>批次明细</h3>
+            <button class="btn ghost" id="btn-add-row">添加一行</button>
+          </div>
+          <div id="batch-rows" class="batch"></div>
+          <label class="full">批次名称<input id="f-batch-name" placeholder="例如 2026-12 发行准备" /></label>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>结果</h3><span class="hint" id="form-status"></span></div>
+          <pre class="code" id="form-out">尚未生成草稿。</pre>
+        </div>
+      </section>
+
+      <section class="view" id="view-reports" hidden>
+        <div class="panel">
+          <div class="panel-head">
+            <h3>报告</h3>
+            <div class="row-actions">
+              <select id="report-scope">
+                <option value="concise">精简报告</option>
+                <option value="full">完整报告</option>
+                <option value="index">SHA-256 产物索引</option>
+              </select>
+              <button class="btn primary" id="btn-report">生成并落盘</button>
+              <button class="btn ghost" id="btn-copy-report">复制</button>
+            </div>
+          </div>
+          <div class="meta" id="report-path"></div>
+          <div class="md" id="report-out"><p class="hint">选择范围后生成。</p></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <h3>任务交接文本</h3>
+            <div class="row-actions">
+              <button class="btn ghost" id="btn-handoff-all">全部任务</button>
+              <button class="btn ghost" id="btn-handoff-task">当前选中任务</button>
+              <button class="btn ghost" id="btn-copy-handoff">复制</button>
+            </div>
+          </div>
+          <div class="meta" id="handoff-path"></div>
+          <pre class="code tall" id="handoff-out">尚未生成。</pre>
+        </div>
+      </section>
+
+      <section class="view" id="view-plans" hidden>
+        <div class="panel">
+          <div class="panel-head"><h3>任务中心批次</h3><span class="hint">优先级 / 依赖 / Worker 偏好写在这里，不写进 N02 草稿 schema</span></div>
+          <div id="plans-list"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>暂存草稿</h3><span class="hint">staged_drafts/ 下未投递的草稿</span></div>
+          <div id="staged-list"></div>
+        </div>
+      </section>
+
+      <section class="view" id="view-about" hidden>
+        <div class="panel prose">
+          <h3>这个页面能做什么</h3>
+          <ul>
+            <li>只读聚合 N02 账本、N02 收件箱草稿、N04 工程工作流与 outbox 产物；不复制账本、不新增生产库。</li>
+            <li>生成四类草稿（快速修复 / 并行开发 / 软件测试 / 发行准备），支持批量、依赖、优先级、Worker 偏好。</li>
+            <li>展示模型、客户端、工作区、运行版本、预算、DAG 步骤、失败原因、产物与 SHA-256。</li>
+            <li>生成精简报告、完整报告、产物索引与可直接发给下一个 AI 对话的交接文本。</li>
+            <li>取消请求只写 requests/ 下的请求文件，不改变任何任务状态。</li>
+          </ul>
+          <h3>这个页面不会做什么</h3>
+          <ul>
+            <li>不批准、不执行、不拒绝、不 reconcile、不 repair、不授予预算。这些接口一律返回 410 MANUAL_CLI_REQUIRED。</li>
+            <li>不冒充用户确认：审批短语与命令只供复制，必须在本地控制台输入。</li>
+            <li>不启动真实在线 Worker、不创建 VM、不改其它任务工作区或正式发行目录。</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="/task_center.js"></script>
+</body>
+</html>

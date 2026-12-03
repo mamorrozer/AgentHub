@@ -1,65 +1,87 @@
-# AgentHub v0.2.0-preview 最短使用指南
+# AgentHub v0.4.0-preview · PREVIEW 最终发行集成
 
-## 1. 安装（只做一次）
+这是 AgentHub v0.4.0-preview 的唯一最终发行候选 **PREVIEW-R1**（build `v040-20261204-PREVIEW-R1`）。产品基线是 v0.4.0-preview PREVIEW 展开树，包含 X04 文件防护、统一数据根身份解析与离线默认配置。
 
-要求 Windows 10/11 + 官方 CPython **3.12**（实测 3.12.10）。不需要管理员权限。未安装时先执行 `winget install --id Python.Python.3.12 -e`，或用 python.org 安装器并勾选 Add Python to PATH；`install.cmd` 只检测，不自动安装。
+## 1. 环境
 
-```bat
-install.cmd
+- Windows 10/11，官方 CPython **3.12**（本候选在 3.12.10 上验收）。
+- 无需管理员权限。程序根只读；运行期写入只发生在数据根与程序根内的 `.venv`。
+
+## 2. 安装
+
+```powershell
+$ROOT = '<AGENTHUB_ROOT>\AgentHub_v0.4.0-preview'
+Set-Location $ROOT
+.\install.cmd
 ```
 
-离线安装即可启动八页控制台。Browser MCP 另需 Node.js 22；Chromium 用一键入口安装：
+`install.cmd` 重建干净 `.venv`，用包内 `wheels\` 离线安装 `requirements.lock`（`cryptography` / `cffi` / `pycparser`）。只有包内 wheel 与本机平台不匹配时才需要联网补装。
 
-```bat
-install-browser.cmd
+## 3. 指定数据根（必须显式）
+
+v0.4.0 是 **fail-closed**：没有 `config/data_root.json` 且没有 `AGENTHUB_DATA_DIR` 时，`start.cmd` / `agenthub.cmd` / `agenthub-admin.cmd` 一律拒绝启动（`[REFUSED]`，exit 5），不会回退到任何历史目录、作者目录或 `%LOCALAPPDATA%`。
+
+```powershell
+.\wizard.cmd --client local --mode offline --data-root '<DATA_ROOT>\v0.4.0-preview'
 ```
 
-`playwright-core` 1.64.0 已随包放在 `tools\browser\node_modules`；`install-browser.cmd` 只安装 Chromium 运行时，不修改全局 npm 配置。没有 Node.js 时先安装 `winget install OpenJS.NodeJS.LTS`。
+向导把选择写进 `config\data_root.json`（含产品、版本、build_id），并在数据根建立 `config/n02.json` 等运行配置。`install.cmd` 结束时会提示一个建议路径，那只是提示，不会被自动采用。
 
-## 2. 启动 / 停止
+数据根必须与程序根分开；数据根缺失、版本身份冲突、路径不一致时，所有入口都拒绝而不是猜测。
 
-```bat
-start.cmd
+## 4. 启动
+
+```powershell
+.\start.cmd            # 默认 8765；可用 AGENTHUB_PANEL_PORT 改端口
+.\stop.cmd             # 只停本实例（pid + 创建时间 + 命令行 + 数据根 + 实例令牌全部吻合）
 ```
 
-打开 <http://127.0.0.1:8765>。停止：
+打开 <http://127.0.0.1:8765/>。八个一级导航与实际后端一一对应：
 
-```bat
-stop.cmd
+1. 首页 · `/api/v040/model`
+2. 项目 · S03 `/api/l05/projects*` + 身份解析
+3. 任务 · S02 `/api/l05/tasks*`（只读回读 + 草稿）
+4. AI 管理 · S04 路由与 N05 成本
+5. 工作空间 · S05 浏览器 / S08 桌面
+6. 软件测试 · S07
+7. 开发协作 · S09 只读快照
+8. 设置 · 身份 / 诊断 / 界面 / 安全
+
+## 5. 浏览器能力（可选）
+
+```powershell
+.\install-browser.cmd
 ```
 
-运行数据写在 `data\`；不要把这个目录打包或公开。
+`playwright-core` 1.64.0 已按清单随包（`tools/browser/node_modules`，见 `NODE_MODULES_MANIFEST.json` / `NODE_MODULES_SHA256.txt`），不需要 `npm install`；不要混入第二份 vendor 副本。未安装 Chromium 时工作空间页明确显示不可用与安装方法，不伪造在线。
 
-## 3. 预算审批（只有人工控制台通道）
+## 6. 事实核对
 
-面板不再提供在线 Grant 按钮；`settings/grant`、`budget/approve`、`budget/reject` 三个 HTTP 接口固定返回 `410`。
-
-```bat
-agenthub-admin.cmd budget-list
-agenthub-admin.cmd budget-approve <request-id>
-agenthub-admin.cmd budget-reject <request-id> "原因"
+```powershell
+.\agenthub-admin.cmd status
+.\agenthub-admin.cmd runtime-doctor
+.\agenthub.cmd where
 ```
 
-`budget-approve` 必须在真实交互式控制台运行，并输入请求里的确认短语；同一请求并发审批只会调用一次 `quota.grant`。
+设置页显示真实 build ID（本候选 `v040-20261204-PREVIEW-R1`）、程序根与当前数据根。MCP、CLI、Panel 读同一个 `project_id`：S03 导入时把 S03 的 id 直接写进身份注册表，不再二次生成。
 
-## 4. 默认安全值
+## 7. 本地真实路径（无网页旁路）
 
-- 在线 Worker 默认禁用；Codex / Doubao / WorkBuddy 都是 `enabled=false`。
-- 在线预算为 0；只有 Local 的确定性任务不限次数。
-- 文件读取授权为空；首次启动生成合成示例，但不会自动授予 K07 读取。
-- 默认不产生真实在线模型请求；在线 Worker 与真实 Windows VM 仍是实验性/未配置。
+- 导入/切换工程：项目页 → S03 `import_preview` / `import_apply`；身份注册表采用同一个 `project_id`。
+- 任务与审批：任务页只回读与起草；网页端 `POST /api/v040/*` 一律 410，审批必须在本地任务面完成。
+- 本地执行：审批后的任务由 N02 本地执行器运行，产物写回数据根，任务页回读 `RESULT.md` 与 artifacts。
+- 在线 Worker、真实 VM、GitHub push 在本候选全部关闭；预算为 0。
 
-## 5. 现在能实际用什么
+## 8. 已知边界
 
-- 八页控制台：Home / AI / Tasks / Workspace / Cost / Files / History / Settings。
-- Local 确定性任务：需求、测试、审查三步；真实子进程和真实产物哈希。
-- Controller MCP：`personal\controller\mcp_server.py`（Python 3.12）。
-- L03 MCP 网关：Browser + Local Bridge；实验性、本机合成页面、DNS/回环防护默认开启。
-- L02 合成 Workspace：连接、截图、暂停/继续、停止；实验性，未验收真实 Windows VM。
+- 项目许可证未由所有者确定，本候选不附 LICENSE，也不宣称可公开发行。
+- 包内保留 5 份内部任务报告（`REPORT_v0.2.0-preview.md` 等）；公开发行前需所有者决定是否移除。
+- S08 桌面为 `SIMULATED_GUEST` 合成访客；S09 开发页是只读快照，不是实时调度。
 
-## 6. 当前不承诺
+## 9. 校验
 
-- 在线 Worker（doubao/codex 等）默认关闭，未配置、未验收；不产生真实在线模型请求。
-- L02/L03 是随包捆绑的本地合成/桥接能力，不等于真实 VM 或生产浏览器。
-- `doctor.cmd` 可能报告 `cryptography` 等可选依赖缺失；本地八页与 Local 路径不需要它。需要引擎签名时运行 `install.cmd --with-deps`。
-- 完整验收数字见 `REPORT_v0.2.0-preview.md`；逐页能力矩阵在控制台 Settings / Cost 页。
+```powershell
+Get-FileHash .\AgentHub_v0.4.0-preview.zip -Algorithm SHA256
+```
+
+以交付目录的 `SHA256SUMS`、`CANDIDATE.json`、`FROZEN.json` 为准。

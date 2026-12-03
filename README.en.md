@@ -1,20 +1,20 @@
-# AgentHub v0.2.0-preview
+# AgentHub v0.3.0-dev
 
-AgentHub v0.2.0-preview is a personal, local-first preview candidate. It integrates L01–L05 workers, collaboration, Workspace, Browser/LocalBridge, and an eight-page console behind one Controller, one authorization layer, and one quota ledger. It is not a stable release or a multi-tenant service.
+AgentHub v0.3.0-dev is a personal, local-first development build. It integrates L01–L05 workers, collaboration, Workspace, Browser/LocalBridge, and an eight-page console behind one Controller, one authorization layer, and one quota ledger, plus four day-to-day entry points: the start page, a controlled task bridge (N02), engineering workflows (N04/N04.1), and a low-cost mode (N05). It is not a stable release or a multi-tenant service.
 
-See [START_HERE.md](START_HERE.md) for the shortest path and [REPORT_v0.2.0-preview.md](REPORT_v0.2.0-preview.md) for the checks and boundaries of this round.
+See [START_HERE.md](START_HERE.md) for the shortest path, [RESULT.json](RESULT.json) for the checks of this round, and [docs/DEPLOY_GUIDE_v0.3.0.md](docs/DEPLOY_GUIDE_v0.3.0.md) for the deployment matrix.
 
 ## Requirements
 
 | Component | Version / installation | Purpose |
 | --- | --- | --- |
 | Windows | Windows 10/11 | Local console and Local execution |
-| CPython | Official 3.12 (tested 3.12.10): `winget install --id Python.Python.3.12 -e`, or the python.org installer with Add Python to PATH | Core, MCP, and the eight-page service |
+| CPython | Official 3.12 (tested with 3.12.10) | Core, MCP, and the eight-page service |
 | Node.js | 22 LTS, e.g. `winget install OpenJS.NodeJS.LTS` | Browser / LocalBridge MCP |
 | Playwright | Bundled `playwright-core` 1.64.0; no npm install needed | Browser automation client |
 | Chromium | `install-browser.cmd` one-click install | Actual browser windows |
 
-`install.cmd` only detects official Python 3.12; it does not install Python or modify PATH. Node.js must also be installed separately. The Playwright client is bundled; `install-browser.cmd` downloads Chromium into the current user's cache. Node.js and Chromium are only needed for Browser MCP; the console and Local tasks work without them.
+`install.cmd` does not change PATH, the registry, or global configuration. Node.js and Chromium are only needed for Browser MCP; the console and Local tasks work without them.
 
 ## Install and start
 
@@ -44,7 +44,7 @@ Home / AI / Tasks / Workspace / Cost / Files / History / Settings.
 
 - Online workers are disabled by default; Codex, Doubao, and WorkBuddy are `enabled=false` in `config/worker_policy.json`.
 - Online budgets are zero by default; only Local `execute/plan/review` are unlimited.
-- File-read authorization starts empty; first run creates synthetic samples but does not grant K07 read access automatically.
+- File-read authorization starts empty; first run registers only a local synthetic sample, read-only.
 - The Panel grant / approve / reject HTTP endpoints return `410`. Approval only works through the real console of `agenthub-admin.cmd`.
 - Local runs with the current user's permissions and is **not an OS sandbox**. Use trusted projects only.
 

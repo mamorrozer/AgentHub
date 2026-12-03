@@ -81,7 +81,7 @@ controller dispatch: ok:false / TASK45_EXTENSION_ERROR（扩展钩子非致命�
 ## 5. 复现命令
 
 ```powershell
-cd <dev-lab>\L03_tools
+cd <AGENTHUB_LAB>\next_integration\L03_tools
 node --test tests\*.test.mjs
 node tools\demo.mjs
 

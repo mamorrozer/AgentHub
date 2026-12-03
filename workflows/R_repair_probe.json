@@ -1,0 +1,134 @@
+{
+  "schema": "l04.collaboration.workflow/1",
+  "name": "R_repair_probe",
+  "execution": "lab",
+  "mode": "saver",
+  "goal": "故意注入补丁锚点缺失，验证只修复失败步骤、不重跑已完成步骤",
+  "constraints": [
+    "python 3",
+    "standard library only",
+    "no network",
+    "virtual workers only"
+  ],
+  "inputs": [
+    "inputs/interface.md"
+  ],
+  "task": {
+    "kind": "fix",
+    "modules": 1,
+    "independent_tracks": 1,
+    "dependency_depth": 3,
+    "risk": "low",
+    "needs_review": false
+  },
+  "launch_budget": 4,
+  "reuse_plan": {
+    "enabled": true
+  },
+  "clients": [
+    {
+      "client": "local",
+      "kind": "local",
+      "billing": "none",
+      "vendor": "builtin",
+      "roles": [
+        "verify",
+        "summarize",
+        "deterministic"
+      ],
+      "capabilities": [
+        "test_run",
+        "file_write",
+        "text"
+      ],
+      "model": "local/deterministic",
+      "cost_tier": "none"
+    },
+    {
+      "client": "vw-fix",
+      "kind": "virtual",
+      "billing": "virtual",
+      "vendor": "fix",
+      "roles": [
+        "implement"
+      ],
+      "capabilities": [
+        "text",
+        "file_write"
+      ],
+      "model": "virtual/fix-1",
+      "cost_tier": "economy",
+      "parallel_capable": true
+    }
+  ],
+  "steps": [
+    {
+      "step_id": "F-W1",
+      "title": "写入修复后的定价模块",
+      "role": "implement",
+      "agent": "vw-fix",
+      "depends_on": [],
+      "expected_artifacts": [
+        "src/pricing.py"
+      ],
+      "command": [],
+      "actions": [
+        {
+          "op": "copy",
+          "from": "inputs/payloads/R_repair_probe/src_pricing.py",
+          "path": "src/pricing.py"
+        }
+      ],
+      "timeout": 90
+    },
+    {
+      "step_id": "F-W2",
+      "title": "补丁步骤（第一版锚点缺失，等待显式修复）",
+      "role": "implement",
+      "agent": "vw-fix",
+      "depends_on": [
+        "F-W1"
+      ],
+      "expected_artifacts": [
+        "src/pricing.py",
+        "tests/test_pricing.py"
+      ],
+      "command": [],
+      "actions": [
+        {
+          "op": "patch_replace",
+          "path": "src/pricing.py",
+          "old": "def total(items):",
+          "new": "def total(items, tax_rate=0.1):"
+        }
+      ],
+      "timeout": 90
+    },
+    {
+      "step_id": "F-W3",
+      "title": "Local 回归",
+      "role": "verify",
+      "agent": "local",
+      "depends_on": [
+        "F-W2"
+      ],
+      "expected_artifacts": [
+        "results/logs/F-W3.out"
+      ],
+      "command": [
+        "@PYTHON@",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-v"
+      ],
+      "actions": [],
+      "timeout": 60
+    }
+  ],
+  "review": {
+    "required": false
+  }
+}

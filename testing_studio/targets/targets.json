@@ -1,0 +1,17 @@
+{
+  "schema": "agenthub.testing.targets/1",
+  "protocol": "SNAP-1",
+  "note": "合成靶标目录：只描述可执行入口与传输方式，不包含任何缺陷清单或答案键。",
+  "targets": [
+    {"id": "node_a", "label": "SNAP-1 Node A", "transports": ["loopback", "tcp", "udp", "serial"]},
+    {"id": "node_b", "label": "SNAP-1 Node B", "transports": ["loopback", "tcp", "udp", "serial"]},
+    {"id": "node_c", "label": "SNAP-1 Node C", "transports": ["loopback", "tcp", "udp", "serial"]},
+    {"id": "node_d", "label": "SNAP-1 Node D", "transports": ["loopback", "tcp", "udp", "serial"]},
+    {"id": "node_e", "label": "SNAP-1 Node E", "transports": ["loopback", "tcp", "udp", "serial"]},
+    {"id": "node_f", "label": "SNAP-1 Node F", "transports": ["loopback", "tcp", "udp", "serial"]},
+    {"id": "node_g", "label": "SNAP-1 Node G", "transports": ["loopback", "tcp", "udp", "serial"]},
+    {"id": "node_h", "label": "SNAP-1 Node H", "transports": ["loopback", "tcp", "udp", "serial"]},
+    {"id": "node_i", "label": "SNAP-1 Node I", "transports": ["loopback", "tcp", "udp", "serial"]},
+    {"id": "node_j", "label": "SNAP-1 Node J", "transports": ["loopback", "tcp", "udp", "serial"]}
+  ]
+}

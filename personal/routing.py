@@ -152,8 +152,16 @@ def classify(step: dict[str, Any], goal: str = "") -> str:
     return "simple_implementation"
 
 
-def recommend(step: dict[str, Any], goal: str = "") -> dict[str, Any]:
-    """Return an explicit, auditable recommendation; never a hidden dispatch."""
+def recommend(step: dict[str, Any], goal: str = "",
+              project: Any = None) -> dict[str, Any]:
+    """Return an explicit, auditable recommendation; never a hidden dispatch.
+
+    ``project`` is optional so every existing caller keeps working.  When the
+    project has opted in to ``agenthub_model_router`` and the package is
+    importable, the model-router decision is attached and may override the
+    legacy recommendation.  Without the package or the opt-in this function
+    behaves exactly as before.
+    """
     kind = classify(step, goal)
     spec = dict(TASK_KINDS[kind])
     model = step.get("model")
@@ -208,7 +216,24 @@ def recommend(step: dict[str, Any], goal: str = "") -> dict[str, Any]:
         "price": "UNKNOWN",
         "note": "cost_tier 仅为预设等级，不是真实计费；真实 Token/额度不可得时保持 UNKNOWN",
     }
-    return result
+    try:
+        from agenthub_model_router import integration as _model_router
+    except ImportError:
+        return result
+    try:
+        return _model_router.apply_routing_decision(
+            result, step, goal, project=project)
+    except Exception as exc:  # noqa: BLE001 - an enabled router must fail closed
+        if _model_router.is_enabled(project):
+            result["routing_blocked"] = True
+            result["router_code"] = "MODEL_ROUTER_INTERNAL_ERROR"
+            result["model_router"] = {
+                "schema": "agenthub.model_router.integration/1",
+                "decision": "ERROR", "code": "MODEL_ROUTER_INTERNAL_ERROR",
+                "detail": "%s: %s" % (type(exc).__name__, exc),
+                "active": True,
+            }
+        return result
 
 
 def recommend_kind(kind: str, goal: str = "") -> dict[str, Any]:

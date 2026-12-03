@@ -20,6 +20,11 @@ import sys
 import threading
 import time
 from datetime import datetime, timezone
+from personal.state_lock import state_lock, atomic_write_json
+
+# v0.3.0: the shared state lock lives in the core itself.  N02/N04 entry
+# points check this marker and skip their legacy runtime monkeypatch.
+STATE_SERIALIZATION = "core/1"
 
 ROOT = Path(__file__).resolve().parents[1]
 PERSONAL = ROOT / "personal"
@@ -948,15 +953,17 @@ def load_state(project: Path) -> dict:
 
 def save_state(project: Path, state: dict) -> None:
     state["updated_at"] = now()
-    write_json(state_path(project), state)
+    with state_lock(project):
+        atomic_write_json(state_path(project), state)
 
 
 def append_event(project: Path, event: dict) -> None:
     event.setdefault("at", now())
-    path = Path(project).resolve() / STATE_NAME / "events.jsonl"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(event, ensure_ascii=False) + "\n")
+    with state_lock(project):
+        path = Path(project).resolve() / STATE_NAME / "events.jsonl"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(event, ensure_ascii=False) + "\n")
 
 
 STEP_SPECS = [
@@ -1356,14 +1363,26 @@ def _request_for(project: Path, step: dict) -> dict:
     model = step.get("model") or None
     session_id = None
     if not agent or agent == "auto":
+        rec = None
         try:
             from personal import routing
-            rec = routing.recommend(step, state.get("goal", ""))
+            rec = routing.recommend(step, state.get("goal", ""), project=project)
+        except Exception:
+            rec = None
+        # A router decision that blocked automatic routing must stop here: the
+        # old except-and-use-Local fallback would silently turn a paid/unknown
+        # refusal into a different execution path.
+        if rec is not None and rec.get("routing_blocked"):
+            raise RuntimeError(
+                "model_router refused automatic routing: %s (%s)"
+                % (rec.get("router_code") or "UNKNOWN",
+                   "; ".join(rec.get("model_router", {}).get("reasons") or [])))
+        if rec is None:
+            agent = "local"
+        else:
             agent = rec["agent"]
             profile = rec.get("routing_profile")
             model = model or rec.get("model")
-        except Exception:
-            agent = "local"
     antigravity_context = None
     codex_handoff = None
     worker_prompt = prompt
@@ -1561,6 +1580,18 @@ def _apply_result(project: Path, step: dict, result: dict, reserved: bool) -> No
                                "run_id": target["run_id"], "artifacts": artifacts})
         if target["status"] == "UNCERTAIN":
             append_event(project, {"kind": "UNCERTAIN_NO_AUTO_REPLAY", "step_id": step["step_id"]})
+
+
+
+_apply_result_unlocked = _apply_result
+
+
+def _apply_result(project: Path, step: dict, result: dict, reserved: bool) -> None:
+    # v0.3.0 lock order is always core._LOCK -> state_lock (see N04.1); the
+    # earlier definition below re-enters _LOCK, which RLock allows.
+    with _LOCK:
+        with state_lock(project):
+            return _apply_result_unlocked(project, step, result, reserved)
 
 
 def dispatch(project: Path) -> dict:

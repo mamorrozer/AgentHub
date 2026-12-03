@@ -1,0 +1,73 @@
+{
+  "cases": [
+    {
+      "case_id": "TC-001",
+      "title": "无折扣订单按税率计算合计",
+      "category": "normal",
+      "requirement_ids": ["REQ-01"],
+      "preconditions": "订单小计为 200，折扣为 0",
+      "steps": ["调用 total(items, tax_rate=0.1, discount=0)", "读取返回值"],
+      "expected": "返回 220.00"
+    },
+    {
+      "case_id": "TC-002",
+      "title": "折扣在税前扣减",
+      "category": "normal",
+      "requirement_ids": ["REQ-01"],
+      "preconditions": "订单小计为 200，折扣为 50，税率为 10%",
+      "steps": ["调用 total(items, tax_rate=0.1, discount=50)", "读取返回值"],
+      "expected": "返回 165.00"
+    },
+    {
+      "case_id": "TC-003",
+      "title": "折扣等于小计",
+      "category": "boundary",
+      "requirement_ids": ["REQ-01", "REQ-02"],
+      "preconditions": "订单小计为 100，折扣为 100",
+      "steps": ["调用 total(items, discount=100)", "确认返回值"],
+      "expected": "返回 0.00 或按 REQ-02 的澄清结论处理"
+    },
+    {
+      "case_id": "TC-004",
+      "title": "折扣大于小计被拒绝",
+      "category": "invalid",
+      "requirement_ids": ["REQ-02"],
+      "preconditions": "订单小计为 10，折扣为 20",
+      "steps": ["调用 total(items, discount=20)", "捕获异常类型"],
+      "expected": "抛出 ValueError，且不产生负合计"
+    },
+    {
+      "case_id": "TC-005",
+      "title": "多行项目小计正确",
+      "category": "normal",
+      "requirement_ids": ["REQ-01"],
+      "preconditions": "两行项目分别为 100x2 与 30x1",
+      "steps": ["调用 subtotal(items)", "读取返回值"],
+      "expected": "返回 230"
+    },
+    {
+      "case_id": "TC-006",
+      "title": "两位小数四舍五入",
+      "category": "boundary",
+      "requirement_ids": ["REQ-01"],
+      "preconditions": "小计为 33.335，折扣为 0",
+      "steps": ["调用 total(items, tax_rate=0)", "读取返回值"],
+      "expected": "返回两位小数且不出现浮点尾差"
+    },
+    {
+      "case_id": "TC-007",
+      "title": "负数价格被拒绝",
+      "category": "invalid",
+      "requirement_ids": ["REQ-01"],
+      "preconditions": "订单包含 price=-10 的条目",
+      "steps": ["调用 subtotal(items)", "捕获异常或校验返回值"],
+      "expected": "拒绝负数价格，不允许负小计"
+    }
+  ],
+  "ambiguities": [
+    {
+      "requirement_id": "REQ-02",
+      "question": "折扣恰好等于小计的边界值需要产品确认是合法零元单还是非法输入？"
+    }
+  ]
+}

@@ -1,0 +1,168 @@
+{
+  "schema": "agenthub.cost_mode/1",
+  "version": "1.0.0",
+  "updated_at": "2026-12-03",
+  "enabled": true,
+  "mode": "low_cost",
+  "note": "Low-cost execution policy. It never creates a second scheduler, quota ledger or money ledger; it only decides, limits and labels work that existing components already execute.",
+  "roles": {
+    "developer": {
+      "title": "常规开发",
+      "client": "deepseek",
+      "model": "deepseek-flash",
+      "reasoning_effort": "low",
+      "capabilities": ["text", "code", "file_write"],
+      "requires_user_selection": false,
+      "applies_to": ["build", "write", "edit", "create", "refactor", "patch", "implement", "migrate"]
+    },
+    "integration": {
+      "title": "集成与批量任务",
+      "client": "deepseek",
+      "model": "deepseek-flash",
+      "reasoning_effort": "low",
+      "capabilities": ["text", "code", "file_write"],
+      "requires_user_selection": false,
+      "applies_to": ["integration", "batch", "merge"]
+    },
+    "fix": {
+      "title": "缺陷修复",
+      "client": "deepseek",
+      "model": "deepseek-flash",
+      "reasoning_effort": "low",
+      "capabilities": ["text", "code", "file_write"],
+      "requires_user_selection": false,
+      "applies_to": ["fix", "debug", "repair"]
+    },
+    "hard_problem": {
+      "title": "难点（用户明确选择）",
+      "client": "codex",
+      "model": "gpt-6.1-terra",
+      "reasoning_effort": "medium",
+      "capabilities": ["text", "code", "file_write", "review"],
+      "requires_user_selection": true,
+      "applies_to": ["hard", "design", "architecture"]
+    },
+    "ui_polish": {
+      "title": "界面优化（用户明确选择）",
+      "client": "codex",
+      "model": "gpt-6.1-terra",
+      "reasoning_effort": "medium",
+      "capabilities": ["text", "code", "file_write"],
+      "requires_user_selection": true,
+      "applies_to": ["ui", "frontend", "polish"]
+    },
+    "coordinator": {
+      "title": "外部协调与结果分析",
+      "client": "chatgpt",
+      "model": null,
+      "reasoning_effort": null,
+      "external_only": true,
+      "auto_api": false,
+      "capabilities": ["text"],
+      "requires_user_selection": false,
+      "applies_to": ["coordinate", "requirements", "analysis", "review_external"],
+      "note": "No automatic API call is assumed. N05 produces a handoff packet (RESULT.json + report) that a human or an external ChatGPT session reads."
+    },
+    "local_ops": {
+      "title": "本地确定性操作",
+      "client": "local",
+      "model": "local/deterministic",
+      "ops": ["test", "hash", "compile", "format", "package", "lint", "status", "read", "list", "copy", "grep"],
+      "requires_user_selection": false,
+      "zero_model": true,
+      "applies_to": ["test", "tests", "test_run", "benchmark_run", "format", "formatting", "hash", "lint", "status", "read", "list", "copy", "grep", "verify_run"]
+    },
+    "free_worker": {
+      "title": "国际版免费额度（用户明确选择）",
+      "client": "workbuddy-intl",
+      "model": "deepseek-v4.1-flash",
+      "reasoning_effort": "low",
+      "capabilities": ["text", "code"],
+      "requires_user_selection": true,
+      "free_tier": true,
+      "requires_verified_quota": true,
+      "applies_to": ["free", "free_tier", "zero_credit"]
+    }
+  },
+  "planning": {
+    "default_route": "single_worker",
+    "max_workers_for_simple": 1,
+    "skip_plan": {
+      "enabled": true,
+      "files_touched_lte": 3,
+      "independent_tracks_lte": 1,
+      "modules_lte": 1,
+      "risk": ["low", "medium"],
+      "needs_review": false,
+      "reason_code": "SMALL_CHANGE_SINGLE_WORKER"
+    },
+    "skip_review": {
+      "enabled": true,
+      "risk": ["low"],
+      "files_touched_lte": 3,
+      "needs_review": false,
+      "reason_code": "SMALL_CHANGE_NO_INDEPENDENT_REVIEW"
+    },
+    "force_plan": {
+      "independent_tracks_gte": 2,
+      "modules_gte": 2,
+      "dependency_depth_gte": 3,
+      "risk": ["high", "critical"],
+      "needs_review": true,
+      "shared_write_target": true
+    },
+    "reuse_same_task_session": true,
+    "max_replans_per_task": 1
+  },
+  "context": {
+    "memory": "on_demand",
+    "max_memory_chars": 2400,
+    "memory_scope": ["goal", "constraints", "decisions", "interfaces", "open_questions"],
+    "copy_full_history": false,
+    "tool_result": "summary_then_cursor_then_raw",
+    "tool_summary_chars": 600,
+    "inline_raw_chars": 1200,
+    "raw_store": ".agenthub_personal/cost_mode/tool_cache",
+    "note": "A tool result enters the prompt as a summary plus a cursor plus an handle. Full text is fetched only when the next step actually needs it."
+  },
+  "session": {
+    "reuse": true,
+    "fresh_chars": 2400,
+    "max_resume_ratio": 1.25,
+    "prefer_same_task": true,
+    "resumable_clients": ["deepseek", "codex", "codex-deep", "doubao", "workbuddy", "workbuddy-intl"],
+    "blocked_statuses": ["UNCERTAIN", "UNKNOWN", "FAILED", "BLOCKED", "CANCELLED", "MANUAL_RECONCILE"]
+  },
+  "limits": {
+    "per_task_launches": 2,
+    "per_client_launches_per_task": 1,
+    "per_project_launches_per_hour": 20,
+    "hard_cap_per_request": 4,
+    "unit": "launch",
+    "count_from": ["state.steps", "events.jsonl", "client_sessions.json", "workers launch_fact.json"],
+    "note": "Counts are derived from existing records. No new counter database is written."
+  },
+  "buckets": {
+    "aliases": {
+      "codex-deep": "codex"
+    },
+    "deny_dual_reservation": true,
+    "deny_alias_seed": true,
+    "note": "L01 registry maps key 'codex' to native client id 'codex-deep'. Policy and quota must use one physical bucket or the same launch can consume two."
+  },
+  "blocks": {
+    "on_quota_exhausted": true,
+    "on_unknown_billing_source": true,
+    "on_auth_failure": true,
+    "on_model_not_in_catalog": true,
+    "on_unknown_tier_when_project_requires_it": true,
+    "never_retry_cheaper": true,
+    "return_code_prefix": "COST_MODE_"
+  },
+  "pricing": {
+    "currency": "CNY",
+    "verified_prices": {},
+    "default_per_1k_tokens": null,
+    "note": "No verified vendor price is bundled. Money stays UNKNOWN; an estimate is produced only when a verified price and a token count both exist."
+  }
+}

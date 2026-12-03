@@ -30,6 +30,12 @@ if str(_ROOT) not in sys.path:
 
 _LOCK = threading.RLock()
 _GATEWAYS: dict[str, dict[str, Any]] = {}
+
+
+def data_root() -> Path:
+    """Diagnostic surface: quota state lives inside the project under this root."""
+    from agenthub_data_root import resolve
+    return resolve("quota")
 _RESERVATION_STATE: dict[int, Any] = {}
 
 # The catalog is only a guardrail against typo/unknown model names.  The first

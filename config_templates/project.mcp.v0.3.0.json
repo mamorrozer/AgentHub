@@ -1,0 +1,29 @@
+{
+  "schema": "agenthub.project-mcp/1",
+  "product": "AgentHub",
+  "version": "0.3.0-dev",
+  "scope": "project",
+  "note": "拷到你的项目根后重命名为 .mcp.json，并替换 <AGENTHUB_ROOT> / <PYTHON_EXE> / <AGENTHUB_DATA_DIR> 三个占位符。只写项目级配置，不修改用户级或全局 MCP 配置。",
+  "mcpServers": {
+    "agenthub-controller": {
+      "type": "stdio",
+      "command": "<PYTHON_EXE>",
+      "args": [
+        "-B",
+        "-X",
+        "utf8",
+        "-u",
+        "<AGENTHUB_ROOT>/personal/controller/mcp_server.py"
+      ],
+      "env": {
+        "AGENTHUB_APP_ROOT": "<AGENTHUB_ROOT>",
+        "AGENTHUB_DATA_DIR": "<AGENTHUB_DATA_DIR>",
+        "AGENTHUB_RUNTIME_PROFILE": "dev",
+        "PYTHONPATH": "<AGENTHUB_ROOT>",
+        "PYTHONUTF8": "1",
+        "PYTHONIOENCODING": "utf-8",
+        "PYTHONUNBUFFERED": "1"
+      }
+    }
+  }
+}

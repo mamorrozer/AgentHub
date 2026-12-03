@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>S05 · 外部域名（应被拦截）</title>
+  <link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="badge">GATE</span><h1>外部域名</h1></div>
+    <div class="hint"><a href="/index.html">← 返回工作台</a></div>
+  </header>
+  <main>
+    <p>本页只用于证明网络门禁：下面的链接指向公网主机，在当前 <code>local_only</code> 策略下应当被代理层拒绝，页面显示错误而不是加载内容。</p>
+    <p style="margin-top:16px"><a id="external" href="https://example.com/" target="_blank" rel="noreferrer">打开 https://example.com/</a></p>
+    <p id="result" class="muted" style="margin-top:16px">尚未尝试</p>
+  </main>
+  <script>
+    document.getElementById('external').addEventListener('click', () => {
+      document.getElementById('result').textContent =
+        '已发起请求；若工作空间显示 policy_block，说明门禁生效（不产生外网内容）。';
+    });
+  </script>
+</body>
+</html>

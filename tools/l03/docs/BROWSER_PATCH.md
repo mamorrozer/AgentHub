@@ -83,8 +83,8 @@ fcf2dabf22d8387a5106f1479cdd4933c1b0dd546cd10a1142b6b5572a4d5e67  src/session.mj
 | K06 原测试（补丁前基线） | 17/17 | `<bundle>\tools\browser\var\l03_baseline_test.log` |
 | K06 原测试（补丁后） | 17/17 | `<bundle>\tools\browser\var\l03_after_patch_test.log` |
 | K06 策略/代理探针 | 通过 | `<bundle>\tools\browser\var\l03_proxy_test.log` |
-| L03 统一网关测试 | 14/14 | `<dev-lab>\L03_tools\var\l03_test_3.log` |
-| 端到端 demo | 22/22 | `<dev-lab>\L03_tools\evidence\demo-202612021325067\report.md` |
+| L03 统一网关测试 | 14/14 | `<AGENTHUB_LAB>\next_integration\L03_tools\var\l03_test_3.log` |
+| 端到端 demo | 22/22 | `<AGENTHUB_LAB>\next_integration\L03_tools\evidence\demo-202612021325067\report.md` |
 
 ## 补丁边界
 

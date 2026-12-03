@@ -29,7 +29,7 @@
     "env_allowlist": [],
     "real_status": "VERIFIED_REAL_REQUEST",
     "status_reason": "HOST_FACT_VERIFIED_RESULT_READY",
-    "verified_evidence_note": "historical run evidence is kept outside the distribution; no run directory ships",
+    "verified_evidence_note": "historical run evidence is kept outside the distribution; no run directory ships"
   },
   "antigravity": {
     "profile": "PERSONAL_LOCAL",

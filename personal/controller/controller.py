@@ -21,17 +21,87 @@ STATE_NAME = ".agenthub_personal"
 TERMINAL = {"COMPLETED", "FAILED", "BLOCKED", "CANCELLED", "UNCERTAIN"}
 MAX_ARTIFACT_CHARS = 4000
 _PROCS: dict[int, subprocess.Popen] = {}
+_RUNTIME_IDENTITY: dict | None = None
+
+
+def data_root() -> Path:
+    """Diagnostic surface: controller state is inherited from the one authority."""
+    from agenthub_data_root import resolve
+    return resolve("controller")
+
+
+def _runtime_module():
+    """N01：版本握手模块；旧安装缺失时返回 None，不阻断控制面。"""
+    try:
+        from agenthub_runtime import handshake
+    except Exception:  # pragma: no cover - 兼容未带 runtime 包的旧发行包
+        return None
+    return handshake
+
+
+def runtime_identity(*, fresh: bool = False) -> dict:
+    """当前 Controller 进程的产品版本 / 构建号 / 实际加载路径。"""
+    global _RUNTIME_IDENTITY
+    if _RUNTIME_IDENTITY is not None and not fresh:
+        return _RUNTIME_IDENTITY
+    helper = _runtime_module()
+    if helper is None:
+        doc = {"schema": "agenthub.runtime.handshake/1", "component": "controller",
+               "status": "UNAVAILABLE", "compatible": True,
+               "detail": "运行环境未安装 agenthub_runtime（旧安装）"}
+    else:
+        doc = helper.hello("controller")
+    doc["controller"] = {"file": str(Path(__file__).resolve()),
+                         "root": str(WORKSPACE)}
+    if not fresh:
+        _RUNTIME_IDENTITY = doc
+    return doc
 
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _resolver():
+    """U07: the one resolver shared with Panel / CLI / MCP."""
+    from agenthub_project_identity import Resolver
+    return Resolver()
+
+
+def project_identity(project) -> dict:
+    """Return the canonical identity for any supported project reference."""
+    record = _resolver().resolve(project, allow_unregistered_path=True)
+    return {"project_id": record["project_id"],
+            "display_name": record["display_name"],
+            "short_name": record["short_name"],
+            "state_root": record["state_root"],
+            "workspace_root": record["workspace_root"],
+            "kind": record["kind"],
+            "registered": record["registered"],
+            "resolution": record["resolution"]}
+
+
 def _proj(project) -> Path:
-    p = Path(project).expanduser()
-    if not p.is_absolute():
-        p = WORKSPACE / p
-    return p.resolve()
+    """Resolve any reference to the *state root*.
+
+    U07: relative paths are resolved against the AgentHub data root explicitly
+    (Panel's documented base), never against the distribution root or the
+    process cwd.  A short name resolves to ``<data>/projects/<name>``.
+    """
+    if isinstance(project, Path):
+        if (project / STATE_NAME).exists() or not project.exists():
+            return project.resolve()
+    from agenthub_project_identity import paths as _paths
+    text = _paths.clean(project)
+    cwd = None
+    if text and not _paths.is_absolute(text) and _paths.has_separator(text):
+        cwd = str(_resolver().data_root)
+    try:
+        record = _resolver().resolve(text, cwd=cwd, allow_unregistered_path=True)
+    except Exception as exc:  # noqa: BLE001 - surface the identity code
+        code = getattr(exc, "code", "E_PROJECT_IDENTITY")
+        raise ValueError("PROJECT_RESOLVE_FAILED[%s]: %s" % (code, exc)) from exc
+    return Path(record["state_root"]).resolve()
 
 
 def _ctl_dir(project: Path) -> Path:
@@ -123,6 +193,7 @@ def project_read(project, *, with_handoff: bool = False) -> dict:
     state = core.load_state(p)
     out = {
         "ok": True, "schema": "agenthub.controller.project/1", "project": str(p),
+        "identity": project_identity(p),
         "goal": state.get("goal", ""), "counts": _counts(state),
         "budget": _ledger_budget(p), "control": state.get("control"),
         "steps": [{"step_id": s["step_id"], "agent": s.get("agent"), "role": s.get("role"),
@@ -149,15 +220,59 @@ def _handoff_pack(p: Path) -> dict:
     return {"source": "UNAVAILABLE"}
 
 
-def project_init(project, goal: str) -> dict:
-    p = _proj(project)
-    p.mkdir(parents=True, exist_ok=True)
-    if (p / STATE_NAME / "state.json").is_file():
-        return {"ok": True, "already_initialized": True, "project": str(p)}
-    core.project_init(p, goal)
-    from personal.v14 import memory
-    memory.remember(p, "goal", goal)
-    return {"ok": True, "already_initialized": False, "project": str(p)}
+def project_init(project=None, goal: str = "", *, workspace=None, display_name=None,
+                 state_root=None, authorize_external: bool = False) -> dict:
+    """Initialize a project.
+
+    U07 contract:
+      * ``workspace`` is the *code* directory and is never used as the state root;
+      * ``project`` stays a short name (-> ``<data>/projects/<name>``) or, for
+        legacy callers, an explicit directory that becomes both roots;
+      * the project is registered before this call returns, and re-running it
+        is idempotent (same project_id).
+    """
+    from agenthub_project_identity import paths as _paths
+    r = _resolver()
+    short = None
+    legacy_inplace = False
+    explicit_state = state_root
+    resolved_ws = workspace
+    if project is not None and explicit_state is None:
+        text = _paths.clean(project)
+        if _paths.is_absolute(text) or _paths.has_separator(text):
+            if workspace is None:
+                # legacy caller: the given directory is the project
+                legacy_inplace = True
+                explicit_state = text
+                resolved_ws = None
+            else:
+                # explicit state directory + separate code workspace
+                explicit_state = text
+        else:
+            short = text
+
+    result = r.init_project(goal=goal, project=short, workspace=resolved_ws,
+                            display_name=display_name, state_root=explicit_state,
+                            authorize_external=authorize_external or legacy_inplace)
+    p = Path(result["state_root"])
+    if not result["already_initialized"]:
+        try:
+            from personal.v14 import memory
+            memory.remember(p, "goal", goal)
+        except Exception:  # noqa: BLE001 - memory is optional for the control plane
+            pass
+    return {"ok": True,
+            "already_initialized": bool(result["already_initialized"]),
+            "project": str(p),
+            "project_id": result["project_id"],
+            "display_name": result["display_name"],
+            "short_name": result["short_name"],
+            "state_root": result["state_root"],
+            "workspace_root": result["workspace_root"],
+            "registered": True,
+            "legacy_in_place": legacy_inplace,
+            "binding": "state_root" if _paths.norm_key(result["state_root"]) != _paths.norm_key(result["workspace_root"])
+            else "in_place"}
 
 
 # ------------------------------------------------------------------ tasks
@@ -332,8 +447,10 @@ def status(project, *, brief: bool = False) -> dict:
         rows.append(row)
     c = _counts(state)
     done = c.get("COMPLETED", 0) == c["total"] and c["total"] > 0
-    return {"ok": True, "project": str(p), "running": bool(active), "counts": c,
+    return {"ok": True, "project": str(p), "identity": project_identity(p),
+            "running": bool(active), "counts": c,
             "all_completed": done, "budget": _ledger_budget(p), "steps": rows,
+            "runtime": runtime_identity(),
             "needs_attention": [r["step_id"] for r in rows
                                 if r["status"] in ("FAILED", "BLOCKED", "UNCERTAIN")]}
 

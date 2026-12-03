@@ -61,6 +61,18 @@ SPECS = {
         family="workbuddy", transport="manual-required",
         adapter_module="l01.adapters", adapter_class="K03WorkerAdapter",
     ),
+    "workbuddy-intl": ClientSpec(
+        key="workbuddy-intl", adapter_id="workbuddy-intl-headless-adapter",
+        client_id="workbuddy-intl", family="workbuddy",
+        transport="cli-stream-json+acp-v1",
+        adapter_module="agenthub_workers.adapters.workbuddy_headless",
+        adapter_class="WorkBuddyHeadlessAdapter",
+        capabilities={"region": "INTL", "credit_reporting": True,
+                      "product_identity_guard": True},
+        production_eligible=False,
+        notes=("second instance of the WorkBuddy headless adapter, pinned to the "
+               "international product identity (workbuddy.ai) and its own quota bucket"),
+    ),
     "opencode": ClientSpec(
         key="opencode", adapter_id="k03c-opencode-adapter", client_id="opencode",
         family="opencode", transport="cooldown",
@@ -77,6 +89,9 @@ ALIASES = {
     "doubao-k03": "doubao",
     "workbuddy": "workbuddy",
     "workbuddy-k03": "workbuddy",
+    "workbuddy-intl": "workbuddy-intl",
+    "workbuddy-ai": "workbuddy-intl",
+    "workbuddy-intl-headless": "workbuddy-intl",
     "opencode": "opencode",
     "opencode-k03": "opencode",
 }
@@ -84,6 +99,10 @@ ALIASES = {
 
 def canonical(client_id: str) -> str:
     text = str(client_id or "").strip().lower()
+    # The international WorkBuddy must not collapse into the China bucket: it is
+    # a different region, credential and credit pool, so match it exactly first.
+    if text in {"workbuddy-intl", "workbuddy-ai", "workbuddy-intl-headless"}:
+        return "workbuddy-intl"
     if text.startswith("deepseek"):
         return "deepseek"
     if text.startswith("codex"):
@@ -164,6 +183,9 @@ def create_adapter(client_id: str, config: dict, broker, state_root):
             "%s: %s" % (spec_value.adapter_module, exc)) from exc
     if spec_value.client_id == "deepseek":
         return cls(config, broker, state_root, client_id=spec_value.client_id)
+    if spec_value.client_id == "workbuddy-intl":
+        return cls(config, broker, state_root, client_id=spec_value.client_id,
+                   adapter_id=spec_value.adapter_id)
     return cls(config, broker, state_root)
 
 

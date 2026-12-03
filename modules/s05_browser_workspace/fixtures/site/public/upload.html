@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>S05 · 文件上传</title>
+  <link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="badge">UPLOAD</span><h1>文件上传</h1></div>
+    <div class="hint"><a href="/index.html">← 返回工作台</a></div>
+  </header>
+  <main>
+    <p class="muted">只接受授权上传根内的文件；目录外、目录穿越、符号链接都会被拒绝。</p>
+    <label for="file">选择文件</label>
+    <input type="file" id="file">
+    <div style="margin-top:14px">
+      <button id="send" class="primary">上传</button>
+    </div>
+    <p id="out" class="muted" style="margin-top:14px">尚未上传</p>
+  </main>
+  <script>
+    document.getElementById('send').addEventListener('click', async () => {
+      const input = document.getElementById('file');
+      const out = document.getElementById('out');
+      if (!input.files || !input.files.length) {
+        out.textContent = '请先选择文件';
+        return;
+      }
+      const body = new FormData();
+      body.append('file', input.files[0], input.files[0].name);
+      const res = await fetch('/api/upload', { method: 'POST', body });
+      const json = await res.json();
+      out.textContent = json.ok ? ('已接收：' + json.filename + '（' + json.bytes + ' B）') : '上传失败';
+    });
+  </script>
+</body>
+</html>

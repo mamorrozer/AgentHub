@@ -7,7 +7,7 @@ V2 以**只读适配器**的方式接入 AgentHub 面板项目注册表，不改
 真实路径：
 
 ```
-<legacy-release>\panel\state\projects.json
+<AGENTHUB_RELEASE_ROOT>\panel\state\projects.json
 ```
 
 schema：`agenthub.panel.projects/1`
@@ -36,7 +36,7 @@ schema：`agenthub.panel.projects/1`
 | `registered` | `false` 默认跳过；缺失按已注册处理 |
 | `template_id` / `created_at` | V2 不消费，原样忽略 |
 
-注意：`<dev-root>\BASELINE_REGISTRY.json` 的 schema 是 `agenthub.gateway.baseline-registry/1`，那是网关候选基线，**不是**项目注册表，不能混用。
+注意：`<AGENTHUB_ROOT>\BASELINE_REGISTRY.json` 的 schema 是 `agenthub.gateway.baseline-registry/1`，那是网关候选基线，**不是**项目注册表，不能混用。
 
 ## 2. 映射规则
 
@@ -63,8 +63,8 @@ schema：`agenthub.panel.projects/1`
   "projects": [],
   "agentHub": {
     "enabled": true,
-    "registry": "<release-root>\\AgentHub_V1.4_Personal\\panel\\state\\projects.json",
-    "releaseRoot": "<release-root>\\AgentHub_V1.4_Personal",
+    "registry": "D:\\AgentHub\\release\\AgentHub_V1.4_Personal\\panel\\state\\projects.json",
+    "releaseRoot": "D:\\AgentHub\\release\\AgentHub_V1.4_Personal",
     "includeUnregistered": false,
     "idPrefix": "ah"
   }
@@ -103,8 +103,8 @@ schema：`agenthub.panel.projects/1`
 import { loadAgentHubProjects } from './src/agenthub-registry.mjs';
 
 const info = await loadAgentHubProjects({
-  registryPath: '<release-root>\\AgentHub_V1.4_Personal\\panel\\state\\projects.json',
-  releaseRoot: '<release-root>\\AgentHub_V1.4_Personal',
+  registryPath: 'D:\\AgentHub\\release\\AgentHub_V1.4_Personal\\panel\\state\\projects.json',
+  releaseRoot: 'D:\\AgentHub\\release\\AgentHub_V1.4_Personal',
   includeUnregistered: false,
   idPrefix: 'ah'
 });
@@ -126,8 +126,8 @@ const info = await loadAgentHubProjects({
 
 ```powershell
 node tools\agenthub-projects.mjs `
-  --registry "<legacy-release>\panel\state\projects.json" `
-  --release-root "<legacy-release>"
+  --registry "<AGENTHUB_RELEASE_ROOT>\panel\state\projects.json" `
+  --release-root "<AGENTHUB_RELEASE_ROOT>"
 ```
 
 输出映射工程、跳过原因、revision 和总数；只读，不写注册表。

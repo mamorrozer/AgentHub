@@ -18,16 +18,34 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 APP_DIR = Path(__file__).resolve().parents[1]
-if str(APP_DIR) not in sys.path:
-    sys.path.insert(0, str(APP_DIR))
+ROOT_DIR = Path(__file__).resolve().parents[2]
+for _entry in (APP_DIR, ROOT_DIR, ROOT_DIR / "src"):
+    if str(_entry) not in sys.path:
+        sys.path.insert(0, str(_entry))
 
 from l05 import (l05_actions, l05_core, l05_fixture, l05_paths, l05_probe,  # noqa: E402
-                 l05_security, l05_views)
+                 l05_security, l05_v030, l05_views)
+
+try:  # P03 usability layer; optional so an older tree keeps working
+    from agenthub_ux import panel_api as ux_api
+except Exception:  # noqa: BLE001
+    ux_api = None
+
+try:  # S03 project onboarding workbench; optional on older trees
+    from agenthub_projects import api as s03_api
+except Exception:  # noqa: BLE001
+    s03_api = None
+
+try:  # v0.4.0 unified registry: one hook for all module APIs and pages
+    from agenthub_integration import panel_modules as v04_panel
+except Exception:  # noqa: BLE001
+    v04_panel = None
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8910
 UI_DIR = l05_paths.UI_DIR
 FIXTURE_DIR = l05_paths.FIXTURE_DIR
+S03_UI_DIR = ROOT_DIR / "agenthub_projects" / "ui"
 
 CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8",
@@ -134,12 +152,59 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/favicon.ico":
                 self._send_bytes(b"", "image/x-icon", 204)
                 return
+            if path in ("/projects", "/projects.html", "/projects.js", "/projects.css",
+                        "/task_center.html", "/testing.html", "/devops.html",
+                        "/devops.js", "/devops.css", "/integration.html"):
+                if v04_panel is None:
+                    self._json(_error("统一接入层未安装（缺 agenthub_integration）",
+                                      "V04_UNAVAILABLE", 501), 501)
+                    return
+                entry = v04_panel.page(path.lstrip("/"))
+                if entry is None:
+                    self._json(_error("页面未部署：%s" % path, "PAGE_UNAVAILABLE", 404), 404)
+                    return
+                _serve_module_page(self, entry)
+                return
+            if (path.startswith("/api/v04/") or path.startswith("/api/v040/")
+                    or path.startswith("/api/taskcenter/")
+                    or path.startswith("/api/s03/")
+                    or path.startswith("/api/l05/testing/")
+                    or path.startswith("/api/l06/")):
+                if v04_panel is None:
+                    self._json(_error("统一接入层未安装（缺 agenthub_integration）",
+                                      "V04_UNAVAILABLE", 501), 501)
+                    return
+                status, doc = v04_panel.handle_get(
+                    path, {k: v[-1] for k, v in qs.items()})
+                self._json(doc, status)
+                return
             if path == "/api/l05/health":
+                runtime = l05_v030.runtime_block()
                 self._json(_result({
                     "schema": "agenthub.l05.health/1", "ok": True, "mode": mode,
                     "version": l05_views.APP_VERSION, "generated_at": l05_core.now_iso(),
                     "core": l05_core.redact(str(l05_paths.core_dir())),
+                    "runtime": {"status": runtime.get("status"),
+                                "version": runtime.get("version"),
+                                "build_id": runtime.get("build_id"),
+                                "channel": runtime.get("channel")},
                 }))
+                return
+            if path == "/api/l05/v030/runtime":
+                self._json(_result(l05_v030.runtime_block()))
+                return
+            if path == "/api/l05/v030/clients":
+                probe = (qs.get("probe", [""])[0] or "").strip() in ("1", "true", "yes")
+                self._json(_result(l05_v030.clients_block(probe=probe)))
+                return
+            if path == "/api/l05/v030/tasks":
+                self._json(_result(l05_v030.tasks_block()))
+                return
+            if path == "/api/l05/v030/workflows":
+                self._json(_result(l05_v030.workflows_block()))
+                return
+            if path == "/api/l05/v030/cost":
+                self._json(_result(l05_v030.cost_mode_block(project or None)))
                 return
             if path == "/api/l05/bootstrap":
                 token = SECURITY.state_token(SECURITY.cookies(self).get(
@@ -177,6 +242,21 @@ class Handler(BaseHTTPRequestHandler):
                     self._json(_error("Fixture 截图是合成示意，不提供文件", "FIXTURE_NO_ARTIFACT", 409), 409)
                     return
                 self._shot((qs.get("session", [""])[0] or "").strip())
+                return
+            if path.startswith("/api/l05/ux/"):
+                if ux_api is None:
+                    self._json(_error("使用层未安装（缺 agenthub_ux）", "UX_UNAVAILABLE", 501), 501)
+                    return
+                outcome = ux_api.handle_get(path, {k: v[0] for k, v in qs.items()})
+                if outcome is None:
+                    self._json(_error("未知 API: %s" % path, "UNKNOWN_API", 404), 404)
+                    return
+                status, doc = outcome
+                if status == 200:
+                    self._json(_result(doc))
+                else:
+                    self._json(_error(doc.get("error") or "使用层请求失败",
+                                      doc.get("code") or "UX_FAILED", status), status)
                 return
             if api:
                 self._json(_error("未知 API: %s" % path, "UNKNOWN_API", 404), 404)
@@ -255,6 +335,20 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         parsed = urlparse(self.path)
         qs = parse_qs(parsed.query, keep_blank_values=True)
+        name = parsed.path[len("/api/l05/"):].strip("/") if parsed.path.startswith("/api/l05/") else ""
+        if parsed.path.startswith("/api/v040/"):
+            # The unified UI is read-only by design: no approve / grant /
+            # run / budget path exists under /api/v040/.
+            self._json(_error("统一界面为只读接口；审批、授予与执行只在本机 CLI",
+                              "MANUAL_CLI_REQUIRED", 410), 410)
+            return
+        # v0.3.0: these approval endpoints are gone for good. Answer 410 before
+        # any CSRF/session check so the removal is unambiguous to old clients.
+        if name in ("settings/grant", "budget/approve", "budget/reject",
+                    "approve", "reject", "grant"):
+            self._json(_error("面板审批/直接授予接口已移除；请在真实控制台运行 "
+                              "agenthub-admin.cmd", "MANUAL_CLI_REQUIRED", 410), 410)
+            return
         ok, code = SECURITY.post_ok(self)
         if not ok:
             status = 403 if code in ("HOST_NOT_ALLOWED", "ORIGIN_REJECTED",
@@ -275,15 +369,37 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(payload, dict):
             self._json(_error("请求体必须是 JSON 对象", "BAD_JSON"), 400)
             return
+        if (parsed.path.startswith("/api/s03/action")
+                or parsed.path == "/api/taskcenter/action"):
+            if v04_panel is None:
+                self._json(_error("统一接入层未安装（缺 agenthub_integration）",
+                                  "V04_UNAVAILABLE", 501), 501)
+                return
+            status, doc = v04_panel.handle_post(parsed.path, payload)
+            self._json(doc, status)
+            return
         mode = _mode(qs, payload)
         name = parsed.path[len("/api/l05/"):].strip("/") if parsed.path.startswith("/api/l05/") else ""
         if parsed.path == "/api/l05/action":
             name = str(payload.get("action") or "").strip("/")
         try:
+            if parsed.path == "/api/l05/ux/action":
+                if ux_api is None:
+                    self._json(_error("使用层未安装（缺 agenthub_ux）", "UX_UNAVAILABLE", 501), 501)
+                    return
+                outcome = ux_api.handle_post(parsed.path, payload)
+                status, doc = outcome if outcome else (404, {"error": "未知 API"})
+                if status == 200:
+                    self._json(_result(doc))
+                else:
+                    self._json(_error(doc.get("error") or "使用层请求失败",
+                                      doc.get("code") or "UX_FAILED", status), status)
+                return
             if mode == "fixture":
                 self._json(_result(l05_fixture.action(name, payload)))
                 return
-            if name in ("settings/grant", "budget/approve", "budget/reject"):
+            if name in ("settings/grant", "budget/approve", "budget/reject",
+                    "approve", "reject", "grant"):
                 self._json(_error("面板审批/直接授予接口已移除；请在真实控制台运行 "
                                   "agenthub-admin.cmd", "MANUAL_CLI_REQUIRED", 410), 410)
                 return
@@ -307,20 +423,67 @@ class Handler(BaseHTTPRequestHandler):
         sys.stderr.write("[l05] %s - %s\n" % (self.address_string(), fmt % args))
 
 
-def _serve_index(self):
-    """Serve index with the session cookie (kept out of the generic static path)."""
+def _serve_page(self, name: str):
+    """Serve a page with a fresh session cookie (kept out of the static path)."""
     sid, _token = SECURITY.new_session()
-    body = (UI_DIR / "index.html").read_bytes()
+    body = (UI_DIR / name).read_bytes()
     self._send_bytes(body, "text/html; charset=utf-8",
                      headers={"Set-Cookie": SECURITY.cookie_header(sid),
                               "Vary": "Cookie"})
 
 
-# Bind the cookie-aware index handler.
+def _serve_index(self):
+    _serve_page(self, "index.html")
+
+
+def _serve_s03_page(self):
+    """Serve the S03 page with a session cookie and an injected state token."""
+    target = S03_UI_DIR / "projects.html"
+    if not target.is_file():
+        self._json(_error("S03 UI 缺失: projects.html", "S03_UI_MISSING", 404), 404)
+        return
+    sid, token = SECURITY.new_session()
+    body = target.read_text(encoding="utf-8")
+    body = body.replace("__L05_STATE_TOKEN__", token)
+    self._send_bytes(body.encode("utf-8"), "text/html; charset=utf-8",
+                     headers={"Set-Cookie": SECURITY.cookie_header(sid),
+                              "Vary": "Cookie"})
+
+
+def _serve_s03_asset(self, path: str):
+    name = "projects.js" if path.endswith(".js") else "projects.css"
+    content_type = CONTENT_TYPES.get(Path(name).suffix, "application/octet-stream")
+    target = S03_UI_DIR / name
+    if not target.is_file():
+        self._json(_error("S03 UI 资源缺失: %s" % name, "S03_ASSET_MISSING", 404), 404)
+        return
+    self._send_bytes(target.read_bytes(), content_type)
+
+
+def _serve_module_page(self, entry: dict):
+    """Serve a registered module page; S03 gets a session cookie + state token."""
+    target = Path(entry["file"])
+    suffix = target.suffix.lower()
+    content_type = CONTENT_TYPES.get(suffix, "application/octet-stream")
+    if entry.get("inject"):
+        sid, token = SECURITY.new_session()
+        body = target.read_text(encoding="utf-8").replace("__L05_STATE_TOKEN__", token)
+        self._send_bytes(body.encode("utf-8"), content_type,
+                         headers={"Set-Cookie": SECURITY.cookie_header(sid),
+                                  "Vary": "Cookie"})
+        return
+    self._send_bytes(target.read_bytes(), content_type)
+
+
+# Bind the cookie-aware index handler (and the P03 start page).
 Handler._static_original = Handler._static
 def _static(self, path: str):
-    if unquote(path.lstrip("/")) in ("", "index.html"):
+    rel = unquote(path.lstrip("/"))
+    if rel in ("", "index.html"):
         _serve_index(self)
+        return
+    if rel == "start.html":
+        _serve_page(self, "start.html")
         return
     Handler._static_original(self, path)
 Handler._static = _static
@@ -333,10 +496,26 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     if args.host not in ("127.0.0.1", "localhost"):
         raise SystemExit("L05 只能绑定 127.0.0.1")
+    try:
+        from agenthub_runtime import handshake  # noqa: WPS433
+        handshake.require("l05")
+    except Exception as exc:  # noqa: BLE001 - RuntimeRefusal is the loud path
+        if type(exc).__name__ == "RuntimeRefusal":
+            print("[ERROR] %s" % exc, file=sys.stderr)
+            return 3
+        print("[WARN] runtime handshake unavailable: %s: %s"
+              % (type(exc).__name__, exc), file=sys.stderr)
     SECURITY.port = args.port
     l05_paths.ensure_dirs()
     l05_core.init_core()
-    httpd = ThreadingHTTPServer((HOST, args.port), Handler)
+
+    class L05HttpServer(ThreadingHTTPServer):
+        # Windows SO_REUSEADDR lets a second panel bind an in-use port; two
+        # servers then split requests and write the same data root.
+        allow_reuse_address = False
+        daemon_threads = True
+
+    httpd = L05HttpServer((HOST, args.port), Handler)
     print("L05 控制台: http://%s:%d" % (HOST, args.port))
     print("模式: LIVE（默认）/ FIXTURE（?mode=fixture 或 L05_MODE=fixture）")
     print("Core: %s" % l05_paths.core_dir())

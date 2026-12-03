@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import time
+
 from .ids import attempt_key
 from .storage import atomic_write_json, path_lock, read_json, utc_now
 
@@ -124,6 +126,39 @@ class BudgetLedger:
             self._save(document)
             return {"state": "RELEASED", "record": record,
                     "snapshot": self._snapshot(document)}
+
+    def reconcile_stale(self, *, older_than_seconds: int = 900):
+        """Release reservations whose attempt never started.
+
+        A crash between reserve() and the broker-confirmed start leaves a
+        RESERVED record forever; with max_launches=1 the whole run is blocked.
+        This is explicit and auditable: it never touches CONSUMED records, so
+        an actually-started launch is still never replayed.
+        """
+        from datetime import datetime, timezone
+        cutoff = time.time() - max(1, int(older_than_seconds))
+        with path_lock(self.path):
+            document = self._load()
+            released = []
+            for key, record in list(document["records"].items()):
+                if record.get("state") != "RESERVED":
+                    continue
+                try:
+                    stamp = datetime.fromisoformat(str(record.get("reserved_at")))
+                    moment = stamp.timestamp()
+                except (TypeError, ValueError):
+                    moment = 0
+                if moment > cutoff:
+                    continue
+                record["state"] = "RELEASED"
+                record["released_at"] = utc_now()
+                record["reason"] = "STALE_RESERVATION_RECONCILED"
+                document["reserved"] -= 1
+                document["released"] += 1
+                released.append(key)
+            if released:
+                self._save(document)
+            return {"released": released, "snapshot": self._snapshot(document)}
 
     def snapshot(self):
         with path_lock(self.path):

@@ -1,0 +1,3694 @@
+{
+  "schema": "agenthub.testing.case-set/1",
+  "protocol": "SNAP-1",
+  "source": "specs/snap1_protocol.json",
+  "generated_by": "agenthub_testing.design",
+  "oracle": "public-spec-only",
+  "case_count": 74,
+  "requirement_count": 18,
+  "validation": {
+    "ok": true,
+    "errors": []
+  },
+  "cases": [
+    {
+      "case_id": "TC-N-001",
+      "title": "HELLO 正常握手并回显 device_id",
+      "category": "normal",
+      "requirement_ids": [
+        "REQ-007"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660,
+              "fw_version": 258,
+              "max_payload": 256
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-N-002",
+      "title": "HELLO device_id=0 与 seq=65535 边界",
+      "category": "boundary",
+      "requirement_ids": [
+        "REQ-006",
+        "REQ-007"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 0
+          },
+          "seq": 65535,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 0,
+              "fw_version": 258,
+              "max_payload": 256
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-N-003",
+      "title": "握手后 GET_STATUS 返回 READY",
+      "category": "normal",
+      "requirement_ids": [
+        "REQ-008"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "get_status",
+          "params": {},
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 2,
+            "fields": {
+              "state": 1,
+              "state_name": "READY",
+              "flags": 0,
+              "temperature_c": 25.5,
+              "voltage_mv": 3300,
+              "error_code": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-N-004",
+      "title": "握手后 GET_CONFIG 默认 100Hz",
+      "category": "normal",
+      "requirement_ids": [
+        "REQ-009"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "get_config",
+          "params": {},
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 4,
+            "fields": {
+              "mode": 0,
+              "sample_rate_hz": 100,
+              "reserved": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-N-005",
+      "title": "SET_CONFIG mode=1 进入 STREAMING",
+      "category": "normal",
+      "requirement_ids": [
+        "REQ-009",
+        "REQ-010"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 1,
+            "sample_rate_hz": 100
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "get_status",
+          "params": {},
+          "seq": 3,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 2,
+            "fields": {
+              "state": 2,
+              "state_name": "STREAMING",
+              "flags": 1,
+              "temperature_c": 25.5,
+              "voltage_mv": 3300,
+              "error_code": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-N-006",
+      "title": "配置写入后回读一致",
+      "category": "normal",
+      "requirement_ids": [
+        "REQ-009"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 1,
+            "sample_rate_hz": 250
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "get_config",
+          "params": {},
+          "seq": 3,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 4,
+            "fields": {
+              "mode": 1,
+              "sample_rate_hz": 250,
+              "reserved": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-N-007",
+      "title": "STREAM 后状态温度更新且保持流式",
+      "category": "normal",
+      "requirement_ids": [
+        "REQ-008",
+        "REQ-009"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 1,
+            "sample_rate_hz": 100
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "stream",
+          "params": {
+            "sample": 12.75
+          },
+          "seq": 3,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "get_status",
+          "params": {},
+          "seq": 4,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 2,
+            "fields": {
+              "state": 2,
+              "state_name": "STREAMING",
+              "flags": 1,
+              "temperature_c": 12.75,
+              "voltage_mv": 3300,
+              "error_code": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-N-008",
+      "title": "mode=0 返回 READY",
+      "category": "normal",
+      "requirement_ids": [
+        "REQ-009",
+        "REQ-010"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 1,
+            "sample_rate_hz": 100
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 0,
+            "sample_rate_hz": 100
+          },
+          "seq": 3,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "get_status",
+          "params": {},
+          "seq": 4,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 2,
+            "fields": {
+              "state": 1,
+              "state_name": "READY",
+              "flags": 0,
+              "temperature_c": 25.5,
+              "voltage_mv": 3300,
+              "error_code": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-N-009",
+      "title": "STREAMING 下重复配置保持流式状态",
+      "category": "normal",
+      "requirement_ids": [
+        "REQ-009",
+        "REQ-018"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 1,
+            "sample_rate_hz": 250
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 1,
+            "sample_rate_hz": 750
+          },
+          "seq": 3,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "get_config",
+          "params": {},
+          "seq": 4,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 4,
+            "fields": {
+              "mode": 1,
+              "sample_rate_hz": 750,
+              "reserved": 0
+            }
+          }
+        },
+        {
+          "op": "get_status",
+          "params": {},
+          "seq": 5,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 2,
+            "fields": {
+              "state": 2,
+              "state_name": "STREAMING",
+              "flags": 1,
+              "temperature_c": 25.5,
+              "voltage_mv": 3300,
+              "error_code": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-N-010",
+      "title": "STREAM sample=0.0 正常",
+      "category": "boundary",
+      "requirement_ids": [
+        "REQ-005",
+        "REQ-008"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 1,
+            "sample_rate_hz": 100
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "stream",
+          "params": {
+            "sample": 0.0
+          },
+          "seq": 3,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "get_status",
+          "params": {},
+          "seq": 4,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 2,
+            "fields": {
+              "state": 2,
+              "state_name": "STREAMING",
+              "flags": 1,
+              "temperature_c": 0.0,
+              "voltage_mv": 3300,
+              "error_code": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-EQ-001",
+      "title": "等价类：rate=1 合法",
+      "category": "equivalence",
+      "requirement_ids": [
+        "REQ-011"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 1,
+            "sample_rate_hz": 1
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "get_config",
+          "params": {},
+          "seq": 3,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 4,
+            "fields": {
+              "mode": 1,
+              "sample_rate_hz": 1,
+              "reserved": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-EQ-002",
+      "title": "等价类：rate=10 合法",
+      "category": "equivalence",
+      "requirement_ids": [
+        "REQ-011"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 1,
+            "sample_rate_hz": 10
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "get_config",
+          "params": {},
+          "seq": 3,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 4,
+            "fields": {
+              "mode": 1,
+              "sample_rate_hz": 10,
+              "reserved": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-EQ-003",
+      "title": "等价类：rate=500 合法",
+      "category": "equivalence",
+      "requirement_ids": [
+        "REQ-011"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 1,
+            "sample_rate_hz": 500
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "get_config",
+          "params": {},
+          "seq": 3,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 4,
+            "fields": {
+              "mode": 1,
+              "sample_rate_hz": 500,
+              "reserved": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-EQ-004",
+      "title": "等价类：rate=1000 合法上边界",
+      "category": "equivalence",
+      "requirement_ids": [
+        "REQ-011"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 1,
+            "sample_rate_hz": 1000
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "get_config",
+          "params": {},
+          "seq": 3,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 4,
+            "fields": {
+              "mode": 1,
+              "sample_rate_hz": 1000,
+              "reserved": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-EQ-005",
+      "title": "等价类：mode=0 合法",
+      "category": "equivalence",
+      "requirement_ids": [
+        "REQ-011"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 0,
+            "sample_rate_hz": 100
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-EQ-006",
+      "title": "等价类：mode=1 合法",
+      "category": "equivalence",
+      "requirement_ids": [
+        "REQ-011"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 1,
+            "sample_rate_hz": 100
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-EQ-007",
+      "title": "非法类：rate=0",
+      "category": "invalid",
+      "requirement_ids": [
+        "REQ-011"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 1,
+            "sample_rate_hz": 0
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 7,
+            "fields": {
+              "code": 2,
+              "code_name": "E_PARAM",
+              "detail": 2
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-EQ-008",
+      "title": "非法类：rate=1001 上边界外",
+      "category": "invalid",
+      "requirement_ids": [
+        "REQ-011"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 1,
+            "sample_rate_hz": 1001
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 7,
+            "fields": {
+              "code": 2,
+              "code_name": "E_PARAM",
+              "detail": 2
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-EQ-009",
+      "title": "非法类：rate=65535",
+      "category": "invalid",
+      "requirement_ids": [
+        "REQ-011"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 1,
+            "sample_rate_hz": 65535
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 7,
+            "fields": {
+              "code": 2,
+              "code_name": "E_PARAM",
+              "detail": 2
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-EQ-010",
+      "title": "非法类：mode=2",
+      "category": "invalid",
+      "requirement_ids": [
+        "REQ-011"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 2,
+            "sample_rate_hz": 100
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 7,
+            "fields": {
+              "code": 2,
+              "code_name": "E_PARAM",
+              "detail": 1
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-EQ-011",
+      "title": "非法类：reserved=1",
+      "category": "invalid",
+      "requirement_ids": [
+        "REQ-011"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 1,
+            "sample_rate_hz": 100,
+            "reserved": 1
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 7,
+            "fields": {
+              "code": 2,
+              "code_name": "E_PARAM",
+              "detail": 3
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-B-001",
+      "title": "边界：payload_len=256 被接受并按长度解析",
+      "category": "boundary",
+      "requirement_ids": [
+        "REQ-002",
+        "REQ-017"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "raw",
+          "params": {
+            "hex": "A5 5A 01 42 00 07 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 E4 98"
+          },
+          "seq": 7,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 7,
+            "fields": {
+              "code": 1,
+              "code_name": "E_TYPE",
+              "detail": 66
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-B-002",
+      "title": "边界：payload_len=257 超长帧被丢弃",
+      "category": "boundary",
+      "requirement_ids": [
+        "REQ-017"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "raw",
+          "params": {
+            "hex": "A5 5A 01 02 00 08 01 01 00 00 00 00"
+          },
+          "seq": 8,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "none"
+          }
+        },
+        {
+          "op": "sleep",
+          "ms": 300,
+          "params": {},
+          "seq": 0,
+          "timeout_ms": 0,
+          "expect": {
+            "kind": "none"
+          },
+          "note": "等待接收端丢弃不完整超长帧"
+        },
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 9,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-L-001",
+      "title": "长度字段与声明一致（正常帧）",
+      "category": "length",
+      "requirement_ids": [
+        "REQ-002"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-L-002",
+      "title": "长度字段：截断帧后超时并恢复",
+      "category": "length",
+      "requirement_ids": [
+        "REQ-002",
+        "REQ-013"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "raw",
+          "params": {
+            "hex": "A5 5A 01 01 00 02 00 04 00 00 12 34"
+          },
+          "seq": 2,
+          "timeout_ms": 150,
+          "expect": {
+            "kind": "none"
+          }
+        },
+        {
+          "op": "sleep",
+          "ms": 350,
+          "params": {},
+          "seq": 0,
+          "timeout_ms": 0,
+          "expect": {
+            "kind": "none"
+          },
+          "note": "等待接收端缓冲超时"
+        },
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 3,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-L-003",
+      "title": "长度字段：声明 0 但携带多余字节",
+      "category": "length",
+      "requirement_ids": [
+        "REQ-002"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "minor",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "raw",
+          "params": {
+            "hex": "A5 5A 01 01 00 04 00 00 00 00 00 00 00 00 12 34"
+          },
+          "seq": 4,
+          "timeout_ms": 150,
+          "expect": {
+            "kind": "none"
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-IV-001",
+      "title": "非法：未知 msg_type=0x42",
+      "category": "invalid",
+      "requirement_ids": [
+        "REQ-012"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "raw",
+          "params": {
+            "hex": "A5 5A 01 42 00 01 00 00 29 6B"
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 7,
+            "fields": {
+              "code": 1,
+              "code_name": "E_TYPE",
+              "detail": 66
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-IV-002",
+      "title": "非法：version=2 帧被丢弃",
+      "category": "invalid",
+      "requirement_ids": [
+        "REQ-001"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "raw",
+          "params": {
+            "hex": "A5 5A 02 01 00 02 00 04 00 00 00 01 2D 54"
+          },
+          "seq": 2,
+          "timeout_ms": 150,
+          "expect": {
+            "kind": "none"
+          }
+        },
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 3,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-IV-003",
+      "title": "非法：sync 错误帧被丢弃",
+      "category": "invalid",
+      "requirement_ids": [
+        "REQ-001"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "raw",
+          "params": {
+            "hex": "00 00 01 02 00 03 00 00 56 63"
+          },
+          "seq": 3,
+          "timeout_ms": 150,
+          "expect": {
+            "kind": "none"
+          }
+        },
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 4,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-IV-004",
+      "title": "非法：SET_CONFIG payload 只有 3 字节",
+      "category": "invalid",
+      "requirement_ids": [
+        "REQ-011"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "raw",
+          "params": {
+            "hex": "A5 5A 01 03 00 02 00 03 01 64 00 DB 66"
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 7,
+            "fields": {
+              "code": 4,
+              "code_name": "E_LEN",
+              "detail": 3
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-IV-005",
+      "title": "非法：mode=255",
+      "category": "invalid",
+      "requirement_ids": [
+        "REQ-011"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 255,
+            "sample_rate_hz": 100
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 7,
+            "fields": {
+              "code": 2,
+              "code_name": "E_PARAM",
+              "detail": 1
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-CRC-001",
+      "title": "CRC：payload 位翻转被丢弃",
+      "category": "crc",
+      "requirement_ids": [
+        "REQ-003"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "raw",
+          "params": {
+            "hex": "A5 5A 01 02 00 02 00 00 60 53"
+          },
+          "seq": 2,
+          "timeout_ms": 150,
+          "expect": {
+            "kind": "none"
+          }
+        },
+        {
+          "op": "get_status",
+          "params": {},
+          "seq": 3,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 2,
+            "fields": {
+              "state": 1,
+              "state_name": "READY",
+              "flags": 0,
+              "temperature_c": 25.5,
+              "voltage_mv": 3300,
+              "error_code": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-CRC-002",
+      "title": "CRC：CRC 自身位翻转被丢弃",
+      "category": "crc",
+      "requirement_ids": [
+        "REQ-003"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "raw",
+          "params": {
+            "hex": "A5 5A 01 02 00 02 00 00 61 52"
+          },
+          "seq": 2,
+          "timeout_ms": 150,
+          "expect": {
+            "kind": "none"
+          }
+        },
+        {
+          "op": "get_status",
+          "params": {},
+          "seq": 3,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 2,
+            "fields": {
+              "state": 1,
+              "state_name": "READY",
+              "flags": 0,
+              "temperature_c": 25.5,
+              "voltage_mv": 3300,
+              "error_code": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-CRC-003",
+      "title": "CRC：seq 头部位翻转导致校验失败",
+      "category": "crc",
+      "requirement_ids": [
+        "REQ-003",
+        "REQ-004"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "raw",
+          "params": {
+            "hex": "A5 5A 01 02 00 03 00 00 61 53"
+          },
+          "seq": 2,
+          "timeout_ms": 150,
+          "expect": {
+            "kind": "none"
+          }
+        },
+        {
+          "op": "get_status",
+          "params": {},
+          "seq": 3,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 2,
+            "fields": {
+              "state": 1,
+              "state_name": "READY",
+              "flags": 0,
+              "temperature_c": 25.5,
+              "voltage_mv": 3300,
+              "error_code": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-CRC-004",
+      "title": "CRC：正常帧响应校验通过",
+      "category": "crc",
+      "requirement_ids": [
+        "REQ-003"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-AB-001",
+      "title": "异常：空字节流不产生响应",
+      "category": "abnormal",
+      "requirement_ids": [
+        "REQ-016"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "minor",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "raw",
+          "params": {
+            "hex": ""
+          },
+          "seq": 1,
+          "timeout_ms": 150,
+          "expect": {
+            "kind": "none"
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-AB-002",
+      "title": "异常：只有 sync 两个字节",
+      "category": "abnormal",
+      "requirement_ids": [
+        "REQ-001",
+        "REQ-016"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "raw",
+          "params": {
+            "hex": "A5 5A"
+          },
+          "seq": 2,
+          "timeout_ms": 150,
+          "expect": {
+            "kind": "none"
+          }
+        },
+        {
+          "op": "sleep",
+          "ms": 300,
+          "params": {},
+          "seq": 0,
+          "timeout_ms": 0,
+          "expect": {
+            "kind": "none"
+          },
+          "note": "等待接收端缓冲超时"
+        },
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 3,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-AB-003",
+      "title": "异常：随机 8 字节垃圾",
+      "category": "abnormal",
+      "requirement_ids": [
+        "REQ-001"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "raw",
+          "params": {
+            "hex": "00 11 22 33 44 55 66 77"
+          },
+          "seq": 3,
+          "timeout_ms": 150,
+          "expect": {
+            "kind": "none"
+          }
+        },
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 4,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-AB-004",
+      "title": "异常：version=0 帧",
+      "category": "abnormal",
+      "requirement_ids": [
+        "REQ-001"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "raw",
+          "params": {
+            "hex": "A5 5A 00 02 00 04 00 00 96 53"
+          },
+          "seq": 4,
+          "timeout_ms": 150,
+          "expect": {
+            "kind": "none"
+          }
+        },
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 5,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-ST-001",
+      "title": "状态：未握手 GET_STATUS 应 NACK",
+      "category": "state",
+      "requirement_ids": [
+        "REQ-010"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "get_status",
+          "params": {},
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 7,
+            "fields": {
+              "code": 3,
+              "code_name": "E_STATE",
+              "detail": 1
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-ST-002",
+      "title": "状态：未握手 GET_CONFIG 应 NACK",
+      "category": "state",
+      "requirement_ids": [
+        "REQ-010"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "get_config",
+          "params": {},
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 7,
+            "fields": {
+              "code": 3,
+              "code_name": "E_STATE",
+              "detail": 3
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-ST-003",
+      "title": "状态：未握手 SET_CONFIG 应 NACK",
+      "category": "state",
+      "requirement_ids": [
+        "REQ-010"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 1,
+            "sample_rate_hz": 100
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 7,
+            "fields": {
+              "code": 3,
+              "code_name": "E_STATE",
+              "detail": 2
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-ST-004",
+      "title": "状态：未握手 STREAM 应 NACK",
+      "category": "state",
+      "requirement_ids": [
+        "REQ-010"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "stream",
+          "params": {
+            "sample": 1.0
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 7,
+            "fields": {
+              "code": 3,
+              "code_name": "E_STATE",
+              "detail": 4
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-ST-005",
+      "title": "状态：READY 下 STREAM 应 NACK",
+      "category": "state",
+      "requirement_ids": [
+        "REQ-010"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "stream",
+          "params": {
+            "sample": 1.0
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 7,
+            "fields": {
+              "code": 3,
+              "code_name": "E_STATE",
+              "detail": 4
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-ST-006",
+      "title": "状态：STREAMING 后 HELLO 热复位回 READY",
+      "category": "state",
+      "requirement_ids": [
+        "REQ-010"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 1,
+            "sample_rate_hz": 100
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 3,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "get_status",
+          "params": {},
+          "seq": 4,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 2,
+            "fields": {
+              "state": 1,
+              "state_name": "READY",
+              "flags": 0,
+              "temperature_c": 25.5,
+              "voltage_mv": 3300,
+              "error_code": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-ST-007",
+      "title": "状态：mode=0 后 STREAM 应 NACK",
+      "category": "state",
+      "requirement_ids": [
+        "REQ-010"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 0,
+            "sample_rate_hz": 100
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "stream",
+          "params": {
+            "sample": 1.0
+          },
+          "seq": 3,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 7,
+            "fields": {
+              "code": 3,
+              "code_name": "E_STATE",
+              "detail": 4
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-RC-001",
+      "title": "恢复：CRC 错误后仍能握手",
+      "category": "recovery",
+      "requirement_ids": [
+        "REQ-003",
+        "REQ-013"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "raw",
+          "params": {
+            "hex": "A5 5A 01 02 00 01 00 00 39 03"
+          },
+          "seq": 1,
+          "timeout_ms": 150,
+          "expect": {
+            "kind": "none"
+          }
+        },
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-RC-002",
+      "title": "恢复：CRC 错误后仍能查询状态",
+      "category": "recovery",
+      "requirement_ids": [
+        "REQ-013"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "raw",
+          "params": {
+            "hex": "A5 5A 01 02 00 02 00 00 60 53"
+          },
+          "seq": 2,
+          "timeout_ms": 150,
+          "expect": {
+            "kind": "none"
+          }
+        },
+        {
+          "op": "get_status",
+          "params": {},
+          "seq": 3,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 2,
+            "fields": {
+              "state": 1,
+              "state_name": "READY",
+              "flags": 0,
+              "temperature_c": 25.5,
+              "voltage_mv": 3300,
+              "error_code": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-RC-003",
+      "title": "恢复：非法版本帧后仍能握手",
+      "category": "recovery",
+      "requirement_ids": [
+        "REQ-001",
+        "REQ-013"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "raw",
+          "params": {
+            "hex": "A5 5A 09 01 00 01 00 04 00 00 00 01 0E 52"
+          },
+          "seq": 1,
+          "timeout_ms": 150,
+          "expect": {
+            "kind": "none"
+          }
+        },
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-RC-004",
+      "title": "恢复：超长帧后仍能握手",
+      "category": "recovery",
+      "requirement_ids": [
+        "REQ-013",
+        "REQ-017"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "raw",
+          "params": {
+            "hex": "A5 5A 01 02 00 01 01 2C 00 00 00 00 00 00"
+          },
+          "seq": 1,
+          "timeout_ms": 150,
+          "expect": {
+            "kind": "none"
+          }
+        },
+        {
+          "op": "sleep",
+          "ms": 300,
+          "params": {},
+          "seq": 0,
+          "timeout_ms": 0,
+          "expect": {
+            "kind": "none"
+          },
+          "note": ""
+        },
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-RC-005",
+      "title": "恢复：未知类型 NACK 后仍能握手",
+      "category": "recovery",
+      "requirement_ids": [
+        "REQ-012",
+        "REQ-013"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "raw",
+          "params": {
+            "hex": "A5 5A 01 42 00 01 00 00 29 6B"
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 7,
+            "fields": {
+              "code": 1,
+              "code_name": "E_TYPE",
+              "detail": 66
+            }
+          }
+        },
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-BO-001",
+      "title": "字节序：rate=500 小端写入并回读",
+      "category": "byteorder",
+      "requirement_ids": [
+        "REQ-004",
+        "REQ-009"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 1,
+            "sample_rate_hz": 500
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "get_config",
+          "params": {},
+          "seq": 3,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 4,
+            "fields": {
+              "mode": 1,
+              "sample_rate_hz": 500,
+              "reserved": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-BO-002",
+      "title": "字节序：rate=1000 小端写入并回读",
+      "category": "byteorder",
+      "requirement_ids": [
+        "REQ-004",
+        "REQ-009"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 1,
+            "sample_rate_hz": 1000
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "get_config",
+          "params": {},
+          "seq": 3,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 4,
+            "fields": {
+              "mode": 1,
+              "sample_rate_hz": 1000,
+              "reserved": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-BO-003",
+      "title": "字节序：seq 大端回显 65535",
+      "category": "byteorder",
+      "requirement_ids": [
+        "REQ-004",
+        "REQ-006"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "get_status",
+          "params": {},
+          "seq": 65535,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 2,
+            "fields": {
+              "state": 1,
+              "state_name": "READY",
+              "flags": 0,
+              "temperature_c": 25.5,
+              "voltage_mv": 3300,
+              "error_code": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-BO-004",
+      "title": "字节序：seq=0 回显",
+      "category": "byteorder",
+      "requirement_ids": [
+        "REQ-004",
+        "REQ-006"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 0,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-BO-005",
+      "title": "字节序：长度字段大端 256",
+      "category": "byteorder",
+      "requirement_ids": [
+        "REQ-002",
+        "REQ-004"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "raw",
+          "params": {
+            "hex": "A5 5A 01 42 00 01 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 D4 C4"
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 7,
+            "fields": {
+              "code": 1,
+              "code_name": "E_TYPE",
+              "detail": 66
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-F-001",
+      "title": "浮点：temperature 25.5 大端编码",
+      "category": "float",
+      "requirement_ids": [
+        "REQ-005"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "get_status",
+          "params": {},
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 2,
+            "fields": {
+              "temperature_c": 25.5
+            },
+            "payload_hex": "01 00 41 CC 00 00 0C E4 00"
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-F-002",
+      "title": "浮点：STREAM 12.75 后温度一致",
+      "category": "float",
+      "requirement_ids": [
+        "REQ-005",
+        "REQ-008"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 1,
+            "sample_rate_hz": 100
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "stream",
+          "params": {
+            "sample": 12.75
+          },
+          "seq": 3,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "get_status",
+          "params": {},
+          "seq": 4,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 2,
+            "fields": {
+              "state": 2,
+              "state_name": "STREAMING",
+              "flags": 1,
+              "temperature_c": 12.75,
+              "voltage_mv": 3300,
+              "error_code": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-F-003",
+      "title": "浮点：负值 -10.25",
+      "category": "float",
+      "requirement_ids": [
+        "REQ-005"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 1,
+            "sample_rate_hz": 100
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "stream",
+          "params": {
+            "sample": -10.25
+          },
+          "seq": 3,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "get_status",
+          "params": {},
+          "seq": 4,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 2,
+            "fields": {
+              "state": 2,
+              "state_name": "STREAMING",
+              "flags": 1,
+              "temperature_c": -10.25,
+              "voltage_mv": 3300,
+              "error_code": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-F-004",
+      "title": "浮点：边界 125.0",
+      "category": "boundary",
+      "requirement_ids": [
+        "REQ-005"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 1,
+            "sample_rate_hz": 100
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "stream",
+          "params": {
+            "sample": 125.0
+          },
+          "seq": 3,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "get_status",
+          "params": {},
+          "seq": 4,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 2,
+            "fields": {
+              "state": 2,
+              "state_name": "STREAMING",
+              "flags": 1,
+              "temperature_c": 125.0,
+              "voltage_mv": 3300,
+              "error_code": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-F-005",
+      "title": "浮点：边界 -40.0",
+      "category": "boundary",
+      "requirement_ids": [
+        "REQ-005"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 1,
+            "sample_rate_hz": 100
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "stream",
+          "params": {
+            "sample": -40.0
+          },
+          "seq": 3,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "get_status",
+          "params": {},
+          "seq": 4,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 2,
+            "fields": {
+              "state": 2,
+              "state_name": "STREAMING",
+              "flags": 1,
+              "temperature_c": -40.0,
+              "voltage_mv": 3300,
+              "error_code": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-F-006",
+      "title": "浮点：极小值 1e-06 与容差",
+      "category": "float",
+      "requirement_ids": [
+        "REQ-005"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "minor",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "set_config",
+          "params": {
+            "mode": 1,
+            "sample_rate_hz": 100
+          },
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "stream",
+          "params": {
+            "sample": 1e-06
+          },
+          "seq": 3,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {}
+          }
+        },
+        {
+          "op": "get_status",
+          "params": {},
+          "seq": 4,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 2,
+            "fields": {
+              "state": 2,
+              "state_name": "STREAMING",
+              "flags": 1,
+              "temperature_c": 1e-06,
+              "voltage_mv": 3300,
+              "error_code": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-CT-001",
+      "title": "连续帧：一次写入 5 个请求逐个响应",
+      "category": "continuous",
+      "requirement_ids": [
+        "REQ-014"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "raw",
+          "params": {
+            "hex": "A5 5A 01 02 00 02 00 00 61 53 A5 5A 01 02 00 03 00 00 56 63 A5 5A 01 02 00 04 00 00 D3 F3 A5 5A 01 02 00 05 00 00 E4 C3 A5 5A 01 02 00 06 00 00 BD 93"
+          },
+          "seq": 2,
+          "timeout_ms": 300,
+          "expect": [
+            {
+              "kind": "frame",
+              "msg_type": 2,
+              "fields": {
+                "state": 1,
+                "state_name": "READY",
+                "flags": 0,
+                "temperature_c": 25.5,
+                "voltage_mv": 3300,
+                "error_code": 0
+              },
+              "seq": 2
+            },
+            {
+              "kind": "frame",
+              "msg_type": 2,
+              "fields": {
+                "state": 1,
+                "state_name": "READY",
+                "flags": 0,
+                "temperature_c": 25.5,
+                "voltage_mv": 3300,
+                "error_code": 0
+              },
+              "seq": 3
+            },
+            {
+              "kind": "frame",
+              "msg_type": 2,
+              "fields": {
+                "state": 1,
+                "state_name": "READY",
+                "flags": 0,
+                "temperature_c": 25.5,
+                "voltage_mv": 3300,
+                "error_code": 0
+              },
+              "seq": 4
+            },
+            {
+              "kind": "frame",
+              "msg_type": 2,
+              "fields": {
+                "state": 1,
+                "state_name": "READY",
+                "flags": 0,
+                "temperature_c": 25.5,
+                "voltage_mv": 3300,
+                "error_code": 0
+              },
+              "seq": 5
+            },
+            {
+              "kind": "frame",
+              "msg_type": 2,
+              "fields": {
+                "state": 1,
+                "state_name": "READY",
+                "flags": 0,
+                "temperature_c": 25.5,
+                "voltage_mv": 3300,
+                "error_code": 0
+              },
+              "seq": 6
+            }
+          ]
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-CT-002",
+      "title": "连续帧：HELLO+STATUS+SET_CONFIG 合并一次写入",
+      "category": "continuous",
+      "requirement_ids": [
+        "REQ-014"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "raw",
+          "params": {
+            "hex": "A5 5A 01 01 00 01 00 04 00 00 12 34 47 FE A5 5A 01 02 00 02 00 00 61 53 A5 5A 01 03 00 03 00 04 01 64 00 00 C3 A3"
+          },
+          "seq": 1,
+          "timeout_ms": 300,
+          "expect": [
+            {
+              "kind": "frame",
+              "msg_type": 6,
+              "fields": {
+                "echo_device_id": 4660
+              },
+              "seq": 1
+            },
+            {
+              "kind": "frame",
+              "msg_type": 2,
+              "fields": {
+                "state": 1,
+                "state_name": "READY",
+                "flags": 0,
+                "temperature_c": 25.5,
+                "voltage_mv": 3300,
+                "error_code": 0
+              },
+              "seq": 2
+            },
+            {
+              "kind": "frame",
+              "msg_type": 6,
+              "fields": {},
+              "seq": 3
+            }
+          ]
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-CT-003",
+      "title": "连续帧：两个 HELLO 背靠背",
+      "category": "continuous",
+      "requirement_ids": [
+        "REQ-014",
+        "REQ-007"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "raw",
+          "params": {
+            "hex": "A5 5A 01 01 00 01 00 04 00 00 12 34 47 FE A5 5A 01 01 00 02 00 04 00 00 12 34 9F 7C"
+          },
+          "seq": 1,
+          "timeout_ms": 300,
+          "expect": [
+            {
+              "kind": "frame",
+              "msg_type": 6,
+              "fields": {
+                "echo_device_id": 4660
+              },
+              "seq": 1
+            },
+            {
+              "kind": "frame",
+              "msg_type": 6,
+              "fields": {
+                "echo_device_id": 4660
+              },
+              "seq": 2
+            }
+          ]
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-SG-001",
+      "title": "分段：HELLO 拆成 3 个字节块",
+      "category": "segmentation",
+      "requirement_ids": [
+        "REQ-015"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "raw",
+          "params": {
+            "hex": "A5 5A 01 01 00 01 00 04 00 00 12 34 47 FE"
+          },
+          "seq": 1,
+          "timeout_ms": 250,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          },
+          "split": [
+            2,
+            3
+          ]
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-SG-002",
+      "title": "分段：HELLO 每 2 字节一块",
+      "category": "segmentation",
+      "requirement_ids": [
+        "REQ-015"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "raw",
+          "params": {
+            "hex": "A5 5A 01 01 00 01 00 04 00 00 12 34 47 FE"
+          },
+          "seq": 1,
+          "timeout_ms": 300,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          },
+          "split": [
+            2,
+            4,
+            6,
+            8,
+            10,
+            12
+          ]
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-SG-003",
+      "title": "分段：握手后 STATUS 请求拆分",
+      "category": "segmentation",
+      "requirement_ids": [
+        "REQ-015"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "raw",
+          "params": {
+            "hex": "A5 5A 01 02 00 02 00 00 61 53"
+          },
+          "seq": 2,
+          "timeout_ms": 250,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 2,
+            "fields": {
+              "state": 1,
+              "state_name": "READY",
+              "flags": 0,
+              "temperature_c": 25.5,
+              "voltage_mv": 3300,
+              "error_code": 0
+            }
+          },
+          "split": [
+            1,
+            3,
+            5
+          ]
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-SG-004",
+      "title": "分段：两个连续帧在奇数字节处切开",
+      "category": "segmentation",
+      "requirement_ids": [
+        "REQ-014",
+        "REQ-015"
+      ],
+      "channel": "loopback",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "raw",
+          "params": {
+            "hex": "A5 5A 01 01 00 01 00 04 00 00 12 34 47 FE"
+          },
+          "seq": 1,
+          "timeout_ms": 250,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "raw",
+          "params": {
+            "hex": "A5 5A 01 02 00 01 00 00 38 03 A5 5A 01 02 00 02 00 00 61 53"
+          },
+          "seq": 2,
+          "timeout_ms": 300,
+          "expect": [
+            {
+              "kind": "frame",
+              "msg_type": 2,
+              "fields": {
+                "state": 1,
+                "state_name": "READY",
+                "flags": 0,
+                "temperature_c": 25.5,
+                "voltage_mv": 3300,
+                "error_code": 0
+              },
+              "seq": 1
+            },
+            {
+              "kind": "frame",
+              "msg_type": 2,
+              "fields": {
+                "state": 1,
+                "state_name": "READY",
+                "flags": 0,
+                "temperature_c": 25.5,
+                "voltage_mv": 3300,
+                "error_code": 0
+              },
+              "seq": 2
+            }
+          ],
+          "split": [
+            13,
+            15
+          ]
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-TR-001",
+      "title": "传输：TCP 正常握手与状态",
+      "category": "transport",
+      "requirement_ids": [
+        "REQ-008",
+        "REQ-016"
+      ],
+      "channel": "tcp",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "get_status",
+          "params": {},
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 2,
+            "fields": {
+              "state": 1,
+              "state_name": "READY",
+              "flags": 0,
+              "temperature_c": 25.5,
+              "voltage_mv": 3300,
+              "error_code": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-TR-002",
+      "title": "传输：UDP 正常握手与状态",
+      "category": "transport",
+      "requirement_ids": [
+        "REQ-008",
+        "REQ-016"
+      ],
+      "channel": "udp",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "get_status",
+          "params": {},
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 2,
+            "fields": {
+              "state": 1,
+              "state_name": "READY",
+              "flags": 0,
+              "temperature_c": 25.5,
+              "voltage_mv": 3300,
+              "error_code": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-TR-003",
+      "title": "传输：虚拟串口正常握手与状态",
+      "category": "transport",
+      "requirement_ids": [
+        "REQ-008",
+        "REQ-016"
+      ],
+      "channel": "serial",
+      "severity_if_fail": "critical",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        },
+        {
+          "op": "get_status",
+          "params": {},
+          "seq": 2,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 2,
+            "fields": {
+              "state": 1,
+              "state_name": "READY",
+              "flags": 0,
+              "temperature_c": 25.5,
+              "voltage_mv": 3300,
+              "error_code": 0
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-TR-004",
+      "title": "传输：TCP 分段握手",
+      "category": "transport",
+      "requirement_ids": [
+        "REQ-015"
+      ],
+      "channel": "tcp",
+      "severity_if_fail": "major",
+      "precondition": "",
+      "steps": [
+        {
+          "op": "raw",
+          "params": {
+            "hex": "A5 5A 01 01 00 01 00 04 00 00 12 34 47 FE"
+          },
+          "seq": 1,
+          "timeout_ms": 300,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          },
+          "split": [
+            3,
+            7
+          ]
+        }
+      ],
+      "oracle": "public-spec-only"
+    },
+    {
+      "case_id": "TC-TR-005",
+      "title": "传输：真实 COM3 无授权时应阻断",
+      "category": "transport",
+      "requirement_ids": [
+        "REQ-016"
+      ],
+      "channel": "serial_com",
+      "severity_if_fail": "minor",
+      "precondition": "需要真实串口与操作系统授权；本轮明确不连接硬件",
+      "steps": [
+        {
+          "op": "hello",
+          "params": {
+            "device_id": 4660
+          },
+          "seq": 1,
+          "timeout_ms": 200,
+          "expect": {
+            "kind": "frame",
+            "msg_type": 6,
+            "fields": {
+              "echo_device_id": 4660
+            }
+          }
+        }
+      ],
+      "oracle": "public-spec-only"
+    }
+  ]
+}

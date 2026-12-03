@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S05 Browser Workspace · AgentHub</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="dot" id="dot"></span>
+    <div>
+      <div class="title">AGENTHUB BROWSER WORKSPACE <em>S05</em></div>
+      <div class="sub">独立 profile · K06 适配器 · 本地 localhost 合成站点</div>
+    </div>
+  </div>
+  <div class="chips">
+    <span class="chip" id="chip-net">net: -</span>
+    <span class="chip" id="chip-display">display: -</span>
+    <span class="chip" id="chip-active">active: 0</span>
+    <span class="chip bad" id="chip-live">未连接</span>
+  </div>
+</header>
+
+<main>
+  <aside class="rail">
+    <section class="card">
+      <h3>工作空间 <span class="muted" id="ws-count">0</span></h3>
+      <div id="ws-list" class="ws-list"></div>
+    </section>
+
+    <section class="card">
+      <h3>新建工作空间</h3>
+      <label for="np">工程</label>
+      <input id="np" value="s05-demo" autocomplete="off">
+      <label for="nm">模式</label>
+      <select id="nm">
+        <option value="headed">有界面（headed）</option>
+        <option value="headless">无界面（headless）</option>
+      </select>
+      <label for="nd">窗口显示器</label>
+      <select id="nd"><option value="">自动（副屏优先）</option></select>
+      <label for="nu">起始地址（仅 loopback）</label>
+      <input id="nu" data-site-path="/index.html" autocomplete="off">
+      <button id="open" class="primary wide">打开工作空间</button>
+      <p class="hint" id="open-hint">每个工程/任务一个独立 profile；不会读取用户 Chrome/Edge 数据。</p>
+    </section>
+  </aside>
+
+  <section class="center">
+    <div class="frame-card">
+      <div class="frame-head">
+        <span class="tag" id="frame-tag">AI 当前页面</span>
+        <span class="muted" id="frame-meta">-</span>
+      </div>
+      <div class="frame-body" id="frame-body">
+        <img id="frame" alt="AI 当前页面截图">
+        <div class="empty" id="frame-empty">尚未选择活动工作空间</div>
+        <div class="paused-veil" id="paused-veil">已暂停</div>
+      </div>
+      <div class="frame-foot">
+        <span id="frame-url">-</span>
+        <span id="frame-at" class="muted">-</span>
+      </div>
+    </div>
+
+    <div class="meta-row">
+      <div class="meta"><b>任务</b><span id="m-task">-</span></div>
+      <div class="meta"><b>状态</b><span id="m-state">-</span></div>
+      <div class="meta"><b>模式</b><span id="m-mode">-</span></div>
+      <div class="meta"><b>profile</b><span id="m-profile">-</span></div>
+      <div class="meta"><b>放置</b><span id="m-display">-</span></div>
+      <div class="meta"><b>计数</b><span id="m-counters">-</span></div>
+    </div>
+
+    <div class="tabs-card">
+      <div class="tabs-head">
+        <span>标签页 <span class="muted" id="tabs-count">0</span></span>
+        <div class="tabs-actions">
+          <button id="tab-new" class="ghost">新开</button>
+          <button id="tab-close" class="ghost">关闭当前</button>
+        </div>
+      </div>
+      <div id="tabs" class="tabs"></div>
+    </div>
+
+    <div class="controls">
+      <button id="pause">暂停</button>
+      <button id="resume">恢复</button>
+      <button id="cancel" class="danger">取消</button>
+      <button id="close" class="danger">关闭工作空间</button>
+      <span class="sep"></span>
+      <select id="place-target"></select>
+      <button id="place" class="ghost">移到显示器</button>
+      <button id="frame-refresh" class="ghost">刷新帧</button>
+      <button id="dom" class="ghost">获取 DOM</button>
+      <button id="ax" class="ghost">获取 A11y</button>
+      <button id="shot" class="ghost">截图入档</button>
+      <span class="grow"></span>
+      <button id="archive" class="ghost">立即归档</button>
+    </div>
+
+    <div class="split">
+      <section class="card grow">
+        <h3>实时操作摘要 <span class="live" id="live">live</span></h3>
+        <div id="ops" class="ops"></div>
+      </section>
+      <section class="card payload">
+        <h3>按需获取 <span class="muted" id="payload-kind">未请求</span></h3>
+        <pre id="payload">DOM / Accessibility Tree 只在点击时抓取，同一内容不会重复传输（返回 unchanged + rawId）。</pre>
+        <div class="row">
+          <button id="payload-more" class="ghost" disabled>读取原文（分页）</button>
+          <span class="muted" id="payload-meta"></span>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <aside class="rail right">
+    <section class="card">
+      <h3>授权与网络</h3>
+      <div id="checks" class="checks"></div>
+      <div class="kv" id="policy-kv"></div>
+      <h4>已访问域名</h4>
+      <div id="domains" class="pill-row"></div>
+      <h4>拦截记录</h4>
+      <div id="blocks" class="blocks"></div>
+      <h4>上传授权根</h4>
+      <div id="upload-roots" class="kv"></div>
+      <div class="row">
+        <input id="probe-url" placeholder="https://example.com/" autocomplete="off">
+        <button id="probe" class="ghost">检查</button>
+      </div>
+      <div id="probe-out" class="muted"></div>
+    </section>
+
+    <section class="card">
+      <h3>归档产物</h3>
+      <div id="runs" class="runs"></div>
+      <div id="files" class="files"></div>
+    </section>
+  </aside>
+</main>
+
+<div id="toast" class="toast hidden"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

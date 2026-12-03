@@ -8,7 +8,7 @@
       "roots": [
         {
           "alias": "src",
-          "path": "D:\\AgentHub\\lab\\next_integration\\L03_tools\\fixtures\\project"
+          "path": "<AGENTHUB_LAB>\\next_integration\\L03_tools\\fixtures\\project"
         }
       ],
       "limits": {},

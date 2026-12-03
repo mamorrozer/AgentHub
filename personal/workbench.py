@@ -57,15 +57,46 @@ def _write_json(path: Path, payload) -> None:
 
 
 def resolve(project) -> Path:
+    """U07: one resolver for Panel too.
+
+    Accepted forms: project_id, short name, alias, registered state_root /
+    workspace_root, or a relative path interpreted against the AgentHub data
+    root (Panel's documented base).  Ambiguity is reported, never guessed.
+    """
     if not project or not str(project).strip():
         raise ValueError("请提供 project")
-    p = Path(str(project).strip()).expanduser()
-    if not p.is_absolute():
-        p = _runtime.resolve(p)
-    p = p.resolve()
+    from agenthub_project_identity import paths as _paths
+    text = _paths.clean(project)
+    cwd = str(_runtime.data_root()) if (_paths.has_separator(text)
+                                        and not _paths.is_absolute(text)) else None
+    try:
+        record = _identity().resolve(text, cwd=cwd, allow_unregistered_path=False)
+    except Exception as exc:  # noqa: BLE001 - map identity errors to panel errors
+        code = getattr(exc, "code", "")
+        if code in ("E_PROJECT_NOT_FOUND", "E_PROJECT_NOT_REGISTERED"):
+            raise FileNotFoundError("项目未初始化或不存在: %s" % text) from exc
+        raise ValueError("%s: %s" % (code or type(exc).__name__, exc)) from exc
+    p = Path(record["state_root"])
     if not (p / ".agenthub_personal" / "state.json").is_file():
         raise FileNotFoundError("项目未初始化或不存在: %s" % p)
-    return p
+    return p.resolve()
+
+
+def _identity():
+    from agenthub_project_identity import Resolver
+    return Resolver()
+
+
+def identity_of(project) -> dict:
+    """Identity view used by list_projects / view / create / register."""
+    record = _identity().resolve(project, allow_unregistered_path=True)
+    return {"project_id": record["project_id"],
+            "display_name": record["display_name"],
+            "short_name": record["short_name"],
+            "state_root": record["state_root"],
+            "workspace_root": record["workspace_root"],
+            "kind": record["kind"],
+            "registered": record["registered"]}
 
 
 def rel(project: Path) -> str:
@@ -163,9 +194,31 @@ def list_projects() -> dict:
                           "kind": "external", "registered": True,
                           "has_partial_evidence": False, "has_tests": (p / "tests").is_dir()})
     items.sort(key=lambda x: str(x.get("updated_at") or ""), reverse=True)
+    _attach_identity(items)
     return {"schema": "agenthub.panel.projects-view/1", "projects": items,
             "total": len(items),
             "note": "项目状态来自各自 state.json；面板不维护第二份任务状态。"}
+
+
+def _attach_identity(items: list) -> None:
+    """U07: every panel row carries the same identity MCP/CLI report."""
+    from agenthub_project_identity import paths as _paths
+    try:
+        resolver = _identity()
+        rows = resolver.list_projects(include_unregistered=True)
+    except Exception:  # noqa: BLE001 - the panel must still render without identity
+        return
+    by_state = {_paths.norm_key(r.get("state_root") or ""): r for r in rows}
+    for item in items:
+        resolved = by_state.get(_paths.norm_key(_runtime.resolve(item.get("path") or "")))
+        if resolved is None:
+            continue
+        item["project_id"] = resolved.get("project_id")
+        item["short_name"] = resolved.get("short_name")
+        item["state_root"] = resolved.get("state_root")
+        item["workspace_root"] = resolved.get("workspace_root")
+        item["identity_kind"] = resolved.get("kind")
+        item["discoverable"] = bool(resolved.get("registered"))
 
 
 def create_project(display_name: str, goal: str, template_id: str | None = None,
@@ -196,26 +249,57 @@ def create_project(display_name: str, goal: str, template_id: str | None = None,
                             "template_id": template_id, "created_at": _now(),
                             "registered": True})
     _save_registry(reg)
+    try:
+        ident = _identity().register(state_root=target, display_name=name,
+                                     origin="panel_create", note="created from panel",
+                                     allow_name_conflict=True)
+    except Exception:  # noqa: BLE001 - creation already succeeded; identity is repairable
+        ident = identity_of(target)
     return {"path": rel(target), "display_name": name, "template_id": template_id,
+            "project_id": ident.get("project_id"),
+            "state_root": ident.get("state_root") or str(target),
+            "workspace_root": ident.get("workspace_root") or str(target),
             "state": core.status(target)}
 
 
-def register_project(project, display_name: str, goal: str = "", template_id=None) -> dict:
-    p = resolve(project)
+def register_project(project, display_name: str, goal: str = "", template_id=None,
+                     *, authorize: bool = True, workspace=None,
+                     project_id: str | None = None) -> dict:
+    from agenthub_project_identity import paths as _paths
+    text = _paths.clean(project)
+    cwd = str(_runtime.data_root()) if (_paths.has_separator(text)
+                                        and not _paths.is_absolute(text)) else None
+    p = Path(_identity().resolve(text, cwd=cwd, allow_unregistered_path=True)["state_root"])
     key = rel(p)
+    ident = _identity().register(state_root=p, workspace_root=workspace,
+                                display_name=display_name or p.name,
+                                authorize=authorize, origin="panel_register",
+                                note="registered from panel", project_id=project_id)
     reg = _registry()
     for entry in reg["projects"]:
         if entry.get("path") == key:
             entry.update({"display_name": display_name or entry.get("display_name") or p.name,
                           "goal": goal or entry.get("goal") or "",
-                          "template_id": template_id if template_id is not None else entry.get("template_id")})
+                          "template_id": template_id if template_id is not None else entry.get("template_id"),
+                          "project_id": ident.get("project_id"),
+                          "state_root": ident.get("state_root"),
+                          "workspace_root": ident.get("workspace_root")})
             _save_registry(reg)
-            return {"path": key, "display_name": entry["display_name"], "updated": True}
+            return {"path": key, "display_name": entry["display_name"], "updated": True,
+                    "project_id": ident.get("project_id"),
+                    "state_root": ident.get("state_root"),
+                    "workspace_root": ident.get("workspace_root")}
     reg["projects"].append({"path": key, "display_name": display_name or p.name,
                             "goal": goal, "template_id": template_id,
+                            "project_id": ident.get("project_id"),
+                            "state_root": ident.get("state_root"),
+                            "workspace_root": ident.get("workspace_root"),
                             "created_at": _now(), "registered": True})
     _save_registry(reg)
-    return {"path": key, "display_name": display_name or p.name, "updated": False}
+    return {"path": key, "display_name": display_name or p.name, "updated": False,
+            "project_id": ident.get("project_id"),
+            "state_root": ident.get("state_root"),
+            "workspace_root": ident.get("workspace_root")}
 
 
 def apply_template(project, template_id: str) -> dict:
@@ -285,6 +369,10 @@ def view(project) -> dict:
     return {
         "schema": "agenthub.panel.project-view/1",
         "project": rel(p),
+        "identity": identity_of(p),
+        "project_id": identity_of(p).get("project_id"),
+        "state_root": str(p),
+        "workspace_root": identity_of(p).get("workspace_root"),
         "display_name": (_registry_entry(rel(p)) or {}).get("display_name") or p.name,
         "goal": state.get("goal", ""),
         "config": state.get("config", {}),

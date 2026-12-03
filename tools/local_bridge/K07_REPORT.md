@@ -87,7 +87,7 @@ node tools\mcp-probe.mjs
 node tools\demo.mjs
 node tools\capture-evidence.mjs
 node tools\policy-lint.mjs config\demo.json
-node tools\agenthub-projects.mjs --registry "<legacy-release>\panel\state\projects.json" --release-root "<legacy-release>"
+node tools\agenthub-projects.mjs --registry "<AGENTHUB_RELEASE_ROOT>\panel\state\projects.json" --release-root "<AGENTHUB_RELEASE_ROOT>"
 ```
 
 实际结果（2026-12-02）：

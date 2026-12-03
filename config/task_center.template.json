@@ -1,0 +1,23 @@
+{
+  "schema": "agenthub.taskcenter.config/1",
+  "home": ".",
+  "reports_dir": "reports",
+  "plans_dir": "plans",
+  "requests_dir": "requests",
+  "staged_dir": "staged_drafts",
+  "max_tasks": 400,
+  "approval_entry": "agenthub-admin.cmd",
+  "sources": [
+    {
+      "id": "local-n02",
+      "label": "本地 N02 任务桥（当前数据根）",
+      "kind": "n02",
+      "config": "../config/n02.json",
+      "engineering_root": "engineering"
+    }
+  ],
+  "issues": [
+    "v0.4.0: 只读当前 AGENTHUB_DATA_DIR 内的账本；不引用 lab 历史账本，不复制账本。",
+    "priority / depends_on 只是计划元数据，未通过 N04 实际调度验证前不视为可执行能力。"
+  ]
+}

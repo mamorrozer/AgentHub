@@ -22,7 +22,30 @@ from personal.controller import controller, handoff_contract  # noqa: E402
 from personal.controller import VERSION as CONTROLLER_VERSION  # noqa: E402
 
 PROTOCOL_VERSION = "2025-06-18"
+# W08: a server must answer with a version it actually supports. Unknown or
+# malformed client versions fall back to PROTOCOL_VERSION instead of being echoed.
+SUPPORTED_PROTOCOL_VERSIONS = ("2025-06-18", "2025-11-25")
 SERVER_INFO = {"name": "agenthub-controller-mcp", "version": CONTROLLER_VERSION}
+
+
+def runtime_server_info() -> dict[str, Any]:
+    """N01：把产品版本 / 构建号 / 源码摘要并入 MCP initialize 握手。"""
+    info = dict(SERVER_INFO)
+    try:
+        from agenthub_runtime import handshake as _runtime_handshake
+        doc = _runtime_handshake.hello("controller")
+    except Exception:  # 旧安装没有 runtime 包时保持原 serverInfo
+        return info
+    ident = doc.get("identity") or {}
+    info.update({
+        "product": ident.get("product"),
+        "productVersion": ident.get("version"),
+        "buildId": ident.get("build_id"),
+        "sourceDigest": ident.get("source_digest"),
+        "appRoot": ident.get("app_root"),
+        "runtimeStatus": doc.get("status"),
+    })
+    return info
 
 TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
@@ -214,7 +237,19 @@ def call_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         if name == "agenthub_client_capabilities":
             return _ok(controller.client_capabilities(include_models=bool(args.get("include_models", False))))
         if name == "agenthub_read_project":
-            return _ok(controller.project_read(args["project"], with_handoff=bool(args.get("with_handoff", False))))
+            doc = controller.project_read(args["project"],
+                                          with_handoff=bool(args.get("with_handoff", False)))
+            response = _ok(doc)
+            # V08: a lookup miss must surface as an MCP error; otherwise clients
+            # that only check isError treat "ok: false" as success.
+            if isinstance(doc, dict) and doc.get("ok") is False and doc.get("status") == "NOT_INITIALIZED":
+                doc = dict(doc)
+                doc["next_action"] = (
+                    "pass the absolute project path (AGENTHUB_DATA_DIR + '/' + "
+                    "the 'path' from agenthub_list_projects); see Issue #1 / U07")
+                response = _ok(doc)
+                response["isError"] = True
+            return response
         if name == "agenthub_create_task":
             proj = args["project"]
             if args.get("specs"):
@@ -297,6 +332,15 @@ def call_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         return _fail("CONTROLLER_ERROR", f"{type(exc).__name__}: {exc}")
 
 
+def _data_root_env() -> str:
+    """Return the data root this server actually uses (never a bare default)."""
+    try:
+        from personal import runtime as _runtime
+        return str(_runtime.data_root())
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def write_project_mcp_config(project_dir: str | Path, *, python_exe: str | None = None) -> Path:
     """Write <project>/.agents/mcp_config.json without touching global MCP config."""
     proj = Path(project_dir).resolve()
@@ -309,10 +353,17 @@ def write_project_mcp_config(project_dir: str | Path, *, python_exe: str | None 
         except (OSError, ValueError):
             existing = {}
     servers = existing.setdefault("mcpServers", {})
+    env = {"PYTHONUTF8": "1", "PYTHONPATH": str(ROOT), "AGENTHUB_HOME": str(ROOT),
+           "AGY_CLI_DISABLE_AUTO_UPDATE": "true"}
+    # V08: without an explicit data root a fresh client silently reads the
+    # launcher's legacy default and lists other users' projects.
+    data_root = _data_root_env()
+    if data_root:
+        env["AGENTHUB_DATA_DIR"] = data_root
     servers["agenthub-controller"] = {
         "command": python_exe or sys.executable,
         "args": ["-u", str(Path(__file__).resolve())],
-        "env": {"PYTHONUTF8": "1", "PYTHONPATH": str(ROOT), "AGY_CLI_DISABLE_AUTO_UPDATE": "true"},
+        "env": env,
     }
     target.write_text(json.dumps(existing, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return target
@@ -326,10 +377,29 @@ except Exception:  # noqa: BLE001 - the base server must remain usable alone
 if task45_tools is not None:
     TOOL_DEFINITIONS = TOOL_DEFINITIONS + task45_tools.EXTRA_TOOLS
 
+# V08: attach client-facing descriptions, read-only/write hints and examples.
+# This only edits metadata; handlers, defaults and return shapes are untouched.
+try:
+    from personal.controller import mcp_metadata as _mcp_metadata
+except Exception:  # noqa: BLE001 - metadata must never block the server
+    _mcp_metadata = None
+
+if _mcp_metadata is not None:
+    TOOL_DEFINITIONS = _mcp_metadata.apply(TOOL_DEFINITIONS)
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="AgentHub Controller MCP stdio JSON-RPC 2.0 server")
     parser.parse_args()
+    # N01：启动即握手；不兼容（例如旧 PYTHONPATH 抢先导入别的版本）明确拒绝。
+    try:
+        from agenthub_runtime import handshake as _runtime_handshake
+        _runtime_handshake.require("controller")
+    except ImportError:
+        pass
+    except Exception as exc:  # RuntimeRefusal 或运行时异常
+        sys.stderr.write("[AgentHub controller-mcp] 拒绝启动：%s\n" % exc)
+        return 3
     shutdown_requested = False
 
     for raw_line in sys.stdin:
@@ -357,10 +427,12 @@ def main() -> int:
 
         if method == "initialize":
             proto = str(params.get("protocolVersion") or PROTOCOL_VERSION)
+            if proto not in SUPPORTED_PROTOCOL_VERSIONS:
+                proto = PROTOCOL_VERSION
             result: dict[str, Any] = {
                 "protocolVersion": proto,
                 "capabilities": {"tools": {"listChanged": False}},
-                "serverInfo": SERVER_INFO,
+                "serverInfo": runtime_server_info(),
                 "instructions": "AgentHub Leader Controller MCP: manage projects, tasks, dispatch, status, artifacts, cancel, resume, and summaries.",
             }
         elif method == "ping":

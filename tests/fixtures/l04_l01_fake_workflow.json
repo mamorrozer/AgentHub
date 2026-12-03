@@ -1,0 +1,61 @@
+{
+  "schema": "l04.collaboration.workflow/1",
+  "name": "l01_fixture_single_worker",
+  "execution": "fixture",
+  "fixture": true,
+  "mode": "saver",
+  "goal": "L01 假 Worker 经 L04 调度写产物，Local 真实校验",
+  "constraints": ["stdlib only", "no network", "fixture only"],
+  "inputs": ["inputs/contract.md"],
+  "task": {
+    "kind": "build",
+    "modules": 1,
+    "independent_tracks": 1,
+    "dependency_depth": 1,
+    "risk": "low",
+    "needs_review": false
+  },
+  "launch_budget": 4,
+  "reuse_plan": {"enabled": false},
+  "clients": [
+    {
+      "client": "local",
+      "kind": "local",
+      "billing": "none",
+      "vendor": "builtin",
+      "roles": ["verify", "summarize", "deterministic"],
+      "capabilities": ["run", "file_write", "text", "review", "deterministic"],
+      "model": "local/deterministic",
+      "cost_tier": "none"
+    },
+    {
+      "client": "l01-fake",
+      "kind": "local_fixture",
+      "billing": "fixture",
+      "fixture": true,
+      "quota_owner": "adapter",
+      "adapter": "l01.fixtures.l04_fake_worker",
+      "vendor": "l01",
+      "roles": ["implement"],
+      "capabilities": ["text", "file_write"],
+      "model": "fixture/l01",
+      "cost_tier": "none"
+    }
+  ],
+  "tracks": [
+    {
+      "track_id": "T1",
+      "title": "L01 假 Worker 写确定性产物",
+      "role": "implement",
+      "candidates": ["l01-fake"],
+      "artifacts": ["src/value.txt"],
+      "actions": []
+    }
+  ],
+  "verify": {
+    "command": ["@PYTHON@", "-c", "from pathlib import Path; t=Path('src/value.txt').read_text(encoding='utf-8'); assert t.startswith('l01-fixture:'), t; print('fixture verified')"],
+    "timeout": 30
+  },
+  "review": {"required": false},
+  "prices": {"currency": "CNY", "timezone_offset": "+08:00"}
+}

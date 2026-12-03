@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>S05 · 存储隔离</title>
+  <link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="badge">PROFILE</span><h1>存储隔离检查</h1></div>
+    <div class="hint"><a href="/index.html">← 返回工作台</a></div>
+  </header>
+  <main>
+    <p class="muted">本页把 localStorage / cookie 的可见性写进页面，用来证明不同 profile 之间互不可见。</p>
+    <div class="panel" style="margin-top:16px">
+      <h3>结果</h3>
+      <pre id="out">读取中…</pre>
+      <button id="set" class="primary">写入标记</button>
+      <button id="clear">清除标记</button>
+    </div>
+  </main>
+  <script>
+    const out = document.getElementById('out');
+    function render() {
+      out.textContent = JSON.stringify({
+        localStorage: localStorage.getItem('s05-marker'),
+        cookie: document.cookie || '(empty)',
+        isolatedProfile: true
+      }, null, 2);
+    }
+    document.getElementById('set').addEventListener('click', () => {
+      localStorage.setItem('s05-marker', 'ws-' + Date.now());
+      document.cookie = 's05-marker=' + encodeURIComponent(localStorage.getItem('s05-marker')) + '; path=/; SameSite=Lax';
+      render();
+    });
+    document.getElementById('clear').addEventListener('click', () => {
+      localStorage.removeItem('s05-marker');
+      document.cookie = 's05-marker=; path=/; Max-Age=0';
+      render();
+    });
+    const params = new URLSearchParams(location.search);
+    if (params.get('set') === '1') {
+      localStorage.setItem('s05-marker', 'ws-' + Date.now());
+      document.cookie = 's05-marker=' + encodeURIComponent(localStorage.getItem('s05-marker')) + '; path=/; SameSite=Lax';
+    }
+    render();
+  </script>
+</body>
+</html>

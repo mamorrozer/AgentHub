@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>S05 合成工作台</title>
+  <link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="badge">LOCAL</span>
+      <h1>S05 合成工作台</h1>
+    </div>
+    <div class="hint">仅 127.0.0.1 · 无外部站点 · 无在线模型</div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h2>给 AI 浏览器工作空间用的本地练习页</h2>
+      <p>表单、点击、标签页、下载、上传都可以在这里完成；所有数据只留在本机内存。</p>
+      <p class="muted">当前页面：<span id="here">index</span> · 会话：<span id="session">-</span></p>
+    </section>
+
+    <section class="grid">
+      <a class="card" href="/form.html">
+        <h3>表单填写</h3>
+        <p>姓名 / 邮箱 / 套餐 / 备注，提交后返回编号。</p>
+        <span class="go">打开 →</span>
+      </a>
+      <a class="card" href="/counter.html">
+        <h3>点击与截图</h3>
+        <p>计数按钮，用来验证点击命中与画面刷新。</p>
+        <span class="go">打开 →</span>
+      </a>
+      <a class="card" href="/tabs.html">
+        <h3>标签页切换</h3>
+        <p>新开第二个标签页，验证 tab 列表与切换。</p>
+        <span class="go">打开 →</span>
+      </a>
+      <a class="card" href="/download.html">
+        <h3>文件下载</h3>
+        <p>下载测试报告 CSV / 发票 TXT，只能落到授权目录。</p>
+        <span class="go">打开 →</span>
+      </a>
+      <a class="card" href="/upload.html">
+        <h3>文件上传</h3>
+        <p>只接受授权上传根内的文件，目录外路径会被拒绝。</p>
+        <span class="go">打开 →</span>
+      </a>
+      <a class="card warn" href="/external.html">
+        <h3>外部域名（演示拦截）</h3>
+        <p>这里只有一个公网链接，点击应收到 POLICY_BLOCKED。</p>
+        <span class="go">打开 →</span>
+      </a>
+    </section>
+
+    <section class="panel">
+      <h3>本机状态</h3>
+      <pre id="state">读取中…</pre>
+      <button id="refresh">刷新状态</button>
+    </section>
+  </main>
+
+  <script src="/assets/site.js"></script>
+</body>
+</html>

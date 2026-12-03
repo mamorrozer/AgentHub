@@ -48,6 +48,49 @@ MIN_TIMEOUT_SECONDS = 0.05
 MAX_TIMEOUT_SECONDS = 60.0
 DEFAULT_TIMEOUT_SECONDS = 10
 
+_RUNTIME_IDENTITY: dict | None = None
+
+
+def runtime_identity(*, fresh: bool = False) -> dict:
+    """N01：网关进程的版本事实；缺 runtime 包时退化为 UNAVAILABLE。"""
+    global _RUNTIME_IDENTITY
+    if _RUNTIME_IDENTITY is not None and not fresh:
+        return _RUNTIME_IDENTITY
+    try:
+        from agenthub_runtime import handshake as _runtime_handshake
+        doc = _runtime_handshake.hello("gateway")
+    except Exception:  # 旧安装缺包：保持网关可用
+        doc = {"schema": "agenthub.runtime.handshake/1", "component": "gateway",
+               "status": "UNAVAILABLE", "compatible": True,
+               "detail": "运行环境未安装 agenthub_runtime（旧安装）"}
+    doc["gateway"] = {"file": str(Path(__file__).resolve()), "root": str(PROJECT_ROOT)}
+    if not fresh:
+        _RUNTIME_IDENTITY = doc
+    return doc
+
+
+def _runtime_stamp(doc: dict | None = None) -> dict:
+    doc = doc or runtime_identity()
+    ident = doc.get("identity") or {}
+    return {"status": doc.get("status"),
+            "product_version": ident.get("version"),
+            "build_id": ident.get("build_id"),
+            "channel": ident.get("channel"),
+            "source_digest": ident.get("source_digest"),
+            "app_root": ident.get("app_root")}
+
+
+def _runtime_gate(tool_id_str: str, started: float, timeout: float):
+    """版本 REFUSE 时返回 BLOCKED 信封；否则 None。"""
+    doc = runtime_identity()
+    if doc.get("status") != "REFUSE":
+        return None
+    result = _blocked_result(tool_id_str, "RUNTIME_VERSION_MISMATCH",
+                             "AgentHub 版本不兼容，网关拒绝执行工具", started, timeout)
+    result["alternative"] = "运行 runtime doctor 确认版本，用 runtime_switch 激活正确基线后重试。"
+    result["runtime"] = _runtime_stamp(doc)
+    return result
+
 SENSITIVE_KEY_PARTS = ("token", "secret", "password", "passwd", "cookie", "apikey", "api_key", "credential")
 
 # ---------------------------------------------------------------- helpers
@@ -455,7 +498,10 @@ def invoke(tool_id: str, arguments: dict, timeout_seconds: int = 10) -> dict:
     timeout = _normalize_timeout(timeout_seconds)
     effective_timeout = DEFAULT_TIMEOUT_SECONDS if timeout is None else timeout
     tool_id_str = "" if not isinstance(tool_id, str) else tool_id.strip()
-    if timeout is None:
+    gate = _runtime_gate(tool_id_str, started, effective_timeout)
+    if gate is not None:
+        result = gate
+    elif timeout is None:
         result = _error_result(
             tool_id_str, "INVALID_ARGUMENT",
             "timeout_seconds 必须为正数（0.05..60）", started, effective_timeout,
@@ -496,7 +542,8 @@ def invoke(tool_id: str, arguments: dict, timeout_seconds: int = 10) -> dict:
     summary = _compact({"status": record["status"], "result": record["result"]}, 4096)
     record["result_digest"] = hashlib.sha256(summary.encode("utf-8")).hexdigest().upper()
     _append_invocation(record)
+    result.setdefault("runtime", _runtime_stamp())
     return result
 
 
-__all__ = ["discover", "invoke", "alternative_for"]
+__all__ = ["discover", "invoke", "runtime_identity", "alternative_for"]

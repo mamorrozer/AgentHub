@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentHub v0.4.0 · 集成状态</title>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.6 "Segoe UI", "Microsoft YaHei", sans-serif;
+       background: #0d1117; color: #e6edf3; }
+main { max-width: 1100px; margin: 0 auto; padding: 28px 24px 56px; }
+h1 { font-size: 24px; margin: 0 0 4px; letter-spacing: .5px; }
+.sub { color: #8b949e; margin: 0 0 22px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 2px; background: #21262d; border: 1px solid #21262d; border-radius: 10px;
+        overflow: hidden; margin-bottom: 26px; }
+.cell { background: #161b22; padding: 14px 16px; }
+.k { color: #8b949e; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+.v { font-size: 15px; margin-top: 4px; word-break: break-all; }
+.ok { color: #3fb950; } .bad { color: #f85149; } .warn { color: #d29922; }
+h2 { font-size: 15px; margin: 26px 0 10px; color: #e6edf3; }
+table { width: 100%; border-collapse: collapse; background: #161b22;
+        border: 1px solid #21262d; border-radius: 8px; overflow: hidden; }
+th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid #21262d; font-size: 13px; }
+th { color: #8b949e; font-weight: 600; background: #12161c; }
+tr:last-child td { border-bottom: 0; }
+a { color: #58a6ff; text-decoration: none; }
+a:hover { text-decoration: underline; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 999px;
+        font-size: 11px; border: 1px solid #30363d; color: #8b949e; }
+.note { color: #8b949e; font-size: 12px; margin-top: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>AgentHub <span id="version">v0.4.0-preview</span></h1>
+  <p class="sub">统一产品集成状态 · 一个 Controller / 一个项目 registry / 一个预算 / 一个数据根</p>
+
+  <div class="grid" id="facts"><div class="cell"><div class="k">加载中</div><div class="v">正在读取 /api/v04/status</div></div></div>
+
+  <h2>模块与验收状态</h2>
+  <table>
+    <thead><tr><th>模块</th><th>职责</th><th>版本</th><th>安装</th><th>验收口径</th></tr></thead>
+    <tbody id="modules"><tr><td colspan="5">—</td></tr></tbody>
+  </table>
+
+  <h2>默认策略</h2>
+  <table>
+    <thead><tr><th>项目</th><th>默认</th><th>说明</th></tr></thead>
+    <tbody id="policy"><tr><td colspan="3">—</td></tr></tbody>
+  </table>
+
+  <h2>入口</h2>
+  <p>
+    <a href="/">控制台首页</a> ·
+    <a href="/task_center.html">协作任务中心 S02</a> ·
+    <a href="/projects">项目接入 S03</a> ·
+    <a href="/testing.html">软件测试 S07</a> ·
+    <a href="/devops.html">自举集成 S09</a>
+  </p>
+  <p class="note">S04 模型路由默认 BYPASS，opt-in 后仍经过 L01 / N05 / personal.quota；S05 / S08 复用既有 Workspace Gateway，不建立第二套权威。</p>
+</main>
+<script>
+function el(id) { return document.getElementById(id); }
+function esc(value) { return String(value == null ? "" : value).replace(/[&<>"]/g, function (c) {
+  return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]; }); }
+function cell(k, v, cls) {
+  return '<div class="cell"><div class="k">' + esc(k) + '</div><div class="v ' +
+    (cls || "") + '">' + esc(v) + "</div></div>";
+}
+function load() {
+  fetch("/api/v04/status", { cache: "no-store" })
+    .then(function (res) { return res.json(); })
+    .then(function (doc) {
+      var data = (doc && doc.data) || {};
+      var identity = data.identity || {};
+      var root = identity.data_root || {};
+      el("version").textContent = "v" + (identity.version || "0.4.0-preview");
+      el("facts").innerHTML = [
+        cell("产品版本", identity.version || "—"),
+        cell("构建", identity.build_id || "—"),
+        cell("基线", (identity.baseline || {}).build_id || "—"),
+        cell("数据根模式", root.mode || "—", root.mode === "test" ? "warn" : "ok"),
+        cell("数据根", root.root || root.error || "未绑定", root.state === "ok" ? "ok" : "bad"),
+        cell("在线 Worker", "关闭", "ok"),
+        cell("在线预算", "0", "ok"),
+        cell("模型路由", "默认 BYPASS", "ok")
+      ].join("");
+      var rows = (identity.components || []).map(function (item) {
+        return "<tr><td><strong>" + esc(item.id) + "</strong> " + esc(item.label) +
+          "</td><td>" + esc(item.role) + "</td><td>" + esc(item.version) +
+          '</td><td class="' + (item.installed ? "ok" : "bad") + '">' +
+          (item.installed ? "已安装" : "缺失") + "</td><td>" + esc(item.acceptance) +
+          "</td></tr>";
+      }).join("");
+      el("modules").innerHTML = rows || '<tr><td colspan="5">—</td></tr>';
+      var policy = identity.policy || {};
+      var items = [];
+      if (policy.online_workers) items.push(["在线 Worker", "关闭", policy.online_workers.rule]);
+      if (policy.online_budget) items.push(["在线预算", "0", policy.online_budget.rule]);
+      if (policy.model_router) items.push(["模型路由", "opt-in", policy.model_router.rule]);
+      if (policy.permissions) items.push(["网页权限", "只读", policy.permissions.rule]);
+      if (policy.scheduling) items.push(["依赖/优先级", "计划元数据", policy.scheduling.rule]);
+      el("policy").innerHTML = items.map(function (row) {
+        return "<tr><td>" + esc(row[0]) + "</td><td>" + esc(row[1]) + "</td><td>" +
+          esc(row[2]) + "</td></tr>";
+      }).join("");
+    })
+    .catch(function (err) {
+      el("facts").innerHTML = cell("读取失败", String(err), "bad");
+    });
+}
+load();
+</script>
+</body>
+</html>

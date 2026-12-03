@@ -131,6 +131,24 @@ def _request_key(request: dict) -> str:
                                      default=str).encode("utf-8")).hexdigest()[:24]
 
 
+def _bucket_client(client: str) -> str:
+    """N05: one physical worker owns exactly one quota bucket.
+
+    L01 registers ``codex`` under the native client id ``codex-deep``.  Without
+    this alias the same Codex process could reserve ``codex`` once and
+    ``codex-deep`` once, and an offline policy would not recognise the second
+    spelling as an online client.  The alias touches only the *bucket key*; the
+    model catalog stays keyed by the caller's client so a legitimate
+    ``gpt-6.1-terra`` model is still validated against the ``codex-deep`` catalog.
+    """
+    text = str(client or "").strip().lower()
+    try:
+        from agenthub_cost import buckets as cost_buckets
+        return cost_buckets.bucket_for(text)
+    except Exception:  # noqa: BLE001 - package absent: unchanged v0.2.0 behaviour
+        return text
+
+
 class Gateway:
     """Single gate.  All entry points funnel through :meth:`handle`.
 
@@ -162,6 +180,11 @@ class Gateway:
         setter = getattr(self.state, "set_policy_version", None)
         force = bool(setter(version)) if setter is not None else False
         for client, roles in (self.config.get("budgets") or {}).items():
+            canonical = _bucket_client(client)
+            if client != LOCAL_CLIENT and canonical != str(client).lower():
+                # N05: an alias spelling must not get its own seeded bucket; the
+                # canonical row is the only one that can ever be spent.
+                continue
             for role, limit in (roles or {}).items():
                 # H1: invalid online -1 is denied by decide(), not a constructor
                 # error.  Do not seed a bucket the state layer rejects.
@@ -223,6 +246,7 @@ class Gateway:
         if "*" not in allowlist and project not in allowlist:
             return self._deny("PROJECT_NOT_AUTHORIZED", "project %r not allowed" % project)
         client = request.get("client") or "antigravity"
+        bucket_client = _bucket_client(client)
         model = request.get("model")
         role = request.get("role") or "execute"
         if role not in ROLES:
@@ -231,11 +255,12 @@ class Gateway:
         if not model or model not in catalog:
             return self._deny("MODEL_NOT_IN_CATALOG",
                               "model %r is not a reported %s model" % (model, client))
-        if self.config.get("offline") and client in ONLINE_CLIENTS:
+        if self.config.get("offline") and (
+                client in ONLINE_CLIENTS or bucket_client in ONLINE_CLIENTS):
             return self._deny("OFFLINE_BLOCKS_ONLINE_MODEL",
                               "offline mode forbids %s/%s" % (client, model))
 
-        key = _request_key(request)
+        key = _request_key(dict(request, client=bucket_client))
         approval = self._match_approval(request)
         if request.get("approval_id") and approval is None:
             return self._deny("APPROVAL_SCOPE_MISMATCH",
@@ -245,7 +270,7 @@ class Gateway:
             if not tier:
                 return self._deny("APPROVAL_TIER_NOT_CONFIRMED",
                                   "approval does not confirm the lowest catalog tier",
-                                  remaining={client: {role: 0}})
+                                  remaining={bucket_client: {role: 0}})
             # G01: the approval is bound to the *confirmed lowest tier*, so a
             # request naming any other model cannot spend it — even when the
             # approval prose says "lowest" instead of naming a model.
@@ -253,7 +278,7 @@ class Gateway:
                 return self._deny("APPROVAL_MODEL_TIER_MISMATCH",
                                   "request model %r is not the approved lowest tier %r"
                                   % (model, tier),
-                                  remaining={client: {role: 0}})
+                                  remaining={bucket_client: {role: 0}})
             expires_at = approval.get("expires_at")
             if expires_at is not None:
                 try:
@@ -264,11 +289,11 @@ class Gateway:
                     if datetime.now(timezone.utc) >= expiry:
                         return self._deny("APPROVAL_EXPIRED",
                                           "approval expired at %s" % expires_at,
-                                          remaining={client: {role: 0}})
+                                          remaining={bucket_client: {role: 0}})
                 except ValueError:
                     return self._deny("APPROVAL_EXPIRED",
                                       "invalid approval expiry %r" % expires_at,
-                                      remaining={client: {role: 0}})
+                                      remaining={bucket_client: {role: 0}})
             if self.state is not None:
                 reservation = self.state.reserve(
                     client=client, role=role, entrypoint=entry, project=project,
@@ -278,7 +303,7 @@ class Gateway:
                 if not reservation.get("ok"):
                     return self._deny(reservation.get("code", "APPROVAL_REJECTED"),
                                       "approval could not be consumed",
-                                      remaining={client: {role: 0}})
+                                      remaining={bucket_client: {role: 0}})
                 remaining = {"approval": approval.get("approval_id"), "attempts_left": 0}
                 return Decision(True, "APPROVED_SINGLE_TEST",
                                 "owner-approved single lowest-tier test", model, remaining,
@@ -291,58 +316,61 @@ class Gateway:
                             "owner-approved single lowest-tier test", model, remaining,
                             operation_kind=MODEL_CALL)
 
-        budget = ((self.config.get("budgets") or {}).get(client) or {}).get(role, 0)
+        budget = ((self.config.get("budgets") or {}).get(bucket_client) or {}).get(role, 0)
         if self.state is not None:
             # The durable bucket is the authority once a state object exists.
             # Without this, an explicit owner grant made by another process is
             # invisible to a rebuilt Gateway (it reads the policy default of 0
             # and denies despite the persisted limit).
-            persisted = self.state.budget(client, role)
+            persisted = self.state.budget(bucket_client, role)
             if persisted is not None:
                 budget = persisted["limit"]
         if budget == -1:
             # G01 fix #2: unlimited is a local-only concept.  An online client
             # with -1 is a misconfiguration, never a free unlimited local run.
-            if client != LOCAL_CLIENT:
+            if bucket_client != LOCAL_CLIENT:
                 return self._deny("BUDGET_INVALID_UNLIMITED_ONLINE",
                                   "budget -1 is only valid for the local client",
-                                  remaining={client: {role: -1}})
+                                  remaining={bucket_client: {role: -1}})
             if self.state is not None:
                 audit = self.state.reserve(
-                    client=client, role=role, entrypoint=entry, project=project,
+                    client=bucket_client, role=role, entrypoint=entry, project=project,
                     operation_kind=LOCAL_ZERO_MODEL, request_key=key, model=model)
                 if not audit.get("ok"):
                     return self._deny(audit.get("code", "LOCAL_AUDIT_REJECTED"),
                                       "local operation could not be recorded")
                 return Decision(True, "ALLOW", "unlimited local execution (zero model calls)",
-                                model, {client: -1},
+                                model, {bucket_client: -1},
                                 reservation_id=audit.get("reservation_id"),
                                 operation_kind=LOCAL_ZERO_MODEL)
             return Decision(True, "ALLOW", "unlimited local execution (zero model calls)",
-                            model, {client: -1}, operation_kind=LOCAL_ZERO_MODEL)
+                            model, {bucket_client: -1}, operation_kind=LOCAL_ZERO_MODEL)
         if budget == 0:
-            code = "BUDGET_EXHAUSTED" if self.spent.get((client, role)) else "BUDGET_ZERO"
-            return self._deny(code, "%s/%s budget is 0" % (client, role),
-                              remaining={client: {role: 0}})
+            code = ("BUDGET_EXHAUSTED" if self.spent.get((bucket_client, role))
+                    else "BUDGET_ZERO")
+            return self._deny(code, "%s/%s budget is 0" % (bucket_client, role),
+                              remaining={bucket_client: {role: 0}})
         if budget < 0:
             return self._deny("BUDGET_EXHAUSTED", "no remaining budget",
-                              remaining={client: {role: budget}})
+                              remaining={bucket_client: {role: budget}})
         if self.state is not None:
             reservation = self.state.reserve(
-                client=client, role=role, entrypoint=entry, project=project,
+                client=bucket_client, role=role, entrypoint=entry, project=project,
                 operation_kind=MODEL_CALL, request_key=key, model=model)
             if not reservation.get("ok"):
                 return self._deny(reservation.get("code", "BUDGET_EXHAUSTED"),
                                   "budget reservation failed",
-                                  remaining={client: {role: reservation.get("remaining", 0)}})
-            self._spend(client, role, 1)
+                                  remaining={bucket_client: {
+                                      role: reservation.get("remaining", 0)}})
+            self._spend(bucket_client, role, 1)
             return Decision(True, "ALLOW", "budget available", model,
-                            {"%s.%s" % (client, role): reservation.get("remaining", budget - 1)},
+                            {"%s.%s" % (bucket_client, role):
+                             reservation.get("remaining", budget - 1)},
                             reservation_id=reservation.get("reservation_id"),
                             operation_kind=MODEL_CALL)
-        self._spend(client, role, 1)
+        self._spend(bucket_client, role, 1)
         return Decision(True, "ALLOW", "budget available", model,
-                        {"%s.%s" % (client, role): budget - 1},
+                        {"%s.%s" % (bucket_client, role): budget - 1},
                         operation_kind=MODEL_CALL)
 
     def _match_approval(self, request: dict):
@@ -352,7 +380,7 @@ class Gateway:
                 continue
             if self.state is None and int(approval.get("attempts_left", 0)) <= 0:
                 continue
-            if approval.get("client") != client:
+            if _bucket_client(approval.get("client")) != _bucket_client(client):
                 continue
             # A durable approval is a scoped capability, never a project-wide
             # or entrypoint-wide wildcard.
@@ -450,3 +478,4 @@ def audit_entrypoints(config: dict | None, requests: Iterable[dict]) -> dict:
     return {"schema": SCHEMA + ".audit", "entrypoint_calls": gateway.calls,
             "denials": gateway.denials, "real_sends": fake.count,
             "outcomes": outcomes}
+

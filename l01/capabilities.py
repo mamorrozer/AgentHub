@@ -191,16 +191,23 @@ def load() -> dict:
         entry["runtime_verified"] = runtime_probe.valid(client_id)
         accepted = acceptance_verify.load(client_id)
         if accepted:
+            # v0.4.0-preview (X05 port): a local acceptance file is NOT an
+            # authorisation.  It must never flip a client to production_eligible
+            # and must never clear blockers.  The evidence stays visible for
+            # audit, but it is pinned to a non-authoritative scope so the old
+            # "one CLI acceptance == production" path is gone.
             path = acceptance_verify.EVIDENCE / ("%s.json" % client_id)
-            entry["execution_verified"] = True
-            entry["execution_verified_scope"] = "REAL_WORKER"
-            entry["real_model_requests"] = 1
-            entry["production_eligible"] = True
-            entry["blockers"] = []
-            entry["verification_evidence"] = [{
+            entry["execution_verified"] = False
+            entry["execution_verified_scope"] = "LEGACY_ACCEPTANCE_NOT_AUTHORITATIVE"
+            entry["real_model_requests"] = 0
+            entry["production_eligible"] = False
+            entry["blockers"] = list(entry.get("blockers") or []) + [
+                "LEGACY_ACCEPTANCE_NOT_AUTHORITATIVE"]
+            entry["legacy_acceptance_evidence"] = [{
                 "path": str(path), "sha256": sha256_file(path),
                 "result_sha256": accepted.get("result_sha256"),
                 "quota_reservation_id": accepted.get("quota_reservation_id"),
+                "authoritative": False, "production_effect": "NONE",
             }]
     return {
         "schema": "agenthub.l01.capability-evidence/1",

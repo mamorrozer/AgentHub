@@ -93,11 +93,13 @@ def doctor(root, *, python: str | None = None) -> dict:
                 continue
             if c.get("name") == "cryptography" and missing_crypto:
                 c["optional"] = True
-                c["detail"] = "可选依赖缺失：引擎 Ed25519 签名需要 cryptography。%s" % (c.get("detail") or "")
+                c["detail"] = ("依赖缺失：引擎 Ed25519 签名与本地任务执行都需要 cryptography；"
+                               "重跑 install.cmd 会用随包 wheels 离线安装。%s" % (c.get("detail") or ""))
             elif c.get("name") == "engine_cli" and missing_crypto \
                     and "cryptography" in str(c.get("detail") or "").lower():
                 c["optional"] = True
-                c["detail"] = "可选：安装 cryptography 后再检查引擎签名。%s" % (c.get("detail") or "")
+                c["detail"] = ("依赖缺失：缺少 cryptography 时本地任务桥无法产出产物；"
+                               "重跑 install.cmd（离线 wheels）后复检。%s" % (c.get("detail") or ""))
         fails = [c for c in shipped.get("checks", []) if c.get("status") == "FAIL" and not c.get("optional")]
         optional = [c for c in shipped.get("checks", []) if c.get("status") == "FAIL" and c.get("optional")]
         checks.append({"name": "shipped_doctor", "status": "PASS" if not fails else "FAIL",

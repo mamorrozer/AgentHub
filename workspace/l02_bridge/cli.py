@@ -151,6 +151,36 @@ def cmd_acceptance(args) -> int:
     return 0 if result.get("ok") else 1
 
 
+def _default_s08_root() -> str:
+    """Integrated layout: <program root>/modules/s08_desktop_workspace."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    program_root = os.path.dirname(os.path.dirname(here))
+    return os.path.join(program_root, "modules", "s08_desktop_workspace")
+
+
+def cmd_s08(args) -> int:
+    """S08 独立桌面工作台：委托给独立模块，不复制 Gateway / 面板 / 输入通道。"""
+    s08_root = (args.s08_root or os.environ.get("S08_ROOT")
+                or _default_s08_root())
+    if not os.path.isdir(s08_root):
+        _print({"ok": False, "error": "S08_NOT_DEPLOYED", "s08_root": s08_root,
+                "hint": "先部署 modules/s08_desktop_workspace，或设置 S08_ROOT"})
+        return 2
+    if s08_root not in sys.path:
+        sys.path.insert(0, s08_root)
+    from agenthub_desktop_workspace.cli import main as s08_main
+    argv = ["serve"]
+    if getattr(args, "no_window", False):
+        argv.append("--no-window")
+    if getattr(args, "connect_simulated", False):
+        argv.append("--connect-simulated")
+    if getattr(args, "port", 0):
+        argv.extend(["--port", str(args.port)])
+    if getattr(args, "layout_target", ""):
+        argv.extend(["--layout-target", args.layout_target])
+    return int(s08_main(argv) or 0)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="l02")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -185,6 +215,15 @@ def main(argv=None) -> int:
     acc.add_argument("--rounds", type=int, default=14)
     acc.add_argument("--no-browser", action="store_true")
     acc.set_defaults(func=cmd_acceptance)
+
+    s08 = sub.add_parser("s08", help="S08 独立桌面工作台（委托；不另建 Gateway）")
+    s08.add_argument("--port", type=int, default=0)
+    s08.add_argument("--no-window", action="store_true")
+    s08.add_argument("--connect-simulated", action="store_true",
+                     help="仅演示/验收：自动批准合成客体会话")
+    s08.add_argument("--layout-target", default="side")
+    s08.add_argument("--s08-root", default="")
+    s08.set_defaults(func=cmd_s08)
 
     ns = parser.parse_args(argv)
     return ns.func(ns)

@@ -1,0 +1,49 @@
+{
+  "schema": "agenthub.client-service/1",
+  "profile": "PERSONAL_LOCAL",
+  "note": "Independent service config for the WorkBuddy AI international build. Loaded as a sidecar by client_integration.load_clients(); it never overwrites an existing client key in configs/clients.json.",
+  "clients": {
+    "workbuddy-intl": {
+      "adapter_kind": "workbuddy-headless",
+      "client_id": "workbuddy-intl",
+      "adapter_id": "workbuddy-intl-headless-adapter",
+      "region": "INTL",
+      "enabled": false,
+      "real_mode": false,
+      "client_version": "2.176.0",
+      "app_version": "5.11.7",
+      "executable": "node.exe",
+      "argv_prefix": [
+        "%LOCALAPPDATA%\\Programs\\WorkBuddyAI\\resources\\app.asar.unpacked\\cli\\dist\\codebuddy-lite-wb.mjs"
+      ],
+      "extra_args": [],
+      "product_identity": {
+        "product_name": "WorkBuddy AI",
+        "endpoint": "https://www.workbuddy.ai",
+        "is_oversea": true,
+        "install_root": "%LOCALAPPDATA%\\Programs\\WorkBuddyAI",
+        "product_json": "%LOCALAPPDATA%\\Programs\\WorkBuddyAI\\resources\\app.asar.unpacked\\cli\\product.json",
+        "verify_before_launch": true
+      },
+      "permission_mode": "default",
+      "tools": "",
+      "model": "deepseek-v4.1-flash",
+      "timeout_seconds": 180,
+      "max_launches": 1,
+      "retry": "FORBIDDEN",
+      "env_allowlist": [
+        "PATH", "SystemRoot", "WINDIR", "TEMP", "TMP", "HOME",
+        "USERPROFILE", "LOCALAPPDATA", "APPDATA", "COMSPEC"
+      ],
+      "env_set": {"CODEBUDDY_DISABLE_AUTOUPDATE": "1", "NO_COLOR": "1"},
+      "quota_source": "client_report_credits",
+      "quota_state": "UNVERIFIED",
+      "free_models": ["deepseek-v4.1-flash", "hy3"],
+      "paid_fallback": false,
+      "real_status": "NOT_PROVEN",
+      "status_reason": "INTL_AUTH_UNVERIFIED",
+      "shared_config": "~/.codebuddy (AgentHub never writes it)",
+      "handoff": "workbuddy-manual"
+    }
+  }
+}

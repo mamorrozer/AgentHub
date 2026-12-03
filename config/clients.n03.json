@@ -1,0 +1,216 @@
+{
+  "schema": "agenthub.n03.client-catalog/1",
+  "version": "n03.0.1",
+  "policy": {
+    "auto_select_expensive_model": false,
+    "auto_start_external_worker": false,
+    "write_global_client_config": false,
+    "store_credentials": false,
+    "real_model_request_requires_approval": true
+  },
+  "clients": [
+    {
+      "key": "claude-code",
+      "display_name": "Claude Code",
+      "family": "claude_code",
+      "kind": "external",
+      "commands": ["claude"],
+      "app_paths": [],
+      "roles": ["leader", "worker", "both"],
+      "provider_modes": ["anthropic_oauth", "anthropic_api", "third_party_gateway"],
+      "capabilities_declared": {
+        "text": {"state": "DECLARED", "source": "vendor_cli_documentation"},
+        "structured_output": {"state": "DECLARED", "source": "vendor_cli_documentation"},
+        "file_write": {"state": "DECLARED", "source": "vendor_cli_documentation"},
+        "shell": {"state": "DECLARED", "source": "vendor_cli_documentation"}
+      },
+      "mcp": {"format": "claude_project_json", "project_file": ".mcp.json", "supported": true},
+      "model_catalog": {
+        "note": "The client default is used unless the user explicitly overrides it.",
+        "models": ["sonnet", "haiku", "opus"],
+        "expensive_models": ["opus"],
+        "effort": ["low", "medium", "high"]
+      },
+      "notes": ["DeepSeek can reuse this CLI as a host; see the deepseek profile."]
+    },
+    {
+      "key": "deepseek",
+      "display_name": "DeepSeek (Claude Code host)",
+      "family": "deepseek",
+      "kind": "external",
+      "commands": ["claude"],
+      "app_paths": [],
+      "roles": ["worker"],
+      "provider_modes": ["deepseek_third_party"],
+      "capabilities_declared": {
+        "text": {"state": "DECLARED", "source": "claude_code_host"},
+        "structured_output": {"state": "DECLARED", "source": "claude_code_host"},
+        "file_write": {"state": "DECLARED", "source": "claude_code_host"},
+        "shell": {"state": "DECLARED", "source": "claude_code_host"}
+      },
+      "mcp": {"format": "claude_project_json", "project_file": ".mcp.json", "supported": true},
+      "model_catalog": {
+        "note": "Endpoint models are provider-defined; the wizard never guesses.",
+        "models": ["deepseek-chat", "deepseek-reasoner"],
+        "expensive_models": [],
+        "effort": ["low", "medium", "high"]
+      },
+      "notes": [
+        "Requires ANTHROPIC_BASE_URL and ANTHROPIC_AUTH_TOKEN in the local host environment.",
+        "The M03 gap is a missing host credential, not a missing adapter."
+      ]
+    },
+    {
+      "key": "codex",
+      "display_name": "Codex",
+      "family": "codex",
+      "kind": "external",
+      "commands": ["codex"],
+      "app_paths": [],
+      "roles": ["leader", "worker", "both"],
+      "provider_modes": ["chatgpt_oauth", "openai_api", "codex_third_party"],
+      "capabilities_declared": {
+        "text": {"state": "DECLARED", "source": "vendor_cli_documentation"},
+        "structured_output": {"state": "DECLARED", "source": "vendor_cli_documentation"},
+        "file_write": {"state": "DECLARED", "source": "vendor_cli_documentation"},
+        "shell": {"state": "DECLARED", "source": "vendor_cli_documentation"}
+      },
+      "mcp": {"format": "codex_toml_fragment", "project_file": "agenthub.codex.mcp.toml", "supported": true},
+      "model_catalog": {
+        "note": "Third-party billing is unknown; no model is auto-selected.",
+        "models": ["gpt-5.1-codex", "gpt-5.1", "o3"],
+        "expensive_models": ["o3"],
+        "effort": ["low", "medium", "high"]
+      },
+      "notes": ["Third-party provider billing must be confirmed before any run."]
+    },
+    {
+      "key": "doubao",
+      "display_name": "豆包",
+      "family": "doubao",
+      "kind": "external",
+      "commands": ["doubao"],
+      "app_paths": [
+        "%LOCALAPPDATA%\\doubao_cli\\app\\current\\doubao.exe",
+        "%LOCALAPPDATA%\\Programs\\Doubao\\Doubao.exe",
+        "%ProgramFiles%\\Doubao\\Doubao.exe"
+      ],
+      "roles": ["worker"],
+      "provider_modes": ["bytedance_official"],
+      "capabilities_declared": {
+        "text": {"state": "DECLARED", "source": "k03_manifest"},
+        "structured_output": {"state": "DECLARED", "source": "k03_manifest"},
+        "file_write": {"state": "ADVERTISED_NOT_VERIFIED", "source": "l01_capability_evidence"},
+        "shell": {"state": "UNKNOWN", "source": "l01_capability_evidence"}
+      },
+      "mcp": {"format": "unsupported_unverified", "project_file": "", "supported": false},
+      "model_catalog": {
+        "note": "No verified CLI model flag; keep the client default.",
+        "models": [],
+        "expensive_models": [],
+        "effort": ["low", "medium", "high"]
+      },
+      "notes": [
+        "File write remains behind a closed safety gate until real evidence exists.",
+        "The current PATH shim may point at a missing bundled CLI; discovery reports it."
+      ]
+    },
+    {
+      "key": "workbuddy",
+      "display_name": "WorkBuddy",
+      "family": "workbuddy",
+      "kind": "manual",
+      "commands": ["workbuddy", "codebuddy-wb"],
+      "app_paths": [
+        "%LOCALAPPDATA%\\Programs\\WorkBuddy\\WorkBuddy.exe"
+      ],
+      "roles": ["manual"],
+      "provider_modes": ["workbuddy_manual"],
+      "capabilities_declared": {
+        "text": {"state": "MANUAL", "source": "k03_manifest"},
+        "file_write": {"state": "MANUAL", "source": "k03_manifest"}
+      },
+      "mcp": {"format": "manual", "project_file": "", "supported": false},
+      "model_catalog": {"models": [], "expensive_models": [], "effort": ["low", "medium", "high"]},
+      "notes": ["Manual handoff only; no verified headless path."]
+    },
+    {
+      "key": "opencode",
+      "display_name": "OpenCode",
+      "family": "opencode",
+      "kind": "external",
+      "commands": ["opencode"],
+      "app_paths": [],
+      "roles": ["worker"],
+      "provider_modes": ["opencode_configured", "opencode_unknown"],
+      "capabilities_declared": {
+        "text": {"state": "DECLARED", "source": "vendor_cli_documentation"},
+        "structured_output": {"state": "DECLARED", "source": "vendor_cli_documentation"},
+        "file_write": {"state": "DECLARED", "source": "vendor_cli_documentation"},
+        "shell": {"state": "DECLARED", "source": "vendor_cli_documentation"}
+      },
+      "mcp": {"format": "opencode_json", "project_file": "opencode.json", "supported": true},
+      "model_catalog": {
+        "note": "Keep the configured model; the wizard does not invent one.",
+        "models": [],
+        "expensive_models": [],
+        "effort": ["low", "medium", "high"]
+      },
+      "notes": ["K03 marks this client COOLDOWN (free quota exhausted)."]
+    },
+    {
+      "key": "local",
+      "display_name": "Local (deterministic)",
+      "family": "local",
+      "kind": "local",
+      "commands": [],
+      "app_paths": [],
+      "roles": ["leader", "worker", "both"],
+      "provider_modes": ["local_deterministic"],
+      "capabilities_declared": {
+        "text": {"state": "AVAILABLE", "source": "local_deterministic"},
+        "structured_output": {"state": "AVAILABLE", "source": "local_deterministic"},
+        "file_write": {"state": "AVAILABLE", "source": "local_deterministic"},
+        "shell": {"state": "DISABLED_BY_POLICY", "source": "local_deterministic"}
+      },
+      "mcp": {"format": "internal", "project_file": "", "supported": false},
+      "model_catalog": {"models": [], "expensive_models": [], "effort": ["unspecified"]},
+      "notes": ["No credential and no model request."]
+    },
+    {
+      "key": "workbuddy-intl",
+      "display_name": "WorkBuddy AI (INTL)",
+      "family": "workbuddy",
+      "kind": "manual",
+      "commands": ["workbuddy-intl"],
+      "app_paths": [
+        "%LOCALAPPDATA%\\Programs\\WorkBuddyAI\\WorkBuddyAI.exe"
+      ],
+      "roles": ["worker", "manual"],
+      "provider_modes": ["workbuddy_intl_manual"],
+      "capabilities_declared": {
+        "text": {"state": "DECLARED", "source": "cli_help_probe"},
+        "structured_output": {"state": "DECLARED", "source": "vendor_cli_documentation"},
+        "file_write": {"state": "ADVERTISED_NOT_VERIFIED", "source": "vendor_cli_documentation"},
+        "session_resume": {"state": "DECLARED", "source": "cli_help_probe"}
+      },
+      "mcp": {"format": "shared_user_config", "project_file": ".codebuddy", "supported": true},
+      "model_catalog": {
+        "note": "Zero-credit models only enter routing after a measured run; ids come from cli/product.json.",
+        "models": ["deepseek-v4.1-flash", "hy3", "default-model", "fast-model", "balanced-model"],
+        "expensive_models": ["default-model"],
+        "effort": ["low", "medium", "high"]
+      },
+      "notes": [
+        "Separate region and credit pool from the China build; never shares ~/.codebuddy writes.",
+        "Blocked until the international sign-in and the free-credit state are measured."
+      ]
+    }
+  ],
+  "mode_matrix": {
+    "leader_only": ["claude-code", "codex", "local"],
+    "worker_only": ["deepseek", "doubao", "opencode"],
+    "both": ["claude-code", "codex", "local"],
+    "manual": ["workbuddy", "workbuddy-intl"]
+  }
+}

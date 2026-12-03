@@ -29,7 +29,7 @@
 
 ## 2. 修改文件
 
-全部为**新增**，均在 `<bundle>\tools\browser`；未修改 `<dev-lab>\next_features`（不存在）、`v142_rc12_parallel\integration\final_worktree`、`preview_release` 或任何共享/首发文件。
+全部为**新增**，均在 `<bundle>\tools\browser`；未修改 `<AGENTHUB_LAB>\next_features`（不存在）、`v142_rc12_parallel\integration\final_worktree`、`preview_release` 或任何共享/首发文件。
 
 | 目录 | 内容 |
 |------|------|

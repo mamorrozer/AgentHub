@@ -1,0 +1,110 @@
+{
+  "schema": "s08.desktop-workspace/1",
+  "updated_at": "2026-12-03T16:00+08:00",
+  "description": "S08 独立桌面工作台。复用 L02 Gateway / Guest Agent / 授权链，不新建 Workspace Manager、桌面输入通道或绕过授权的控制接口。v0.4.0 集成布局：根目录由程序根推导。",
+  "l02_root": "",
+  "k04_root": "",
+  "k05_root": "",
+  "panel": {
+    "host": "127.0.0.1",
+    "port": 8798,
+    "pair_seconds": 25,
+    "refresh_ms": 2200,
+    "window_title": "S08 Desktop Workspace - AgentHub",
+    "open_window": true,
+    "edge_profile": "runtime/edge-s08-profile"
+  },
+  "gateway": {
+    "mode_default": "auto",
+    "synthetic_port": 8776,
+    "synthetic_workspace": "s08-guest-01",
+    "runtime_dir": "runtime/gateway",
+    "screen": [
+      1280,
+      720
+    ],
+    "real_connect_enabled": false
+  },
+  "screens": {
+    "main": {
+      "id": "DISPLAY2",
+      "role": "main",
+      "x": 0,
+      "y": 0,
+      "width": 2560,
+      "height": 1440
+    },
+    "side": {
+      "id": "DISPLAY1",
+      "role": "side",
+      "x": -1707,
+      "y": 0,
+      "width": 1707,
+      "height": 1067
+    },
+    "extra": [
+      {
+        "id": "DISPLAY3",
+        "role": "optional",
+        "x": 2560,
+        "y": 0,
+        "width": 1920,
+        "height": 1080
+      }
+    ]
+  },
+  "layout": {
+    "panel_width_ratio": 1.0,
+    "panel_margin": 0,
+    "frame_ratio": 0.72,
+    "rail_width": 420,
+    "min_width": 1024,
+    "min_height": 720,
+    "dpi_scale": 1.0
+  },
+  "low_resource": {
+    "enabled": true,
+    "max_fps": 2.0,
+    "burst": 3,
+    "manual_min_interval_ms": 600,
+    "preview_ttl_ms": 900,
+    "screenshot_max_width": 960,
+    "max_cache_entries": 24,
+    "max_cache_bytes": 8388608,
+    "max_concurrent_tasks": 1,
+    "event_tail": 60
+  },
+  "files": {
+    "max_bytes": 8388608,
+    "chunk_bytes": 65536,
+    "max_records": 30
+  },
+  "whitelist": {
+    "path": "auto",
+    "require_approval_on_launch": true
+  },
+  "browser_entry": {
+    "enabled": true,
+    "path": "/browser",
+    "title": "S08 BROWSER_LIGHT · 无 Guest Agent"
+  },
+  "vmware_preview": {
+    "memory_gate_gb": 5.5,
+    "disk_gate_gb": 57.35,
+    "buffer_gb": 20.0,
+    "note": "只读预览 M02 部署计划；不创建、不启动、不修改任何 VM"
+  },
+  "security": {
+    "token_in_url": false,
+    "cookie": "HttpOnly; SameSite=Strict",
+    "csrf_header": "X-S08-Workspace",
+    "state_redaction": [
+      "secret",
+      "cap_id",
+      "confirm_code",
+      "nonce",
+      "signature",
+      "token"
+    ]
+  }
+}

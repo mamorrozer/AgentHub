@@ -205,6 +205,17 @@ def execute_step(request: dict) -> dict:
     if not model:
         return _public_result(task, status="BLOCKED", reason="MODEL_REQUIRED",
                               detail="an explicit model id is required")
+    # v0.4.0-preview hard gate (X05 port): online provider execution is stopped
+    # at the real send entry, not by a UI button or a config toggle.  The
+    # adapter is never constructed here, so no provider CLI is spawned and no
+    # budget is consumed.  Local tasks do not route through l01 at all, and the
+    # offline test_only path is preserved.  Enabling online execution requires a
+    # code change, deliberately.
+    if not test_only:
+        return _public_result(
+            task, status="BLOCKED", reason="ONLINE_EXECUTION_DISABLED",
+            detail="v0.4.0-preview ships with every online worker closed; "
+                   "no provider is contacted and no budget is consumed")
     if not test_only and key in {"workbuddy", "opencode"}:
         cap = (capabilities.load().get("clients") or {}).get(key) or {}
         return _public_result(task, status="BLOCKED",

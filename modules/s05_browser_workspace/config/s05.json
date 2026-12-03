@@ -1,0 +1,40 @@
+{
+  "schema": "s05.workspace.config/1",
+  "k06Root": "",
+  "nodeExe": "node",
+  "profileScope": "task",
+  "browser": {
+    "networkPolicy": "local_only",
+    "allowLoopback": true,
+    "loopbackPorts": [8799, 8899],
+    "allowPrivateNetwork": false,
+    "resolveGuard": false,
+    "allowedHosts": [],
+    "maxWorkspaces": 4,
+    "opTimeoutMs": 15000,
+    "navTimeoutMs": 30000,
+    "viewportWidth": 1280,
+    "viewportHeight": 800
+  },
+  "panel": {
+    "host": "127.0.0.1",
+    "port": 8799,
+    "pairSeconds": 90
+  },
+  "site": {
+    "host": "127.0.0.1",
+    "port": 8899
+  },
+  "display": {
+    "prefer": "secondary",
+    "margin": 0,
+    "taskWindowWidth": 980,
+    "taskWindowHeight": 1000,
+    "uiWindowWidth": 760,
+    "uiWindowHeight": 1000
+  },
+  "paths": {
+    "var": "var",
+    "evidence": "evidence"
+  }
+}

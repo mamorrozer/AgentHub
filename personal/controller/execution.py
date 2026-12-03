@@ -204,6 +204,10 @@ def dispatch_with_repair(controller_api, project: str | Path, *, wait: bool = Tr
                          fallback_resolver: Callable[[dict[str, Any]], str | None] | None = None) -> dict[str, Any]:
     """Start/repair through AgentHub Controller only; UNCERTAIN never replays."""
     limit = max(0, min(int(max_repairs), REPAIR_LIMIT))
+    # W08: resolve the reference once. Every later local file access must use the
+    # state root, otherwise a short-name / project_id dispatch succeeds and then
+    # fails in load_state(Path(project)) or load_worker_record(Path(project)).
+    project_root = controller_api._proj(project)
     result = controller_api.dispatch_batch(project, wait=wait, step_ids=step_ids, timeout=timeout)
     recovery = {"source": "TASK42_ADAPTIVE", "repair_rounds": 0,
                 "repaired_steps": [], "fallbacks": [], "regressions": [],
@@ -215,7 +219,7 @@ def dispatch_with_repair(controller_api, project: str | Path, *, wait: bool = Tr
     task42 = planner or _task42_planner()
     seen_signatures: dict[str, int] = {}
     for round_no in range(1, limit + 1):
-        state = controller_api.core.load_state(Path(project))
+        state = controller_api.core.load_state(project_root)
         steps = list(state.get("steps") or [])
         uncertain = [s.get("step_id") for s in steps if s.get("status") == "UNCERTAIN"]
         if uncertain:
@@ -230,7 +234,7 @@ def dispatch_with_repair(controller_api, project: str | Path, *, wait: bool = Tr
         repaired_by_fallback = []
         safe_unavailable_without_fallback = []
         for step in failed:
-            record = load_worker_record(project, step["step_id"], int(step.get("attempt") or 0))
+            record = load_worker_record(project_root, step["step_id"], int(step.get("attempt") or 0))
             if not record:
                 continue
             status = controller_api.status(project, brief=False)
@@ -253,7 +257,7 @@ def dispatch_with_repair(controller_api, project: str | Path, *, wait: bool = Tr
             outcome = controller_api.repair(project, step["step_id"], note,
                                             agent=fallback, model=None)
             if outcome.get("ok"):
-                controller_api.core.append_event(Path(project), {
+                controller_api.core.append_event(project_root, {
                     "kind": "TASK45_FALLBACK_RECONCILED", "step_id": step["step_id"],
                     "from": "codex", "to": fallback,
                     "reason_code": record.get("reason_code"),
@@ -263,7 +267,7 @@ def dispatch_with_repair(controller_api, project: str | Path, *, wait: bool = Tr
                 recovery["regressions"].append({
                     "step_id": step["step_id"],
                     "after": "fallback",
-                    "result": _local_regression(controller_api, project, step["step_id"]),
+                    "result": _local_regression(controller_api, project_root, step["step_id"]),
                 })
 
         if not repaired:
@@ -293,7 +297,7 @@ def dispatch_with_repair(controller_api, project: str | Path, *, wait: bool = Tr
                 if seen_signatures[signature] > 1:
                     recovery["stopped_reason"] = "PAUSED_REPEATED_FAILURE"
                     continue
-                current = controller_api.core.load_state(Path(project))
+                current = controller_api.core.load_state(project_root)
                 budget = current.get("budget") or {}
                 if int(budget.get("used", 0)) + int(budget.get("reserved", 0)) >= int(budget.get("max", 0)):
                     recovery["stopped_reason"] = "STOPPED_BUDGET"
@@ -307,7 +311,7 @@ def dispatch_with_repair(controller_api, project: str | Path, *, wait: bool = Tr
                     recovery["regressions"].append({
                         "step_id": step["step_id"],
                         "after": "codex_repair",
-                        "result": _local_regression(controller_api, project, step["step_id"]),
+                        "result": _local_regression(controller_api, project_root, step["step_id"]),
                     })
 
         if not repaired:

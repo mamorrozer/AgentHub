@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 import json
+import os
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -138,7 +139,18 @@ def main(argv=None) -> int:
                   "preview": result["preview"], "draft_id": result["draft"]["id"]}, as_json)
             return 0
 
-        project = Path(args.project).resolve() if args.project else None
+        project = None
+        if args.project:
+            # U07: the CLI passes its own cwd explicitly; the resolver never
+            # reads the process cwd on its own.
+            from agenthub_project_identity import Resolver
+            try:
+                project = Path(Resolver().resolve(args.project, cwd=os.getcwd())["state_root"])
+            except Exception as exc:  # noqa: BLE001
+                emit({"ok": False, "error": str(exc),
+                      "code": getattr(exc, "code", "E_PROJECT_IDENTITY"),
+                      "project": args.project}, as_json)
+                return 2
         if cmd == "home":
             from personal.v14 import dashboard
             emit(dashboard.overview() if project is None else dashboard.home(project), as_json)
@@ -146,7 +158,8 @@ def main(argv=None) -> int:
         if project is None:
             raise ValueError("--project is required for this command")
         if cmd in ("project-init", "init"):
-            result = core.project_init(project, args.goal)
+            from personal.controller import controller as _controller
+            result = _controller.project_init(str(project), args.goal)
         elif cmd == "plan":
             agents = [a for a in (args.agents or "").split(",") if a.strip()]
             result = core.plan_configure(project, agents or None, args.parallel,

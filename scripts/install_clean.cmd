@@ -163,8 +163,22 @@ if not errorlevel 1 (
   goto :eof
 )
 if not exist "%CAND%" goto :eof
-"%CAND%" -c "import sys;raise SystemExit(0 if sys.version_info[:2]==(3,12) else 3)" >nul 2>nul
+"%CAND%" -c "import sys;raise SystemExit(0 if sys.version_info>=(3,10) else 3)" >nul 2>nul
 if errorlevel 1 goto :eof
-set "BASE=%CAND%"
-set "PREFERRED=1"
+
+set "CVER="
+for %%d in ("%CAND%") do (
+  pushd "%%~dpd"
+  for /f "delims=" %%v in ('%%~nxd -V 2^>nul') do set "CVER=%%v"
+  popd
+)
+echo !CVER! | findstr /r /c:"3\.12\." >nul
+if not errorlevel 1 (
+  if not defined PREFERRED (
+    set "BASE=%CAND%"
+    set "PREFERRED=1"
+  )
+  goto :eof
+)
+if not defined BASE set "BASE=%CAND%"
 goto :eof

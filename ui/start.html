@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentHub · 使用首页</title>
+<link rel="stylesheet" href="/styles.css">
+<style>
+  .ux-hero { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,.85fr); gap:16px; }
+  .ux-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 18px; margin-top:16px; }
+  .ux-fact .k { font-family:var(--mono); font-size:9px; letter-spacing:1.2px; color:var(--faint); }
+  .ux-fact .v { font-size:12px; color:var(--ink-2); word-break:break-all; margin-top:2px; }
+  .ux-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:18px; }
+  .ux-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-top:16px; }
+  .ux-grid-3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin-top:16px; }
+  .ux-list { display:flex; flex-direction:column; }
+  .ux-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line-soft); }
+  .ux-row:last-child { border-bottom:0; }
+  .ux-row .t { font-size:12.5px; color:var(--ink); }
+  .ux-row .s { font-size:10.5px; color:var(--faint); margin-top:3px; word-break:break-all; }
+  .ux-cmd { display:flex; gap:8px; align-items:center; margin-top:8px; }
+  .ux-cmd code { flex:1; min-width:0; background:#0a111b; border:1px solid var(--line); border-radius:8px; padding:7px 9px; font-family:var(--mono); font-size:10.5px; color:#9fb3cb; overflow:auto; white-space:nowrap; }
+  .flow-card { border:1px solid var(--line); border-radius:13px; padding:15px; background:rgba(16,25,40,.72); display:flex; flex-direction:column; gap:9px; }
+  .flow-card h4 { margin:0; font-size:14px; }
+  .flow-card .stages { display:flex; flex-wrap:wrap; gap:5px; margin-top:2px; }
+  .flow-card .why { color:var(--muted); font-size:11.5px; }
+  .flow-card .foot { margin-top:auto; display:flex; gap:8px; align-items:center; }
+  .check { display:flex; gap:10px; align-items:flex-start; padding:9px 0; border-bottom:1px solid var(--line-soft); }
+  .check:last-child { border-bottom:0; }
+  .check .mark { width:18px; flex:none; font-family:var(--mono); font-size:12px; }
+  .check.done .mark { color:var(--mint); }
+  .check .body .t { font-size:12.5px; color:var(--ink); }
+  .check .body .d { font-size:11px; color:var(--muted); margin-top:2px; }
+  .doctor-row { display:grid; grid-template-columns:58px 150px minmax(0,1fr); gap:10px; padding:8px 0; border-bottom:1px solid var(--line-soft); font-size:11.5px; }
+  .doctor-row:last-child { border-bottom:0; }
+  .doctor-row .fix { color:#ffd79b; font-size:10.5px; margin-top:3px; }
+  .ux-pre { white-space:pre-wrap; font-family:var(--mono); font-size:11px; line-height:1.65; color:#b8c8dd; background:#0a111b; border:1px solid var(--line); border-radius:10px; padding:14px; max-height:320px; overflow:auto; margin:0; }
+  .ux-form { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; margin-top:12px; }
+  .ux-form .field { flex:1; min-width:200px; }
+  .ux-form .field input { width:100%; }
+  .ux-empty { color:var(--muted); font-size:11.5px; padding:12px 0; }
+  .ux-tag { font-family:var(--mono); font-size:9px; letter-spacing:1px; color:var(--faint); }
+  @media (max-width: 1180px) { .ux-hero,.ux-grid,.ux-grid-3 { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="rail">
+    <div class="brand">
+      <div class="brand-mark">AH</div>
+      <div class="brand-text"><strong>AgentHub</strong><span>USABILITY / P03</span></div>
+    </div>
+    <nav class="nav">
+      <a class="nav-item active" href="/start.html"><span class="ico">◎</span><span>使用首页</span><em>START</em></a>
+      <a class="nav-item" href="/?view=home"><span class="ico">◆</span><span>任务首页</span><em>HOME</em></a>
+      <a class="nav-item" href="/?view=tasks"><span class="ico">▤</span><span>任务中心</span><em>TASKS</em></a>
+      <a class="nav-item" href="/?view=workspace"><span class="ico">▢</span><span>工作空间</span><em>SPACE</em></a>
+      <a class="nav-item" href="/?view=ai"><span class="ico">◇</span><span>AI 管理</span><em>AI</em></a>
+      <a class="nav-item" href="/?view=cost"><span class="ico">▦</span><span>成本中心</span><em>COST</em></a>
+      <a class="nav-item" href="/?view=settings"><span class="ico">⚙</span><span>设置</span><em>SET</em></a>
+    </nav>
+    <div class="rail-foot">
+      <div class="rail-mode" id="railMode">LIVE</div>
+      <div class="rail-meta" id="railMeta">读取中…</div>
+    </div>
+  </aside>
+
+  <header class="topbar">
+    <div class="crumbs">
+      <span class="crumb-root">AGENTHUB</span><span class="crumb-sep">/</span>
+      <span class="crumb-view">使用首页</span>
+    </div>
+    <div class="topbar-tools">
+      <div class="project-pick"><span>项目</span><select id="projectSelect"></select></div>
+      <button class="icon-btn" id="btnRefresh" title="刷新">↻</button>
+      <div class="clock" id="clock"></div>
+    </div>
+  </header>
+
+  <main class="main">
+    <div class="view" id="view">
+      <div class="panel"><div class="muted">正在读取版本与运行状态…</div></div>
+    </div>
+  </main>
+</div>
+
+<script src="/start.js"></script>
+</body>
+</html>

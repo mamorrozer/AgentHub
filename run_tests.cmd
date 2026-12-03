@@ -23,7 +23,14 @@ if not defined PY (
 )
 REM --- End portable Python resolution -------------------------------------
 
-set "STATE=%ROOT%scripts\state"
+REM Logs belong to the data root: the program tree stays read-only.
+set "LOG_ROOT=%AGENTHUB_DATA_DIR%"
+if not defined LOG_ROOT if exist "%ROOT%config\data_root.json" for /f "usebackq delims=" %%j in (`"%PY%" -B -X utf8 -c "import json,sys;print(json.load(open(sys.argv[1],encoding='utf-8-sig')).get('data_root',''))" "%ROOT%config\data_root.json"`) do set "LOG_ROOT=%%j"
+if not defined LOG_ROOT (
+  echo [REFUSED] AGENTHUB_DATA_DIR is not configured. Run wizard.cmd --data-root ^<absolute path^>.
+  exit /b 5
+)
+set "STATE=%LOG_ROOT%\logs\tests"
 if not exist "%STATE%" mkdir "%STATE%"
 set "LOG=%STATE%\tests.log"
 

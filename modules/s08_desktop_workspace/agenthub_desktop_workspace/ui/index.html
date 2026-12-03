@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S08 Desktop Workspace - AgentHub</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <div class="logo">S08</div>
+      <div>
+        <h1>独立桌面工作台</h1>
+        <div class="sub">复用 L02 Gateway · 同一任务 / 授权 / 停止链 · 不截宿主桌面</div>
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <div class="chips">
+      <span id="badge" class="chip sim">SIMULATED_GUEST</span>
+      <span id="mode" class="chip">mode: -</span>
+      <span id="task" class="chip">task: -</span>
+      <span id="state" class="chip bad">未连接</span>
+    </div>
+    <div class="actions">
+      <button data-op="connect" class="primary">连接</button>
+      <button data-op="disconnect">断开</button>
+      <button data-op="pause">暂停</button>
+      <button data-op="resume">恢复</button>
+      <button data-op="stop" class="danger">紧急停止</button>
+      <button data-op="refresh" class="ghost">刷新</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <section class="frame">
+      <div class="frame-head">
+        <span class="dot" id="frame-dot"></span>
+        <span class="grow" id="frame-title">GUEST FRAME · WAITING</span>
+        <span id="frame-meta" class="mono">-</span>
+      </div>
+      <div class="frame-body">
+        <div id="ribbon" class="ribbon">SIMULATED_GUEST · 不是真实桌面</div>
+        <img id="shot" alt="guest frame">
+        <div id="frame-empty" class="empty">未连接客体 · 画面为空</div>
+      </div>
+      <div class="frame-tools">
+        <button data-op="refresh" class="primary">按需刷新</button>
+        <label class="row note"><input id="low-res" type="checkbox" checked> 低资源模式</label>
+        <select id="shot-width" title="截图宽度">
+          <option value="640">640 px</option>
+          <option value="960" selected>960 px</option>
+          <option value="1280">1280 px</option>
+        </select>
+        <div class="gauge">
+          <small id="fps-label">帧率上限 -</small>
+          <div class="bar"><i id="fps-bar"></i></div>
+        </div>
+        <div class="gauge">
+          <small id="cache-label">缓存 -</small>
+          <div class="bar"><i id="cache-bar"></i></div>
+        </div>
+      </div>
+      <div class="frame-foot">
+        <span id="frame-source">frame 来源：-</span>
+        <span id="frame-hash">sha256 -</span>
+        <span id="frame-counters">ops -</span>
+      </div>
+    </section>
+
+    <aside class="rail">
+      <div class="card">
+        <h2>能力自动检测 <span class="right" id="cap-at">-</span></h2>
+        <div class="card-body">
+          <div class="row">
+            <span id="verdict" class="pill sim">-</span>
+            <span class="spacer"></span>
+            <button data-op="redetect" class="ghost">重新检测</button>
+            <button data-op="open-browser" class="ghost">独立浏览器入口</button>
+            <button data-op="deploy-preview" class="ghost">VMware 部署预览</button>
+          </div>
+          <div class="checks" id="checks"></div>
+          <div class="note" id="cap-note">VM 不存在时会提供独立浏览器入口，不伪装成真实桌面。</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>会话 / 任务身份</h2>
+        <div class="card-body">
+          <div class="kv" id="identity"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>当前 AI 操作 <span class="right" id="op-at">-</span></h2>
+        <div class="card-body">
+          <div class="kv">
+            <b>目标</b><span id="op-target">-</span>
+            <b>动作</b><span id="op-last">-</span>
+            <b>来源</b><span id="op-source">guest.action_tail</span>
+          </div>
+          <div class="note" id="op-note">输入仍由客体侧执行；宿主不调用 SendInput。</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>输入控制权限 / 授权有效期</h2>
+        <div class="card-body">
+          <div class="row"><span id="input-state" class="pill">-</span><span class="note" id="input-reason">-</span></div>
+          <div class="checks" id="input-controls"></div>
+          <div class="expiry">
+            <div class="row"><span class="note">capability TTL</span><span class="spacer"></span><span class="mono" id="exp-text">-</span></div>
+            <div class="bar" id="exp-bar-wrap"><i id="exp-bar"></i></div>
+          </div>
+          <div class="note mono" id="cap-fp">cap -</div>
+          <div class="note mono" id="pending">pending approval -</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>连接质量 <span class="right" id="link-transport">-</span></h2>
+        <div class="card-body">
+          <div class="row"><span id="link-quality" class="pill">unknown</span><span class="note" id="link-note">-</span></div>
+          <div class="kv" id="link-kv"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>客体应用白名单 <span class="right" id="wl-count">-</span></h2>
+        <div class="card-body">
+          <div class="list" id="apps"></div>
+          <div class="note">白名单来自 Guest Agent 启动时读取的 guest_apps.json；启动需要一次性授权。</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>文件交换 <span class="right" id="tr-count">-</span></h2>
+        <div class="card-body">
+          <div class="row">
+            <button data-op="demo-put" class="ghost">发送探针文件</button>
+            <button data-op="demo-get" class="ghost">取回产物</button>
+            <button data-op="reset-transfers" class="ghost">清空记录</button>
+          </div>
+          <div class="list" id="transfers"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>窗口布局</h2>
+        <div class="card-body">
+          <div class="row">
+            <select id="layout-target"></select>
+            <button data-op="apply-layout" class="ghost">应用到我方窗口</button>
+            <button data-op="set-layout" class="ghost">仅计算</button>
+          </div>
+          <div class="layout-map" id="layout-map"></div>
+          <div class="zones" id="layout-zones"></div>
+          <div class="note" id="layout-note">只移动 S08 自有窗口（SWP_NOACTIVATE），不动用户窗口。</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>VMware 部署预览 <span class="right">只读</span></h2>
+        <div class="card-body">
+          <div class="row"><span id="vm-ready" class="pill warn">-</span><span class="spacer"></span>
+            <button data-op="deploy-preview" class="ghost">刷新预览</button></div>
+          <div class="kv" id="vmware"></div>
+          <div class="note" id="vm-note">预览不会创建、启动或修改任何 VM，也不会改 VMnet。</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>错误提示 <span class="right" id="issue-count">0</span></h2>
+        <div class="card-body"><div class="issues" id="issues"></div></div>
+      </div>
+
+      <div class="card">
+        <h2>事件日志 <span class="live" id="live">live</span></h2>
+        <div class="card-body"><div class="log" id="log"></div></div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="footer-note">
+    <span>凭证不进 URL / DOM</span><span>HttpOnly + SameSite=Strict</span>
+    <span>POST 需 X-S08-Workspace</span><span>急停三层：宿主闸门 → stop flag → 客体 stop_execution</span>
+  </div>
+</div>
+
+<div id="modal" class="modal hidden">
+  <div class="modal-box">
+    <h3>需要人工授权</h3>
+    <p id="modal-text">确认码只出现在启动工作台的终端；输入后才会建立会话。</p>
+    <input id="modal-code" inputmode="numeric" maxlength="6" placeholder="6 位确认码" autocomplete="off">
+    <div class="modal-actions">
+      <button id="modal-cancel" class="ghost">取消</button>
+      <button id="modal-submit" class="primary">提交</button>
+    </div>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

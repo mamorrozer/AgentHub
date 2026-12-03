@@ -20,6 +20,7 @@ import subprocess
 import sys
 import threading
 import time
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -272,8 +273,7 @@ def _expected_before(project: Path, artifacts: list[str]) -> dict[str, str | Non
     result: dict[str, str | None] = {}
     for item in artifacts:
         rel = _safe_relative(item)
-        path = project / rel
-        result[rel] = _sha256(path) if path.is_file() and not path.is_symlink() else None
+        result[rel] = _safe_current_hash(project / rel)
     return result
 
 
@@ -312,34 +312,48 @@ def _quarantine_artifact_outputs(run_root: Path, reason: str) -> dict[str, Any]:
 
 def _sync_artifacts(project: Path, run_root: Path, records: list[dict[str, Any]],
                     before: dict[str, str | None]) -> tuple[list[dict[str, Any]], str | None]:
-    """Validate every declared artifact, stage all of them, then commit as one batch.
+    """Validate every declared artifact, stage outside the project, commit as one batch.
 
-    The previous implementation copied file-by-file: if the second artifact was
-    missing, the first had already overwritten the project file.  Here nothing
-    touches the project until every source validated, and any commit failure
-    restores the complete pre-run state.
+    W07 C-05: a Windows junction is not caught by ``Path.is_symlink()``, and
+    the previous implementation staged the batch inside the project (a
+    junction on the target's parent would have received those bytes).  Here:
+
+    * names are validated as names (traversal, UNC/device/ADS, device names,
+      trailing dot or space, case collisions, protected prefixes);
+    * bytes are staged in a directory outside the project;
+    * every target directory chain is pinned with a handle before the
+      replace, so the checked path cannot be swapped underneath the write;
+    * the final path is re-read from a handle and the bytes re-hashed after
+      the replace; any mismatch rolls the whole batch back.
     """
+    from agenthub_workers import fs_security as fs  # local: keeps import cost off module load
+
     plan: list[dict[str, Any]] = []
     outputs_root = (run_root / "outputs").resolve()
     project_root = project.resolve()
+    declared: list[str] = []
     for item in records:
         if item.get("required") is False:
             continue
-        rel = _safe_relative(item.get("path"))
-        source = (run_root / "outputs" / rel)
+        declared.append(str(item.get("path")))
+    try:
+        checked = fs.check_declared_set(declared, protected=fs.PROTECTED_DEFAULTS)
+    except fs.PathSafetyError as exc:
+        _quarantine_artifact_outputs(run_root, exc.code)
+        return [], exc.code
+    for item, rel in zip([entry for entry in records if entry.get("required") is not False],
+                         checked):
+        source = run_root / "outputs" / rel
         target = project / rel
-        source_resolved = source.resolve()
-        target_resolved = target.resolve(strict=False)
-        if (not source_resolved.is_relative_to(outputs_root)
-                or not target_resolved.is_relative_to(project_root)
-                or source.is_symlink()):
+        try:
+            fs.assert_no_links_in_chain(outputs_root, source, code="ARTIFACT_UNSAFE_PATH")
+        except fs.PathSafetyError:
             _quarantine_artifact_outputs(run_root, "ARTIFACT_UNSAFE_PATH")
             return [], "ARTIFACT_UNSAFE_PATH"
         if not source.is_file():
             _quarantine_artifact_outputs(run_root, "ARTIFACT_MISSING")
             return [], "ARTIFACT_MISSING"
-        current = (_sha256(target) if target.is_file() and not target.is_symlink()
-                   else None)
+        current = _safe_current_hash(target)
         if current != before.get(rel):
             _quarantine_artifact_outputs(run_root, "PROJECT_ARTIFACT_CHANGED_DURING_CODEX_RUN")
             return [], "PROJECT_ARTIFACT_CHANGED_DURING_CODEX_RUN"
@@ -353,110 +367,103 @@ def _sync_artifacts(project: Path, run_root: Path, records: list[dict[str, Any]]
     if not plan:
         return [], None
 
-    staging: list[dict[str, Any]] = []
+    identities = {entry["relative"]: fs.directory_identities(project_root, entry["relative"])
+                  for entry in plan}
+
     try:
-        for entry in plan:
-            target = entry["target"]
-            target.parent.mkdir(parents=True, exist_ok=True)
-            stage = target.with_name(
-                target.name + ".task45.stage.%d.%d" % (os.getpid(), id(entry)))
-            staged = {"stage": stage, "target": target,
-                      "relative": entry["relative"], "sha256": entry["sha256"]}
-            staging.append(staged)
-            shutil.copyfile(entry["source"], stage)
+        staging_pin = fs.prepare_staging(project.parent,
+                                        ".agenthub-local-" + uuid.uuid4().hex[:12])
+    except fs.PathSafetyError:
+        _quarantine_artifact_outputs(run_root, "ARTIFACT_STAGING_UNSAFE")
+        return [], "ARTIFACT_STAGING_UNSAFE"
+    staging = staging_pin.target
+    staged: list[dict[str, Any]] = []
+    pins: list[Any] = []
+    committed: list[dict[str, Any]] = []
+    backups: dict[int, Path] = {}
+    try:
+        for index, entry in enumerate(plan):
+            stage = staging / ("%03d.dat" % index)
+            with open(entry["source"], "rb") as reader:
+                with open(stage, "xb") as writer:
+                    shutil.copyfileobj(reader, writer, length=65536)
+                    writer.flush()
+                    os.fsync(writer.fileno())
             if _sha256(stage) != entry["sha256"]:
                 raise _CommitError("ARTIFACT_COPY_HASH_MISMATCH")
-    except (_CommitError, OSError):
-        for item in staging:
-            Path(item["stage"]).unlink(missing_ok=True)
-        _quarantine_artifact_outputs(run_root, "ARTIFACT_COPY_HASH_MISMATCH")
-        return [], "ARTIFACT_COPY_HASH_MISMATCH"
+            staged.append(dict(entry, stage=stage))
 
-    backups: list[dict[str, Any]] = []
-    committed: list[dict[str, Any]] = []
-    try:
-        # Validate the whole batch again immediately before touching the project.
-        for entry in staging:
-            target = entry["target"]
-            current = (_sha256(target) if target.is_file() and not target.is_symlink()
-                       else None)
-            rel = entry["relative"]
-            if current != before.get(rel):
-                for staged in staging:
-                    Path(staged["stage"]).unlink(missing_ok=True)
-                _quarantine_artifact_outputs(run_root,
-                                             "PROJECT_ARTIFACT_CHANGED_DURING_CODEX_RUN")
-                return [], "PROJECT_ARTIFACT_CHANGED_DURING_CODEX_RUN"
-        for entry in staging:
-            target = entry["target"]
-            rel = entry["relative"]
-            if target.is_file():
-                backup = target.with_name(
-                    target.name + ".task45.bak.%d.%d" % (os.getpid(), id(entry)))
-                os.replace(target, backup)
-                backups.append({"backup": backup, "target": target, "relative": rel})
-        for entry in staging:
-            os.replace(entry["stage"], entry["target"])
-            committed.append({"target": entry["target"], "relative": entry["relative"],
-                              "sha256": entry["sha256"]})
-        for entry in committed:
-            if _sha256(entry["target"]) != entry["sha256"]:
-                raise _CommitError("ARTIFACT_COMMIT_VERIFY_FAILED")
-    except (_CommitError, OSError):
-        # Roll the whole batch back: remove committed files, restore backups.
-        rollback_errors = []
+        for index, entry in enumerate(staged):
+            pin = fs.pin_target(project_root, entry["relative"])
+            pins.append(pin)
+            fs.assert_directories_unchanged(project_root, entry["relative"],
+                                           identities[entry["relative"]])
+            backup = None
+            if pin.leaf.get("exists"):
+                backup = staging / ("backup-%03d.dat" % index)
+                os.replace(str(pin.target), str(backup))
+                backups[id(pin)] = backup
+            os.replace(str(entry["stage"]), str(pin.target))
+            proof = fs.assert_written(pin, entry["sha256"], _sha256)
+            committed.append({"path": entry["relative"], "sha256": entry["sha256"],
+                              "bytes": proof["bytes"], "verified": True,
+                              "final_path": proof["final_path"]})
+    except (fs.PathSafetyError, _CommitError, OSError) as exc:
+        errors = []
         for entry in reversed(committed):
             try:
-                Path(entry["target"]).unlink(missing_ok=True)
-            except OSError as exc:
-                rollback_errors.append((Path(entry["target"]), exc))
-        for entry in reversed(backups):
+                target = project_root / entry["path"]
+                if target.exists() or fs.reparse_kind(target):
+                    os.unlink(str(target))
+            except OSError as error:
+                errors.append("%s: %s" % (entry["path"], error))
+        for pin in reversed(pins):
             try:
-                os.replace(entry["backup"], entry["target"])
-            except OSError as exc:
-                rollback_errors.append((Path(entry["backup"]), exc))
-        for entry in staging:
-            try:
-                Path(entry["stage"]).unlink(missing_ok=True)
-            except OSError as exc:
-                rollback_errors.append((Path(entry["stage"]), exc))
-        if rollback_errors:
-            quarantine_root = run_root / "quarantine" / ("artifact-rollback-%d" % os.getpid())
-            quarantined = []
-            for source, exc in rollback_errors:
-                if not source.exists():
-                    continue
-                try:
-                    relative = source.name
-                    target = quarantine_root / relative
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    os.replace(source, target)
-                    quarantined.append(str(target))
-                except OSError:
-                    # Keep the original file in place and expose its path. The
-                    # caller must treat this run as unsafe and never accept it.
-                    quarantined.append(str(source))
-            manifest = quarantine_root / "QUARANTINE.json"
-            try:
-                manifest.parent.mkdir(parents=True, exist_ok=True)
-                manifest.write_text(json.dumps({
-                    "status": "ROLLBACK_FAILED",
-                    "files": quarantined,
-                    "errors": ["%s: %s" % (path, exc) for path, exc in rollback_errors],
-                }, ensure_ascii=False, sort_keys=True, indent=2), encoding="utf-8")
-            except OSError:
-                pass
-            _quarantine_artifact_outputs(run_root, "ARTIFACT_ROLLBACK_FAILED")
-            return [], "ARTIFACT_ROLLBACK_FAILED"
-        _quarantine_artifact_outputs(run_root, "ARTIFACT_COMMIT_FAILED_ROLLED_BACK")
-        return [], "ARTIFACT_COMMIT_FAILED_ROLLED_BACK"
+                backup = backups.get(id(pin))
+                if backup is not None and backup.is_file():
+                    os.replace(str(backup), str(pin.target))
+            except OSError as error:
+                errors.append("%s: %s" % (pin.target, error))
+        _close_pins(pins, staging_pin)
+        if isinstance(exc, fs.PathSafetyError):
+            code = exc.code
+        else:
+            # A commit that failed after a partial replace is rolled back here;
+            # the caller must see "rolled back", not a generic failure.
+            code = "ARTIFACT_COMMIT_FAILED_ROLLED_BACK"
+        if errors:
+            code = "ARTIFACT_ROLLBACK_FAILED"
+        _quarantine_artifact_outputs(run_root, code)
+        return [], code
 
-    for entry in staging:
-        Path(entry["stage"]).unlink(missing_ok=True)
-    for entry in backups:
-        Path(entry["backup"]).unlink(missing_ok=True)
-    return ([{"path": entry["relative"], "sha256": entry["sha256"], "verified": True}
-             for entry in committed], None)
+    _close_pins(pins, staging_pin)
+    shutil.rmtree(staging, ignore_errors=True)
+    return committed, None
+
+
+def _close_pins(pins, staging_pin) -> None:
+    for pin in pins:
+        try:
+            pin.close()
+        except Exception:  # noqa: BLE001
+            pass
+    try:
+        staging_pin.close()
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _safe_current_hash(path: Path):
+    """Hash a target only when it is a plain regular file (never via a link)."""
+    from agenthub_workers import fs_security as fs
+    info = fs._lstat(path)
+    if info is None:
+        return None
+    if fs.reparse_kind(path) is not None:
+        return None
+    if not path.is_file() or int(getattr(info, "st_nlink", 0) or 0) > 1:
+        return None
+    return _sha256(path)
 
 
 class _CommitError(RuntimeError):

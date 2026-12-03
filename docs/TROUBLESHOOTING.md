@@ -1,100 +1,130 @@
-# G06 故障诊断指南（新用户 / 干净环境）
+# AgentHub 故障排查（v0.4.0-preview，按真实报错索引）
 
-先跑这两条，拿到结构化状态：
+每条都给出：**你会看到什么 → 为什么 → 怎么修**。错误码与文本来自本机实测。
 
-```bat
-doctor_clean.cmd
-python -m agenthub_install.cli deps --root . --json
+## 安装 / 首次启动
+
+### T-01 `wizard.cmd` 卡在 `Client [local]:` 不动
+**原因**：向导只实现了交互式输入；在非 TTY（脚本、CI、远程 shell）里读不到回车。
+**修复**：改用非交互参数：
+
+```powershell
+.\wizard.cmd --client local --mode offline
 ```
 
-`doctor_clean.cmd` 在产品根目录执行；`doctor_clean.cmd`、`src\agenthub_install` 与 `.venv` 必须位于同一发行根。
+实测 0.9 s 生成 `config.json`。在资源管理器里双击 `wizard.cmd` 则正常交互。
 
-## 1. 解释器问题
+### T-02 `agenthub.cmd doctor` 报 `[WARN] digest 与构建记录不一致（发行渠道代表文件被改动）`
+**原因**：`config.json`、`first_run.receipt.json` 被算进源码摘要。按官方步骤（install → wizard）操作后必然出现，容易误判为“包被篡改”。
+**修复**：应用 `patches/0003-source-digest-excludes.patch`；改过任何源码后重建摘要（见 `patches/README.md` 的命令）。重建后实测 `OK 16 · WARN 1`，唯一 WARN 是 VMware 未就绪。
 
-| 现象 / 错误码 | 原因 | 处理 |
-|---|---|---|
-| `NO_USABLE_PYTHON` | PATH 没有 Python，也没有 `py` | 安装 python.org 3.13，勾选 Add python.exe to PATH；或 `install.cmd --python "C:\Program Files\Python313\python.exe"` |
-| `WORKBUDDY_REJECTED` | 选中了 WorkBuddy 自带解释器 | 不要用 WorkBuddy 的 Python；安装官方 Python。模拟/CI 才允许 `--allow-bundled-python` |
-| `AGENT_RUNTIME_BUNDLED_REJECTED` | 选中了 Agent 沙箱运行时 | 同上；换官方 Python |
-| `DEVELOPER_WORKSPACE_REJECTED` | 选中了开发机工作区里的解释器 | 换本机官方 Python，不要复制开发环境 |
-| `VERSION_TOO_OLD:3.x` | 低于 3.10 | 升级到 3.10+，推荐 3.13 |
-| `BASE_NOT_FOUND` | `--python` 路径不存在 | 用 `where python` 或绝对路径确认 |
+### T-03 启动后 `agenthub.cmd status` 的“日志”路径不存在
+**现象**：状态里写 `…\scripts\state\l05.log`，但该文件没有；真实日志在 `<数据根>\l05_ctl\l05.log`。
+**处理**：以数据根下的日志为准；这是展示路径不一致，不影响运行。排查控制台启动失败时看 `l05_ctl\l05.log`。
 
-官方 Python 推荐路径：`C:\Program Files\Python313\python.exe`；不要指向 `.workbuddy`、`sandbox_runtime`、`<dev-root>\lab`。
+### T-04 端口冲突
+控制台默认 `8765`；S05 合成站点固定 `8899`，S05 面板 `8799`。把控制台设成 8899 会和浏览器工作空间演示互抢。
+**修复**：`$env:AGENTHUB_PANEL_PORT="8765"`；跑 S05 前先 `agenthub.cmd stop` 或换端口。
 
-## 2. venv 问题
+## 数据根 / 工程身份
 
-| 现象 / 错误码 | 原因 | 处理 |
-|---|---|---|
-| `.venv` 建不出来，`VENV_CREATE_FAILED` | 目录不可写、磁盘满、被安全软件拦截 | 换到本地可写盘；打开 Windows 安全中心 →「保护历史记录」核对拦截项，确认是本发行文件后，从官方来源重新下载并按 `SHA256SUMS` 校验完整性，再把产品目录加入允许列表；**不要关闭实时防护** |
-| `VENV_BUSY` | 旧 venv 被进程占用 | 关闭面板/终端，确认没有 `python.exe` 占用后重跑 |
-| `VENV_PYTHON_MISSING` | venv 创建不完整 | 删除/隔离 `.venv` 后重跑安装；安装脚本会自动把旧 venv 改名为 `.venv.previous-*` |
-| `VENV_PROVENANCE_MISSING` | venv 是复制来的，没有 `.agenthub-venv.json` | 不要复制别人的 venv；重新运行安装，从本机解释器重建 |
-| `PYVENV_REFERENCES_DEV_OR_WORKBUDDY` | `pyvenv.cfg` 仍有开发机/WorkBuddy 路径 | 重跑安装；`venv_build.sanitize_venv_cfg()` 会清洗 `home/executable/command` |
-| doctor 的 `venv_provenance` FAIL | marker family 不受支持或缺失 | 查看 `.venv\.agenthub-venv.json` 的 `base_family`；用官方 Python 重建 |
+### T-05 MCP 客户端列出的是别人的工程（如 `online_handoff_synthetic`）
+**原因**：生成的 `.mcp.json` / `.agents/mcp_config.json` 只有 `PYTHONPATH`、`PYTHONUTF8`、`AGENTHUB_HOME`，**没有 `AGENTHUB_DATA_DIR`**。服务端于是回落到启动器默认 `<legacy-data-root>`，实测列出 1 个无关工程。
+**修复**：手工加 `"AGENTHUB_DATA_DIR": "<你的数据根>"`，或应用 `patches/0004` 后重新生成；旧配置可直接编辑补上这一行。验证：`agenthub_list_projects` 应返回你自己的工程列表。
 
-原则：**旧 venv 只隔离、不直接删除；新 venv 必须从本机解释器创建。**
+### T-06 用 `list_projects` 返回的 `path` 调 `read_project` 报 `NOT_INITIALIZED`
+**原因**：列表里的 `path` 是 `projects/<name>`（数据根相对），而 `read_project` 把相对路径拼到**程序根**。实测会拼成 `…\_install\AgentHub_v0.4.0-preview\projects\v08-demo`。
+**修复**：拼绝对路径：
 
-## 3. 依赖与锁
+```text
+<DATA_ROOT>/projects/v08-demo
+```
 
-| 现象 / 错误码 | 原因 | 处理 |
-|---|---|---|
-| `E_DEP_SPLIT_BRAIN` | `.deps` 与 `.venv` 同时存在且同包版本不同 | 删除/移走 `.deps`，只保留 venv；发布包不应带 `.deps` |
-| `W_DUPLICATE_VENDORED_DEPS` | 两边版本一致但重复 | 可运行，但建议移除 `.deps`，减少体积和导入歧义 |
-| `W_LEGACY_DEPS_ONLY` | 只有 `.deps`，没有 venv 包 | 重跑安装建 venv；不要依赖历史内嵌副本 |
-| `E_LOCK_VERSION_MISMATCH` | `requirements.lock` 的 pin 与运行时版本不一致 | 对齐 lock 或重装锁定版本；不要改 lock 迁就旧包 |
-| `W_LOCK_PACKAGE_MISSING` | 离线安装未装可选依赖 | 离线面板仍可跑；需要引擎签名时用 `install.cmd --with-deps` |
-| pip 安装失败 | 无网络/代理/私有源 | 保持离线模式即可运行演示；需要依赖时换可用网络，不要把私有 index 写进 lock |
+响应里的 `project` 字段就是服务端实际查找路径，先看它再改。这是 Issue #1，U07 负责修根因；V08 只补 `next_action` 提示。
 
-详见 `docs/DEPENDENCY_STRATEGY.md`。
+### T-07 短名 `demo` 找不到工程
+同 T-06：短名按程序根解析。传绝对路径，或等 U07 的统一解析上线。
 
-## 4. 首次配置
+### T-08 对已有仓库 `project_init` 后，控制台导入报 `E_IMPORT_CONFLICT`
+**现象**：`源目录存在与 AgentHub 元数据冲突的文件: inputs/goal.md, inputs/contract.md`。
+**原因**：init 把 `inputs/goal.md`、`inputs/contract.md` 写进了仓库；S03 导入把它们视为元数据冲突。
+**修复**：导入**原始**仓库的干净副本（或先 `agenthub.cmd import --mode copy` 再在副本里 init）。已被污染的仓库：先核对内容，确认是 init 生成的 `inputs/goal.md`、`inputs/contract.md` 后再删除，并移除 `.agenthub_personal/`、`.agents/mcp_config.json`、`.mcp.json`；`results/`、`runs/` 若为空也可一并清理。**不要**删除仓库原有的业务文件。
 
-| 现象 / 错误码 | 原因 | 处理 |
-|---|---|---|
-| `CONFIG_EXISTS` | `config.json` 已存在 | 保留现有配置，或 `wizard.cmd ... --force` 覆盖 |
-| `TEMPLATE_MISSING` | 找不到 `config.example.json` | 确认解压完整，模板必须与产品根目录同级 |
-| `UNKNOWN_CLIENT` | 客户端名不是 local/codex/antigravity/doubao/multi | 用这五个之一 |
-| `UNKNOWN_MODE` | 模式不是 offline/online/low_cost/efficiency | 默认用 `offline` |
-| 配置里出现不需要的在线客户端 | 用了 `--mode online` 且选 multi | 重跑 `--mode offline`，或手工把 `agents` 改回 `["local"]` |
+### T-09 工程建好了，S03 项目接入页（`projects.html`）却是 0 个
+**原因**：控制台“项目”页读 S03 目录（`<数据根>\s03\catalog.json`），MCP/CLI 建的项目只落在 `<数据根>\projects\`，两者不共享发现规则。实测同机 5 个项目、S03 `count: 0`。
+**修复**：在控制台走一次“导入”（`import-plan` → `import-apply`），或先用 S03 导入再用 MCP。不要以为 MCP 建的项目会自动出现在项目页。
 
-首次配置默认离线，只写 `config.json` 与 `first_run.receipt.json`，不会写 token。
+## MCP 调用
 
-## 5. doctor 失败
+### T-10 `agenthub_create_task` 报 `PROJECT_NOT_AUTHORIZED`
+**原文**：`PermissionError: PROJECT_NOT_AUTHORIZED: project is not declared in any worker policy`。
+**原因**：工程未登记到 `<工程>/.agenthub_personal/worker_policy.json`；用 `project_init` 生成的工程通常有，手工拷贝/外部工程没有。
+**修复**：重新 `project_init` 该工程（幂等），或按现有 `worker_policy.json` 结构补一条；改完复跑。实测新建工程 goal-only 建计划仍会被拒，而 `project_init` 自带的 6 步计划可直接 dispatch——两套入口的授权口径不一致，属已知问题。
 
-| 检查项 | 含义 | 处理 |
-|---|---|---|
-| `venv` FAIL | 没有 `.venv\Scripts\python.exe` | 重跑安装 |
-| `venv_provenance` FAIL | venv 来源不可信 | 用官方 Python 重建 |
-| `dependencies` FAIL | split-brain 或 lock 不符 | 看 `E_*` 处理 |
-| `first_run_config` WARN | 还没生成 `config.json` | 跑 `wizard.cmd`；这是 WARN，不阻断安装 |
-| `credential_leaks` FAIL | 包内出现疑似凭据文件 | 删除该文件；不要把自己或他人的登录态打进包 |
-| `shipped_doctor` FAIL | 产品自带 doctor 有必需项失败 | 看它返回的 `checks`；常见是配置缺失或引擎解释器不对 |
-| `cryptography` / `engine_cli` 为可选 `WARN` | 离线安装没有装加密依赖 | 需要引擎签名时跑 `install.cmd --with-deps`；不需要时不影响面板和 Local |
+### T-11 `CAPABILITY_MISSING: local cannot satisfy code`
+**原因**：`local` 的能力是 `text/file_write/run/review/deterministic`，没有 `code`；`role=implement` 需要 `code`。
+**修复**：不要用 `specs` 声明 Local 做实现；用 `project_init(goal)` 的默认 6 步计划，或把该步 `agent` 换成已授权的在线客户端（默认全关，见 T-13）。
 
-## 6. 运行 / 演示
+### T-12 `agenthub_get_execution_evidence` 报 `execution evidence not found`
+**原因（已修）**：证据根硬编码在程序根 `personal/workers/evidence`，且 Local 在隔离 `workers/runs/runs/<run>/work` 里执行，旧匹配条件把所有记录过滤掉。
+**修复**：应用 `patches/0002`。修复后 `attempt=1` 返回 `RESULT_READY` + 产物哈希；注意 **attempt 从 1 开始**，`attempt=0` 永远 not found。
 
-| 现象 | 原因 | 处理 |
-|---|---|---|
-| `demo_v14.py` 报“还没有计划草稿” | 项目目录被复用但草稿被删，或状态目录被外部改写 | 用 `--keep` 保留演示项目；或删掉 `projects\V14演示项目` 后重跑 |
-| 面板打不开 | 端口占用/防火墙 | 先 `set AGENTHUB_PANEL_PORT=8781` 再 `start.cmd`；不要杀不属于本安装的面板 |
-| 官方 Python 报 `PermissionError: ...Lib\tokenize.py` | 标准库文件 ACL 被安全软件或迁移工具改成拒绝访问 | 查保护历史记录；核对官方 SHA-256 后用管理员终端执行 `icacls "<Python>\Lib" /reset /T`，**不要关闭实时防护** |
-| Codex 返回 `subscription expired` / exit 3 | 订阅过期或未登录 | 安装与离线运行不受影响；自行续费/登录后再用在线能力 |
-| Antigravity/豆包不可用 | 未登录或客户端未安装 | 自行安装并登录官方客户端；AgentHub 不复制任何账号 |
-| 中文路径异常 | 旧脚本引号/编码问题 | 使用 G06 的 `install_clean.cmd`；路径加引号；保持 UTF-8 |
-| 在线模型被意外调用 | 配置里 `agents` 含在线客户端 | 改回 `["local"]`，或 `wizard.cmd --force --mode offline` |
+### T-13 想用在线模型却没有任何反应
+**原因**：默认预算为 0（`read_project` 返回 `budget.limit: 0`）、Worker 全关、`codex` 在全局禁止列表；`client_capabilities` 的 `available: true` 只说明“客户端文件在位”，不代表已认证/有预算。
+**注意**：本次实测在工程未 init 时就被 `Project not initialized` 挡住，没有触达预算/认证校验，因此不对具体预算报错文案作断言。
+**修复**：本版本不提供一键开通。需要产品负责人显式开启 policy、完成认证/订阅/预算，并在真实终端审批。普通上手请只用 Local，`summary.telemetry.model_requests` 应为 0。
 
-## 7. 收集诊断材料
+### T-14 `agenthub_resume` 对已完成工程也返回 `run_id`
+**原因**：resume 会无条件起一次调度；没有 ready 步骤时立即结束，`running=false`，但多一条 run/证据目录。
+**处理**：无副作用可忽略；脚本里先 `get_status` 判断 `all_completed` 再决定是否 resume。
 
-- `doctor_clean.cmd` 的 JSON 输出。
-- `evidence/acceptance_report.json`（模拟验收时）。
-- `.venv\.agenthub-venv.json`、`.venv\pyvenv.cfg`。
-- `config.json` 的 `mode/agents`（不要附 token）。
-- F01 的脱敏诊断包可复用；不要在公开 issue 里贴用户名、token、完整家目录。
+## 控制台 / 权限 / API
 
-## 8. 绝对不要做
+### T-15 直接 `GET /api/v04/identity` 返回 401
+**原因**：该接口需要 `l05_session` cookie（`GET /` 下发）。START_HERE 里的“无 cookie 冒烟”写法已过时。
+**修复**：先访问 `/` 或 `/start.html` 同会话再调；脚本里用 cookie jar。
 
-- 不要把开发机 `.venv` 整个复制给朋友。
-- 不要把 WorkBuddy 的 Python 加进 PATH 当默认。
-- 不要把别人的 `auth.json`、token、cookie 打进发布包。
-- 不要为了“能跑”而改系统 PATH、注册表、系统服务或权限。
+### T-16 POST 返回 403 `STATE_TOKEN_REQUIRED`
+**原因**：写接口要求 `X-L05-Token`，值在 `GET /api/l05/bootstrap` 的 **`data.security.state_token`**（64 位 hex，注意不在 `settings` 里）。
+**修复**：取 token 放进请求头，并带同源 `Origin`。只读 GET 不需要 token。实测 `POST /api/l05/action`（`action=execute`）成功后返回 `run_id/pid`。
+
+### T-17 网页点“批准”返回 410 `MANUAL_CLI_REQUIRED`
+**原因**：设计如此——审批/执行/修复/取消只能在本机 CLI 完成。
+**修复**：按页面给出的命令在本机终端执行（例：`.\.venv\Scripts\python.exe -m agenthub_projects approve <ticket> --approver <name>`，在程序根运行）。实测批准成功输出 `授权已更新：active`。
+
+### T-18 Local 跑完了，但“任务”页是 0 条
+**原因**：任务中心只聚合 N02 账本；MCP `dispatch_batch` 直接调 Controller，不写 N02 账本。实测工程 6/6 完成，`/api/taskcenter/overview` 仍 `total: 0`。
+**处理**：看首页/项目页的执行结果或 `agenthub.cmd report --project <路径>`。实测从首页“执行当前项目”（`POST /api/l05/action`）触发的 Local 6/6 完成后，任务页同样不出现记录——两条入口都不写 N02 账本。需要任务中心记录时，走 N02 计划→审批→执行链路；v0.4.0 的任务页暂无 Controller 运行分区。
+
+### T-19 `agenthub.cmd report` 报的是别的工程
+**原因**：不带 `--project` 时取项目列表第一个（实测是 `s03_pricekit-clean_…`）。
+**修复**：`agenthub.cmd report --project "<DATA_ROOT>\projects\demo"`。
+
+## 浏览器工作空间
+
+### T-20 S05 启动报 `BROWSER_LAUNCH 未找到可复用的 K06 浏览器适配器`
+**原因（已修）**：候选路径算成了 `modules/s05_browser_workspace/tools/browser`，而包内实际在 `<程序根>/tools/browser`。实测 `src/adapter.mjs`、`playwright-core` 都在，只是没被找到。
+**临时修复**：
+
+```powershell
+$env:AGENTHUB_BROWSER_WS_K06_ROOT = "<AGENTHUB_ROOT>\tools\browser"
+```
+
+**根治**：应用 `patches/0005`；之后无需该变量，27/27 步通过。
+
+### T-21 浏览器演示失败但没有报错细节
+看 `<数据根>\s05\var\logs\ui-window.log`；无头演示的 JSON 里 `steps[].ok=false` 的第一项就是失败点。不要按镜像名批量杀 `chrome.exe`。
+
+## 客户端配置
+
+### T-22 `mcp generate` 返回 `PROJECT_CONFIG_EXISTS_USE_MERGE`
+**原因**：项目里已有 `.mcp.json`（`project_init` 会写）。
+**修复**：加 `--merge`；补丁版响应里直接带 `next_command`。若返回 `MCP_SERVER_CONFLICT`，说明已有条目指向另一个安装，删掉该条目或把 `AGENTHUB_ROOT` 指向那个安装。
+
+### T-23 WorkBuddy 返回 `NO_VERIFIED_PROJECT_MCP_FORMAT_FOR_THIS_CLIENT`
+**原因**：v0.4.0 没有验证过 WorkBuddy 的项目级 MCP 格式，产品选择不猜。
+**处理**：用 `EXAMPLES.md` 第 8 节的可移植 stdio JSON，手工填到 WorkBuddy 的自定义 MCP 入口；不要把它写成“已支持”。
+
+### T-24 升级后 `doctor` 说配置缺失 / 要重跑向导
+**原因**：`config.json` 在程序根，换目录升级会丢。
+**修复**：升级前备份 `config.json`、`config\`、`first_run.receipt.json`，解压新目录后复制过去；数据根不要动。实测复制后 5 个项目、S03 目录、历史全部保留。

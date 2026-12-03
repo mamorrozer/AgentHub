@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>S05 · 第二标签页</title>
+  <link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="badge">TAB 2</span><h1>第二个标签页</h1></div>
+    <div class="hint"><a href="/index.html">← 返回工作台</a></div>
+  </header>
+  <main>
+    <h2>这是一页独立文档</h2>
+    <p class="muted">如果工作空间页面的 tab 列表只显示一页，说明标签页没有正确枚举。</p>
+    <div class="panel">
+      <h3>标签页标识</h3>
+      <pre id="info"></pre>
+    </div>
+  </main>
+  <script>
+    document.getElementById('info').textContent = JSON.stringify({
+      href: location.href,
+      title: document.title,
+      openedAt: new Date().toISOString()
+    }, null, 2);
+  </script>
+</body>
+</html>

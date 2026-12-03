@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>S05 · 标签页</title>
+  <link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="badge">TABS</span><h1>标签页切换</h1></div>
+    <div class="hint"><a href="/index.html">← 返回工作台</a></div>
+  </header>
+  <main>
+    <p class="muted">打开第二个标签页后，工作空间页面应列出两个 tab，并可切换回本页。</p>
+    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px">
+      <button id="open" class="primary">新开第二个标签页</button>
+      <button id="focus" disabled>切回本页</button>
+    </div>
+    <p id="status" class="muted" style="margin-top:14px">当前只有一个标签页</p>
+  </main>
+  <script>
+    let child = null;
+    document.getElementById('open').addEventListener('click', () => {
+      child = window.open('/tab2.html', 's05-second', 'width=720,height=560');
+      document.getElementById('status').textContent = child ? '第二个标签页已打开' : '弹窗被浏览器拦截';
+      document.getElementById('focus').disabled = !child;
+    });
+    document.getElementById('focus').addEventListener('click', () => {
+      if (child && !child.closed) child.focus();
+    });
+  </script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 """Runtime data locations for the personal edition.
 
-Set AGENTHUB_DATA_DIR to keep mutable projects, launch records and evidence
-outside the source checkout. The default remains the historical local layout.
+The data root is resolved by :mod:`agenthub_data_root`, the single authority.
+A missing declaration is a refusal, not a historical default.
 """
 from __future__ import annotations
 
@@ -11,8 +11,13 @@ from pathlib import Path
 
 
 def data_root() -> Path:
-    value = os.environ.get("AGENTHUB_DATA_DIR")
-    return Path(value).expanduser().resolve() if value else Path(__file__).resolve().parents[1]
+    """Single authority (W06): no historical fallback, no implicit directory."""
+    import sys as _sys
+    _root = Path(__file__).resolve().parents[1]
+    if str(_root) not in _sys.path:
+        _sys.path.insert(0, str(_root))
+    from agenthub_data_root import resolve
+    return resolve("cli", app_root_override=_root)
 
 
 def describe() -> dict:

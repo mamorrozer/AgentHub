@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S08 BROWSER_LIGHT - AgentHub</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <div class="logo">S08</div>
+      <div>
+        <h1>独立浏览器入口</h1>
+        <div class="sub">BROWSER_LIGHT · 没有 Guest Agent · 不承载真实桌面</div>
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <div class="chips">
+      <span class="chip warn">BROWSER_ONLY</span>
+      <span id="mode" class="chip">mode: -</span>
+      <span id="at" class="chip">at: -</span>
+    </div>
+    <div class="actions">
+      <a href="/" style="text-decoration:none"><button class="primary">进入完整工作台</button></a>
+      <button id="refresh" class="ghost">刷新</button>
+    </div>
+  </header>
+
+  <div class="main" style="grid-template-columns: minmax(0,1.4fr) minmax(380px,.9fr)">
+    <section class="frame">
+      <div class="frame-head"><span class="dot warn"></span><span class="grow">BROWSER ENTRY · NOT A DESKTOP</span><span id="cap" class="mono">-</span></div>
+      <div class="frame-body" style="display:block;padding:28px">
+        <h2 style="margin:0 0 10px;font-size:18px">这里没有客体桌面。</h2>
+        <p class="note" style="max-width:640px;font-size:12px;line-height:1.8">
+          当前能力检测没有找到可用的真实客体（VM 不存在 / 未启动 / Agent 未安装 / 证书不匹配）。
+          这个页面只提供只读的检测结果和入口，不会显示伪造的桌面画面，也不会向你的前台窗口发送键鼠。
+        </p>
+        <div class="checks" id="checks" style="margin-top:18px;max-width:720px"></div>
+        <div class="row" style="margin-top:18px">
+          <button id="redetect" class="ghost">重新检测</button>
+          <button id="preview" class="ghost">VMware 部署预览</button>
+          <button id="open-full" class="primary">进入完整工作台</button>
+        </div>
+        <div class="note" id="vm" style="margin-top:18px"></div>
+      </div>
+      <div class="frame-foot"><span>浏览器入口 · 无 Guest Agent</span><span>凭证不进 URL</span></div>
+    </section>
+
+    <aside class="rail">
+      <div class="card">
+        <h2>能力矩阵</h2>
+        <div class="card-body"><div class="kv" id="matrix"></div></div>
+      </div>
+      <div class="card">
+        <h2>为什么降级</h2>
+        <div class="card-body"><div class="issues" id="issues"></div></div>
+      </div>
+      <div class="card">
+        <h2>下一步</h2>
+        <div class="card-body">
+          <div class="note">1. 按 M02 Runbook 放置合法 Windows ISO；<br>
+            2. 批准 CREATE-VM / START-VM / INSTALL-GUEST；<br>
+            3. 客体启动后回到完整工作台，点「连接」并输入终端确认码。</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+<script src="/static/browser.js"></script>
+</body>
+</html>

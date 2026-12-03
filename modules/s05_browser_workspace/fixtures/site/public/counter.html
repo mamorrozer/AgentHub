@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>S05 · 点击与截图</title>
+  <link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="badge">CLICK</span><h1>点击计数</h1></div>
+    <div class="hint"><a href="/index.html">← 返回工作台</a></div>
+  </header>
+  <main>
+    <p class="muted">每次点击都会写入本地计数，用来确认点击命中与画面刷新。</p>
+    <div class="big" id="count">0</div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap">
+      <button id="plus" class="primary">点我 +1</button>
+      <button id="reset">清零</button>
+    </div>
+    <p id="last" class="muted" style="margin-top:14px">尚未点击</p>
+  </main>
+  <script>
+    const count = document.getElementById('count');
+    const last = document.getElementById('last');
+    let value = 0;
+    document.getElementById('plus').addEventListener('click', async () => {
+      const res = await fetch('/api/click', { cache: 'no-store' });
+      const json = await res.json();
+      value = json.clicks;
+      count.textContent = String(value);
+      last.textContent = '服务器计数：' + value + ' · ' + new Date().toLocaleTimeString();
+    });
+    document.getElementById('reset').addEventListener('click', () => {
+      value = 0;
+      count.textContent = '0';
+      last.textContent = '已清零（仅本地显示）';
+    });
+  </script>
+</body>
+</html>

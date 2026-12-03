@@ -1,0 +1,252 @@
+{
+  "schema": "l04.collaboration.workflow/1",
+  "name": "D_release",
+  "execution": "lab",
+  "mode": "balanced",
+  "goal": "冻结源码摘要，完成针对性测试、隐私检查和可复现打包，独立审查后只生成 GitHub 发布草稿，不 push",
+  "constraints": [
+    "python 3",
+    "standard library only",
+    "no network",
+    "virtual workers only"
+  ],
+  "inputs": [
+    "inputs/interface.md"
+  ],
+  "task": {
+    "kind": "release",
+    "modules": 1,
+    "independent_tracks": 1,
+    "dependency_depth": 6,
+    "risk": "high",
+    "needs_review": true
+  },
+  "launch_budget": 8,
+  "reuse_plan": {
+    "enabled": true
+  },
+  "clients": [
+    {
+      "client": "local",
+      "kind": "local",
+      "billing": "none",
+      "vendor": "builtin",
+      "roles": [
+        "verify",
+        "summarize",
+        "deterministic"
+      ],
+      "capabilities": [
+        "test_run",
+        "file_write",
+        "text"
+      ],
+      "model": "local/deterministic",
+      "cost_tier": "none"
+    },
+    {
+      "client": "vw-pkg",
+      "kind": "virtual",
+      "billing": "virtual",
+      "vendor": "pkg",
+      "roles": [
+        "implement"
+      ],
+      "capabilities": [
+        "text",
+        "file_write"
+      ],
+      "model": "virtual/pkg-1",
+      "cost_tier": "economy",
+      "parallel_capable": true
+    },
+    {
+      "client": "vw-review",
+      "kind": "virtual",
+      "billing": "virtual",
+      "vendor": "review",
+      "roles": [
+        "review"
+      ],
+      "capabilities": [
+        "text",
+        "review"
+      ],
+      "model": "virtual/review-1",
+      "cost_tier": "economy",
+      "parallel_capable": true
+    }
+  ],
+  "steps": [
+    {
+      "step_id": "D-FREEZE",
+      "title": "源码冻结与摘要",
+      "role": "verify",
+      "agent": "local",
+      "depends_on": [],
+      "expected_artifacts": [
+        "results/source_freeze.json"
+      ],
+      "command": [
+        "@PYTHON@",
+        "tools/freeze_source.py"
+      ],
+      "actions": [],
+      "timeout": 60
+    },
+    {
+      "step_id": "D-TESTS",
+      "title": "针对性测试",
+      "role": "verify",
+      "agent": "local",
+      "depends_on": [
+        "D-FREEZE"
+      ],
+      "expected_artifacts": [
+        "results/test_outcome.json",
+        "results/test_run.log"
+      ],
+      "command": [
+        "@PYTHON@",
+        "tools/run_tests_record.py",
+        "--label",
+        "targeted",
+        "--gate"
+      ],
+      "actions": [],
+      "timeout": 90
+    },
+    {
+      "step_id": "D-PRIVACY",
+      "title": "隐私与凭据检查",
+      "role": "verify",
+      "agent": "local",
+      "depends_on": [
+        "D-TESTS"
+      ],
+      "expected_artifacts": [
+        "results/privacy_report.json"
+      ],
+      "command": [
+        "@PYTHON@",
+        "tools/privacy_scan.py"
+      ],
+      "actions": [],
+      "timeout": 60
+    },
+    {
+      "step_id": "D-PACK",
+      "title": "可复现打包",
+      "role": "verify",
+      "agent": "local",
+      "depends_on": [
+        "D-PRIVACY"
+      ],
+      "expected_artifacts": [
+        "release/package_manifest.json",
+        "release/agenthub_n04_demo_0.3.0.zip"
+      ],
+      "command": [
+        "@PYTHON@",
+        "tools/pack_release.py"
+      ],
+      "actions": [],
+      "timeout": 90
+    },
+    {
+      "step_id": "D-MANIFEST",
+      "title": "发布清单落盘（虚拟打包 Worker）",
+      "role": "implement",
+      "agent": "vw-pkg",
+      "depends_on": [
+        "D-PACK"
+      ],
+      "expected_artifacts": [
+        "release/RELEASE_MANIFEST.json"
+      ],
+      "command": [],
+      "actions": [
+        {
+          "op": "copy",
+          "from": "release/package_manifest.json",
+          "path": "release/RELEASE_MANIFEST.json"
+        }
+      ],
+      "timeout": 90
+    },
+    {
+      "step_id": "D-REVIEW",
+      "title": "独立 Reviewer 绑定哈希审查",
+      "role": "review",
+      "agent": "vw-review",
+      "depends_on": [
+        "D-MANIFEST"
+      ],
+      "expected_artifacts": [
+        "results/review.json",
+        "results/review_evidence.json"
+      ],
+      "command": [],
+      "actions": [
+        {
+          "op": "review_evidence",
+          "path": "results/review.json",
+          "evidence_path": "results/review_evidence.json",
+          "conclusion": "ACCEPTED",
+          "targets": [
+            "release/RELEASE_MANIFEST.json"
+          ]
+        }
+      ],
+      "timeout": 90
+    },
+    {
+      "step_id": "D-DRAFT",
+      "title": "生成 GitHub 发布草稿（不 push）",
+      "role": "summarize",
+      "agent": "local",
+      "depends_on": [
+        "D-REVIEW"
+      ],
+      "expected_artifacts": [
+        "release/GITHUB_RELEASE_DRAFT.md",
+        "release/release_draft.json"
+      ],
+      "command": [
+        "@PYTHON@",
+        "tools/release_draft.py"
+      ],
+      "actions": [],
+      "timeout": 60
+    },
+    {
+      "step_id": "D-SUM",
+      "title": "汇总交付",
+      "role": "summarize",
+      "agent": "local",
+      "depends_on": [
+        "D-DRAFT"
+      ],
+      "expected_artifacts": [
+        "results/FINAL_DELIVERY.md"
+      ],
+      "command": [],
+      "actions": [
+        {
+          "op": "compose_summary"
+        }
+      ],
+      "timeout": 90
+    }
+  ],
+  "review": {
+    "required": true,
+    "expect": "ACCEPTED",
+    "targets": [
+      "release/RELEASE_MANIFEST.json"
+    ],
+    "reviewer_candidates": [
+      "vw-review"
+    ]
+  }
+}

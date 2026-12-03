@@ -42,7 +42,7 @@ var\                      测试与探针日志
 ## 复现
 
 ```powershell
-cd <dev-lab>\L03_tools
+cd <AGENTHUB_LAB>\next_integration\L03_tools
 
 # L03 测试
 node --test tests\*.test.mjs
@@ -85,9 +85,9 @@ node tools\demo.mjs
     "agenthub-tools": {
       "command": "node",
       "args": [
-        "<dev-root>\\lab\\next_integration\\L03_tools\\mcp\\server.mjs",
+        "<AGENTHUB_LAB>\\next_integration\\L03_tools\\mcp\\server.mjs",
         "--config",
-        "<dev-root>\\lab\\next_integration\\L03_tools\\config\\l03.config.json"
+        "<AGENTHUB_LAB>\\next_integration\\L03_tools\\config\\l03.config.json"
       ]
     }
   }

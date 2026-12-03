@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { tempDir, writePolicy, projectEntry, writeGatewayConfig, startGateway, payloadOf, closeGateway, ROOT } from '../tests/helpers.mjs';
 
-const project = 'D:\\AgentHub\\lab\\next_integration\\L03_tools\\evidence\\demo-202612021312483\\project';
+const project = '<AGENTHUB_LAB>\\next_integration\\L03_tools\\evidence\\demo-202612021312483\\project';
 const dir = tempDir();
 const policy = path.join(dir, 'p.json');
 writePolicy(policy, { revision: 'r', projects: [projectEntry('synthetic', project)] });

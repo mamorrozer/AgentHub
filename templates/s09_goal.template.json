@@ -1,0 +1,64 @@
+{
+  "schema": "s09.development-goal/1",
+  "goal_id": "G_<目标代号>",
+  "title": "<一句话目标>",
+  "summary": "<这次并行开发要解决什么问题，验收标准是什么>",
+  "baseline": {
+    "source": "<相对本工程根的基线目录，例如 .>",
+    "items": ["src", "tests", "docs", "VERSION", "README.md"],
+    "freeze": true
+  },
+  "isolation": {
+    "default_mode": "copy",
+    "per_module": {
+      "M01": "worktree",
+      "M02": "copy"
+    }
+  },
+  "release": {
+    "dir": "release",
+    "integrator": "integrator-01",
+    "single_writer": true
+  },
+  "test": {
+    "command": ["@PYTHON@", "-m", "unittest", "discover", "-s", "tests", "-v"],
+    "timeout": 120
+  },
+  "modules": [
+    {
+      "module_id": "M01",
+      "task_id": "T_M01_<短名>",
+      "title": "<模块标题>",
+      "goal": "<这个模块要交付什么，边界在哪>",
+      "kind": "build",
+      "owner": "dev-m01",
+      "owned_files": ["src/<模块>.py", "tests/test_<模块>.py"],
+      "depends_on": [],
+      "interfaces": {
+        "provides": ["src.<模块>:<符号>"],
+        "consumes": []
+      },
+      "definition_of_done": [
+        "本模块测试全绿",
+        "只修改 owned_files",
+        "候选补丁哈希可复核"
+      ],
+      "isolation": "worktree"
+    },
+    {
+      "module_id": "M02",
+      "task_id": "T_M02_<短名>",
+      "title": "<需要与 M01 改同一文件的模块>",
+      "goal": "<说明为什么必须共享文件，以及合并时谁先谁后>",
+      "kind": "build",
+      "owner": "dev-m02",
+      "owned_files": ["src/<模块>.py"],
+      "depends_on": ["T_M01_<短名>"],
+      "interfaces": {"provides": [], "consumes": ["src.<模块>:<符号>"]},
+      "allow_overlap": true,
+      "overlap_reason": "<共享 total() 等具体原因；不写理由 schema 会拒绝>",
+      "isolation": "copy"
+    }
+  ],
+  "notes": "拆模块的三条硬规则：文件所有权互斥（共享必须 allow_overlap + overlap_reason）；接口只在契约里声明；依赖必须是 DAG。"
+}

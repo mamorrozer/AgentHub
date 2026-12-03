@@ -55,7 +55,15 @@ set "WORKSPACE=demo/workspace"
 set /p WORKSPACE=Workspace [demo/workspace]:
 if not defined WORKSPACE set "WORKSPACE=demo/workspace"
 
-"%PY%" -B -X utf8 -m agenthub_install.cli wizard --root "%ROOT:~0,-1%" --client "!CLIENT!" --mode "!MODE!" --workspace "!WORKSPACE!"
+echo.
+echo   data root: absolute, outside the program folder; user data is never migrated.
+set "SUGGEST=%LOCALAPPDATA%\AgentHub\data\v0.4.0-preview"
+set "DATA_ROOT="
+set /p DATA_ROOT=Data root [%SUGGEST%]:
+if not defined DATA_ROOT set "DATA_ROOT=%SUGGEST%"
+if not exist "!DATA_ROOT!\" mkdir "!DATA_ROOT!"
+
+"%PY%" -B -X utf8 -m agenthub_install.cli wizard --root "%ROOT:~0,-1%" --client "!CLIENT!" --mode "!MODE!" --workspace "!WORKSPACE!" --data-root "!DATA_ROOT!"
 set "RC=!ERRORLEVEL!"
 echo.
 if "!RC!"=="0" (

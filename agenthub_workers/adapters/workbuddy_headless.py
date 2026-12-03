@@ -19,11 +19,13 @@ needed, without pretending the client ran.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 from ..base import CliWorkerAdapter
 from ..stdio import StreamProtocolError, decode_jsonl_text
 from ._artifact_sync import ArtifactSyncMixin
 from .codex import validate_schema
+from .workbuddy_usage import summarize_stream_usage
 
 TOOL_BLOCK_TYPES = {"tool_use", "tool_result"}
 
@@ -84,6 +86,17 @@ def parse_workbuddy_stream(stdout_text, *, expected_model=None, schema=None):
                       session_id=session_id)
     errors = [str(item) for item in (result.get("errors") or [])]
     joined_error = " ".join(errors).lower()
+    usage_summary = summarize_stream_usage(events, result)
+    quota_markers = ("insufficient credit", "credits exhausted", "quota exceeded",
+                     "not enough credits", "credit balance")
+    if any(marker in joined_error for marker in quota_markers):
+        return _error("CLIENT_QUOTA_EXHAUSTED",
+                      "WorkBuddy reported an exhausted credit balance",
+                      event_count=len(events), event_types=event_types,
+                      session_id=session_id, tools=tools,
+                      client_report={"protocol": "workbuddy-stream-json",
+                                     "subtype": result.get("subtype"),
+                                     "errors": errors, "credits": usage_summary})
     if "authentication required" in joined_error or "please use /login" in joined_error:
         return _error("CLIENT_AUTH_REQUIRED",
                       "WorkBuddy CLI is not logged in; a human login is required",
@@ -91,18 +104,20 @@ def parse_workbuddy_stream(stdout_text, *, expected_model=None, schema=None):
                       session_id=session_id, tools=tools,
                       client_report={"protocol": "workbuddy-stream-json",
                                      "subtype": result.get("subtype"),
-                                     "errors": errors})
+                                     "errors": errors, "credits": usage_summary})
     if result.get("permission_denials"):
         return _error("CLIENT_PERMISSION_REQUIRED",
                       "WorkBuddy denied a tool without an interactive prompt",
                       event_count=len(events), event_types=event_types,
                       session_id=session_id,
-                      client_report={"permission_denials": result.get("permission_denials")})
+                      client_report={"permission_denials": result.get("permission_denials"),
+                                     "credits": usage_summary})
     if result.get("is_error") is not False or result.get("subtype") not in {"success"}:
         return _error("CLIENT_ERROR_EVENT",
                       "WorkBuddy result is not success: %s" % result.get("subtype"),
                       event_count=len(events), event_types=event_types,
-                      session_id=session_id, client_report={"errors": errors})
+                      session_id=session_id,
+                      client_report={"errors": errors, "credits": usage_summary})
     if not session_id:
         return _error("SESSION_MISSING", "WorkBuddy emitted no session id",
                       event_count=len(events), event_types=event_types)
@@ -147,6 +162,8 @@ def parse_workbuddy_stream(stdout_text, *, expected_model=None, schema=None):
             "tools_advertised": tools,
             "tool_calls": tool_calls,
             "structured_output": document is not None,
+            "credits": usage_summary,
+            "credit_status": usage_summary.get("credit_status"),
         },
         "event_count": len(events),
         "event_types": event_types,
@@ -165,28 +182,64 @@ class WorkBuddyHeadlessAdapter(ArtifactSyncMixin, CliWorkerAdapter):
         caps = super().capabilities()
         caps.update({
             "client_family": "WorkBuddy / CodeBuddy CLI (official headless)",
+            "region": self.config.get("region") or "CN",
             "official_interfaces": ["-p/--print", "--output-format stream-json",
                                     "--json-schema", "-r/--resume", "--acp"],
             "structured_output": True,
             "session_resume": True,
             "cancel_semantics": "process tree terminated through the Host broker",
-            "quota_observability": "result.usage + modelUsage",
+            "quota_observability": "result.usage + usage_update credits (per turn)",
+            "credit_reporting": True,
             "permission_policy": "never uses -y or bypassPermissions",
             "requires": ["desktop login (manual step)"],
+            "product_identity_guard": bool(self.config.get("product_identity")),
         })
         return caps
+
+    def _verify_product_identity(self, expected):
+        """Refuse to launch a CLI bundle that is not the configured product.
+
+        The same CodeBuddy binary ships in the China and international builds;
+        only ``cli/product.json`` tells them apart.  A mismatch would send the
+        wrong region's credentials to the wrong endpoint, so it is a hard error.
+        """
+        path = Path(str(expected.get("product_json") or ""))
+        if not path.is_file():
+            raise WorkBuddyHeadlessError("product.json not found: %s" % path)
+        document = json.loads(path.read_text(encoding="utf-8"))
+        if document.get("productName") != expected.get("product_name"):
+            raise WorkBuddyHeadlessError(
+                "product identity mismatch: %r != %r"
+                % (document.get("productName"), expected.get("product_name")))
+        if bool(document.get("isOversea")) != bool(expected.get("is_oversea")):
+            raise WorkBuddyHeadlessError("product region mismatch (isOversea)")
+        endpoint = str(expected.get("endpoint") or "")
+        if endpoint and str(document.get("endpoint") or "") != endpoint:
+            raise WorkBuddyHeadlessError("product endpoint mismatch: %r" % document.get("endpoint"))
+        root = str(expected.get("install_root") or "")
+        entry = str((self.config.get("argv_prefix") or [""])[0])
+        if root and entry and not entry.lower().startswith(root.lower()):
+            raise WorkBuddyHeadlessError("CLI entry is outside the verified install root")
 
     def build_argv(self, task, work_dir, session_id):
         executable = self.config["executable"]
         prefix = [str(part) for part in (self.config.get("argv_prefix") or [])]
         if not prefix:
             raise WorkBuddyHeadlessError("argv_prefix must contain the CodeBuddy CLI entry")
+        identity = self.config.get("product_identity")
+        if isinstance(identity, dict) and identity.get("verify_before_launch"):
+            self._verify_product_identity(identity)
+        extra = [str(item) for item in (self.config.get("extra_args") or [])]
+        forbidden = {"-y", "--dangerously-skip-permissions",
+                     "--dangerously-bypass-approvals-and-sandbox"}
+        if any(item in forbidden for item in extra):
+            raise WorkBuddyHeadlessError("extra_args must not bypass permissions")
         mode = str(self.config.get("permission_mode") or "default")
         if mode in {"bypassPermissions", "dontAsk"}:
             raise WorkBuddyHeadlessError("permission mode %r bypasses prompts" % mode)
-        argv = [executable] + prefix + ["-p", task["prompt"],
-                                        "--output-format", "stream-json",
-                                        "--permission-mode", mode]
+        argv = [executable] + prefix + extra + ["-p", task["prompt"],
+                                                "--output-format", "stream-json",
+                                                "--permission-mode", mode]
         tools = self.config.get("tools")
         if tools is not None:
             argv += ["--tools", str(tools)]
@@ -219,6 +272,14 @@ class WorkBuddyHeadlessAdapter(ArtifactSyncMixin, CliWorkerAdapter):
                              manual_action=("log in to WorkBuddy with /login"
                                             if document["reason_code"] == "CLIENT_AUTH_REQUIRED"
                                             else "grant the tool permission interactively"))
+            return self._envelope_for_state("poll", state)
+        if document.get("status") == "REJECTED" \
+                and document.get("reason_code") == "CLIENT_QUOTA_EXHAUSTED":
+            state.transition("BLOCKED", "CLIENT_QUOTA_EXHAUSTED",
+                             detail=document.get("reason_detail"),
+                             replay_allowed=False, next_attempt_required=False,
+                             manual_action=("wait for the credit reset or select a zero-credit "
+                                            "model; AgentHub never auto-pays"))
             return self._envelope_for_state("poll", state)
         return result
 

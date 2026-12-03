@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="s07-api-base" content="/api/l05/testing">
+  <title>AgentHub · 软件测试工作台（只读接入）</title>
+  <link rel="stylesheet" href="/testing.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="rail">
+      <div class="brand">
+        <span class="brand-mark">S07</span>
+        <div class="brand-text">
+          <strong>TESTING STUDIO</strong>
+          <span>SNAP-1 · READ-ONLY</span>
+        </div>
+      </div>
+      <nav id="nav" class="nav">
+        <button class="nav-item active" data-tab="overview"><span class="ico">◈</span><span>总览</span><em>OVERVIEW</em></button>
+        <button class="nav-item" data-tab="matrix"><span class="ico">▦</span><span>需求覆盖</span><em>MATRIX</em></button>
+        <button class="nav-item" data-tab="cases"><span class="ico">☰</span><span>用例库</span><em>CASES</em></button>
+        <button class="nav-item" data-tab="runs"><span class="ico">▶</span><span>运行记录</span><em>RUNS</em></button>
+        <button class="nav-item" data-tab="defects"><span class="ico">✸</span><span>缺陷</span><em>DEFECTS</em></button>
+        <button class="nav-item" data-tab="evidence"><span class="ico">⛁</span><span>证据</span><em>EVIDENCE</em></button>
+        <button class="nav-item" data-tab="report"><span class="ico">📄</span><span>报告</span><em>REPORT</em></button>
+      </nav>
+      <div class="rail-foot">
+        <div class="pill ok">LOOPBACK ONLY</div>
+        <div class="rail-meta">无硬件 · 无在线模型 · 黑盒</div>
+        <div class="rail-meta">接入补丁 · 只读视图</div>
+      </div>
+    </aside>
+
+    <header class="topbar">
+      <div class="crumbs">
+        <span class="crumb-root">AgentHub / S07</span>
+        <span class="sep">/</span>
+        <span id="crumb">总览</span>
+      </div>
+      <div class="tools">
+        <label class="pick"><span>靶标</span><select id="targetSelect"></select></label>
+        <label class="pick"><span>运行</span><select id="runSelect"></select></label>
+        <button class="ghost" id="btnRefresh">刷新</button>
+        <button class="primary" id="btnQuickRun">运行计划</button>
+        <span class="clock" id="clock">--:--:--</span>
+      </div>
+    </header>
+
+    <main class="main">
+      <div id="banner" class="banner" hidden></div>
+      <section id="view" class="view"></section>
+    </main>
+  </div>
+
+  <dialog id="modal" class="modal">
+    <div class="modal-card">
+      <header class="modal-head"><h3 id="modalTitle">详情</h3><button class="icon" id="modalClose">×</button></header>
+      <div id="modalBody" class="modal-body"></div>
+      <footer id="modalFoot" class="modal-foot"></footer>
+    </div>
+  </dialog>
+
+  <script src="/testing.js"></script>
+</body>
+</html>

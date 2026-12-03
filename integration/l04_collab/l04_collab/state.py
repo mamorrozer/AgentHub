@@ -15,6 +15,7 @@ import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from personal.state_lock import state_lock as _mainline_state_lock
 
 L04_DIR_NAME = "l04"
 
@@ -86,16 +87,13 @@ class FileLock:
 
 
 def state_lock(project, timeout=30.0):
-    """Serialise read-modify-write of ``state.json`` across threads/processes.
+    """Delegate to the mainline shared lock.
 
-    ``state.json`` stays the single task truth source; this lock only prevents
-    a concurrent Controller (or a concurrent DAG step in the same Controller)
-    from overwriting another step's booking with a stale snapshot.  It is
-    re-entrant per thread, because a finish path nests budget settle inside the
-    step's own state transaction.
+    The file is still ``<project>/.agenthub_personal/l04/state.lock``; only the
+    implementation moved so personal.core and L04 use one lock object instead
+    of two reentrant locks that happen to share a filename.
     """
-    return _ReentrantLock(Path(project).resolve() / ".agenthub_personal" / "l04"
-                          / "state.lock", timeout=timeout)
+    return _mainline_state_lock(project)
 
 
 _LOCAL = threading.local()

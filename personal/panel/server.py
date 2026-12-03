@@ -67,7 +67,22 @@ def _default_project():
 # 仅 UI 便利性：最近一次使用的 project 路径，非任务状态。
 SESSION = {"project": _default_project()}
 
-APP_VERSION = "0.2.0-preview"
+APP_VERSION = "0.4.0-preview"
+
+# N01：版本事实源与轻量握手。旧安装没有 agenthub_runtime 时保持原行为，
+# 只有明确判定为不兼容（REFUSE）才拒绝启动，避免“面板悄悄跑旧版本”。
+try:
+    from agenthub_runtime import handshake as _runtime_handshake
+except Exception:  # pragma: no cover - 兼容未带 runtime 包的旧发行包
+    _runtime_handshake = None
+
+if _runtime_handshake is not None:
+    try:
+        _runtime_handshake.require("panel")
+    except _runtime_handshake.RuntimeRefusal as exc:
+        sys.stderr.write("[AgentHub panel] %s\n" % exc)
+        raise SystemExit(3)
+
 GRANT_CLIENTS = {"codex", "doubao", "antigravity", "opencode", "workbuddy"}
 
 
@@ -339,6 +354,19 @@ def _doctor_view():
     return workbench.core.doctor()
 
 
+def _runtime_view():
+    """N01：面板实际加载路径 + 版本握手结果（只读，不触发任何进程）。"""
+    if _runtime_handshake is None:
+        return {"schema": "agenthub.runtime.handshake/1", "component": "panel",
+                "status": "UNAVAILABLE", "compatible": True,
+                "detail": "运行环境未安装 agenthub_runtime（旧安装）",
+                "panel": {"file": os.path.realpath(__file__), "app_version": APP_VERSION}}
+    doc = _runtime_handshake.hello("panel")
+    doc["panel"] = {"file": os.path.realpath(__file__), "app_version": APP_VERSION,
+                    "python": sys.executable, "root": WORKSPACE}
+    return doc
+
+
 def _v14():
     """V1.4 增量模块的延迟导入（面板进程内只导入一次）。"""
     from personal.v14 import (adaptive, conversation, dashboard, memory, modes,  # noqa: F401
@@ -474,6 +502,10 @@ class PanelHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/doctor":
             self._send_json(_panel_result(_doctor_view))
+            return
+        if path == "/api/runtime":
+            # N01：返回产品版本、源码摘要与面板实际加载路径。
+            self._send_json(_runtime_view())
             return
         if path == "/api/project/validate":
             target = (qs.get("path", [None])[0] or project or "")

@@ -82,15 +82,6 @@ install.cmd --with-deps
 
 不需要引擎签名时保持默认离线，不安装第三方包也能跑本地演示。
 
-### 用户侧安装入口
-
-| 组件 | 安装方式 | 是否随包 |
-| --- | --- | --- |
-| CPython 3.12 | `winget install --id Python.Python.3.12 -e`，或 python.org 安装器并勾选 Add Python to PATH | 否；`install.cmd` 只检测 |
-| Node.js 22 LTS | `winget install OpenJS.NodeJS.LTS` | 否；仅 Browser / LocalBridge MCP 需要 |
-| Playwright 客户端 | 随包 `playwright-core` 1.64.0，不执行 `npm install` | 是 |
-| Chromium | `install-browser.cmd` 调用随包 CLI 安装 `chromium-1248` | 否；装到当前用户 Playwright 缓存 |
-
 ## 5. 浏览器依赖
 
 | 组件 | 版本 / 安装 | 说明 |

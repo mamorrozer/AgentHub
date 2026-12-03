@@ -50,7 +50,7 @@ await t.dom({ maxNodes: 300 });
 ## 4. 不修改共享文件的承诺
 
 - 新增代码全部位于 `<bundle>\tools\browser`。
-- 不新增/修改 `<dev-lab>\next_features` 或首发 worktree 的任何文件。
+- 不新增/修改 `<AGENTHUB_LAB>\next_features` 或首发 worktree 的任何文件。
 - 若主线要内置，只需拷贝 `src/`、`mcp/` 与 `package.json` 的 `playwright-core` 依赖，并按需挂一个工具分组。
 - 不 push、不建 Release。
 
@@ -59,8 +59,8 @@ await t.dom({ maxNodes: 300 });
 - 复用 AgentHub 现有 MCP 传输约定（stdio）与结构化错误习惯。
 - 未复制既有 Controller/Worker/SQLite 预算模块；浏览器能力作为独立适配器，由 Controller 调度。
 - 参考源码基线（只读）：
-  - `<dev-lab>\v142_rc12_parallel\integration\final_worktree`
-  - `<dev-lab>\preview_release`
+  - `<AGENTHUB_LAB>\v142_rc12_parallel\integration\final_worktree`
+  - `<AGENTHUB_LAB>\preview_release`
   - `<bundle>\tools\local_bridge`
 
 基线哈希由统一基线管理者记录；本工作区不声称与上述工作树同一版本。

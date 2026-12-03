@@ -1,0 +1,163 @@
+{
+  "schema": "agenthub.testing.protocol/1",
+  "protocol_id": "SNAP-1",
+  "title": "Synthetic Node Application Protocol v1",
+  "disclaimer": "本协议由本项目自行编写，仅用于测试工作台功能演示；不是任何真实赛事题目、真实设备协议或独立盲测靶标。",
+  "frame": {
+    "byte_order_default": "big",
+    "fields": [
+      {"name": "sync", "offset": 0, "size": 2, "type": "u16", "byte_order": "big", "value": "0xA55A"},
+      {"name": "version", "offset": 2, "size": 1, "type": "u8", "value": 1},
+      {"name": "msg_type", "offset": 3, "size": 1, "type": "u8"},
+      {"name": "seq", "offset": 4, "size": 2, "type": "u16", "byte_order": "big"},
+      {"name": "payload_len", "offset": 6, "size": 2, "type": "u16", "byte_order": "big", "meaning": "payload 字节数，不含帧头与 CRC"},
+      {"name": "payload", "offset": 8, "size": "payload_len", "type": "bytes"},
+      {"name": "crc16", "offset": "8+payload_len", "size": 2, "type": "u16", "byte_order": "big"}
+    ],
+    "fixed_overhead": 10,
+    "max_payload": 256
+  },
+  "crc": {
+    "algorithm": "CRC-16/CCITT-FALSE",
+    "poly": "0x1021",
+    "init": "0xFFFF",
+    "refin": false,
+    "refout": false,
+    "xorout": "0x0000",
+    "scope": "version 到 payload 末尾（帧偏移 2 到 8+payload_len-1），不包含 sync，不包含 CRC 自身"
+  },
+  "messages": [
+    {
+      "name": "HELLO",
+      "code": 1,
+      "direction": "request",
+      "request_payload": [{"name": "device_id", "type": "u32", "byte_order": "big"}],
+      "response": "ACK",
+      "response_payload": [
+        {"name": "echo_device_id", "type": "u32", "byte_order": "big"},
+        {"name": "fw_version", "type": "u16", "byte_order": "big"},
+        {"name": "max_payload", "type": "u16", "byte_order": "big"}
+      ],
+      "precondition": "任意状态",
+      "effect": "设备复位到 READY，清空错误码"
+    },
+    {
+      "name": "GET_STATUS",
+      "code": 2,
+      "direction": "request",
+      "request_payload": [],
+      "response": "STATUS",
+      "response_payload": [
+        {"name": "state", "type": "u8", "values": {"BOOT": 0, "READY": 1, "STREAMING": 2, "FAULT": 3}},
+        {"name": "flags", "type": "u8", "meaning": "bit0=streaming, bit1=fault"},
+        {"name": "temperature_c", "type": "f32", "byte_order": "big", "unit": "C"},
+        {"name": "voltage_mv", "type": "u16", "byte_order": "big", "unit": "mV"},
+        {"name": "error_code", "type": "u8"}
+      ],
+      "precondition": "READY / STREAMING / FAULT",
+      "on_violation": "NACK E_STATE"
+    },
+    {
+      "name": "SET_CONFIG",
+      "code": 3,
+      "direction": "request",
+      "request_payload": [
+        {"name": "mode", "type": "u8", "values": {"IDLE": 0, "STREAM": 1}},
+        {"name": "sample_rate_hz", "type": "u16", "byte_order": "little", "range": [1, 1000]},
+        {"name": "reserved", "type": "u8", "must_equal": 0}
+      ],
+      "response": "ACK",
+      "response_payload": [],
+      "precondition": "READY / STREAMING",
+      "effect": "mode=1 进入 STREAMING；mode=0 回到 READY",
+      "on_violation": "NACK E_PARAM（detail: 1=mode, 2=rate, 3=reserved）或 E_STATE"
+    },
+    {
+      "name": "GET_CONFIG",
+      "code": 4,
+      "direction": "request",
+      "request_payload": [],
+      "response": "CONFIG",
+      "response_payload": [
+        {"name": "mode", "type": "u8"},
+        {"name": "sample_rate_hz", "type": "u16", "byte_order": "little"},
+        {"name": "reserved", "type": "u8"}
+      ],
+      "precondition": "READY / STREAMING",
+      "on_violation": "NACK E_STATE"
+    },
+    {
+      "name": "STREAM",
+      "code": 5,
+      "direction": "request",
+      "request_payload": [{"name": "sample", "type": "f32", "byte_order": "big"}],
+      "response": "ACK",
+      "response_payload": [],
+      "precondition": "STREAMING",
+      "on_violation": "NACK E_STATE"
+    },
+    {
+      "name": "ACK",
+      "code": 6,
+      "direction": "response",
+      "request_payload": [],
+      "response_payload": []
+    },
+    {
+      "name": "NACK",
+      "code": 7,
+      "direction": "response",
+      "request_payload": [],
+      "response_payload": [
+        {"name": "code", "type": "u8"},
+        {"name": "detail", "type": "u8"}
+      ]
+    }
+  ],
+  "error_codes": {
+    "E_TYPE": 1,
+    "E_PARAM": 2,
+    "E_STATE": 3,
+    "E_LEN": 4
+  },
+  "frame_rules": {
+    "seq_echo": "响应帧的 seq 必须等于请求帧的 seq",
+    "max_payload": "payload_len > 256 时丢弃帧，不响应",
+    "drop_conditions": ["sync 不等于 0xA55A", "version 不等于 1", "CRC 校验失败", "帧长度小于声明长度"],
+    "nack_conditions": ["未知 msg_type -> E_TYPE", "参数越界 -> E_PARAM", "状态不允许 -> E_STATE"],
+    "framing": "接收端按 payload_len 重组任意分段到达的字节流；一个报文可包含多个连续帧，逐个处理并逐个响应"
+  },
+  "states": {
+    "BOOT": 0,
+    "READY": 1,
+    "STREAMING": 2,
+    "FAULT": 3,
+    "transitions": [
+      {"from": "BOOT", "event": "HELLO", "to": "READY"},
+      {"from": "FAULT", "event": "HELLO", "to": "READY", "note": "热复位清错误码"},
+      {"from": "READY", "event": "SET_CONFIG(mode=1)", "to": "STREAMING"},
+      {"from": "STREAMING", "event": "SET_CONFIG(mode=0)", "to": "READY"},
+      {"from": "STREAMING", "event": "SET_CONFIG(mode=1,rate)", "to": "STREAMING"}
+    ]
+  },
+  "requirements": [
+    {"id": "REQ-001", "title": "帧同步与版本", "text": "接收端只接受 sync=0xA55A 且 version=1 的帧；否则静默丢弃且不进入故障态。"},
+    {"id": "REQ-002", "title": "长度字段", "text": "payload_len 表示 payload 字节数，不含帧头与 CRC；接收端按该长度重组分段帧。"},
+    {"id": "REQ-003", "title": "CRC 覆盖范围", "text": "CRC-16/CCITT-FALSE 覆盖 version 到 payload 末尾；校验失败静默丢弃，后续帧仍可处理。"},
+    {"id": "REQ-004", "title": "字节序", "text": "seq、payload_len、CRC、device_id、voltage_mv、temperature、sample 使用大端；sample_rate_hz 使用小端。"},
+    {"id": "REQ-005", "title": "浮点编码", "text": "temperature_c 与 sample 使用 IEEE-754 binary32 大端编码，保留 4 字节。"},
+    {"id": "REQ-006", "title": "序列号回显", "text": "每个响应帧的 seq 必须与触发它的请求帧 seq 相同。"},
+    {"id": "REQ-007", "title": "正常握手", "text": "HELLO 返回 ACK，回显 device_id，并携带 fw_version 与 max_payload=256。"},
+    {"id": "REQ-008", "title": "状态查询", "text": "READY/STREAMING/FAULT 下 GET_STATUS 返回 STATUS，字段符合定义。"},
+    {"id": "REQ-009", "title": "配置写入与回读", "text": "SET_CONFIG 的 mode 与 sample_rate_hz 生效，GET_CONFIG 回读一致。"},
+    {"id": "REQ-010", "title": "状态机约束", "text": "STREAM 仅在 STREAMING 允许；未 HELLO 或状态不符返回 NACK E_STATE。"},
+    {"id": "REQ-011", "title": "参数校验", "text": "mode 仅允许 0/1，sample_rate_hz 仅允许 1..1000，reserved 必须为 0；否则 NACK E_PARAM。"},
+    {"id": "REQ-012", "title": "未知类型", "text": "未知 msg_type 返回 NACK E_TYPE，且不影响后续合法帧。"},
+    {"id": "REQ-013", "title": "异常帧恢复", "text": "CRC 错误、截断帧、超长帧之后，设备仍能处理后续合法帧。"},
+    {"id": "REQ-014", "title": "连续帧", "text": "同一字节流中的多个连续帧必须逐个响应，不丢失、不合并。"},
+    {"id": "REQ-015", "title": "分段重组", "text": "一个帧被拆成任意多个字节块到达时，接收端仍能完整解析并只响应一次。"},
+    {"id": "REQ-016", "title": "超时行为", "text": "设备对丢弃类异常帧不响应；测试端以超时判定丢弃，不以猜测替代。"},
+    {"id": "REQ-017", "title": "过载长度", "text": "payload_len>256 的帧必须丢弃且不影响后续帧。"},
+    {"id": "REQ-018", "title": "配置保持", "text": "STREAMING 下重复 SET_CONFIG 只更新参数，不丢失 streaming 状态。"}
+  ]
+}

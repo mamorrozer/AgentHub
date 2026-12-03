@@ -74,7 +74,7 @@ def run_demo(mgr: WorkspaceManager, out_dir: str) -> dict:
     record("file_put", env["ok"], {"bytes": env["data"].get("bytes"), "name": env["data"].get("name")})
 
     leak = os.path.join(out_dir, "should_not_pass.txt")
-    open(leak, "w", encoding="utf-8").write('password = "hunter2hunter2"\n')
+    open(leak, "w", encoding="utf-8").write('password = "EXAMPLE-NOT-A-PASSWORD"\n')
     env = mgr.file_exchange("sim-guest-01", "put", leak, "should_not_pass.txt")
     record("file_put_blocks_credentials", (not env["ok"]) and env["data"].get("error_code") == "E_CREDENTIAL_CONTENT",
            {"error_code": env["data"].get("error_code")})

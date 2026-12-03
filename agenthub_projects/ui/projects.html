@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="l05-state-token" content="__L05_STATE_TOKEN__">
+<title>S03 · 项目接入与权限工作台 | AgentHub</title>
+<link rel="stylesheet" href="projects.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">AH</div>
+    <div>
+      <div class="brand-title">项目接入与权限工作台</div>
+      <div class="brand-sub">S03 · AgentHub v0.3.0-dev · 本机控制面</div>
+    </div>
+  </div>
+  <div class="topbar-spacer"></div>
+  <div class="topbar-meta" id="topMeta">
+    <span class="pill" id="pillK07"><span class="dot"></span>K07 检查中</span>
+    <span class="pill" id="pillRegistry"><span class="dot"></span>注册表</span>
+    <span class="pill warn" title="应用层路径检查，不是 OS 隔离"><span class="dot"></span>非 OS 隔离</span>
+    <a class="btn ghost sm" href="/">返回控制台</a>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="rail">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>已登记项目</h2>
+        <span class="sub" id="projectCount">0</span>
+        <button class="btn ghost sm flex-end" id="btnRefresh" title="重新读取注册表与 K07">刷新</button>
+      </div>
+      <div class="panel-body" id="projectList">
+        <div class="empty">加载中…</div>
+      </div>
+    </section>
+  </aside>
+
+  <section>
+    <section class="panel hero">
+      <div>
+        <h1>把已有工程安全接进来</h1>
+        <p>默认只读扫描，不运行项目代码、构建、测试或 Git 命令。导入复用既有项目注册表；文件读取复用 K07；权限变更需要本机 CLI 审批。</p>
+        <div class="step-line">
+          <span class="step on"><span class="n">1</span><b>只读扫描</b></span>
+          <span class="step"><span class="n">2</span><b>确认导入</b></span>
+          <span class="step"><span class="n">3</span><b>授权与任务</b></span>
+          <span class="step"><span class="n">4</span><b>安全退出</b></span>
+        </div>
+      </div>
+      <div class="hero-actions">
+        <span class="tag mono" id="dataRootTag">data root</span>
+      </div>
+    </section>
+
+    <!-- Import wizard -->
+    <section class="panel" id="importPanel">
+      <div class="panel-head">
+        <h2>导入向导</h2>
+        <span class="sub">合成工程与真实工程都走同一条只读路径</span>
+        <span class="pill warn flex-end" id="scanBadge"><span class="dot"></span>未扫描</span>
+      </div>
+      <div class="panel-body">
+        <div class="grid-2">
+          <div>
+            <div class="field">
+              <label for="sourcePath">已有工程目录</label>
+              <input class="input mono" id="sourcePath" placeholder="例如 D:\work\my-project" autocomplete="off">
+              <div class="hint">拒绝盘符根、用户主目录、系统目录，以及包含 AgentHub 数据根的目录。</div>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="projectName">显示名称</label>
+                <input class="input" id="projectName" placeholder="默认取目录名" autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="importMode">导入方式</label>
+                <select class="select" id="importMode">
+                  <option value="copy">复制到 data/projects（默认，源目录零改动）</option>
+                  <option value="attach">原目录登记（新增 .agenthub_personal 元数据）</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="goalText">项目目标（可选）</label>
+              <textarea class="textarea" id="goalText" placeholder="留空则由 README 摘要生成；导入不会执行任何命令。"></textarea>
+            </div>
+            <div class="flex">
+              <button class="btn" id="btnScan">只读扫描</button>
+              <button class="btn primary" id="btnPlan" disabled>生成导入计划</button>
+              <button class="btn primary hidden" id="btnApply" disabled>确认导入</button>
+              <button class="btn ghost hidden" id="btnCancelPlan">取消</button>
+            </div>
+          </div>
+          <div>
+            <div class="banner warn">
+              <span class="icon">!</span>
+              <div>
+                <b>扫描只读，不等于 OS 隔离。</b> 扫描只遍历目录、读取 README 与关键清单并做哈希；
+                不执行 <span class="inline-code">setup.py</span>、<span class="inline-code">CMake</span>、测试或 Git。
+                凭据目录只计数，不返回名称。<br>
+                <b>残余限制：</b>Windows reparse point、hardlink、TOCTOU 仍有盲区；
+                目录字符串检查不能阻止同账号本地进程绕过。
+              </div>
+            </div>
+            <div class="kv">
+              <div class="k">扫描状态</div><div class="v" id="scanState">未开始</div>
+              <div class="k">最近项目 ID</div><div class="v mono" id="lastProjectId">—</div>
+              <div class="k">K07 状态</div><div class="v" id="scanK07">—</div>
+              <div class="k">写权限</div><div class="v">导入后仅只读；写模式需 CLI 审批</div>
+            </div>
+          </div>
+        </div>
+        <div id="scanStatus" class="banner hidden" style="margin-top:14px"></div>
+        <div id="scanResult" class="hidden" style="margin-top:14px"></div>
+        <div id="planResult" class="hidden" style="margin-top:14px"></div>
+        <div id="applyResult" class="hidden" style="margin-top:14px"></div>
+      </div>
+    </section>
+
+    <!-- Project detail -->
+    <section class="panel hidden" id="detailPanel">
+      <div class="panel-head">
+        <div>
+          <h2 id="detailName">项目</h2>
+          <div class="sub mono" id="detailId">—</div>
+        </div>
+        <div class="flex flex-end">
+          <span class="pill" id="detailRegistered"><span class="dot"></span>登记</span>
+          <button class="btn ghost sm" id="btnDetailRefresh">刷新</button>
+          <button class="btn ghost sm" id="btnCloseDetail">收起</button>
+        </div>
+      </div>
+      <div class="tabs" id="detailTabs">
+        <button class="tab active" data-tab="overview">概览</button>
+        <button class="tab" data-tab="permissions">权限</button>
+        <button class="tab" data-tab="timeline">任务与时间线</button>
+        <button class="tab" data-tab="exit">安全退出</button>
+      </div>
+      <div class="panel-body">
+        <div id="tab-overview"></div>
+        <div id="tab-permissions" class="hidden"></div>
+        <div id="tab-timeline" class="hidden"></div>
+        <div id="tab-exit" class="hidden"></div>
+      </div>
+    </section>
+
+    <!-- Limits -->
+    <section class="panel" id="limitsPanel">
+      <div class="panel-head">
+        <h2>安全边界的真话</h2>
+        <span class="sub">以下限制不会被 UI 文案掩盖</span>
+      </div>
+      <div class="panel-body">
+        <div class="limits" id="limitsList"></div>
+      </div>
+    </section>
+
+    <div class="footer-note">
+      S03 不调用在线 Worker · 不创建 VM · 不 push GitHub · 不删除项目文件
+    </div>
+  </section>
+</main>
+
+<div class="toast-wrap" id="toasts"></div>
+<div id="modalRoot"></div>
+
+<script src="projects.js"></script>
+</body>
+</html>

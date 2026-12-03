@@ -1,7 +1,7 @@
 # L03 交付报告 — Browser 与 Local Bridge 统一工具接入
 
 日期：2026-12-02
-工作区：`<dev-lab>\L03_tools`
+工作区：`<AGENTHUB_LAB>\next_integration\L03_tools`
 状态：**完成，可复现**
 
 ## 1. 结果摘要

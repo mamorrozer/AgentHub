@@ -1,0 +1,111 @@
+{
+  "schema": "l04.collaboration.workflow/1",
+  "name": "A_quick_fix",
+  "execution": "lab",
+  "mode": "saver",
+  "goal": "修复定价模块的折扣顺序缺陷：先扣折扣再计税，并用真实 unittest 回归",
+  "constraints": [
+    "python 3",
+    "standard library only",
+    "no network",
+    "virtual workers only"
+  ],
+  "inputs": [
+    "inputs/interface.md"
+  ],
+  "task": {
+    "kind": "fix",
+    "modules": 1,
+    "independent_tracks": 1,
+    "dependency_depth": 2,
+    "risk": "low",
+    "needs_review": false
+  },
+  "launch_budget": 3,
+  "reuse_plan": {
+    "enabled": true
+  },
+  "clients": [
+    {
+      "client": "local",
+      "kind": "local",
+      "billing": "none",
+      "vendor": "builtin",
+      "roles": [
+        "verify",
+        "summarize",
+        "deterministic"
+      ],
+      "capabilities": [
+        "test_run",
+        "file_write",
+        "text"
+      ],
+      "model": "local/deterministic",
+      "cost_tier": "none"
+    },
+    {
+      "client": "vw-fix",
+      "kind": "virtual",
+      "billing": "virtual",
+      "vendor": "fix",
+      "roles": [
+        "implement"
+      ],
+      "capabilities": [
+        "text",
+        "file_write"
+      ],
+      "model": "virtual/fix-1",
+      "cost_tier": "economy",
+      "parallel_capable": true
+    }
+  ],
+  "tracks": [
+    {
+      "track_id": "T1",
+      "title": "修复定价模块并保留原有测试",
+      "role": "implement",
+      "candidates": [
+        "vw-fix"
+      ],
+      "artifacts": [
+        "src/pricing.py",
+        "tests/test_pricing.py"
+      ],
+      "actions": [
+        {
+          "op": "copy",
+          "from": "inputs/payloads/A_quick_fix/src_pricing.py",
+          "path": "src/pricing.py"
+        },
+        {
+          "op": "copy",
+          "from": "inputs/payloads/A_quick_fix/tests_test_pricing.py",
+          "path": "tests/test_pricing.py"
+        },
+        {
+          "op": "sleep",
+          "seconds": 0.15
+        }
+      ]
+    }
+  ],
+  "verify": {
+    "command": [
+      "@PYTHON@",
+      "tools/run_tests_record.py",
+      "--label",
+      "quick_fix",
+      "--gate"
+    ],
+    "timeout": 60,
+    "log_artifacts": [
+      "results/test_outcome.json",
+      "results/test_run.log"
+    ]
+  },
+  "review": {
+    "required": false
+  }
+}

@@ -64,23 +64,24 @@ class ControllerBudget:
         self.project = _project(project)
 
     def view(self) -> dict:
-        doc = state.read_state(self.project)
-        budget = dict(doc.get("budget") or {})
-        return {
-            "schema": "l04.orchestration-budget/1",
-            "ledger": self.ledger,
-            "scope": self.scope,
-            "unit": self.unit,
-            "reserved": int(budget.get("reserved") or 0),
-            "used": int(budget.get("used") or 0),
-            "max": budget.get("max"),
-            "remaining": (None if budget.get("max") is None else
-                          max(0, int(budget["max"]) - int(budget.get("used") or 0)
-                              - int(budget.get("reserved") or 0))),
-            "authority": "state.budget",
-            "note": ("planning counter for non-billable launches; not an online "
-                     "quota and not a monetary balance"),
-        }
+        with state.state_lock(self.project):
+            doc = state.read_state(self.project)
+            budget = dict(doc.get("budget") or {})
+            return {
+                "schema": "l04.orchestration-budget/1",
+                "ledger": self.ledger,
+                "scope": self.scope,
+                "unit": self.unit,
+                "reserved": int(budget.get("reserved") or 0),
+                "used": int(budget.get("used") or 0),
+                "max": budget.get("max"),
+                "remaining": (None if budget.get("max") is None else
+                              max(0, int(budget["max"]) - int(budget.get("used") or 0)
+                                  - int(budget.get("reserved") or 0))),
+                "authority": "state.budget",
+                "note": ("planning counter for non-billable launches; not an online "
+                         "quota and not a monetary balance"),
+            }
 
     def try_reserve(self, step_id, *, client_spec, counts_as_launch=True,
                     reason="") -> dict:

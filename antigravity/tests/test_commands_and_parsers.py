@@ -48,7 +48,7 @@ class TestCommandsAndParsers(unittest.TestCase):
 
     def test_build_agy_cli_argv_real_flags(self):
         cfg = {
-            "executable": "D:/AgentHub/tools/agy/bin/agy.exe",
+            "executable": "<AGENTHUB_ROOT>/tools/agy/bin/agy.exe",
             "model": "gemini-4-hydrogen-medium",
             "mode": "accept-edits",
             "output_format": "stream-json",

@@ -1,0 +1,209 @@
+{
+  "schema": "l04.collaboration.workflow/1",
+  "name": "B_parallel_dev",
+  "execution": "lab",
+  "mode": "balanced",
+  "goal": "按统一接口契约并行新增 reporting 与 exports 两个独立模块，Local 回归后由单一集成者整合",
+  "constraints": [
+    "python 3",
+    "standard library only",
+    "no network",
+    "virtual workers only"
+  ],
+  "inputs": [
+    "inputs/interface.md"
+  ],
+  "task": {
+    "kind": "build",
+    "modules": 2,
+    "independent_tracks": 2,
+    "dependency_depth": 3,
+    "risk": "medium",
+    "needs_review": false
+  },
+  "launch_budget": 10,
+  "reuse_plan": {
+    "enabled": true
+  },
+  "clients": [
+    {
+      "client": "local",
+      "kind": "local",
+      "billing": "none",
+      "vendor": "builtin",
+      "roles": [
+        "verify",
+        "summarize",
+        "deterministic"
+      ],
+      "capabilities": [
+        "test_run",
+        "file_write",
+        "text"
+      ],
+      "model": "local/deterministic",
+      "cost_tier": "none"
+    },
+    {
+      "client": "vw-impl",
+      "kind": "virtual",
+      "billing": "virtual",
+      "vendor": "impl",
+      "roles": [
+        "lead",
+        "implement"
+      ],
+      "capabilities": [
+        "text",
+        "file_write",
+        "planning"
+      ],
+      "model": "virtual/impl-1",
+      "cost_tier": "economy",
+      "parallel_capable": true
+    },
+    {
+      "client": "vw-tests",
+      "kind": "virtual",
+      "billing": "virtual",
+      "vendor": "tests",
+      "roles": [
+        "tests",
+        "implement"
+      ],
+      "capabilities": [
+        "text",
+        "file_write"
+      ],
+      "model": "virtual/tests-1",
+      "cost_tier": "economy",
+      "parallel_capable": true
+    },
+    {
+      "client": "vw-integ",
+      "kind": "virtual",
+      "billing": "virtual",
+      "vendor": "integ",
+      "roles": [
+        "review",
+        "implement"
+      ],
+      "capabilities": [
+        "text",
+        "review",
+        "file_write"
+      ],
+      "model": "virtual/integ-1",
+      "cost_tier": "economy",
+      "parallel_capable": true
+    }
+  ],
+  "max_concurrency": 2,
+  "lead_actions": [
+    {
+      "op": "copy",
+      "from": "inputs/payloads/B_parallel_dev/interface_contract.md",
+      "path": "inputs/interface_contract.md"
+    },
+    {
+      "op": "write_text",
+      "path": "results/plan_summary.json",
+      "text": "{\"tracks\":[\"T1\",\"T2\"],\"regression\":\"unittest discover\",\"integrator\":\"vw-integ\"}\n"
+    }
+  ],
+  "tracks": [
+    {
+      "track_id": "T1",
+      "title": "实现 reporting 模块与测试",
+      "role": "implement",
+      "candidates": [
+        "vw-impl"
+      ],
+      "artifacts": [
+        "src/reporting.py",
+        "tests/test_reporting.py"
+      ],
+      "actions": [
+        {
+          "op": "copy",
+          "from": "inputs/payloads/B_parallel_dev/src_reporting.py",
+          "path": "src/reporting.py"
+        },
+        {
+          "op": "copy",
+          "from": "inputs/payloads/B_parallel_dev/tests_test_reporting.py",
+          "path": "tests/test_reporting.py"
+        },
+        {
+          "op": "sleep",
+          "seconds": 0.25
+        }
+      ]
+    },
+    {
+      "track_id": "T2",
+      "title": "实现 exports 模块与测试",
+      "role": "tests",
+      "candidates": [
+        "vw-tests"
+      ],
+      "artifacts": [
+        "src/exports.py",
+        "tests/test_exports.py"
+      ],
+      "actions": [
+        {
+          "op": "copy",
+          "from": "inputs/payloads/B_parallel_dev/src_exports.py",
+          "path": "src/exports.py"
+        },
+        {
+          "op": "copy",
+          "from": "inputs/payloads/B_parallel_dev/tests_test_exports.py",
+          "path": "tests/test_exports.py"
+        },
+        {
+          "op": "sleep",
+          "seconds": 0.25
+        }
+      ]
+    }
+  ],
+  "verify": {
+    "command": [
+      "@PYTHON@",
+      "tools/run_tests_record.py",
+      "--label",
+      "regression",
+      "--gate"
+    ],
+    "timeout": 90,
+    "log_artifacts": [
+      "results/test_outcome.json",
+      "results/test_run.log"
+    ]
+  },
+  "review": {
+    "required": true,
+    "expect": "ACCEPTED",
+    "targets": [
+      "src/reporting.py",
+      "src/exports.py"
+    ],
+    "reviewer_candidates": [
+      "vw-integ"
+    ],
+    "post_actions": [
+      {
+        "op": "copy",
+        "from": "inputs/payloads/B_parallel_dev/src_init.py",
+        "path": "src/__init__.py"
+      },
+      {
+        "op": "copy",
+        "from": "inputs/payloads/B_parallel_dev/INTEGRATION.md",
+        "path": "results/INTEGRATION.md"
+      }
+    ]
+  }
+}

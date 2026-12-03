@@ -61,7 +61,44 @@ def workflow_hash(workflow: dict) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
 
 
-def classify(workflow: dict) -> dict:
+def _cost_shape(workflow: dict, project=None):
+    """N05 low-cost shape, only when the project/workflow opted in.
+
+    Returning ``None`` is the compatibility contract: a workflow without
+    ``cost_mode`` (or a project without ``.agenthub_personal/cost_mode.json``)
+    keeps the v0.2.0 classification exactly as it was.
+    """
+    try:
+        from agenthub_cost import policy as cost_policy
+        from agenthub_cost import roles as cost_roles
+    except Exception:  # noqa: BLE001 - absent package means "not installed"
+        return None
+    try:
+        policy = cost_policy.load(project, workflow=workflow)
+    except Exception:  # noqa: BLE001 - an invalid policy must not break planning
+        return None
+    if not cost_policy.is_active(policy):
+        return None
+    task = dict(workflow.get("task") or {})
+    # An explicit review requirement always wins over the low-cost default.
+    if (workflow.get("review") or {}).get("required"):
+        task["needs_review"] = True
+    shape = cost_roles.plan_shape(task, policy)
+    if shape["local_only"]:
+        return {"route": "local", "reason_code": "ROUTE_COST_MODE_LOCAL",
+                "reasons": shape["reasons"], "model_calls": 0,
+                "review_required": False, "cost_mode": True,
+                "plan_skipped": True, "role": shape["role"]}
+    route = "parallel_dag" if shape["complex"] else "single_worker"
+    return {"route": route,
+            "reason_code": "ROUTE_COST_MODE_" + str(shape["role"]).upper(),
+            "reasons": shape["reasons"], "model_calls": int(shape["model_calls"]),
+            "review_required": bool(shape["review_required"]),
+            "cost_mode": True, "plan_skipped": bool(shape["plan_skipped"]),
+            "role": shape["role"]}
+
+
+def classify(workflow: dict, project=None) -> dict:
     task = dict(workflow.get("task") or {})
     kind = str(task.get("kind") or "build").lower()
     modules = int(task.get("modules") or 1)
@@ -72,6 +109,9 @@ def classify(workflow: dict) -> dict:
     if workflow.get("steps"):
         return {"route": "reuse_plan", "reason_code": "ROUTE_REUSE_PLAN",
                 "reasons": ["caller supplied the plan"], "model_calls": 0}
+    cost = _cost_shape(workflow, project)
+    if cost is not None:
+        return cost
     if kind in DETERMINISTIC_KINDS and not task.get("force_model"):
         return {"route": "local", "reason_code": "ROUTE_LOCAL",
                 "reasons": ["deterministic operation; no model call"],
@@ -170,6 +210,10 @@ def _compile(workflow: dict, verdict_routes: dict) -> dict:
     steps = []
     verify = workflow.get("verify") or {}
     review_cfg = workflow.get("review") or {}
+    # N05: the cost-mode shape owns the review decision when it opted in;
+    # otherwise the v0.2.0 rule (parallel DAG requires a reviewer) is unchanged.
+    review_required = bool(verdict_routes.get(
+        "review_required", review_cfg.get("required", route == "parallel_dag")))
 
     if route == "local":
         local_cfg = workflow.get("local") or {}
@@ -224,7 +268,7 @@ def _compile(workflow: dict, verdict_routes: dict) -> dict:
             command=verify.get("command") or [],
             checks=verify.get("checks") or [],
             timeout=int(verify.get("timeout") or 180)))
-        if review_cfg.get("required", True):
+        if review_required:
             review = verdict_routes["review"]
             client, model = _client_for(workflow, review)
             evidence_action = {"op": "review_evidence",
@@ -242,7 +286,7 @@ def _compile(workflow: dict, verdict_routes: dict) -> dict:
                 actions=review_actions,
                 model=model, parallel_group="review",
                 review_config=dict(review_cfg)))
-        depends = ["L04-REVIEW"] if review_cfg.get("required", True) else ["L04-VERIFY"]
+        depends = ["L04-REVIEW"] if review_required else ["L04-VERIFY"]
         steps.append(_step(
             "L04-SUM", "汇总交付", "summarize", LOCAL,
             depends_on=depends,
@@ -264,7 +308,7 @@ def _compile(workflow: dict, verdict_routes: dict) -> dict:
         "mode": mode,
         "model_calls": model_calls,
         "steps": steps,
-        "review": {"required": bool(review_cfg.get("required", route == "parallel_dag")),
+        "review": {"required": review_required,
                    "expect": str(review_cfg.get("expect") or "ACCEPTED"),
                    "targets": review_cfg.get("targets") or []},
         "route_reasons": verdict_routes["reasons"],
@@ -272,6 +316,44 @@ def _compile(workflow: dict, verdict_routes: dict) -> dict:
         "reused_from": None,
         "created_at": state.now(),
     }
+
+
+def _alias_variants(name: str) -> set:
+    variants = {str(name).lower()}
+    try:
+        from agenthub_cost import buckets as cost_buckets
+        for alias, target in cost_buckets.DEFAULT_ALIASES.items():
+            if target == str(name).lower():
+                variants.add(alias)
+    except Exception:  # noqa: BLE001
+        pass
+    return variants
+
+
+def _cost_candidates(workflow, project, role_hint="implement", existing=None):
+    """Candidates the cost-mode role policy allows, or ``None`` when inactive."""
+    try:
+        from agenthub_cost import policy as cost_policy
+        from agenthub_cost import roles as cost_roles
+    except Exception:  # noqa: BLE001
+        return None
+    try:
+        policy = cost_policy.load(project, workflow=workflow)
+    except Exception:  # noqa: BLE001
+        return None
+    if not cost_policy.is_active(policy):
+        return None
+    task = dict(workflow.get("task") or {})
+    role_name = cost_roles.classify_role(
+        task, explicit_codex=bool(task.get("explicit_codex")),
+        explicit_client=task.get("explicit_client"))["role"]
+    allowed = cost_roles.allowed_clients_for(policy, [role_name])
+    expanded = set()
+    for name in allowed:
+        expanded |= _alias_variants(name)
+    if existing:
+        expanded &= {str(item).lower() for item in existing}
+    return sorted(expanded)
 
 
 def _route_all(workflow: dict, project: Path, route: str) -> dict:
@@ -291,7 +373,8 @@ def _route_all(workflow: dict, project: Path, route: str) -> dict:
     if route == "single_worker":
         impl = routing.route(project, workflow, role="implement",
                              mode=workflow.get("mode"), task_id="L04-W1",
-                             task_kind=task_cfg.get("kind"))
+                             task_kind=task_cfg.get("kind"),
+                             candidates=_cost_candidates(workflow, project))
         if impl["decision"] != "ALLOW":
             raise PlanBlocked("implement routing blocked: %s" % impl.get("block_reason"))
         out["implement"] = impl
@@ -302,7 +385,8 @@ def _route_all(workflow: dict, project: Path, route: str) -> dict:
     for track in workflow.get("tracks") or []:
         verdict = routing.route(project, workflow, role=track.get("role") or "implement",
                                 mode=workflow.get("mode"),
-                                candidates=track.get("candidates"),
+                                candidates=_cost_candidates(
+                                    workflow, project, existing=track.get("candidates")),
                                 task_id="L04-" + track["track_id"],
                                 task_kind=task_cfg.get("kind"))
         if verdict["decision"] != "ALLOW":
@@ -335,7 +419,7 @@ class PlanBlocked(RuntimeError):
 
 def compile_plan(project, workflow: dict) -> dict:
     project = Path(project).resolve()
-    route = classify(workflow)
+    route = classify(workflow, project)
     if route["route"] == "reuse_plan":
         plan = _from_user_steps(project, workflow)
     else:

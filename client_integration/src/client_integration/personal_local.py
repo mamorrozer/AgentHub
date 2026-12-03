@@ -9,6 +9,7 @@ Clients without a verified non-interactive interface stay on manual handoff.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -69,8 +70,29 @@ class PersonalLocalPolicy:
         return result
 
 
+def _parse_clients_json(path: Path) -> dict:
+    text = path.read_text(encoding="utf-8")
+    try:
+        return json.loads(text)
+    except ValueError:
+        # configs/clients.json historically shipped with trailing commas; read it
+        # leniently instead of failing every client, and mark the repair.
+        repaired = re.sub(r",\s*([}\]])", r"\1", text)
+        document = json.loads(repaired)
+        document.setdefault("notes", []).append("CLIENTS_JSON_TRAILING_COMMAS_TOLERATED")
+        return document
+
+
 def load_clients(path: Path | str | None = None) -> dict:
-    return json.loads(Path(path or DEFAULT_CONFIG).read_text(encoding="utf-8"))
+    base = Path(path or DEFAULT_CONFIG)
+    document = _parse_clients_json(base)
+    # Sidecar services (e.g. workbuddy-intl) are additive: an existing key is
+    # never overwritten, so a user's own registration always wins.
+    for sidecar in sorted(base.parent.glob("*.service.json")):
+        extra = json.loads(sidecar.read_text(encoding="utf-8"))
+        for key, value in (extra.get("clients") or {}).items():
+            document.setdefault("clients", {}).setdefault(key, value)
+    return document
 
 
 def build_client_config(clients: dict, client_id: str) -> dict:

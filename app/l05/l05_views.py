@@ -8,9 +8,9 @@ import json
 from pathlib import Path
 
 from . import (l05_approval, l05_authz, l05_core as k10_core,
-               l05_paths as k10_paths, l05_probe as k10_probe)
+               l05_paths as k10_paths, l05_probe as k10_probe, l05_v030)
 
-APP_VERSION = "0.2.0-preview"
+APP_VERSION = "0.4.0-preview"
 VIEWS = ["home", "ai", "tasks", "workspace", "cost", "files", "history", "settings"]
 
 REASON_TEXT = {
@@ -841,6 +841,24 @@ def decorate(name: str, data: dict, project: str | None = None) -> dict:
             "scope": "core_authorization",
             "note": "撤销/恢复均调用核心授权层；不提供面板级隐藏。",
         }
+    # ---- v0.3.0 N-series blocks (read-only) -------------------------------
+    try:
+        if name == "home":
+            data["blocks"]["v030_runtime"] = l05_v030.runtime_block()
+        if name == "settings":
+            data["blocks"]["v030_runtime"] = l05_v030.runtime_block()
+            data["blocks"]["v030_clients"] = l05_v030.clients_block()
+        if name == "ai":
+            data["blocks"]["v030_clients"] = l05_v030.clients_block()
+        if name == "tasks":
+            data["blocks"]["v030_tasks"] = l05_v030.tasks_block()
+        if name == "workspace":
+            data["blocks"]["v030_workflows"] = l05_v030.workflows_block()
+        if name == "cost":
+            data["blocks"]["v030_cost"] = l05_v030.cost_mode_block(project or None)
+    except Exception as exc:  # noqa: BLE001 - a bridge must never break a view
+        data["blocks"]["v030_error"] = {"state": "error",
+                                        "detail": "%s: %s" % (type(exc).__name__, exc)}
     return data
 
 

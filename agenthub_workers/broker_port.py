@@ -120,6 +120,15 @@ class HostLaunchBrokerPort:
         }
 
     def prepare(self, request):
+        # v0.4.0-preview ships only the synthetic client path.  A mutable
+        # adapter config (including ``test_only=true``) cannot authorize a real
+        # Host broker or turn this boundary into an online send path.
+        if self.test_only is not True or request.get("test_only") is not True \
+                or request.get("real_mode") is True:
+            raise BrokerError(
+                "REAL_SEND_DISABLED_PREVIEW",
+                "v0.4.0-preview permits launch preparation only through a test-only broker",
+            )
         if request.get("schema") != LAUNCH_REQUEST_SCHEMA:
             raise BrokerError("LAUNCH_BROKER_REFUSED", "wrong launch request schema")
         response = self._report("prepare", self._call("prepare", request))
@@ -134,6 +143,11 @@ class HostLaunchBrokerPort:
         return response
 
     def start(self, prepared):
+        if self.test_only is not True:
+            raise BrokerError(
+                "REAL_SEND_DISABLED_PREVIEW",
+                "v0.4.0-preview blocks starts through a non-test Host broker",
+            )
         response = self._report("start", self._call("start", prepared))
         state = str(response.get("state") or response.get("status") or "").upper()
         started = bool(response.get("started")) or state in {"STARTED", "RUNNING"}

@@ -13,7 +13,7 @@
 
 ## 安装
 
-需要 Windows 10/11、官方 CPython 3.12（`winget install --id Python.Python.3.12 -e`，或 python.org 安装器并勾选 Add Python to PATH）。Browser MCP 另需 Node.js 22（`winget install OpenJS.NodeJS.LTS`）和 Chromium。
+需要 Windows 10/11、官方 CPython 3.12。Browser MCP 另需 Node.js 22 和 Chromium。
 
 ```bat
 install.cmd

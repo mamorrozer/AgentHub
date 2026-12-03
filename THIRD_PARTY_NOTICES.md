@@ -1,11 +1,11 @@
 # Third-party notices and licensing status
 
-Last updated: 2026-12-03 (AgentHub v0.2.0-preview)
+Last updated: 2026-12-03 (AgentHub v0.3.0-dev)
 
 The licence for AgentHub itself is **TBD**. Nothing here grants a right to redistribute
 AgentHub or its bundled components until the owner selects a licence and this file is updated.
 
-## Python packages (optional, installed by `install.cmd --with-deps`)
+## Python packages (bundled as wheels, installed offline)
 
 | Package | Pinned version | Declared upstream licence | Use |
 | --- | --- | --- | --- |
@@ -13,9 +13,10 @@ AgentHub or its bundled components until the owner selects a licence and this fi
 | cffi | 2.1.1 | MIT-0 (per installed package metadata `License-Expression`) | dependency of cryptography |
 | pycparser | 3.12 | BSD-3-Clause | dependency of cffi |
 
-Packages are **not vendored**; they are installed from PyPI into the user's own `.venv`.
-The authoritative licence text ships with each installed package. Verify the exact version
-metadata before publishing a binary distribution.
+These three wheels are **bundled** under `wheels/` and installed offline by `install.cmd`
+(`pip install --no-index --find-links wheels`). Each wheel carries its own licence text in
+`.dist-info`; the SBOM records that evidence per component. `--with-deps` is an explicit
+opt-in to query PyPI and is not the shipped default.
 
 ## Browser runtime (vendored)
 
