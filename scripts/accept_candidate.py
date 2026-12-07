@@ -229,9 +229,13 @@ def accept(archive: Path, work: Path, *, full_tests: bool, port: int | None,
         selector.mkdir()
         env["AGENTHUB_RUNTIME_SELECTOR"] = str(selector)
         cmd("runtime_register", "runtime_switch.cmd", "register", "--profile", "dev", "--app-root", str(app))
-        activation = json.loads(cmd("runtime_activate", "runtime_switch.cmd", "activate",
-                                    "--profile", "dev", "--app-root", str(app)))
-        require(activation.get("drift") is False, "Runtime activation did not confirm source integrity")
+        cmd("runtime_activate", "runtime_switch.cmd", "activate",
+            "--profile", "dev", "--app-root", str(app))
+        status = json.loads(cmd("runtime_status", "runtime_switch.cmd", "status", "--app-root", str(app)))
+        active = status.get("active") or {}
+        require(status.get("active_profile") == "dev" and active.get("drift") is False
+                and active.get("build_id") == version["build_id"],
+                "Runtime selector did not confirm the active candidate identity")
         require(source_digest("digest_after_execution") == version["source_digest"],
                 "Running the console changed source identity")
         cmd("stop", "stop.cmd")
