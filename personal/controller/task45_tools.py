@@ -58,7 +58,9 @@ EXTRA_TOOLS: list[dict[str, Any]] = [
          "short_name": {"type": "string"},
          "authorize": {"type": "boolean"},
          "origin": {"type": "string"},
-         "note": {"type": "string"}}}},
+         "note": {"type": "string"}},
+         # AD06/B6: "one of state_root/project" is expressible in JSON Schema.
+         "anyOf": [{"required": ["project"]}, {"required": ["state_root"]}]}},
     {"name": "agenthub_project_migrate",
      "description": ("Preview / apply / roll back a state-root move for a legacy project. "
                      "`apply` requires approve=true and the approval_token from preview."),
@@ -470,8 +472,8 @@ def _project_register(args: dict[str, Any]) -> dict[str, Any]:
     from agenthub_project_identity import paths as _paths
     state_root = args.get("state_root") or args.get("project")
     if not state_root:
-        # W08: schema cannot express "one of state_root/project", so keep the
-        # runtime failure a typed contract error instead of E_UNEXPECTED.
+        # W08/AD06: the schema now declares the union with anyOf; keep the
+        # runtime failure a typed contract error for clients that send neither.
         raise MissingArgument("state_root or project is required")
     text = _paths.clean(state_root)
     if not _paths.is_absolute(text) or _paths.has_separator(text):

@@ -93,6 +93,17 @@ def _proj(project) -> Path:
             return project.resolve()
     from agenthub_project_identity import paths as _paths
     text = _paths.clean(project)
+    if isinstance(text, str) and text.startswith("s03-"):
+        # AD06/B3: N02 names a project ``s03-prj-...``; map that alias onto the
+        # S03 canonical id before resolving, otherwise a tool call carrying the
+        # id N02 just printed fails with E_PROJECT_NOT_FOUND.  The alias table is
+        # project_bridge's, not a second identity store.
+        try:
+            from agenthub_integration import project_bridge
+
+            text = project_bridge.from_n02_id(text)
+        except Exception:  # noqa: BLE001 - fall through to the resolver's error
+            pass
     cwd = None
     if text and not _paths.is_absolute(text) and _paths.has_separator(text):
         cwd = str(_resolver().data_root)
@@ -351,6 +362,53 @@ def assignment_preview(project, specs: list[dict]) -> dict:
 
 
 # --------------------------------------------------------------- dispatch
+OFFLINE_AGENTS = {"", "local", "host", "l0", "deterministic"}
+
+
+def preflight_online_steps(project: Path, state: dict) -> dict:
+    """Project an execution-eligibility verdict onto the DAG *before* launch.
+
+    A disabled, unverified or otherwise unauthorised online client is a known
+    state, not "still waiting": it is marked BLOCKED with the authorization
+    code and detail so no step sits in PENDING forever and no CLI process is
+    started for it.  Local (zero-model) steps are never gated here, and this
+    function changes no send path: the bridge guard keeps its own hard block.
+    """
+    completed = {s["step_id"] for s in state["steps"] if s["status"] == "COMPLETED"}
+    ready = [s for s in state["steps"]
+             if s["status"] == "PENDING"
+             and all(dep in completed for dep in s["depends_on"])]
+    blocked = []
+    for step in ready:
+        agent = str(step.get("agent") or "local").strip().lower()
+        if agent in OFFLINE_AGENTS:
+            continue
+        try:
+            from personal import authorization
+            decision = authorization.evaluate(
+                project=project, client=agent, entrypoint="controller",
+                role=str(step.get("role") or "execute"),
+                model=step.get("model") or None, origin="controller")
+        except Exception as exc:  # noqa: BLE001 - a preflight must fail closed
+            decision = {"allowed": False, "code": "AUTHORIZATION_UNAVAILABLE",
+                        "reason": "authorization preflight failed: %s: %s"
+                                  % (type(exc).__name__, exc)}
+        if decision.get("allowed"):
+            continue
+        code = str(decision.get("code") or decision.get("reason_code")
+                   or "AUTHORIZATION_DENIED")
+        detail = str(decision.get("reason") or decision.get("reason_detail") or code)
+        step["status"] = "BLOCKED"
+        step["reason_code"] = code
+        step["reason_detail"] = ("%s（在线能力预检：未启动任何进程）" % detail)
+        step["error"] = step["reason_detail"]
+        step["finished_at"] = _now()
+        blocked.append({"step_id": step["step_id"], "agent": agent,
+                        "reason_code": code, "reason_detail": step["reason_detail"]})
+    return {"checked": len(ready), "blocked": blocked,
+            "rule": "在线能力不具备执行资格时在启动前标记 BLOCKED，不启动供应商"}
+
+
 def dispatch_batch(project, *, wait: bool = False, step_ids: list[str] | None = None,
                    timeout: int = 900) -> dict:
     """Start the DAG (all ready steps, parallel per config). Background by default."""
@@ -369,6 +427,22 @@ def dispatch_batch(project, *, wait: bool = False, step_ids: list[str] | None = 
         core.append_event(p, {"kind": "CONTROLLER_PARKED", "steps": parked})
     state["control"] = {"paused": False, "stop_requested": False}
     core.save_state(p, state)
+    # Pre-launch eligibility: a disabled/unverified online client is BLOCKED
+    # here, before the runner can spawn a CLI process.  Local steps are untouched.
+    preflight = preflight_online_steps(p, state)
+    if preflight["blocked"]:
+        core.save_state(p, state)
+        core.append_event(p, {"kind": "ONLINE_PREFLIGHT_BLOCKED",
+                              "steps": preflight["blocked"]})
+    completed = {s["step_id"] for s in state["steps"] if s["status"] == "COMPLETED"}
+    still_ready = [s for s in state["steps"]
+                   if s["status"] == "PENDING"
+                   and all(dep in completed for dep in s["depends_on"])]
+    if not still_ready:
+        # Nothing executable is left; do not start a runner that could only
+        # re-park the same steps.
+        return {"ok": True, "run": None, "handoffs": [], "preflight": preflight,
+                "wait": {"finished": True, **status(p, brief=True)}}
     # compact handoff written per ready step (contract+hashes, no history)
     handoffs = []
     for s in state["steps"]:
@@ -393,7 +467,7 @@ def dispatch_batch(project, *, wait: bool = False, step_ids: list[str] | None = 
     doc["runs"] = (doc["runs"] + [run])[-30:]
     _save_runs(p, doc)
     core.append_event(p, {"kind": "CONTROLLER_DISPATCH", "pid": proc.pid, "run_id": run["run_id"]})
-    out = {"ok": True, "run": run, "handoffs": handoffs}
+    out = {"ok": True, "run": run, "handoffs": handoffs, "preflight": preflight}
     if wait:
         out["wait"] = wait_for(p, timeout=timeout)
     return out
@@ -458,28 +532,18 @@ def status(project, *, brief: bool = False) -> dict:
 # -------------------------------------------------------------- artifacts
 def artifacts(project, step_id: str | None = None, *, include_content: bool = False,
               max_chars: int = MAX_ARTIFACT_CHARS) -> dict:
+    """AG02: one projection for Controller / N02 / N04 task records.
+
+    v0.4.1 enumerated ``state.json`` only, so a task executed by N02 (whose
+    Controller artifact ledger is empty by design) answered ``count=0``
+    while the task centre report showed its artifacts.  The unified query
+    reads the authoritative ledger and result documents instead, keeps the
+    legacy response keys, and reports registered / present / verified apart.
+    """
     p = _proj(project)
-    state = core.load_state(p)
-    items = []
-    for s in state["steps"]:
-        if step_id and s["step_id"] != step_id:
-            continue
-        for a in s.get("artifacts") or []:
-            path = (p / a.get("path", "")).resolve()
-            try:
-                path.relative_to(p)
-            except ValueError:
-                continue
-            exists = path.is_file()
-            cur = core.sha256_file(path) if exists else None
-            item = {"step_id": s["step_id"], "path": a.get("path"), "bytes": a.get("bytes"),
-                    "sha256": a.get("sha256"), "exists": exists,
-                    "verified": bool(exists and cur and cur == a.get("sha256"))}
-            if include_content and exists and (path.suffix.lower() in
-                                               {".py", ".md", ".txt", ".json", ".log", ".yml", ".toml"}):
-                item["content"] = path.read_text(encoding="utf-8", errors="replace")[:max_chars]
-            items.append(item)
-    return {"ok": True, "count": len(items), "artifacts": items}
+    from agenthub_task_center.unified_query import legacy_artifacts
+    return legacy_artifacts(p, step_id or "", include_content=include_content,
+                            max_chars=max_chars)
 
 
 # ----------------------------------------------------------- cancel/resume
@@ -550,7 +614,9 @@ def repair(project, step_id: str, prompt: str, *, agent: str | None = None,
 # -------------------------------------------------------------- summarize
 def summarize(project) -> dict:
     p = _proj(project)
-    scheduler.refresh_stats_from_state(p)
+    # AG02: a read must not write the project. refresh_stats_from_state
+    # rewrote .agenthub_personal/controller/agent_stats.json behind summarize;
+    # stats are now read as-is and refreshed only by an explicit call.
     state = core.load_state(p)
     snap = telemetry.project_snapshot(state)
     arts = artifacts(p)
@@ -574,7 +640,9 @@ def summarize(project) -> dict:
 
 def sessions(project) -> dict:
     p = _proj(project)
-    session_index.sync_from_project_state(p)
+    # AG02: querying resume state no longer syncs the session index (that write
+    # touched the project). A caller that needs a sync must trigger it explicitly;
+    # this patch adds no new write path.
     return session_index.get_resume_plan(p)
 
 

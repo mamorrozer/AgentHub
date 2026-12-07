@@ -24,11 +24,205 @@ from pathlib import Path
 from . import MODES, SCHEMA_CATALOG, SCHEMA_PROFILE, __version__, grants, k07, registry, scanner, templates, timeline
 from .util import (S03Error, data_root, digest_json, is_expired,
                    is_symlink_or_reparse, lstat, now_iso, read_json, s03_root,
-                   sha256_file, validate_rel, write_json)
+                   sha256_file, validate_rel, write_json, writer_lock)
 
 _LOCK = threading.RLock()
 PENDING_TTL_MINUTES = 60
 MAX_COPY_BYTES = 512 * 1024 * 1024
+
+SYNC_SCHEMA = "agenthub.s03.n02-sync/1"
+N02_RETRY_HINT = "python -m agenthub_projects refresh"
+
+
+def _n02_project_sync(project_id: str) -> dict:
+    """Project exactly this project into the N02 allowlist; never raises.
+
+    A sync fault must not undo an otherwise valid import, and it must not be
+    silent either: the result is returned *and* persisted in the S03 profile so
+    a later task-scan rejection has a recorded cause.
+    """
+    result = {"schema": SYNC_SCHEMA, "ok": False, "project_id": None,
+              "code": "N02_SYNC_UNAVAILABLE", "failed": [],
+              "error": "agenthub_integration.project_bridge unavailable",
+              "retry": N02_RETRY_HINT, "at": now_iso()}
+    try:
+        from agenthub_integration import project_bridge
+        raw = project_bridge.sync_n02(project_id)
+    except Exception as exc:  # noqa: BLE001 - reported, never silent
+        result["error"] = "%s: %s" % (type(exc).__name__, exc)
+        return result
+    if isinstance(raw, dict):
+        result.update(raw)
+    result["schema"] = SYNC_SCHEMA
+    ok = bool(raw.get("ok")) if isinstance(raw, dict) else False
+    result["ok"] = ok
+    if ok:  # a success must not keep the placeholder's diagnosis fields
+        result["code"] = (raw.get("code") if isinstance(raw, dict) else None) or "N02_REGISTERED"
+        result["error"] = ""
+    result["retry"] = N02_RETRY_HINT
+    result.setdefault("at", now_iso())
+    return result
+
+
+def _n02_state(result: dict) -> dict:
+    """The durable, compact diagnosis stored in the S03 profile."""
+    return {"ok": bool(result.get("ok")),
+            "project_id": result.get("project_id"),
+            "code": result.get("code") or ("N02_REGISTERED" if result.get("ok") else "N02_NOT_REGISTERED"),
+            "error": result.get("error") or "",
+            "failed": result.get("failed") or [],
+            "retry": result.get("retry") or N02_RETRY_HINT,
+            "at": result.get("at") or now_iso()}
+
+
+def _n02_reconcile() -> dict:
+    """Whole-catalog retry: same function the import uses, no second path."""
+    result = {"schema": SYNC_SCHEMA, "ok": False, "added": [], "kept": [], "failed": [],
+              "synced": [], "code": "N02_SYNC_UNAVAILABLE",
+              "error": "agenthub_integration.project_bridge unavailable",
+              "retry": N02_RETRY_HINT, "at": now_iso()}
+    try:
+        from agenthub_integration import project_bridge
+        raw = project_bridge.sync_n02()
+    except Exception as exc:  # noqa: BLE001
+        result["error"] = "%s: %s" % (type(exc).__name__, exc)
+        return result
+    if isinstance(raw, dict):
+        result.update(raw)
+    result["schema"] = SYNC_SCHEMA
+    ok = bool(raw.get("ok")) if isinstance(raw, dict) else False
+    result["ok"] = ok
+    if ok:
+        result["code"] = (raw.get("code") if isinstance(raw, dict) else None) or "N02_REGISTERED"
+        result["error"] = ""
+    result["retry"] = N02_RETRY_HINT
+    result.setdefault("at", now_iso())
+    try:  # record per-project state in the existing catalog (no new file)
+        document = _catalog()
+        failed_by = {item.get("s03_project_id"): item
+                     for item in result.get("failed") or [] if item.get("s03_project_id")}
+        synced = set(result.get("synced") or [])
+        for pid, profile in (document.get("projects") or {}).items():
+            if not isinstance(profile, dict):
+                continue
+            nid = project_bridge.n02_id(pid)
+            if nid in synced:
+                profile["n02_sync"] = _n02_state({
+                    "ok": True, "project_id": nid, "at": result.get("at"),
+                    "code": "N02_REGISTERED", "error": "",
+                    "failed": []})
+            elif pid in failed_by:
+                profile["n02_sync"] = _n02_state({**failed_by[pid], "ok": False,
+                                                  "project_id": nid,
+                                                  "at": result.get("at")})
+        _save_catalog(document)
+    except Exception:  # noqa: BLE001 - bookkeeping must not fail the retry
+        pass
+    return result
+
+
+def _n02_health() -> dict:
+    """Cheap, read-only drift view for health/diagnosis (never writes)."""
+    out = {"config": "", "registered": 0, "catalog_active": 0, "drift": [],
+           "state": "unknown"}
+    try:
+        from agenthub_integration import project_bridge
+        rows = project_bridge.load_catalog()
+        active = [row["n02_id"] for row in rows if row.get("n02_id")]
+        config = project_bridge.n02_config_path()
+        out["config"] = str(config)
+        out["catalog_active"] = len(active)
+        if not config.is_file():
+            out["state"] = "config_missing"
+            out["drift"] = active
+            return out
+        document = json.loads(config.read_text(encoding="utf-8-sig"))
+        projects = document.get("projects") or {}
+        out["registered"] = len(projects)
+        out["drift"] = [pid for pid in active if pid not in projects]
+        out["state"] = "ok" if not out["drift"] else "drift"
+    except Exception as exc:  # noqa: BLE001
+        out["state"] = "error"
+        out["error"] = "%s: %s" % (type(exc).__name__, exc)
+    return out
+
+
+def _n02_detail(profile: dict) -> dict:
+    """Per-project diagnosis for detail/CLI/Panel, using the same allowlist."""
+    result = {"registered": False, "project_id": None,
+              "sync": profile.get("n02_sync") or {}, "retry": N02_RETRY_HINT}
+    try:
+        from agenthub_integration import project_bridge
+        state = project_bridge.is_registered(str(profile.get("project_id") or ""))
+        result.update(state)
+    except Exception as exc:  # noqa: BLE001
+        result["code"] = "N02_SYNC_UNAVAILABLE"
+        result["error"] = "%s: %s" % (type(exc).__name__, exc)
+    return result
+
+
+def _project_consistency(profile: dict, project_path: Path) -> dict:
+    """One verdict across the five views an import must leave in agreement.
+
+    ``catalog`` / ``registry`` / ``grant`` / ``k07`` / ``n02`` are checked by
+    reading the same authorities the product uses; a missing projection is
+    never papered over by a later ``refresh``.
+    """
+    project_id = str(profile.get("project_id") or "")
+    catalog = bool(_profiles().get(project_id))
+    try:
+        entry = registry.find_entry(project_path)
+        registered = bool(entry and entry.get("registered", True) is not False)
+    except Exception:  # noqa: BLE001 - unreadable registry is a failed view
+        registered = False
+    try:
+        grant_active = bool(grants.active_for(project_id))
+    except Exception:  # noqa: BLE001
+        grant_active = False
+    k07_id = str((profile.get("k07") or {}).get("project_id") or "")
+    try:
+        k07_present = bool(k07_id and k07.membership(k07_id).get("present"))
+    except Exception:  # noqa: BLE001
+        k07_present = False
+    try:
+        from agenthub_integration import project_bridge
+        n02_present = bool(project_bridge.is_registered(project_id).get("registered"))
+    except Exception:  # noqa: BLE001
+        n02_present = False
+    consistent = all((catalog, registered, grant_active, k07_present, n02_present))
+    code = "VIEWS_CONSISTENT"
+    if not consistent:
+        missing = [name for name, ok in (("catalog", catalog), ("registry", registered),
+                                         ("grant", grant_active), ("k07", k07_present),
+                                         ("n02", n02_present)) if not ok]
+        code = "VIEWS_INCONSISTENT:" + ",".join(missing)
+    return {"catalog": catalog, "registry": registered, "grant": grant_active,
+            "k07": k07_present, "n02": n02_present,
+            "consistent": bool(consistent), "code": code,
+            "checked_at": now_iso()}
+
+
+def _existing_profile(catalogue_id: str) -> dict | None:
+    """Find the active profile for one source identity (B3 duplicate import).
+
+    The catalog is keyed by the canonical identity id, while the scanner reports
+    the *catalogue* id.  Looking up only by the latter never matched, so the
+    "same source already registered" branch in ``import_preview`` was dead code
+    and a second import minted a second canonical id - two registrations, later
+    two N02 entries, for one project.  Match on the catalogue id as well; this
+    reads the S03 catalog only and does not touch the identity resolver.
+    """
+    profiles = _profiles()
+    hit = profiles.get(catalogue_id)
+    if isinstance(hit, dict) and hit.get("status") == "active":
+        return hit
+    for profile in profiles.values():
+        if not isinstance(profile, dict):
+            continue
+        if (profile.get("catalogue_project_id") == catalogue_id
+                and profile.get("status") == "active"):
+            return profile
+    return None
 
 
 def _catalog_path() -> Path:
@@ -200,8 +394,8 @@ def import_preview(source, *, name: str = "", goal: str = "",
         scan = scanner.scan(path)
         _check_source_overlap(Path(scan["source"]))
         profile_id = scan["project_id"]
-        existing = _profiles().get(profile_id)
-        if existing and existing.get("status") == "active":
+        existing = _existing_profile(profile_id)
+        if existing:
             return {"ok": True, "schema": "agenthub.s03.import-plan/1",
                     "already_registered": True, "project_id": profile_id,
                     "profile": existing,
@@ -360,7 +554,8 @@ def _link_identity(project_path: Path, source: Path, project_id: str,
 
 
 def import_apply(token: str, *, approver: str = "local-import") -> dict:
-    with _LOCK:
+    # C3: one import is a whole transaction over catalog/registry/grants/K07/N02.
+    with _LOCK, writer_lock():
         token = str(token or "").strip()
         if not token.startswith("imp_"):
             raise S03Error("导入票据格式不正确", "E_TICKET_INVALID")
@@ -410,6 +605,17 @@ def import_apply(token: str, *, approver: str = "local-import") -> dict:
                 requested_id = str(_marker.get("project_id") or requested_id)
             except Exception:  # noqa: BLE001 - missing marker falls back to scan id
                 pass
+            # C3 duplicate gate: two concurrent imports of one source used to
+            # mint two profiles because the check in import_preview ran before
+            # the writer gate.  Inside the gate the second one is an explicit
+            # refusal, never a second registration.
+            for _pid, _existing in _profiles().items():
+                if (_existing.get("catalogue_project_id") == scan["project_id"]
+                        or _existing.get("project_id") == requested_id):
+                    if _existing.get("status") == "active":
+                        raise S03Error("该源目录已经登记（%s），未重复导入" % _pid,
+                                       "E_ALREADY_REGISTERED", project_id=_pid,
+                                       target=(_existing.get("target") or {}).get("path"))
             registration = registry.register(
                 project_path, pending["name"], pending["goal"], template_id,
                 project_id=requested_id)
@@ -467,8 +673,30 @@ def import_apply(token: str, *, approver: str = "local-import") -> dict:
             profile["k07"] = {"project_id": preview["grant"]["k07_project_id"],
                               "revision": (grant_result.get("k07") or {}).get("revision")}
         except S03Error as exc:
+            # C3: an import that cannot write its grant/K07 projection is an
+            # explicit refusal, not an "ok" record that points at nothing.
             warning = "%s: %s" % (exc.code, exc)
+            profile["status"] = "import_rejected"
+            profile["rejection"] = {"code": exc.code, "error": str(exc),
+                                    "at": now_iso(), "stage": "grant_k07"}
             profile["k07"] = {"project_id": None, "error": warning}
+            profile["grant"] = {"active_id": None}
+            profile["n02_sync"] = {"ok": False, "code": "NOT_ATTEMPTED_REJECTED",
+                                   "error": "授权投影失败，未向 N02 登记", "at": now_iso()}
+            _save_profile(profile)
+            try:
+                registry.unregister(project_path, reason="s03_import_rejected")
+            except Exception:  # noqa: BLE001 - registry is best-effort here
+                pass
+            return {"ok": False, "status": "REJECTED", "code": "E_IMPORT_REJECTED",
+                    "project_id": canonical_id, "profile": profile,
+                    "warning": warning, "grant": None, "identity": identity_link,
+                    "n02_sync": profile["n02_sync"], "task_ready": False,
+                    "consistency": {"catalog": True, "registry": False,
+                                    "grant": False, "k07": False, "n02": False,
+                                    "consistent": False,
+                                    "code": "IMPORT_REJECTED_AUTHORIZATION"},
+                    "message": "导入被明确拒绝：%s（工程目录已保留，可在修复后重试）" % warning}
         profile["grant"] = {"active_id": (grant_result or {}).get("grant", {}).get("grant_id")}
         _save_profile(profile)
         try:
@@ -478,16 +706,41 @@ def import_apply(token: str, *, approver: str = "local-import") -> dict:
                 "read_only": True})
         except Exception:  # noqa: BLE001 - metadata event must not fail the import
             pass
+        # B3: the import itself is S03-only by design; the N02 allowlist is a
+        # projection of that authority and has to be written here, once, for
+        # every entry point (HTTP, CLI, ui_server).  A sync fault never rolls the
+        # import back, but it is reported and persisted instead of hidden.
+        n02_sync = _n02_project_sync(canonical_id)
+        profile["n02_sync"] = _n02_state(n02_sync)
+        _save_profile(profile)
+        consistency = _project_consistency(profile, project_path)
+        profile["consistency"] = consistency
+        _save_profile(profile)
+        task_ready = bool(consistency.get("consistent"))
+        n02_warning = ""
+        if not task_ready:
+            n02_warning = ("导入已写入，但授权/登记视图不一致（%s）："
+                           "修复后运行 %s 重试" % (consistency.get("code") or "NOT_READY",
+                                                   N02_RETRY_HINT))
         try:
             pending_path.unlink()
         except OSError:
             pass
-        return {"ok": True, "project_id": canonical_id,
+        if warning or not task_ready:
+            message = "导入完成，但尚未就绪；" + "；".join(
+                item for item in (warning, n02_warning) if item)
+        else:
+            message = "导入完成；只读授权已生效（K07 校验通过），N02 已登记该工程"
+        return {"ok": task_ready,
+                "status": "READY" if task_ready else "REGISTERED_NOT_READY",
+                "code": "IMPORT_READY" if task_ready else "E_IMPORT_NOT_READY",
+                "project_id": canonical_id,
                 "profile": profile, "grant": grant_result,
                 "identity": identity_link,
-                "warning": warning, "scan": _trim_scan(scan),
-                "message": "导入完成；只读授权已生效（K07 校验通过）" if not warning
-                else "导入完成，但只读授权未生效；源文件仍默认拒绝"}
+                "warning": warning, "n02_sync": n02_sync,
+                "consistency": consistency,
+                "task_ready": task_ready, "scan": _trim_scan(scan),
+                "message": message}
 
 
 def import_now(source, **kwargs) -> dict:
@@ -587,6 +840,7 @@ def project_detail(project_id: str, *, include_timeline: bool = True) -> dict:
             "schema": "agenthub.s03.project-detail/1",
             "version": __version__,
             "project_id": project_id,
+            "n02": _n02_detail(profile),
             "profile": public_profile,
             "templates": public_profile.get("templates") or {},
             "registry": {"registered": bool(entry and entry.get("registered", True) is not False),
@@ -631,7 +885,7 @@ def grant_preview(project_id: str, *, mode: str, write_allow=None,
 
 
 def grant_approve(ticket: str, approver: str) -> dict:
-    with _LOCK:
+    with _LOCK, writer_lock():
         profiles = _profiles()
         result = grants.approve(ticket, approver, profiles)
         profile = profiles.get(result["grant"]["project_id"])
@@ -645,7 +899,7 @@ def grant_approve(ticket: str, approver: str) -> dict:
 
 def grant_revoke(grant_id: str, approver: str = "local-user",
                  reason: str = "local revoke") -> dict:
-    with _LOCK:
+    with _LOCK, writer_lock():
         profiles = _profiles()
         result = grants.revoke(grant_id, approver, profiles, reason)
         profile = profiles.get(result["grant"]["project_id"])
@@ -683,7 +937,7 @@ def _verify_preserved(profile: dict, target: Path) -> dict:
 
 
 def exit_project(project_id: str, *, revoke: bool = True) -> dict:
-    with _LOCK:
+    with _LOCK, writer_lock():
         profile = _profile(project_id)
         if profile.get("status") == "exited":
             return {"ok": True, "already": True, "profile": _public_profile(profile),
@@ -740,6 +994,7 @@ def health() -> dict:
             "s03_root": str(s03_root()),
             "catalog": str(_catalog_path()),
             "k07": k07.status(),
+            "n02": _n02_health(),
             "registry": registry.count_registered(),
             "node": k07.node_bin(),
             "modes": list(MODES),
@@ -750,15 +1005,24 @@ def health() -> dict:
 
 
 def refresh() -> dict:
-    with _LOCK:
+    """Housekeeping + the retry path for a failed N02 projection.
+
+    ``refresh`` is the existing verb on CLI/API/UI; it is not a second sync
+    entry point - it calls the very function an import calls, over the whole
+    catalog, so a project that failed to register can be repaired without
+    re-importing it.
+    """
+    with _LOCK, writer_lock():
         swept = grants.sweep()
         document = grants._doc()
         if swept.get("changed"):
             k07.apply(_profiles(), document["grants"])
         _cleanup_pending()
-        return {"ok": True, "expired": swept.get("changed"),
+        n02_sync = _n02_reconcile()
+        return {"ok": bool(n02_sync.get("ok")), "expired": swept.get("changed"),
                 "grants": grants.list_grants()["counts"],
                 "k07": k07.status(),
+                "n02_sync": n02_sync,
                 "at": now_iso()}
 
 
@@ -788,3 +1052,68 @@ def find_project(query: str) -> dict | None:
         if lowered in str(profile.get("display_name") or "").lower():
             return profile
     return None
+
+
+def ensure_demo_project(demo_path: Path | str) -> dict:
+    """Register the seeded v030-demo in S03 catalog/grants/U07/K07/N02 idempotently."""
+    target = Path(demo_path).resolve()
+    if not target.is_dir():
+        return {"ok": False, "state": "missing", "project_id": "v030-demo",
+                "error": "demo path not found: %s" % target}
+    with _LOCK, writer_lock():
+        existing = next(
+            (p for p in _profiles().values()
+             if isinstance(p, dict) and p.get("origin") == "v030_bootstrap"
+             and p.get("status") == "active"),
+            None,
+        )
+        if existing and grants.active_for(existing["project_id"]):
+            return {"ok": True, "state": "kept", "project_id": existing["project_id"]}
+        goal = "AgentHub 本地离线演示项目（合成示例）"
+        name = "v030-demo（演示示例）"
+        if not (target / ".agenthub_personal" / "state.json").is_file():
+            _core().project_init(target, goal)
+        reg = registry.register(target, name, goal, "A_quick_fix")
+        canonical_id = str((reg or {}).get("project_id") or "")
+        if not canonical_id:
+            return {"ok": False, "state": "error", "error": "registry failed to return project_id"}
+        try:
+            from agenthub_project_identity import Resolver
+            Resolver().register(
+                state_root=target, workspace_root=target,
+                display_name=name, origin="v030_bootstrap",
+                authorize=True, project_id=canonical_id, allow_name_conflict=True)
+        except Exception:  # noqa: BLE001
+            pass
+        profile = existing if isinstance(existing, dict) else {}
+        profile.update({
+            "schema": SCHEMA_PROFILE,
+            "project_id": canonical_id,
+            "catalogue_project_id": canonical_id,
+            "display_name": name,
+            "goal": goal,
+            "status": "active",
+            "origin": "v030_bootstrap",
+            "synthetic": True,
+            "import_mode": "builtin_demo",
+            "source": {"path": str(target), "identity_digest": "builtin-v030-demo"},
+            "source_identity_digest": "builtin-v030-demo",
+            "target": {"path": str(target), "mode": "builtin_demo",
+                       "registry_key": registry.rel(target)},
+            "stack": {"primary": "python", "primary_label": "Python 演示"},
+            "created_at": profile.get("created_at") or now_iso(),
+            "updated_at": now_iso(),
+        })
+        _save_profile(profile)
+        profiles = _profiles()
+        if not grants.active_for(canonical_id):
+            preview = grants.preview(profile, mode="read_only", approver_hint="bootstrap")
+            grant_res = grants.approve(preview["ticket"], "bootstrap", profiles)
+            profile["k07"] = {"project_id": preview["grant"]["k07_project_id"],
+                              "revision": (grant_res.get("k07") or {}).get("revision")}
+            _save_profile(profile)
+        n02_sync = _n02_project_sync(canonical_id)
+        profile["n02_sync"] = _n02_state(n02_sync)
+        _save_profile(profile)
+        return {"ok": True, "state": "registered", "project_id": canonical_id,
+                "n02_sync": n02_sync}

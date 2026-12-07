@@ -20,6 +20,7 @@ import sqlite3
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,14 +29,23 @@ if str(ROOT) not in sys.path:
 
 from agenthub_ux import (cost, doctor, identity, lifecycle, panel_api,  # noqa: E402
                          paths, projects, remote, report, update, views, workflows)
+import agenthub_data_root  # noqa: E402
 
 
 class TempData(unittest.TestCase):
     def setUp(self):
+        # AD05: each case binds its own temporary data root, so the per-process
+        # entry cache must be cleared first (test hook, not a product change).
+        agenthub_data_root.reset_entries()
         self._old = os.environ.get("AGENTHUB_DATA_DIR")
         self._old_n02 = os.environ.get("AGENTHUB_N02_CONFIG")
+        self._old_test_root = os.environ.get("AGENTHUB_TEST_DATA_ROOT")
+        agenthub_data_root.reset_entries()
         self.tmp = tempfile.TemporaryDirectory()
-        os.environ["AGENTHUB_DATA_DIR"] = self.tmp.name
+        if os.environ.get("AGENTHUB_DATA_ROOT_MODE", "").strip().lower() == "test":
+            os.environ["AGENTHUB_TEST_DATA_ROOT"] = self.tmp.name
+        else:
+            os.environ["AGENTHUB_DATA_DIR"] = self.tmp.name
         os.environ.pop("L05_DATA_DIR", None)
 
     def tearDown(self):
@@ -47,6 +57,11 @@ class TempData(unittest.TestCase):
             os.environ["AGENTHUB_N02_CONFIG"] = self._old_n02
         else:
             os.environ.pop("AGENTHUB_N02_CONFIG", None)
+        if self._old_test_root is not None:
+            os.environ["AGENTHUB_TEST_DATA_ROOT"] = self._old_test_root
+        else:
+            os.environ.pop("AGENTHUB_TEST_DATA_ROOT", None)
+        agenthub_data_root.reset_entries()
         self.tmp.cleanup()
 
     def make_project(self, name="demo", steps=None, goal="合成目标"):
@@ -138,13 +153,18 @@ class TestRemote(TempData):
         return base
 
     def test_pending_count_and_no_approval_entry(self):
+        # Expiry is evaluated against wall-clock time, so the fixture must not
+        # hard-code calendar dates: a fixed "tomorrow" becomes "yesterday" a few
+        # days after the test was written and the pending count silently drops.
+        now = datetime.now(timezone.utc)
+        soon = (now + timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        recent = (now - timedelta(hours=6)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        stale = (now - timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        older = (now - timedelta(days=4)).strftime("%Y-%m-%dT%H:%M:%SZ")
         self._fixture([
-            ("T-1", "RECEIVED", "改一个函数", "chatgpt", "2026-12-03T02:00:00Z",
-             "2026-12-04T02:00:00Z", "A_quick_fix"),
-            ("T-2", "RECEIVED", "过期草稿", "chatgpt", "2026-12-01T02:00:00Z",
-             "2026-12-02T02:00:00Z", "B_parallel_dev"),
-            ("T-3", "SUCCEEDED", "已完成", "chatgpt", "2026-12-03T03:00:00Z",
-             "2026-12-04T03:00:00Z", "C_software_testing"),
+            ("T-1", "RECEIVED", "改一个函数", "chatgpt", recent, soon, "A_quick_fix"),
+            ("T-2", "RECEIVED", "过期草稿", "chatgpt", older, stale, "B_parallel_dev"),
+            ("T-3", "SUCCEEDED", "已完成", "chatgpt", recent, soon, "C_software_testing"),
         ])
         doc = remote.summary()
         self.assertTrue(doc["available"])

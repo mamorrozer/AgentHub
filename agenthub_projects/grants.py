@@ -420,3 +420,41 @@ def check_project_grant(project_id: str) -> dict:
         sweep()
         return {"ok": False, "code": "E_GRANT_EXPIRED", "grant": grant}
     return {"ok": True, "code": "OK", "grant": grant}
+
+
+def check_access(project_id: str, *, need: str = "read",
+                 rel_paths: list[str] | None = None) -> dict:
+    """Enforce S03 grant across S02/S06/S09/N02 boundaries."""
+    listing = list_grants(project_id)
+    grant = listing["active"][0] if listing["active"] else None
+    if not grant:
+        latest = listing["grants"][0] if listing["grants"] else None
+        status = (latest or {}).get("status")
+        if status == "revoked":
+            return {"allowed": False, "ok": False, "code": "S03_GRANT_REVOKED",
+                    "reason": "S03 项目授权已撤销：%s" % project_id, "grant": latest}
+        if status == "expired":
+            return {"allowed": False, "ok": False, "code": "S03_GRANT_EXPIRED",
+                    "reason": "S03 项目授权已过期：%s" % project_id, "grant": latest}
+        return {"allowed": False, "ok": False, "code": "S03_GRANT_REQUIRED",
+                "reason": "S03 项目没有有效授权：%s" % project_id, "grant": None}
+    if need == "write":
+        if grant.get("mode") not in ("files_writable", "task_workspace"):
+            return {"allowed": False, "ok": False, "code": "S03_WRITE_NOT_GRANTED",
+                    "reason": "当前 S03 授权模式为 %s，不允许回写源项目" % grant.get("mode"),
+                    "grant": grant}
+        allow = grant.get("write_allow") or []
+        for raw in rel_paths or []:
+            try:
+                rel = validate_rel(raw)
+            except S03Error as exc:
+                return {"allowed": False, "ok": False, "code": exc.code,
+                        "reason": str(exc), "grant": grant}
+            if _is_credential(rel):
+                return {"allowed": False, "ok": False, "code": "S03_SENSITIVE_WRITE",
+                        "reason": "凭据/密钥路径禁止写入：%s" % rel, "grant": grant}
+            if not _match_allow(rel, allow):
+                return {"allowed": False, "ok": False, "code": "S03_WRITE_SCOPE_DENIED",
+                        "reason": "路径不在 S03 可写授权范围内：%s" % rel, "grant": grant}
+    return {"allowed": True, "ok": True, "code": "OK", "grant": grant,
+            "grant_id": grant.get("grant_id"), "mode": grant.get("mode")}

@@ -108,14 +108,21 @@ def hello(component: str | None) -> dict:
                            "组件源码摘要与构建期不一致（%s）" % record["path"],
                            recorded=record["digest"], current=current["sha256"])
 
-    if doc.get("source_digest"):
-        current_tree = version.source_digest(app_root)
-        if current_tree["sha256"] != doc["source_digest"]:
-            _issue(codes, "SOURCE_MODIFIED",
-                   "REFUSE" if (strict or strict_channel) else "WARN",
-                   "程序根源码摘要与构建期不一致；开发中属正常，发行版代表文件被改动",
-                   recorded=doc["source_digest"], current=current_tree["sha256"],
-                   files=current_tree["files"])
+    # F-02：缺失/空/格式非法的摘要不能静默跳过。程序根身份不可校验本身就是一个
+    # 告警——否则把 VERSION.json 的 source_digest 清空即可让 doctor 永远说 OK。
+    digest_problem = version.digest_problem(doc)
+    current_tree = version.source_digest(app_root)
+    if digest_problem and doc.get("manifest_present"):
+        _issue(codes, "SOURCE_DIGEST_INVALID",
+               "REFUSE" if (strict or strict_channel) else "WARN",
+               "程序根身份不可校验：%s" % digest_problem,
+               current=current_tree["sha256"], files=current_tree["files"])
+    elif not digest_problem and current_tree["sha256"] != doc["source_digest"]:
+        _issue(codes, "SOURCE_MODIFIED",
+               "REFUSE" if (strict or strict_channel) else "WARN",
+               "程序根源码摘要与构建期不一致；开发中属正常，发行版代表文件被改动",
+               recorded=doc["source_digest"], current=current_tree["sha256"],
+               files=current_tree["files"])
 
     foreign = _foreign_pythonpath(app_root)
     if foreign:

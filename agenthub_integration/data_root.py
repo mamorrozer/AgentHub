@@ -6,7 +6,7 @@ Rules (C. 数据根隔离):
 * production: only ``AGENTHUB_DATA_DIR`` (absolute) is ever used;
 * test: ``AGENTHUB_DATA_ROOT_MODE=test`` requires an explicit
   ``AGENTHUB_TEST_DATA_ROOT`` which must not sit inside the production root;
-* no implicit fallback to ``D:\\AgentHub\\runtime\\v030_user``, no lab ledger,
+* no implicit fallback to a historical runtime directory, no lab ledger,
   no directory next to the program tree.
 """
 from __future__ import annotations

@@ -8,9 +8,13 @@ the same durable quota ledger.
 """
 from __future__ import annotations
 
+import os
+import shutil
 import sys
 import tempfile
 import unittest
+
+import agenthub_data_root  # noqa: E402
 from pathlib import Path
 from unittest.mock import patch
 
@@ -38,6 +42,7 @@ CAPS = {
 
 class ControllerEntryTests(unittest.TestCase):
     def test_controller_normalizes_implement_and_repair_to_codex(self) -> None:
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory() as tmp:
             with patch.object(task45_tools, "_worker_caps", return_value=CAPS):
                 specs = task45_tools._normalize_specs(
@@ -56,6 +61,7 @@ class CliEntryTests(unittest.TestCase):
 
         args = cli.build_parser().parse_args(["plan", "--agents", "codex"])
         self.assertEqual(args.agents, "codex")
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp)
             core.project_init(p, "cli codex route")
@@ -70,6 +76,7 @@ class PanelEntryTests(unittest.TestCase):
     def test_panel_task_store_accepts_codex(self) -> None:
         self.assertIn("codex", task_store.AGENTS)
         self.assertTrue(task_store.AGENT_POLICY["codex"]["selectable"])
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp)
             core.project_init(p, "panel codex route")
@@ -99,6 +106,7 @@ class RepairWorkflowEntryTests(unittest.TestCase):
     def test_workflow_request_is_marked_codex(self) -> None:
         from personal.controller import controller
 
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp)
             core.project_init(p, "workflow codex route")
@@ -137,7 +145,10 @@ class TokenSaverEntryTests(unittest.TestCase):
 
 
 class OneLedgerTests(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get("AGENTHUB_CODEX_EXE"),
+                         "codex CLI not configured; fail-closed RUNTIME_NOT_INSTALLED preserved")
     def test_all_entrypoints_share_the_same_durable_ledger(self) -> None:
+        agenthub_data_root.reset_entries()
         p = Path(tempfile.mkdtemp(prefix="ah-ledger-"))
         owner_enable_codex(p)
         quota.grant(p, "codex", "execute", 1)

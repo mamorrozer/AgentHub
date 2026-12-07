@@ -24,7 +24,7 @@ def _ignore(directory, names):
         base.add("state")
     return base
 WORKBUDDY = ("workbuddy", ".workbuddy")
-DEV_PATHS = ("d:\\agenthub\\product\\candidate", "agent_mode\\workspace", "\\lab\\agenthub")
+DEV_PATHS = ("d:\\agenthub\\product\\candidate", "agent_mode\\workspace", "\\lab\\agenthub")  # portability:ignore: detector pattern list
 SYSTEM_PATH = [r"C:\Windows\System32", r"C:\Windows"]
 
 

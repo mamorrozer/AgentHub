@@ -1,98 +1,59 @@
 #!/usr/bin/env python3
 """Build the clean AgentHub release staging tree, manifest and checksums.
 
-This is the release build rule for v0.4.0-preview.  It deliberately fails closed
-when the source still contains a real online budget or a non-empty K07 project
-list, except for the runtime sample state that is excluded from the package.
+This is the release build rule for v0.4.1 (hygiene patch).  It deliberately
+fails closed when the source still contains a real online budget, a non-empty
+K07 project list, a developer leftover or a machine path.  The policy itself
+lives in ``scripts/release_guard.py`` so the build and the portability scanner
+cannot drift apart.
 
 Run from the distribution root:
 
-    python scripts/build_release.py --stage ..\\_stage_v040 --zip ..\\AgentHub_v0.4.0-preview.zip
+    # test candidate - licence still undecided, name must say so
+    python scripts/build_release.py --edition candidate \\
+        --version 0.4.1-preview-candidate --stage ..\\_stage_candidate \\
+        --zip ..\\AgentHub_v0.4.1-preview-candidate.zip
+
+    # official release - refuses until the project licence is decided
+    python scripts/build_release.py --edition official --version 0.4.1-preview \\
+        --stage ..\\_stage_v041 --zip ..\\AgentHub_v0.4.1-preview.zip
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import sys
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = "0.4.0-preview"
 _ROOT = Path(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
-PLAYWRIGHT_CORE = "1.64.0"
+
+from agenthub_runtime.version import (  # noqa: E402
+    DIGEST_EXCLUDE_DIRS as DIGEST_EXCLUDE_DIRS_FOR_MANIFEST,
+    DIGEST_EXCLUDE_REL as DIGEST_EXCLUDE_REL_FOR_MANIFEST,
+)
+from release_guard import (  # noqa: E402
+    DENY_PATHS, DENY_PREFIXES, DENY_REASONS, EXCLUDE_DIR_NAMES, EXCLUDE_FILE_NAMES,
+    EXCLUDE_REL_DIRS, EXCLUDE_SUFFIXES, PLAYWRIGHT_VERSION, guard,
+)
+
+VERSION = "0.4.0-preview"
 PYTHON_MIN = "3.12"
 NODE_MIN = "22"
-
-# Directory names that are never release content, wherever they appear.
-EXCLUDE_NAMES = {
-    ".git", ".venv", "venv", "__pycache__", ".pytest_cache", ".agenthub_personal",
-    ".n01_backup", ".mypy_cache", ".ruff_cache",
-}
-
-# Root-relative directories (or prefixes) that hold runtime state.
-EXCLUDE_REL_DIRS = {
-    "data",
-    "projects",
-    "workers",
-    "runs",
-    "evidence",
-    "runtime",
-    "private",
-    "secrets",
-    "panel/state",
-    "scripts/state",
-    "workspace/evidence",
-    "workspace/runtime",
-    "modules/s05_browser_workspace/var",
-    "modules/s05_browser_workspace/evidence",
-    "modules/s08_desktop_workspace/runtime",
-    "modules/s08_desktop_workspace/evidence",
-    "modules/s08_desktop_workspace/tools",
-    ".context_store",
-    "workspace/V14词频统计",
-    "workspace/imp__ext_sample",
-    "tools/local_bridge/var",
-    "tools/l03/evidence",
-    "tools/l03/var",
-    "tools/l03/V14词频统计",
-    "tools/browser/profiles",
-    "tools/browser/downloads",
-    "tools/browser/logs",
-    "tools/browser/evidence",
-    "tools/browser/uploads",
-    "tools/browser/var",
-}
-
-EXCLUDE_FILE_NAMES = {
-    "budget_overrides.json",
-    "audit.jsonl",
-    "events.jsonl",
-    "operations.jsonl",
-    "controller.jsonl",
-    "l02_events.jsonl",
-    "guest_actions.jsonl",
-    "guest_audit.jsonl",
-    "state.lock",
-    "session_index.json",
-    "STATE.json",
-    "RELEASE_NOTES_v0.2.0-preview.md",
-    "REPORT_v0.2.0-preview.md",
-    "RELEASE_DRAFT.md",
-}
-EXCLUDE_SUFFIXES = {".sqlite", ".sqlite3", ".db", ".pyc", ".log"}
 
 REQUIRED_FILES = {
     "install.cmd", "install-browser.cmd", "start.cmd", "stop.cmd",
     "agenthub.cmd", "agenthub-admin.cmd", "START_HERE.md", "README.md", "README.en.md",
     "CHANGELOG.md", "THIRD_PARTY_NOTICES.md", "VERSION.json",
-    "config/project_mcp_v030.json", "docs/Q01_DEPLOYMENT.md",
+    "config/project_mcp_v030.json", "docs/QUICKSTART_FRIEND.md",
     "agenthub_ux/__init__.py", "ui/start.html", "ui/start.js",
-    "panel/n03_panel_config.json",
+    "panel/n03_panel_config.template.json",
     "scripts/build_release.py", "app/server/l05_server.py",
     "GITHUB_RELEASE_CHECKLIST.md", "RELEASE_NOTES_v0.4.0-preview.md",
     "licenses/playwright-core-LICENSE", "licenses/playwright-core-NOTICE",
@@ -130,20 +91,29 @@ def ignored(src: Path, names: list[str], source: Path) -> set[str]:
     rel_dir = Path(src).relative_to(source)
     out = set()
     for name in names:
-        if name in EXCLUDE_NAMES or name.startswith("_merge_backup"):
+        if name in EXCLUDE_DIR_NAMES or name.startswith("_merge_backup") \
+                or name.startswith(".venv"):
             out.add(name)
             continue
         child = (rel_dir / name).as_posix()
-        if child in EXCLUDE_REL_DIRS:
+        if child in EXCLUDE_REL_DIRS or child in DENY_PATHS:
             out.add(name)
             continue
         if any(child.startswith(prefix + "/") for prefix in EXCLUDE_REL_DIRS):
+            out.add(name)
+            continue
+        if any(child.startswith(prefix + "/") for prefix in DENY_PREFIXES):
             out.add(name)
             continue
         if name in EXCLUDE_FILE_NAMES:
             out.add(name)
             continue
         if Path(name).suffix.lower() in EXCLUDE_SUFFIXES:
+            out.add(name)
+            continue
+        # Developer leftovers are dropped by the build *and* refused by the
+        # guard, so a stage can never carry them silently.
+        if Path(name).suffix.lower() in {".bak", ".exe", ".dll", ".pyd", ".orig", ".rej"}:
             out.add(name)
     return out
 
@@ -152,16 +122,89 @@ def load_json(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
-def clean_k07(path: Path) -> None:
-    doc = load_json(path)
+# Each shipped bundle carries its own integrity list.  The rules below mirror
+# the bundle's own generator (tools/local_bridge/scripts/build-manifest.mjs,
+# tools/l03/tools/hash_manifest.mjs) so a rebuilt stage stays verifiable, and
+# the lists are regenerated *after* policy exclusions so they never point at a
+# file the package no longer ships.
+BUNDLE_RULES = {
+    "tools/browser": {
+        "skip_dirs": {"node_modules", "var", ".git"},
+        "skip_files": {"manifest.json", "SHA256SUMS.txt",
+                       "NODE_MODULES_MANIFEST.json", "NODE_MODULES_SHA256.txt"},
+        "json_manifest": "manifest.json",
+    },
+    "tools/local_bridge": {
+        "skip_dirs": {"var", "node_modules", ".git"},
+        "skip_files": {"SHA256SUMS.txt", "manifest.json",
+                       "config/projects.json", "config/demo.json",
+                       "evidence/RAW_TEST_LOG.txt", "evidence/TEST_RESULTS.json",
+                       "evidence/MCP_TOOL_LIST.json", "evidence/SOURCE_MANIFEST.json"},
+        "json_manifest": "",
+    },
+    "tools/l03": {
+        "skip_dirs": {"var", "evidence", "node_modules", ".git"},
+        "skip_files": {"SHA256SUMS.txt"},
+        "json_manifest": "",
+    },
+}
+
+
+def bundle_files(bundle: Path, rule: dict) -> list[str]:
+    rows = []
+    for dirpath, dirnames, filenames in os.walk(bundle):
+        rel_dir = Path(dirpath).relative_to(bundle).as_posix()
+        rel_dir = "" if rel_dir == "." else rel_dir
+        dirnames[:] = sorted(d for d in dirnames if d not in rule["skip_dirs"])
+        for name in filenames:
+            rel = f"{rel_dir}/{name}" if rel_dir else name
+            if name in rule["skip_files"] or rel in rule["skip_files"]:
+                continue
+            rows.append(rel)
+    return sorted(rows)
+
+
+def refresh_bundles(stage: Path) -> dict:
+    """Rebuild the shipped integrity lists from the staged tree."""
+    summary = {}
+    for bundle_rel, rule in BUNDLE_RULES.items():
+        bundle = stage / bundle_rel
+        if not bundle.is_dir():
+            continue
+        files = bundle_files(bundle, rule)
+        sums = [f"{sha256(bundle / rel)}  {rel}" for rel in files]
+        (bundle / "SHA256SUMS.txt").write_text("\n".join(sums) + "\n", encoding="utf-8")
+        if rule["json_manifest"]:
+            manifest = [{"path": rel, "sha256": sha256(bundle / rel),
+                         "bytes": (bundle / rel).stat().st_size} for rel in files]
+            (bundle / rule["json_manifest"]).write_text(
+                json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        summary[bundle_rel] = len(files)
+    return summary
+
+
+def clean_k07(path: Path, version: str) -> None:
+    # A clean checkout never ran the local bridge, so projects.json does not
+    # exist there: it is gitignored machine state.  Seeding it from the shipped
+    # example keeps `git clone` + build working; the package must carry a
+    # cleaned project list either way, so the example is the right template.
+    if path.is_file():
+        doc = load_json(path)
+    else:
+        example = path.with_name("projects.example.json")
+        if not example.is_file():
+            raise SystemExit("REFUSE: 缺少 tools/local_bridge/config/projects.example.json，"
+                             "无法生成发行用的项目列表")
+        doc = load_json(example)
     doc["schema"] = "ah-lb.config/2"
-    doc["revision"] = "v0.4.0-preview-clean"
+    doc["revision"] = f"{version}-clean"
     doc["projects"] = []
     doc.setdefault("defaults", {})
     doc.setdefault("agentHub", {})
     doc["agentHub"]["enabled"] = False
     doc["agentHub"]["registry"] = ""
     doc["agentHub"]["releaseRoot"] = ""
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
@@ -186,30 +229,80 @@ def check_defaults(root: Path) -> None:
         raise SystemExit("REFUSE: K07 projects.json is not empty in the release source")
 
 
-def build(source: Path, stage: Path, version: str) -> dict:
+def refresh_identity(stage: Path, version: str, build_id: str, channel: str) -> None:
+    """Write the candidate identity and make the digests describe this tree.
+
+    ``VERSION.json`` is excluded from the source digest, so the order is
+    compute-then-write and a built tree never reports itself as modified.
+
+    The digest helpers live in the *staged* tree, not in the source checkout
+    that runs this script, so the stage root is put on ``sys.path`` for the
+    duration of the call.  Bytecode writing is disabled: a build must not
+    create ``__pycache__`` inside the tree it is about to hash and package.
+    """
+    stage_str = str(stage.resolve())
+    previously = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, stage_str)
+    try:
+        from agenthub_runtime import profile, version as runtime_version
+
+        version_path = stage / "VERSION.json"
+        doc = json.loads(version_path.read_text(encoding="utf-8-sig"))
+        doc["product"] = "AgentHub"
+        doc["version"] = version
+        doc["channel"] = channel
+        doc["build_id"] = build_id
+        doc["python_requires"] = ">=3.12,<3.13"
+        for component in profile.COMPONENTS:
+            record = (doc.get("components") or {}).get(component["id"]) or {}
+            digest = runtime_version.component_digest(stage, component["path"])
+            record["path"] = component["path"]
+            record["digest"] = digest["sha256"]
+            record["files"] = digest["files"]
+            doc.setdefault("components", {})[component["id"]] = record
+        digest = runtime_version.source_digest(stage)
+        doc["source_digest"] = digest["sha256"]
+        doc["source_file_count"] = digest["files"]
+        doc["source_origin"] = "release-package"
+        doc["built_at"] = (datetime.now(timezone.utc).replace(microsecond=0)
+                           .isoformat().replace("+00:00", "Z"))
+        version_path.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n",
+                                encoding="utf-8")
+    finally:
+        try:
+            sys.path.remove(stage_str)
+        except ValueError:
+            pass
+        for name in [n for n in list(sys.modules) if n == "agenthub_runtime"
+                     or n.startswith("agenthub_runtime.")]:
+            sys.modules.pop(name, None)
+        sys.dont_write_bytecode = previously
+
+
+def build(source: Path, stage: Path, version: str, *, edition: str,
+          build_id: str, channel: str) -> dict:
     if stage.exists():
         shutil.rmtree(stage)
     shutil.copytree(source, stage, ignore=lambda s, n: ignored(s, n, source))
 
-    clean_k07(stage / "tools" / "local_bridge" / "config" / "projects.json")
+    clean_k07(stage / "tools" / "local_bridge" / "config" / "projects.json", version)
     check_defaults(stage)
-
-    # The frozen digest must describe the packaged tree, not the lab source
-    # tree that still holds excluded runtime folders.  Recompute it after the
-    # copy/clean step so VERSION.json and the ZIP agree exactly.
-    from agenthub_runtime import version as runtime_version
-    digest = runtime_version.source_digest(stage)
-    version_path = stage / "VERSION.json"
-    version_doc = json.loads(version_path.read_text(encoding="utf-8-sig"))
-    version_doc["source_digest"] = digest["sha256"]
-    version_doc["source_file_count"] = digest["files"]
-    version_doc["source_origin"] = "release-package"
-    version_doc["built_at"] = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-    version_path.write_text(json.dumps(version_doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     missing = sorted(rel for rel in REQUIRED_FILES if not (stage / rel).is_file())
     if missing:
         raise SystemExit("REFUSE: missing required release files: " + ", ".join(missing))
+
+    refresh_bundles(stage)
+    refresh_identity(stage, version, build_id, channel)
+
+    # Hygiene gate: the staged tree itself must be publishable.
+    report = guard(stage, mode="package", require_license=edition == "official")
+    if not report["ok"]:
+        codes = sorted({f["code"] for f in report["findings"] if f.get("blocking")})
+        paths = sorted({f["path"] for f in report["findings"] if f.get("blocking")})[:12]
+        raise SystemExit("REFUSE: release hygiene gate failed: %s (%s)"
+                         % (", ".join(codes), ", ".join(paths)))
 
     files = []
     for path in sorted(stage.rglob("*")):
@@ -224,12 +317,22 @@ def build(source: Path, stage: Path, version: str) -> dict:
         "schema": "agenthub.release.manifest/1",
         "product": "AgentHub",
         "version": version,
+        "edition": edition,
+        "build_id": build_id,
         "generated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
         "python": PYTHON_MIN,
         "node": NODE_MIN,
-        "playwright_core": PLAYWRIGHT_CORE,
+        "playwright_core": PLAYWRIGHT_VERSION,
         "file_count": len(files),
         "runtime_excluded": sorted(EXCLUDE_REL_DIRS),
+        "denied_paths": sorted(DENY_PATHS),
+        "excluded_detail": [
+            {"path": path, "category": DENY_REASONS[path][0], "reason": DENY_REASONS[path][1]}
+            for path in sorted(DENY_PATHS)
+        ],
+        "digest_excluded_dirs": sorted(DIGEST_EXCLUDE_DIRS_FOR_MANIFEST),
+        "digest_excluded_rel": sorted(DIGEST_EXCLUDE_REL_FOR_MANIFEST),
+        "license": report["license"],
         "security_defaults": {
             "online_workers": "disabled",
             "online_budget": 0,
@@ -271,14 +374,32 @@ def main() -> int:
     ap.add_argument("--stage", type=Path, required=True)
     ap.add_argument("--zip", type=Path, default=None)
     ap.add_argument("--version", default=VERSION)
+    ap.add_argument("--build-id", default="")
+    ap.add_argument("--channel", default="")
+    ap.add_argument("--edition", choices=["candidate", "official"], default="official")
     args = ap.parse_args()
+
+    version = args.version.strip()
+    if args.edition == "candidate" and "candidate" not in version.lower():
+        raise SystemExit("REFUSE: a candidate build must carry 'candidate' in --version "
+                         "(keeps it from competing with an official release)")
+    if args.edition == "official" and "candidate" in version.lower():
+        raise SystemExit("REFUSE: an official build cannot use a candidate version string")
+
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    build_id = args.build_id.strip() or f"{version}-{stamp}"
+    channel = args.channel.strip() or ("candidate" if args.edition == "candidate" else "preview")
 
     source = args.source.resolve()
     stage = args.stage.resolve()
-    manifest = build(source, stage, args.version)
+    manifest = build(source, stage, version, edition=args.edition,
+                     build_id=build_id, channel=channel)
+    print(f"EDITION {manifest['edition']}")
     print(f"STAGE  {stage}")
     print(f"FILES  {manifest['file_count']}")
     print(f"VERSION {manifest['version']}")
+    print(f"BUILD  {manifest['build_id']}")
+    print(f"LICENSE {manifest['license'].get('status')}")
     if args.zip:
         digest = make_zip(stage, args.zip.resolve())
         args.zip.with_suffix(args.zip.suffix + ".sha256").write_text(

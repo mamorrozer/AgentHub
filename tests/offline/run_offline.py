@@ -10,7 +10,7 @@
 设计原则：
 - 只用标准库；不启动面板、不调用真实模型、不写项目状态；
 - 发现的每个失败都保留原始输出摘要，便于 CI 日志定位；
-- 负向对照：临时写入一个含 `D:\\AgentHub` 的文件，确认扫描器会失败，
+- 负向对照：临时写入一个含开发机绝对路径的文件，确认扫描器会失败，
   然后无论成败都删除，证明“改坏能 fail”不是空话。
 
 退出码：0 全部通过；1 有失败；2 环境不满足（例如 Python < 3.10）。
@@ -43,8 +43,11 @@ REQUIRED_FILES = [
     "scripts/install_support.py",
     "scripts/panel_ctl.py",
     "docs/UI_DESIGN_SYSTEM.md",
-    "docs/PORTABILITY_REPORT.md",
-    "docs/UI_ACCEPTANCE_REPORT.md",
+    "START_HERE.md",
+    "docs/QUICKSTART_FRIEND.md",
+    "docs/LICENSE_HISTORY.md",
+    "docs/LICENSE_REVIEW.md",
+    "panel/n03_panel_config.template.json",
     "README.md",
     "README.en.md",
     "CHANGELOG.md",
@@ -53,7 +56,12 @@ REQUIRED_FILES = [
     "docs/INSTALL_AND_USAGE_en.md",
     ".github/workflows/offline.yml",
 ]
-FORBIDDEN_DIRS = ["tools", ".venv", "venv", ".deps", "node_modules"]
+# 哪些内部报告/开发残留不进包由 scripts/release_guard.py 的 DENY_PATHS 统一裁决，
+# 这里不再复制第二份清单，避免两处策略漂移。
+# .venv 由 install.cmd 在安装时生成，构建时被排除，因此这里只查内嵌依赖副本。
+FORBIDDEN_DIRS = [".deps", "client_integration/.deps"]
+# node_modules 只允许出现在固定版本的浏览器 bundle 里。
+ALLOWED_NODE_MODULES = ["tools/browser/node_modules"]
 # 构建设备痕迹；出现即说明候选树混入了私有内容。
 FORBIDDEN_PATHS = [
     "evidence",
@@ -101,10 +109,8 @@ class Report:
 
 
 def check_python(rep: Report) -> None:
-    if sys.version_info < (3, 10):
-        print("[ERROR] Python >= 3.10 required, got %s" % sys.version.split()[0])
-        raise SystemExit(2)
-    rep.add("Python >= 3.10", True, sys.version.split()[0])
+    rep.add("CPython 3.12", sys.implementation.name == "cpython" and sys.version_info[:2] == (3, 12),
+            sys.version.split()[0])
 
 
 def check_structure(rep: Report) -> None:
@@ -112,19 +118,27 @@ def check_structure(rep: Report) -> None:
     rep.add("发行必需文件齐全", not missing, "missing: " + ", ".join(missing))
 
     present = [d for d in FORBIDDEN_DIRS if (ROOT / d).exists()]
-    rep.add("无私有二进制/虚拟环境目录", not present, "present: " + ", ".join(present))
+    rep.add("无内嵌依赖副本", not present, "present: " + ", ".join(present))
+
+    stray_modules = [str(p.relative_to(ROOT)).replace("\\", "/") for p in ROOT.rglob("node_modules")
+                     if p.is_dir() and str(p.relative_to(ROOT)).replace("\\", "/") not in ALLOWED_NODE_MODULES]
+    rep.add("node_modules 仅在固定浏览器 bundle 内", not stray_modules,
+            "present: " + ", ".join(stray_modules[:5]))
 
     present = [p for p in FORBIDDEN_PATHS if (ROOT / p).exists()]
     rep.add("无设备证据目录", not present, "present: " + ", ".join(present))
 
-    html = (ROOT / "personal/panel/index.html").read_text(encoding="utf-8", errors="replace")
-    tabs = ("home", "run", "resources", "chat", "artifacts", "memory", "tools", "dag")
-    rep.add("面板挂载 skin.css", 'href="/skin.css"' in html)
-    rep.add("三个优先页签 + 高级 DAG 可达",
-            all(('data-tab="%s"' % t) in html for t in tabs))
+    html = (ROOT / "ui/index.html").read_text(encoding="utf-8")
+    tabs = ("home", "projects", "tasks", "ai", "workspace", "testing", "dev", "settings")
+    rep.add("统一面板挂载样式", 'href="/styles.css"' in html)
+    rep.add("统一工作台含八个导航入口",
+            all(('data-view="%s"' % tab) in html for tab in tabs))
 
-    js = (ROOT / "personal/panel/app.js").read_text(encoding="utf-8", errors="replace")
-    rep.add("资源页有真实接口实现", all(k in js for k in ("/api/v14/modes", "/api/capabilities", "/api/v14/adapters", "/api/quota")))
+    gateway = (ROOT / "app/server/l05_server.py").read_text(encoding="utf-8")
+    integration = (ROOT / "agenthub_integration/panel_modules.py").read_text(encoding="utf-8")
+    rep.add("统一面板的项目、任务及测试端点均已挂载",
+            all(route in gateway for route in ("/api/v040/", "/api/s03/", "/api/taskcenter/", "/api/l05/testing/"))
+            and "/api/l05/testing/" in integration)
 
 
 def check_private_paths(rep: Report) -> None:
@@ -151,26 +165,53 @@ def check_private_paths(rep: Report) -> None:
     rep.add("运行时代码无开发机私有路径", not hits, " | ".join(hits[:5]))
 
 
+def _guard_report(tag: str, mode: str = "tree") -> tuple[subprocess.CompletedProcess, dict]:
+    """Run the release guard (the same rules the build uses) and parse its report."""
+    out_dir = Path(tempfile.mkdtemp(prefix="ah-guard-" + tag + "-"))
+    target = out_dir / "release_guard.json"
+    proc = run([sys.executable, "-B", "-X", "utf8", "scripts/release_guard.py",
+                "--source", str(ROOT), "--mode", mode, "--out", str(target)])
+    try:
+        report = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        report = {}
+    return proc, report
+
+
 def check_portability(rep: Report) -> None:
-    proc = run([sys.executable, "-B", "-X", "utf8", "scripts/portability_scan.py"])
-    runtime = "runtime 0" in proc.stdout
-    rep.add("可移植扫描无 runtime 命中",
-            proc.returncode == 0 and runtime,
-            proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else proc.stderr.strip())
+    if (ROOT / ".venv").exists():
+        # 已安装树：.venv 里的 pyvenv.cfg 和 wizard 写下的 data_root.json 本来就是
+        # 本机路径。发行卫生门禁属于“解压后的包”，构建时由 release_guard 强制执行。
+        rep.add("发行卫生门禁（已安装树跳过）", True,
+                "installed tree (.venv present); gate runs on the extracted package")
+        return
+    proc, report = _guard_report("gate")
+    detail = ("%s findings, %s blocking" % (report.get("info_total"), report.get("blocking_total"))
+              if report else (proc.stdout + proc.stderr).strip()[-400:])
+    rep.add("发行卫生门禁无阻塞项",
+            proc.returncode == 0 and report.get("ok") is True, detail)
 
 
 def check_negative_control(rep: Report) -> None:
     """故意写入一个开发机路径，扫描器必须以失败退出，再删除。"""
     bad = ROOT / "tests/offline/_negative_control_probe.py"
     bad.parent.mkdir(parents=True, exist_ok=True)
+    scope = bad.parent
+    target = Path(tempfile.mkdtemp(prefix="ah-negative-")) / "portability.json"
     try:
         # 拼接而不是直接写字面量，避免公开仓库里出现维护者的开发目录。
         dev_root = "D:" + "\\" + "Agent" + "Hub" + "\\" + "lab"
         bad.write_text('DEV_ROOT = r"%s"\n' % dev_root, encoding="utf-8")
-        proc = run([sys.executable, "-B", "-X", "utf8", "scripts/portability_scan.py"])
-        ok = proc.returncode == 1 and "RUNTIME DEV_ROOT" in proc.stdout
+        # 只扫 tests/offline，避免被已安装树的 .venv 掩盖结论。
+        proc = run([sys.executable, "-B", "-X", "utf8", "scripts/portability_scan.py",
+                    "--root", str(scope), "--mode", "tree", "--json", str(target)])
+        try:
+            report = json.loads(target.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            report = {}
+        ok = proc.returncode == 1 and report.get("blocking_total", 0) >= 1
         rep.add("负向对照：注入私有路径会被扫描器拦下", ok,
-                "exit=%d" % proc.returncode)
+                "exit=%d blocking=%s" % (proc.returncode, report.get("blocking_total")))
     finally:
         try:
             bad.unlink()
@@ -213,9 +254,8 @@ def check_ui_static(rep: Report) -> None:
             'prefers-color-scheme: dark' in skin and 'html[data-theme="dark"]' in skin)
     rep.add("hidden 属性不会被旧样式覆盖", "[hidden]" in skin and "display: none !important" in skin)
     rep.add("窄屏禁止整页横向溢出", "overflow-x: hidden" in skin)
-    scripts = ROOT / "scripts"
-    rep.add("截图与 UI 检查脚本存在",
-            (scripts / "ui_check.mjs").is_file() and (scripts / "ui_screenshot.mjs").is_file())
+    rep.add("统一面板有可执行的浏览器回归",
+            (ROOT / "tests/panel_browser.test.cjs").is_file())
 
 
 def main(argv: list[str]) -> int:

@@ -5,11 +5,18 @@ Approval is a local CLI action performed by the Windows account that owns this
 installation.  It binds, in a single digest:
 
   draft content, project identity, allowed files (each with its sha256),
-  budget, client/channel, approver, expiry and the Controller contract version.
+  budget, client/channel, approver, expiry, the Controller contract version
+  **and the migration authorization epoch**.
 
-A remote submitter cannot approve, cannot extend the budget and cannot change
-the file list: any change after approval makes the digest differ and the
-execution is refused (``APPROVAL_INVALIDATED``).
+    A remote submitter cannot approve, cannot extend the budget and cannot change
+    the file list: any change after approval makes the digest differ and the
+    execution is refused (``APPROVAL_INVALIDATED``).
+
+AF05-R2: the epoch is part of the digest, and ``check_executable`` consults
+``epoch_gate`` *before* anything else.  An approval created before the migration
+epoch therefore cannot become an execution right by replaying the old console
+command: its ``approved_at`` is older than the marker, and its digest predates
+the epoch fields.
 """
 
 from __future__ import annotations
@@ -18,7 +25,7 @@ import getpass
 import socket
 from datetime import datetime, timedelta, timezone
 
-from . import intake, protocol
+from . import epoch_gate, intake, protocol
 from .config import Config
 from .store import (APPROVED, INVALIDATED, RECEIVED, REJECTED, RUNNING, UNCERTAIN,
                     StoreError, TaskStore)
@@ -38,7 +45,8 @@ def approver_identity() -> str:
     return "%s@%s" % (user, socket.gethostname())
 
 
-def binding(task: dict, *, approved_by: str, expires_at: str, client: str) -> dict:
+def binding(task: dict, *, approved_by: str, expires_at: str, client: str,
+            epoch: dict | None = None) -> dict:
     document = {
         "schema": protocol.APPROVAL_SCHEMA,
         "task_id": task["task_id"],
@@ -55,6 +63,11 @@ def binding(task: dict, *, approved_by: str, expires_at: str, client: str) -> di
         "approval_expires_at": expires_at,
         "controller_contract": protocol.CONTROLLER_CONTRACT,
     }
+    # AF05-R2: the migration epoch is bound into the same digest.  A marker that
+    # is re-stamped, tampered with or rolled back changes this field and the
+    # approval stops matching.
+    if epoch is not None:
+        document["authorization_epoch"] = epoch
     if task.get("draft_schema") == protocol.SCHEMA_V2:
         document.update({
             "bridge_schema": "agenthub.taskbridge.contract/1",
@@ -106,6 +119,18 @@ def _expiry(config: Config, task: dict, moment, expires_seconds: int | None,
     return _iso(min(moment + timedelta(seconds=seconds), draft_expires))
 
 
+def require_epoch(config: Config) -> dict:
+    """The epoch fields a *new* approval must be bound to.
+
+    Refuses (fail closed) when the root has no usable epoch: an approval that
+    cannot be tied to an epoch would be indistinguishable from a legacy one.
+    """
+    try:
+        return epoch_gate.binding_fields(config)
+    except epoch_gate.EpochError as exc:
+        raise StoreError(exc.code, exc.detail.get("detail") or exc.code)
+
+
 def preview(config: Config, store: TaskStore, task_id: str, *,
             approved_by: str | None = None, expires_seconds: int | None = None,
             expires_at: str | None = None) -> dict:
@@ -128,14 +153,16 @@ def preview(config: Config, store: TaskStore, task_id: str, *,
     if not stable.get("ok"):
         raise StoreError(stable.get("code") or "BINDING_UNSTABLE", stable.get("detail") or "")
     approved_by = approved_by or approver_identity()
+    epoch = require_epoch(config)
     document = binding(task, approved_by=approved_by, expires_at=expires,
-                       client=config.submitter)
+                       client=config.submitter, epoch=epoch)
     return {"task": task, "binding": document,
             "approval_digest": digest_of(document),
             "expires_at": expires,
             "confirmation_phrase": confirmation_phrase(task),
             "approved_by": approved_by,
             "client": config.submitter,
+            "authorization_epoch": epoch,
             "controller_contract": protocol.CONTROLLER_CONTRACT}
 
 
@@ -164,8 +191,14 @@ def approve(config: Config, store: TaskStore, task_id: str, *,
         raise StoreError(stable.get("code") or "BINDING_UNSTABLE", stable.get("detail") or "")
 
     approved_by = approved_by or approver_identity()
+    try:
+        epoch = require_epoch(config)
+    except StoreError as exc:
+        store.event(task_id, "approval_refused", actor="local-user",
+                    detail={"code": exc.code})
+        raise
     document = binding(task, approved_by=approved_by, expires_at=expires,
-                       client=config.submitter)
+                       client=config.submitter, epoch=epoch)
     approval_digest = digest_of(document)
     if expected_digest and approval_digest != expected_digest:
         raise StoreError("APPROVAL_PREVIEW_CHANGED",
@@ -173,7 +206,7 @@ def approve(config: Config, store: TaskStore, task_id: str, *,
     row = store.approve(task_id, approved_by=approved_by, digest=approval_digest,
                         expires_at=expires, console=console)
     return {"task": store.view(row), "binding": document, "approval_digest": approval_digest,
-            "expires_at": expires}
+            "expires_at": expires, "authorization_epoch": epoch}
 
 
 def reject(config: Config, store: TaskStore, task_id: str, *, reason: str,
@@ -185,6 +218,12 @@ def reject(config: Config, store: TaskStore, task_id: str, *, reason: str,
 def check_executable(config: Config, store: TaskStore, task_id: str) -> dict:
     """Everything that must still hold at execution time. Never mutates state."""
     task = store.task(task_id)
+    # AF05-R2: the epoch is the *first* condition, before state, content or
+    # expiry.  A missing/damaged/rolled-back epoch denies every task.
+    gate = epoch_gate.check_task(task, config, conn=store.db)
+    if not gate.get("ok"):
+        return {"ok": False, "code": gate.get("code"), "detail": gate.get("detail"),
+                "authorization_epoch": gate.get("epoch")}
     if task["state"] != APPROVED:
         code = "STATE_NOT_APPROVED"
         detail = "task state is %s; execution requires APPROVED" % task["state"]
@@ -229,12 +268,17 @@ def check_executable(config: Config, store: TaskStore, task_id: str) -> dict:
     if not task["approval_digest"] or not task["approval_expires_at"]:
         return {"ok": False, "code": "APPROVAL_UNBOUND", "detail": "approval has no binding"}
 
+    try:
+        epoch = epoch_gate.binding_fields(config, conn=store.db)
+    except epoch_gate.EpochError as exc:
+        return {"ok": False, "code": exc.code, "detail": exc.detail.get("detail") or exc.code}
     expected_binding = binding(task, approved_by=task["approved_by"],
                                expires_at=task["approval_expires_at"],
-                               client=config.submitter)
+                               client=config.submitter, epoch=epoch)
     if digest_of(expected_binding) != task["approval_digest"]:
         return {"ok": False, "code": "APPROVAL_BINDING_MISMATCH",
-                "detail": "stored fields no longer match the approved digest"}
+                "detail": "stored fields no longer match the approved digest "
+                          "(including the authorization epoch)"}
 
     moment = protocol.now_utc()
     if protocol.parse_iso(task["approval_expires_at"]) <= moment:
@@ -243,7 +287,8 @@ def check_executable(config: Config, store: TaskStore, task_id: str) -> dict:
     if protocol.parse_iso(task["expires_at"]) <= moment:
         return {"ok": False, "code": "DRAFT_EXPIRED",
                 "detail": "draft expired at %s" % task["expires_at"]}
-    return {"ok": True, "code": "APPROVED_AND_STABLE", "binding": expected_binding}
+    return {"ok": True, "code": "APPROVED_AND_STABLE", "binding": expected_binding,
+            "authorization_epoch": epoch}
 
 
 def check_repair(config: Config, store: TaskStore, task_id: str) -> dict:
@@ -259,14 +304,22 @@ def check_repair(config: Config, store: TaskStore, task_id: str) -> dict:
     if task["state"] != "FAILED":
         return {"ok": False, "code": "REPAIR_NOT_FAILED",
                 "detail": "task state is %s; repair requires FAILED" % task["state"]}
+    gate = epoch_gate.check_task(task, config, conn=store.db)
+    if not gate.get("ok"):
+        return {"ok": False, "code": gate.get("code"), "detail": gate.get("detail")}
     stable = intake.read_rescan(config, store, task_id)
     if not stable.get("ok"):
         return {"ok": False, "code": "APPROVAL_INVALIDATED",
                 "detail": "bound content changed after approval: %s" % stable.get("code")}
     if not task["approval_digest"] or not task["approval_expires_at"]:
         return {"ok": False, "code": "APPROVAL_UNBOUND", "detail": "approval has no binding"}
+    try:
+        epoch = epoch_gate.binding_fields(config, conn=store.db)
+    except epoch_gate.EpochError as exc:
+        return {"ok": False, "code": exc.code, "detail": exc.detail.get("detail") or exc.code}
     expected = binding(task, approved_by=task["approved_by"],
-                       expires_at=task["approval_expires_at"], client=config.submitter)
+                       expires_at=task["approval_expires_at"], client=config.submitter,
+                       epoch=epoch)
     if digest_of(expected) != task["approval_digest"]:
         return {"ok": False, "code": "APPROVAL_BINDING_MISMATCH",
                 "detail": "stored fields no longer match the approved digest"}

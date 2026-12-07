@@ -168,7 +168,10 @@ export const state = {
   error: null,
   theme: localStorage.getItem("agenthub.v040.theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"),
   density: localStorage.getItem("agenthub.v040.density") || "comfortable",
-  filter: "all",
+  filter: (() => {
+    const filter = readParams().get("task_status");
+    return ["running", "failed", "queued", "done"].includes(filter) ? filter : "all";
+  })(),
   drawer: null,
   busy: false,
   channel: null,
@@ -279,24 +282,43 @@ export async function copyText(text, label = "已复制") {
 }
 
 /* ------------------------- data client ------------------------- */
-async function getJSON(path, options = {}) {
+async function getJSON(path, options = {}, resultStatuses = []) {
   const res = await fetch(path, { credentials: "same-origin", headers: { Accept: "application/json" }, cache: "no-store", ...options });
   let doc;
   try { doc = await res.json(); } catch (e) { throw new Error(`响应不是 JSON（HTTP ${res.status}）`); }
-  if (!res.ok || doc.ok === false) {
-    const err = new Error(doc.error || `HTTP ${res.status}`);
+  if (!res.ok || (doc.ok === false && !resultStatuses.includes(doc.status))) {
+    const err = new Error(doc.error || doc.message || `HTTP ${res.status}`);
     err.code = doc.code || `HTTP_${res.status}`;
     throw err;
   }
   return doc.data !== undefined ? doc.data : doc;
 }
 
+export function stateToken() {
+  const meta = document.querySelector('meta[name="l05-state-token"]');
+  const val = meta ? (meta.content || "").trim() : "";
+  if (val && val !== "__L05_STATE_TOKEN__") return val;
+  return (state.model && state.model.security_token) || "";
+}
+
 export const api = {
+  async getJSON(path) {
+    return getJSON(path);
+  },
+  async postJSON(path, payload = {}, resultStatuses = []) {
+    return getJSON(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-L05-Token": stateToken() },
+      body: JSON.stringify(payload || {}),
+    }, resultStatuses);
+  },
   async model(source = state.source) {
     if (source === "legacy") return legacyModel();
     if (source === "synthetic") {
-      const doc = await getJSON("/api/v040/model?demo=1").catch(() => getJSON("/data/synthetic-model.json"));
-      return normalizeModel(doc);
+      // F-03：正式包不发行合成样本（ui/data/synthetic-model.json），demo 端点也默认
+      // 禁用（V040_DEMO_DISABLED）。这里不再做 404 级联，直接给出明确错误，
+      // 避免"两个地址都 404"这种无法诊断的失败。
+      throw new Error("合成样本不随正式包发行（V040_DEMO_DISABLED）；请使用 auto 或 L05 兼容路径。");
     }
     // auto: unified first, legacy fallback. Synthetic data is only used when the
     // endpoint itself declares source=synthetic; never silently substituted.
@@ -317,17 +339,7 @@ export const api = {
     }
   },
   async action(name, payload = {}) {
-    const body = JSON.stringify({ ...payload, action: name, project: payload.project || currentProject() });
-    try {
-      return await getJSON("/api/v040/action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-V040-Token": (state.model && state.model.security_token) || "" },
-        body,
-      });
-    } catch (e) {
-      if (e.code === "HTTP_404") return legacyAction(name, payload);
-      throw e;
-    }
+    return legacyAction(name, payload);
   },
 };
 

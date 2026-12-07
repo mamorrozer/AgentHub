@@ -35,6 +35,9 @@ def cmd_list(args, config) -> int:
     rows = [{"task_id": t["task_id"], "source": t["source"], "state": t["state"],
              "group": t["state_group"], "template": t["template"],
              "project": t["project_id"], "priority": t["priority"],
+             "artifact_count": t.get("artifact_count"),
+             "artifact_present_count": t.get("artifact_present_count"),
+             "artifact_missing_count": t.get("artifact_missing_count"),
              "dag": "%d/%d" % (t["dag"]["done"], t["dag"]["total"])}
             for t in collection["tasks"]]
     if args.json:
@@ -52,7 +55,7 @@ def cmd_list(args, config) -> int:
 
 
 def cmd_show(args, config) -> int:
-    collection = model.collect(config, source=args.source or None)
+    collection = model.collect(config, source=args.source or None, verify_artifacts=True)
     task = model.find(collection, args.source or (config.sources[0].id if config.sources else ""),
                       args.task)
     if not task:
@@ -68,6 +71,8 @@ def cmd_show(args, config) -> int:
     print("approval: %s -> %s" % ((task["approval"] or {}).get("state"),
                                  (task["approval"] or {}).get("command")))
     print("dag: %d/%d" % (task["dag"]["done"], task["dag"]["total"]))
+    print(reports.artifact_line(task))
+    print(reports.version_line(task))
     for step in task["dag"]["steps"]:
         print("  - %-14s %-10s %-10s %s" % (step["step_id"], step["agent"],
                                            step["status"], step["reason_code"]))
@@ -83,7 +88,8 @@ def cmd_form(args, config) -> int:
 
 
 def cmd_report(args, config) -> int:
-    collection = model.collect(config, source=getattr(args, "source", None) or None)
+    collection = model.collect(config, source=getattr(args, "source", None) or None,
+                               verify_artifacts=True)
     if args.save:
         result = reports.write(config, collection, args.scope)
         _print(result)

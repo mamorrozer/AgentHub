@@ -63,8 +63,8 @@ schema：`agenthub.panel.projects/1`
   "projects": [],
   "agentHub": {
     "enabled": true,
-    "registry": "D:\\AgentHub\\release\\AgentHub_V1.4_Personal\\panel\\state\\projects.json",
-    "releaseRoot": "D:\\AgentHub\\release\\AgentHub_V1.4_Personal",
+    "registry": "<DATA_ROOT>/panel/state/projects.json",
+    "releaseRoot": "<DATA_ROOT>",
     "includeUnregistered": false,
     "idPrefix": "ah"
   }
@@ -103,8 +103,8 @@ schema：`agenthub.panel.projects/1`
 import { loadAgentHubProjects } from './src/agenthub-registry.mjs';
 
 const info = await loadAgentHubProjects({
-  registryPath: 'D:\\AgentHub\\release\\AgentHub_V1.4_Personal\\panel\\state\\projects.json',
-  releaseRoot: 'D:\\AgentHub\\release\\AgentHub_V1.4_Personal',
+  registryPath: '<DATA_ROOT>/panel/state/projects.json',
+  releaseRoot: '<DATA_ROOT>',
   includeUnregistered: false,
   idPrefix: 'ah'
 });

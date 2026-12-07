@@ -310,8 +310,48 @@ def _quarantine_artifact_outputs(run_root: Path, reason: str) -> dict[str, Any]:
 # Atomic batch artifact commit (review issue A)
 # ---------------------------------------------------------------------------
 
+def _check_declared_outputs(declared, *, allow_test_authoring, before, project):
+    """Validate output names, allowing only *new* top-level test files for the
+    built-in deterministic test-author role.  Existing tests and every other
+    protected path remain untouchable."""
+    from agenthub_workers import fs_security as fs
+
+    normalized = [fs.check_relative(rel, label="outputs[]") for rel in declared]
+    folded: dict[str, str] = {}
+    for rel in normalized:
+        if fs.is_protected(rel):
+            allowed = False
+            if allow_test_authoring:
+                parts = rel.split("/")
+                allowed = (len(parts) == 2 and parts[0] == "tests"
+                           and parts[1].startswith("test_")
+                           and parts[1].endswith(".py")
+                           and before.get(rel) is None
+                           and not (project / rel).exists())
+            if not allowed:
+                raise fs.PathSafetyError("PATH_PROTECTED",
+                                         "protected path cannot be an output: %s" % rel)
+        key = rel.casefold()
+        if key in folded:
+            raise fs.PathSafetyError("PATH_CASE_COLLISION",
+                                     "%r and %r are the same file on Windows"
+                                     % (folded[key], rel))
+        folded[key] = rel
+    for rel in normalized:
+        parts = rel.casefold().split("/")
+        for depth in range(1, len(parts)):
+            prefix = "/".join(parts[:depth])
+            if prefix in folded:
+                raise fs.PathSafetyError(
+                    "PATH_FILE_DIRECTORY_CONFLICT",
+                    "%r is declared both as a file and as a directory of %r"
+                    % (folded[prefix], rel))
+    return normalized
+
+
 def _sync_artifacts(project: Path, run_root: Path, records: list[dict[str, Any]],
-                    before: dict[str, str | None]) -> tuple[list[dict[str, Any]], str | None]:
+                    before: dict[str, str | None], *,
+                    allow_test_authoring: bool = False) -> tuple[list[dict[str, Any]], str | None]:
     """Validate every declared artifact, stage outside the project, commit as one batch.
 
     W07 C-05: a Windows junction is not caught by ``Path.is_symlink()``, and
@@ -337,7 +377,9 @@ def _sync_artifacts(project: Path, run_root: Path, records: list[dict[str, Any]]
             continue
         declared.append(str(item.get("path")))
     try:
-        checked = fs.check_declared_set(declared, protected=fs.PROTECTED_DEFAULTS)
+        checked = _check_declared_outputs(declared,
+                                          allow_test_authoring=allow_test_authoring,
+                                          before=before, project=project_root)
     except fs.PathSafetyError as exc:
         _quarantine_artifact_outputs(run_root, exc.code)
         return [], exc.code
@@ -384,16 +426,25 @@ def _sync_artifacts(project: Path, run_root: Path, records: list[dict[str, Any]]
     try:
         for index, entry in enumerate(plan):
             stage = staging / ("%03d.dat" % index)
-            with open(entry["source"], "rb") as reader:
-                with open(stage, "xb") as writer:
-                    shutil.copyfileobj(reader, writer, length=65536)
-                    writer.flush()
-                    os.fsync(writer.fileno())
+            try:
+                shutil.copyfile(entry["source"], stage)
+                with open(stage, "rb+") as handle:
+                    os.fsync(handle.fileno())
+            except OSError as exc:
+                # C3: a copy that cannot complete is a staging failure, not a
+                # generic commit error; the whole batch is still rolled back.
+                raise _CommitError("ARTIFACT_COPY_HASH_MISMATCH") from exc
             if _sha256(stage) != entry["sha256"]:
                 raise _CommitError("ARTIFACT_COPY_HASH_MISMATCH")
             staged.append(dict(entry, stage=stage))
 
         for index, entry in enumerate(staged):
+            # C3: ``before`` is the project state at run start and was checked
+            # once before staging.  An edit that happens *while* the batch is
+            # staged must still abort the commit; otherwise a concurrent writer
+            # is silently overwritten.  Re-check immediately before pinning.
+            if _safe_current_hash(entry["target"]) != before.get(entry["relative"]):
+                raise _CommitError("PROJECT_ARTIFACT_CHANGED_DURING_CODEX_RUN")
             pin = fs.pin_target(project_root, entry["relative"])
             pins.append(pin)
             fs.assert_directories_unchanged(project_root, entry["relative"],
@@ -425,8 +476,13 @@ def _sync_artifacts(project: Path, run_root: Path, records: list[dict[str, Any]]
             except OSError as error:
                 errors.append("%s: %s" % (pin.target, error))
         _close_pins(pins, staging_pin)
+        shutil.rmtree(staging, ignore_errors=True)
         if isinstance(exc, fs.PathSafetyError):
             code = exc.code
+        elif isinstance(exc, _CommitError) and str(exc):
+            # C3: staging/copy and concurrent-edit failures keep their specific
+            # code instead of collapsing into the generic rollback label.
+            code = str(exc)
         else:
             # A commit that failed after a partial replace is rolled back here;
             # the caller must see "rolled back", not a generic failure.

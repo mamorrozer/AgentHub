@@ -187,8 +187,20 @@ def probe_browser() -> dict:
 
 
 def probe_image_iso(l02_root: str) -> dict:
-    """只读检查合法 ISO 是否就位；绝不下载。"""
-    candidates = [r"D:\ISO", os.path.join(l02_root, "deploy", "state", "media")]
+    """只读检查合法 ISO 是否就位；绝不下载。
+
+    媒体根只能由 ``AGENTHUB_MEDIA_ROOT`` 显式给出。未配置时返回
+    ``NOT_CONFIGURED``，不回退到任何作者机器目录，也不静默使用别的盘符。
+    """
+    configured = str(os.environ.get("AGENTHUB_MEDIA_ROOT") or "").strip().strip('"')
+    candidates = []
+    if configured:
+        if not os.path.isabs(configured):
+            return {"dirs": [], "media_root": configured, "state": "MEDIA_ROOT_RELATIVE",
+                    "found": [], "install_iso": [], "ready": False,
+                    "note": "AGENTHUB_MEDIA_ROOT 必须是绝对路径"}
+        candidates.append(os.path.normpath(configured))
+    candidates.append(os.path.join(l02_root, "deploy", "state", "media"))
     found = []
     for folder in candidates:
         if not os.path.isdir(folder):
@@ -199,7 +211,14 @@ def probe_image_iso(l02_root: str) -> dict:
                 found.append({"name": name, "path": path,
                               "gb": round(os.path.getsize(path) / 1073741824, 2)})
     install = [f for f in found if f["gb"] > 1.0]
-    return {"dirs": candidates, "found": found, "install_iso": install,
+    if install:
+        state = "READY"
+    elif configured:
+        state = "CONFIGURED_EMPTY"
+    else:
+        state = "NOT_CONFIGURED"
+    return {"dirs": candidates, "media_root": configured, "state": state,
+            "found": found, "install_iso": install,
             "ready": bool(install)}
 
 

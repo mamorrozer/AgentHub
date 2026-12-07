@@ -4,6 +4,9 @@
 Every command is safe by default: no prompt, no credential value, no global
 config write.  ``verify run`` is the only real-request entry and requires both
 an approval file and an explicit token-spend acknowledgement.
+
+AE05 adds the paired project-config verbs under ``mcp``:
+    mcp generate | verify | diagnose | remove | clients | template
 """
 
 from __future__ import annotations
@@ -14,12 +17,15 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from . import __version__, acceptance, credentials, diagnostics, inventory, mcp, panel_api, policy
+from . import (__version__, acceptance, credentials, diagnostics, inventory, mcp,
+               mcp_verify, panel_api, policy)
 from .util import redact_path, utc_now, write_json_atomic
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_GENERATED = ROOT / "generated"
 DEFAULT_PANEL = ROOT / "panel" / "n03_panel_config.json"
+
+CLIENT_CHOICES = list(mcp.CLIENTS)
 
 
 def _emit(document: Any, as_json: bool) -> None:
@@ -109,13 +115,121 @@ def cmd_plan(args) -> int:
     return 0 if result.get("selected") else 1
 
 
-def cmd_mcp(args) -> int:
+def _mcp_generate(args) -> int:
     project = Path(args.project_dir) if args.project_dir else DEFAULT_GENERATED / args.client
     result = mcp.generate(args.client, project, agenthub_root=Path(args.agenthub_root)
-                         if args.agenthub_root else None,
-                         merge=args.merge, dry_run=args.dry_run)
+                          if args.agenthub_root else None,
+                          merge=args.merge, dry_run=args.dry_run,
+                          allow_codex=getattr(args, "allow_codex", False),
+                          opencode_legacy=getattr(args, "opencode_legacy", False))
     _emit(result, args.json)
     return 0 if result.get("status") in {"WRITTEN", "DRY_RUN", "ALREADY_PRESENT"} else 1
+
+
+def _mcp_verify(args) -> int:
+    record = mcp.CLIENTS.get(args.client) or {}
+    if record.get("format") not in mcp.JSON_FORMATS:
+        document = {"schema": "agenthub.n03.mcp-probe/1", "client": args.client,
+                    "status": "NOT_APPLICABLE",
+                    "reason": "NO_EXECUTABLE_PROJECT_CONFIG_FOR_THIS_CLIENT",
+                    "generator": record.get("generator")}
+        if args.out:
+            write_json_atomic(Path(args.out), document)
+        _emit(document, args.json)
+        return 0
+    path = mcp.config_path_for(args.client, Path(args.project_dir))
+    if not path.is_file():
+        document = {"schema": "agenthub.n03.mcp-probe/1", "client": args.client,
+                    "status": "ERROR", "failure": "CONFIG_MISSING", "config_path": str(path)}
+        if args.out:
+            write_json_atomic(Path(args.out), document)
+        _emit(document, args.json)
+        return 1
+    document = mcp.read_jsonc(path)
+    entry = mcp.extract_server(document, args.client)
+    if not entry:
+        document = {"schema": "agenthub.n03.mcp-probe/1", "client": args.client,
+                    "status": "ERROR", "failure": "SERVER_ENTRY_MISSING", "config_path": str(path)}
+        if args.out:
+            write_json_atomic(Path(args.out), document)
+        _emit(document, args.json)
+        return 1
+    config = {"path": str(path), "server": entry, "spec": mcp.normalize_spec(entry, args.client)}
+    result = mcp_verify.run(config, client=args.client, project_hint=args.project_hint or "",
+                            timeout=float(args.timeout),
+                            include_negative=not args.no_negative,
+                            cwd=str(Path(args.project_dir)))
+    if args.out:
+        write_json_atomic(Path(args.out), result)
+    if args.json:
+        _emit(result, True)
+    else:
+        print("MCP 独立测试 Host：%s / %s" % (args.client, result.get("status")))
+        info = result.get("initialize", {}).get("serverInfo", {})
+        print("服务端：%s %s（产品 %s）" % (info.get("name"), info.get("version"),
+                                            info.get("productVersion")))
+        print("协议：%s；工具 %s 个" % (result.get("initialize", {}).get("protocolVersion"),
+                                       (result.get("tools") or {}).get("count")))
+        for call in result.get("calls") or []:
+            print("  %-32s %-5s %s%s" % (call["name"],
+                                          "OK" if call.get("ok") else "FAIL",
+                                          "isError" if call.get("isError") else "ok",
+                                          (" code=" + call["error_code"]) if call.get("error_code") else ""))
+        if result.get("failed_calls"):
+            print("失败调用：%s" % ", ".join(result["failed_calls"]))
+    return 0 if result.get("status") == "PASS" else 1
+
+
+def _mcp_diagnose(args) -> int:
+    document = mcp.diagnose(args.client, Path(args.project_dir),
+                            agenthub_root=Path(args.agenthub_root) if args.agenthub_root else None)
+    if args.out:
+        write_json_atomic(Path(args.out), document)
+    if args.json:
+        _emit(document, True)
+    else:
+        print("项目级 MCP 配置诊断：%s / %s" % (args.client, document.get("verdict")))
+        for item in document.get("findings") or []:
+            print("[%s] %-28s %s" % (item["severity"], item["code"], item["message"]))
+    return 0 if document.get("verdict") == "OK" else 1
+
+
+def _mcp_remove(args) -> int:
+    document = mcp.remove(args.client, Path(args.project_dir), dry_run=args.dry_run)
+    if args.out:
+        write_json_atomic(Path(args.out), document)
+    _emit(document, args.json)
+    return 0 if document.get("status") in {"REMOVED", "NOT_PRESENT", "DRY_RUN"} else 1
+
+
+def _mcp_template(args) -> int:
+    document = mcp.template_document(args.client)
+    if args.out:
+        target = Path(args.out)
+        if isinstance(document, str):
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(document, encoding="utf-8", newline="\n")
+        else:
+            write_json_atomic(target, document)
+        print("模板已写入：%s" % target)
+        return 0
+    if isinstance(document, str):
+        print(document)
+    else:
+        print(json.dumps(document, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_mcp(args) -> int:
+    handlers = {
+        "generate": _mcp_generate,
+        "verify": _mcp_verify,
+        "diagnose": _mcp_diagnose,
+        "remove": _mcp_remove,
+        "template": _mcp_template,
+        "clients": lambda a: _emit(mcp.registry_document(), True) or 0,
+    }
+    return handlers[args.action](args)
 
 
 def cmd_credentials(args) -> int:
@@ -251,17 +365,55 @@ def build_parser() -> argparse.ArgumentParser:
     plan.add_argument("--json", action="store_true")
     plan.set_defaults(func=cmd_plan)
 
-    mcp_parser = sub.add_parser("mcp", help="project-level MCP generation")
+    mcp_parser = sub.add_parser("mcp", help="project-level MCP config lifecycle")
     mcp_sub = mcp_parser.add_subparsers(dest="action", required=True)
+
     mcp_gen = mcp_sub.add_parser("generate")
-    mcp_gen.add_argument("--client", required=True,
-                         choices=["claude-code", "deepseek", "codex", "opencode", "doubao", "workbuddy"])
+    mcp_gen.add_argument("--client", required=True, choices=CLIENT_CHOICES)
     mcp_gen.add_argument("--project-dir")
     mcp_gen.add_argument("--agenthub-root")
     mcp_gen.add_argument("--merge", action="store_true")
     mcp_gen.add_argument("--dry-run", action="store_true")
+    mcp_gen.add_argument("--allow-codex", action="store_true",
+                         help="AE05 policy: Codex stays disabled unless this is passed")
+    mcp_gen.add_argument("--opencode-legacy", action="store_true",
+                         help="emit the V1 shape (name directly under mcp) for old OpenCode")
     mcp_gen.add_argument("--json", action="store_true")
     mcp_gen.set_defaults(func=cmd_mcp)
+
+    mcp_ver = mcp_sub.add_parser("verify", help="start the server exactly as the config declares")
+    mcp_ver.add_argument("--client", required=True, choices=CLIENT_CHOICES)
+    mcp_ver.add_argument("--project-dir", required=True)
+    mcp_ver.add_argument("--project-hint", default="")
+    mcp_ver.add_argument("--timeout", type=float, default=60.0)
+    mcp_ver.add_argument("--no-negative", action="store_true")
+    mcp_ver.add_argument("--json", action="store_true")
+    mcp_ver.add_argument("--out")
+    mcp_ver.set_defaults(func=cmd_mcp)
+
+    mcp_diag = mcp_sub.add_parser("diagnose", help="static checks, no process started")
+    mcp_diag.add_argument("--client", required=True, choices=CLIENT_CHOICES)
+    mcp_diag.add_argument("--project-dir", required=True)
+    mcp_diag.add_argument("--agenthub-root")
+    mcp_diag.add_argument("--json", action="store_true")
+    mcp_diag.add_argument("--out")
+    mcp_diag.set_defaults(func=cmd_mcp)
+
+    mcp_rm = mcp_sub.add_parser("remove", help="remove only the AgentHub entry, with a backup")
+    mcp_rm.add_argument("--client", required=True, choices=CLIENT_CHOICES)
+    mcp_rm.add_argument("--project-dir", required=True)
+    mcp_rm.add_argument("--dry-run", action="store_true")
+    mcp_rm.add_argument("--json", action="store_true")
+    mcp_rm.add_argument("--out")
+    mcp_rm.set_defaults(func=cmd_mcp)
+
+    mcp_tpl = mcp_sub.add_parser("template", help="print a placeholder template")
+    mcp_tpl.add_argument("--client", required=True, choices=CLIENT_CHOICES)
+    mcp_tpl.add_argument("--out")
+    mcp_tpl.set_defaults(func=cmd_mcp)
+
+    mcp_cli = mcp_sub.add_parser("clients", help="print the client registry")
+    mcp_cli.set_defaults(func=cmd_mcp)
 
     cred = sub.add_parser("credentials", help="local credential guidance / presence check")
     cred_sub = cred.add_subparsers(dest="action", required=True)

@@ -19,7 +19,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import paths
+from . import artifact_state, paths
 
 SCHEMA = "agenthub.taskcenter.report/1"
 INDEX_SCHEMA = "agenthub.taskcenter.artifact-index/1"
@@ -63,45 +63,22 @@ def _short(value, size: int = 12) -> str:
     return text[:size] if text else "—"
 
 
-def _artifact_paths(config, task: dict, rel: str) -> list:
-    source = config.source(task["source"])
-    candidates = []
-    if source is None or not rel:
-        return candidates
-    cleaned = str(rel).replace("\\", "/")
-    if source.workspace:
-        candidates.append(Path(source.workspace) / cleaned)
-    if source.outbox:
-        candidates.append(Path(source.outbox) / task["task_id"] / cleaned.split("/")[-1])
-    if source.engineering_root:
-        candidates.append(Path(source.engineering_root) / "tasks" / task["task_id"] / cleaned)
-        candidates.append(Path(source.engineering_root) / "tasks" / task["task_id"] / \
-                        cleaned.split("/")[-1])
-    if source.inbox:
-        candidates.append(Path(source.inbox).parent.parent / cleaned)
-    return candidates
-
-
 def verify_artifact(config, task: dict, artifact: dict) -> dict:
     rel = artifact.get("rel_path") or ""
     expected = str(artifact.get("sha256") or "")
-    item = {"task_id": task["task_id"], "source": task["source"],
-            "name": artifact.get("name"), "rel_path": rel.replace("\\", "/"),
-            "step_id": artifact.get("step_id"), "bytes": artifact.get("bytes"),
-            "sha256": expected, "status": "missing", "path": "", "actual": ""}
-    for candidate in _artifact_paths(config, task, rel):
-        try:
-            if candidate.is_file():
-                item["path"] = paths.as_posix(candidate)
-                item["bytes"] = candidate.stat().st_size
-                actual = sha256_file(candidate)
-                item["actual"] = actual
-                item["status"] = "verified" if actual == expected else "mismatch"
-                return item
-        except OSError:
-            continue
-    if not expected:
-        item["status"] = "unhashed"
+    source = config.source(task["source"])
+    if source is None:
+        return {"task_id": task["task_id"], "source": task["source"],
+                "name": artifact.get("name"), "rel_path": str(rel).replace("\\", "/"),
+                "step_id": artifact.get("step_id"), "bytes": artifact.get("bytes"),
+                "sha256": expected, "status": "missing", "path": "", "actual": ""}
+    report = artifact_state.inspect(
+        source, task["task_id"],
+        [{"name": artifact.get("name"), "step_id": artifact.get("step_id"),
+          "rel_path": rel, "sha256": expected, "bytes": artifact.get("bytes")}],
+        project_id=task.get("project_id") or "", verify_hashes=True)
+    item = dict(report["items"][0])
+    item.update(task_id=task["task_id"], source=task["source"])
     return item
 
 
@@ -140,17 +117,53 @@ def index_markdown(index: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def version_line(task: dict) -> str:
+    """The version the task ran under; never back-filled with the current one."""
+    block = (task.get("runtime") or {}).get("version") or {}
+    if block.get("state") == "recorded" and block.get("version"):
+        return "运行版本：%s / %s (%s)（任务记录）" % (
+            block.get("version"), block.get("build_id") or "—",
+            block.get("channel") or "—")
+    if block.get("state") == "not_run":
+        return "运行版本：未运行"
+    return "运行版本：未记录（历史任务未写入版本，不按当前安装版本回填）"
+
+
+def artifact_line(task: dict) -> str:
+    """One line that keeps registered / present / verified apart."""
+    registered = int(task.get("artifact_count") or 0)
+    present = int(task.get("artifact_present_count") or 0)
+    verified = task.get("artifact_verified_count")
+    checked = "校验未计算" if verified is None else "校验通过 %d" % int(verified)
+    text = "产物 登记 %d · 存在 %d · %s 个" % (registered, present, checked)
+    extra = []
+    if int(task.get("artifact_missing_count") or 0):
+        extra.append("缺失 %d" % int(task.get("artifact_missing_count") or 0))
+    if int(task.get("artifact_mismatch_count") or 0):
+        extra.append("哈希不一致 %d" % int(task.get("artifact_mismatch_count") or 0))
+    if extra:
+        text += "（%s，不计入可信产物）" % "，".join(extra)
+    supplementary = int(task.get("artifact_supplementary_count") or 0)
+    if supplementary:
+        text += "（另有 %d 个工程附加记录，未在 N02 登记，不计入登记数）" % supplementary
+    return text
+
+
 def concise(config, collection: dict) -> str:
     counts = collection.get("counts") or {}
     runtime = collection.get("runtime") or {}
+    version = runtime.get("version") or runtime.get("baseline_id") or "—"
+    baseline = runtime.get("baseline_id") or ""
     lines = ["# 任务中心 · 精简报告", "",
              "生成时间：%s" % collection.get("generated_at"),
-             "运行版本：%s / %s (%s)" % (runtime.get("baseline_id") or "—",
+             "运行版本：%s / %s (%s)" % (version,
                                       runtime.get("build_id") or "—",
-                                      runtime.get("channel") or "—"),
-             "口径：只聚合 N02 账本与 N04 工程结果；网页不审批、不执行。", "",
-             "## 一、状态计数", "",
-             "| 状态 | 数量 |", "| --- | ---: |"]
+                                      runtime.get("channel") or "—")]
+    if baseline and baseline != version:
+        lines.append("基线标识：%s（baseline 不是产品版本）" % baseline)
+    lines += ["口径：只聚合 N02 账本与 N04 工程结果；网页不审批、不执行。", "",
+              "## 一、状态计数", "",
+              "| 状态 | 数量 |", "| --- | ---: |"]
     for key, label in (collection.get("group_labels") or {}).items():
         lines.append("| %s | %d |" % (label, counts.get(key, 0)))
     lines.append("| **合计** | **%d** |" % collection.get("total", 0))
@@ -189,11 +202,18 @@ def concise(config, collection: dict) -> str:
     lines += ["", "## 五、已完成", ""]
     if done:
         for task in done[:12]:
-            lines.append("- `%s` %s，产物 %d 个，SHA-256 索引见完整报告"
-                         % (task["task_id"], task["template_title"] or task["template"],
-                            task.get("artifact_count", 0)))
+            lines.append("- `%s` %s，%s" % (task["task_id"],
+                                            task["template_title"] or task["template"],
+                                            artifact_line(task)))
     else:
         lines.append("- 暂无。")
+    summary = collection.get("artifact_summary") or {}
+    lines += ["", "产物统计：登记 %d · 存在 %d · 校验通过 %d"
+              % (summary.get("registered") or 0, summary.get("present") or 0,
+                 summary.get("verified") or 0)]
+    if summary.get("missing") or summary.get("mismatch"):
+        lines.append("缺失 %d · 哈希不一致 %d（不计入可信产物）"
+                     % (summary.get("missing") or 0, summary.get("mismatch") or 0))
     lines += ["", "## 六、边界", "",
               "- 审批、执行、修复、取消都只能由本地 `agenthub-admin.cmd` 在真实控制台完成。",
               "- 本报告不复制账本、不新增任务数据库；所有数字来自只读读取。",
@@ -202,8 +222,12 @@ def concise(config, collection: dict) -> str:
 
 
 def full(config, collection: dict) -> str:
+    runtime = collection.get("runtime") or {}
     lines = ["# 任务中心 · 完整报告", "",
              "生成时间：%s" % collection.get("generated_at"),
+             "运行版本：%s / %s (%s)" % (runtime.get("version") or "—",
+                                      runtime.get("build_id") or "—",
+                                      runtime.get("channel") or "—"),
              "任务总数：%d" % collection.get("total", 0), ""]
     sources = collection.get("sources") or []
     lines += ["## 来源", "", "| 来源 | 状态 | 账本打开方式 | 计数 |", "| --- | --- | --- | --- |"]
@@ -232,9 +256,7 @@ def full(config, collection: dict) -> str:
                   "- 工作区：`%s`" % (runtime.get("workspace") or "—"),
                   "- 预算：%s" % json.dumps(runtime.get("budget") or {},
                                            ensure_ascii=False, sort_keys=True),
-                  "- 运行版本：%s / %s"
-                  % ((runtime.get("version") or {}).get("baseline_id") or "—",
-                     (runtime.get("version") or {}).get("build_id") or "—")]
+                  "- %s" % version_line(task)]
         approval = task.get("approval") or {}
         lines += ["- 审批：%s，摘要 `%s`，到期 %s"
                   % (approval.get("state"), _short(approval.get("digest")),
@@ -255,15 +277,15 @@ def full(config, collection: dict) -> str:
             lines += ["", "失败：`%s` %s" % (failure.get("code"), failure.get("summary") or ""),
                       "- 建议：%s" % (failure.get("suggestion") or "—"),
                       "- 修复命令（本地 TTY）：`%s`" % (failure.get("repair_command") or "—")]
-        lines += ["", "产物 %d 个：" % task.get("artifact_count", 0), "",
-                  "| 产物 | 步骤 | 字节 | SHA-256 |", "| --- | --- | ---: | --- |"]
+        lines += ["", artifact_line(task) + "：", "",
+                  "| 产物 | 步骤 | 字节 | SHA-256 | 复核 |", "| --- | --- | ---: | --- | --- |"]
         for artifact in task.get("artifacts") or []:
-            lines.append("| %s | %s | %s | `%s` |" % (
+            lines.append("| %s | %s | %s | `%s` | %s |" % (
                 artifact.get("name"), artifact.get("step_id") or "—",
                 artifact.get("bytes") if artifact.get("bytes") is not None else "—",
-                artifact.get("sha256") or "—"))
+                artifact.get("sha256") or "—", artifact.get("status") or "—"))
         if not task.get("artifacts"):
-            lines.append("| — | — | — | — |")
+            lines.append("| — | — | — | — | — |")
         lines.append("")
     lines += ["## 边界与禁止", "",
               "- 页面只读聚合；审批/执行/修复/取消/预算全部留在本地 CLI。",
@@ -272,12 +294,27 @@ def full(config, collection: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def metrics(collection: dict) -> dict:
+    summary = collection.get("artifact_summary") or {}
+    return {"tasks": int(collection.get("total") or 0),
+            "artifacts": {"registered": int(summary.get("registered") or 0),
+                          "present": int(summary.get("present") or 0),
+                          "verified": (None if summary.get("verified") is None
+                                       else int(summary.get("verified") or 0)),
+                          "missing": int(summary.get("missing") or 0),
+                          "mismatch": int(summary.get("mismatch") or 0),
+                          "verified_computed": bool(summary.get("verified_computed"))},
+            "rule": "registered/present/verified 三者分开；只有 verified 计为可信产物"}
+
+
 def render(config, collection: dict, scope: str = "concise") -> dict:
     if scope == "concise":
         text = concise(config, collection)
-        return {"scope": scope, "format": "md", "text": text}
+        return {"scope": scope, "format": "md", "text": text,
+                "metrics": metrics(collection)}
     if scope == "full":
-        return {"scope": scope, "format": "md", "text": full(config, collection)}
+        return {"scope": scope, "format": "md", "text": full(config, collection),
+                "metrics": metrics(collection)}
     if scope in ("index", "sha256"):
         index = hash_index(config, collection)
         return {"scope": "index", "format": "json", "index": index,
@@ -292,7 +329,7 @@ def write(config, collection: dict, scope: str = "concise") -> dict:
     if rendered["format"] == "md":
         target = Path(config.reports_dir) / ("%s-%s.md" % (scope, stamp))
         _write_text(target, rendered["text"])
-        return {"scope": scope, "path": paths.as_posix(target),
+        return {"scope": scope, "path": paths.as_posix(target), "text": rendered["text"],
                 "bytes": target.stat().st_size, "sha256": sha256_file(target)}
     index = rendered["index"]
     md_target = Path(config.reports_dir) / ("index-%s.md" % stamp)
@@ -300,7 +337,7 @@ def write(config, collection: dict, scope: str = "concise") -> dict:
     _write_text(md_target, rendered["text"])
     _write_text(json_target,
                 json.dumps(index, ensure_ascii=False, indent=2) + "\n")
-    return {"scope": "index", "md": paths.as_posix(md_target),
+    return {"scope": "index", "md": paths.as_posix(md_target), "text": rendered["text"],
             "json": paths.as_posix(json_target),
             "counts": index["counts"],
             "sha256": {"md": sha256_file(md_target), "json": sha256_file(json_target)}}

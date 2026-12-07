@@ -249,16 +249,18 @@ def env_report(app_root=None) -> dict:
 # --------------------------------------------------------------- 数据根检查
 def data_root_report(app_root=None) -> dict:
     app_root = Path(app_root or version.APP_ROOT)
-    raw = (os.environ.get("AGENTHUB_DATA_DIR") or "").strip()
+    test_mode = (os.environ.get("AGENTHUB_DATA_ROOT_MODE") or "").strip().lower() == "test"
+    raw = (os.environ.get("AGENTHUB_TEST_DATA_ROOT") if test_mode else os.environ.get("AGENTHUB_DATA_DIR")) or ""
+    raw = raw.strip()
     issues = []
     if not raw:
         issues.append({"code": "DATA_ROOT_UNSET", "level": "FAIL",
-                       "detail": "未声明 AGENTHUB_DATA_DIR；v0.4.0 不再把程序根当数据根"})
+                       "detail": "未声明 AGENTHUB_DATA_DIR；v0.4.x 不再把程序根当数据根"})
         return {"schema": "agenthub.runtime.data/1", "mode": "refused",
                 "declared": None, "data_root": "", "app_root": str(app_root),
                 "exists": False, "writable": False, "issues": issues}
     data_root = Path(raw).expanduser()
-    mode = "external"
+    mode = "test" if test_mode else "external"
     resolved = data_root.resolve() if data_root.exists() else data_root
     writable = bool(data_root.exists() and os.access(data_root, os.W_OK))
     info = {"schema": "agenthub.runtime.data/1", "mode": mode,

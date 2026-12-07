@@ -28,7 +28,12 @@ import json
 import sys
 from pathlib import Path
 
-DEFAULT_ROOT = Path(__file__).resolve().parents[1]
+def _default_root() -> Path:
+    app_root = Path(__file__).resolve().parents[1]
+    if str(app_root) not in sys.path:
+        sys.path.insert(0, str(app_root))
+    from agenthub_data_root import resolve
+    return (resolve("devops", app_root_override=app_root) / "devops").resolve()
 
 
 def _emit(payload) -> None:
@@ -66,7 +71,7 @@ def _run_tests(root, task: dict, patch_id: str) -> dict:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="agenthub-devops")
-    parser.add_argument("--root", default=str(DEFAULT_ROOT))
+    parser.add_argument("--root", default=None)
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser("init")
@@ -145,7 +150,22 @@ def main(argv=None) -> int:
     p.add_argument("--host", default="127.0.0.1")
 
     args = parser.parse_args(argv)
-    root = Path(args.root).resolve()
+    if args.root:
+        root = Path(args.root).resolve()
+        app_root = Path(__file__).resolve().parents[1].resolve()
+        try:
+            root.relative_to(app_root)
+            _emit({"ok": False, "error": {"type": "DEVOPS_ROOT_INSIDE_APP",
+                                          "message": "S09 数据目录不能位于程序根内：%s" % root}})
+            return 3
+        except ValueError:
+            pass
+    else:
+        try:
+            root = _default_root()
+        except Exception as exc:  # noqa: BLE001
+            _emit({"ok": False, "error": {"type": type(exc).__name__, "message": str(exc)}})
+            return 3
 
     try:
         if args.command == "init":

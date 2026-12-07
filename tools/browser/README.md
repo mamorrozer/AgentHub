@@ -22,14 +22,17 @@ npm test                       # 适配器 + MCP 集成测试
 
 ## MCP 接入
 
+下面是**模板**，不是可直接使用的配置：`<AGENTHUB_ROOT>` / `<DATA_ROOT>` / `<NODE_EXE>`
+是占位符，MCP 客户端不会替你展开。
+
 ```json
 {
   "mcpServers": {
     "agenthub-browser": {
-      "command": "node",
-      "args": ["D:\\AI\\AgentHubBrowser\\mcp\\server.mjs"],
+      "command": "<NODE_EXE>",
+      "args": ["<AGENTHUB_ROOT>/tools/browser/mcp/server.mjs"],
       "env": {
-        "AGENTHUB_BROWSER_HOME": "D:\\AI\\AgentHubBrowser\\var",
+        "AGENTHUB_BROWSER_HOME": "<DATA_ROOT>/browser",
         "AGENTHUB_BROWSER_HEADLESS": "1",
         "AGENTHUB_BROWSER_NETWORK_POLICY": "sensitive_blocklist"
       }
@@ -37,6 +40,15 @@ npm test                       # 适配器 + MCP 集成测试
   }
 }
 ```
+
+在程序根执行下面这条命令，会把模板渲染成本机绝对路径并写到 `<数据根>\rendered\`
+（程序根保持只读，升级不会删掉你的客户端配置）：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\render_client_configs.py --write
+```
+
+`AGENTHUB_BROWSER_HOME` 必须指向数据根，不能指向程序根内部：升级会替换程序根，证据会跟着丢。
 
 手动调试：`node mcp\server.mjs`（换行分隔 JSON-RPC 2.0，stdout 只输出协议消息）。
 

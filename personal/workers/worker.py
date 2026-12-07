@@ -251,8 +251,10 @@ class PersonalLocalWorker:
             return None
         records = (document.get("artifacts") or {}).get("artifacts") or []
         from personal.workers.codex_bridge import _sync_artifacts
+        local_direct = any("local_worker.py" in str(part) for part in self.command)
         copied, error = _sync_artifacts(self.project_root, self.run_root,
-                                        records, self.artifacts_before or {})
+                                        records, self.artifacts_before or {},
+                                        allow_test_authoring=local_direct)
         if error:
             document["project_commit"] = {"status": error, "artifacts": []}
             return error

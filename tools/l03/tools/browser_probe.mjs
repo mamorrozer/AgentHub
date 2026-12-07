@@ -4,7 +4,9 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createSiteServer } from '../fixtures/site/server.mjs';
 
-const BROWSER = 'D:/AI/AgentHubBrowser/src/adapter.mjs';
+const BROWSER_ROOT = process.env.AGENTHUB_BROWSER_ROOT
+  || path.join(import.meta.dirname, '..', '..', 'browser');
+const BROWSER = path.join(BROWSER_ROOT, 'src', 'adapter.mjs');
 const mod = await import(pathToFileURL(BROWSER).href);
 const { BrowserWorkspace, loadConfig } = mod;
 

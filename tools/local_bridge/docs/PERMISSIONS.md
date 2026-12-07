@@ -160,8 +160,8 @@ schema：`ah-lb.config/2`。最小单工程示例：
 ```json
 "agentHub": {
   "enabled": true,
-  "registry": "D:\\AgentHub\\release\\AgentHub_V1.4_Personal\\panel\\state\\projects.json",
-  "releaseRoot": "D:\\AgentHub\\release\\AgentHub_V1.4_Personal",
+  "registry": "<DATA_ROOT>/panel/state/projects.json",
+  "releaseRoot": "<DATA_ROOT>",
   "includeUnregistered": false,
   "idPrefix": "ah"
 }

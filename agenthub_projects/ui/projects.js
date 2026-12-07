@@ -142,7 +142,10 @@
     let doc;
     try { doc = await response.json(); } catch (err) { throw new Error("响应不是 JSON (HTTP " + response.status + ")"); }
     doc = unwrap(doc);
-    if (!doc.ok) throw new ApiError(doc.error || doc.code || "请求失败", doc.code, doc);
+    const importOutcome = name === "import-apply" && ["REGISTERED_NOT_READY", "REJECTED"].includes(doc.status);
+    if (!response.ok || (!doc.ok && !importOutcome)) {
+      throw new ApiError(doc.error || doc.message || doc.code || "请求失败", doc.code, doc);
+    }
     return doc;
   }
   class ApiError extends Error {
@@ -473,8 +476,12 @@
       const box = $("applyResult");
       clear(box);
       box.classList.remove("hidden");
-      box.append(banner(doc.warning ? "warn" : "good", doc.warning ? "!" : "✓",
-        doc.message || "导入完成"));
+      const ready = doc.status === "READY" && doc.task_ready === true && doc.ok === true;
+      const registered = doc.status === "REGISTERED_NOT_READY";
+      const message = doc.message || doc.warning || doc.code || "服务未确认项目已就绪";
+      box.append(banner(ready ? "good" : registered ? "warn" : "bad", ready ? "✓" : "!", message));
+      if (registered) box.append(node("p", "hint", "排查后可用页面上的重新同步入口处理此项目。"));
+      if (!ready && !registered) box.append(node("p", "hint", "处理以上原因后，可保留输入重新生成导入计划。"));
       box.append(kv([
         ["项目 ID", doc.project_id],
         ["目标", ((doc.profile || {}).target || {}).path],
@@ -483,8 +490,8 @@
         ["警告", doc.warning || "无"],
       ]));
       await refreshProjects();
-      await selectProject(doc.project_id);
-      toast("导入完成；只读授权按 K07 校验结果生效", doc.warning ? "bad" : "good");
+      if (doc.project_id && (registered || ready)) await selectProject(doc.project_id);
+      if (ready) toast("工程已就绪，只读权限已生效", "good");
     } catch (err) {
       toast(err.message, "bad");
     } finally {

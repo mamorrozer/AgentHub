@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -31,6 +32,19 @@ ALIASES = ("L05_DATA_DIR", "AGENTHUB_S03_DATA")
 DRIFT_FLAG = "AGENTHUB_DATA_ROOT_ALLOW_DRIFT"
 
 _ENTRIES: dict[str, str] = {}
+
+
+def reset_entries(*, entry: str | None = None) -> None:
+    """Test-only hook: forget which data root an entry resolved to.
+
+    Production keeps the per-process entry cache so a single process can never
+    silently serve two data roots.  Tests deliberately bind a fresh temporary
+    root per case; they call this between cases instead of weakening the guard.
+    """
+    if entry is None:
+        _ENTRIES.clear()
+    else:
+        _ENTRIES.pop(entry, None)
 
 
 class DataRootRefusal(RuntimeError):
@@ -54,6 +68,16 @@ def _env(name: str) -> str:
 
 def app_root() -> Path:
     return Path(__file__).resolve().parent
+
+
+def install_root() -> Path:
+    """The program directory of this copy - same fact as ``app_root``.
+
+    Named separately for the path consumers that mean "where the release is
+    installed" (bundles, templates, generated configs); the single definition
+    stays here so an installed copy can never resolve two different roots.
+    """
+    return app_root()
 
 
 def _version_doc(root: Path) -> dict:
@@ -102,18 +126,44 @@ def _allow_drift(version: dict) -> bool:
     return channel in ("dev", "preview") and _env(DRIFT_FLAG) == "1"
 
 
+_CORE_RE = re.compile(r"^v?(\d+)\.(\d+)(?:\.(\d+))?")
+
+
+def _version_core(text: str) -> tuple | None:
+    """``0.4.2-preview`` / ``v0.4.2`` / ``0.4.2`` all share the core (0, 4, 2).
+
+    The data schema follows the major.minor.patch ladder, not the channel
+    suffix: a root stamped by AF05 as ``v0.4.2`` is the same data epoch as a
+    program reporting ``0.4.2-preview`` and must not be refused as a stranger.
+    """
+    match = _CORE_RE.match(str(text or "").strip().lower())
+    if not match:
+        return None
+    return tuple(int(part or 0) for part in match.groups())
+
+
+def _versions_agree(declared: str, current: str) -> bool:
+    if not declared or not current:
+        return True
+    if declared == current:
+        return True
+    left, right = _version_core(declared), _version_core(current)
+    return left is not None and left == right
+
+
 def _check_identity(root: Path, version: dict, declared: dict, source: str) -> None:
     """Version / build binding.  A different product version is always refused."""
     want_version = str(version.get("version") or "")
     want_build = str(version.get("build_id") or "")
     got_version = str((declared or {}).get("version") or "")
     got_build = str((declared or {}).get("build_id") or "")
-    if want_version and got_version and got_version != want_version:
+    if want_version and got_version and not _versions_agree(got_version, want_version):
         raise DataRootRefusal(
             "DATA_ROOT_VERSION_CONFLICT",
             "数据根声明的版本是 %s，当前程序是 %s（%s）" % (got_version, want_version, source),
             {"declared": got_version, "current": want_version})
-    if want_build and got_build and got_build != want_build and not _allow_drift(version):
+    if (want_build and got_build and got_build != want_build
+            and got_version == want_version and not _allow_drift(version)):
         raise DataRootRefusal(
             "DATA_ROOT_VERSION_CONFLICT",
             "数据根声明的 build_id 是 %s，当前程序是 %s（%s）；"
@@ -132,14 +182,15 @@ def _check_identity(root: Path, version: dict, declared: dict, source: str) -> N
 def _check_identity_meta(root: Path, version: dict, meta: dict) -> None:
     want_version = str(version.get("version") or "")
     got_version = str(meta.get("version") or "")
-    if want_version and got_version and got_version != want_version:
+    if want_version and got_version and not _versions_agree(got_version, want_version):
         raise DataRootRefusal("DATA_ROOT_VERSION_CONFLICT",
                               "数据根 %s 属于版本 %s，当前程序是 %s"
                               % (root, got_version, want_version),
                               {"declared": got_version, "current": want_version})
     want_build = str(version.get("build_id") or "")
     got_build = str(meta.get("build_id") or "")
-    if want_build and got_build and got_build != want_build and not _allow_drift(version):
+    if (want_build and got_build and got_build != want_build
+            and got_version == want_version and not _allow_drift(version)):
         raise DataRootRefusal("DATA_ROOT_VERSION_CONFLICT",
                               "数据根 %s 属于 build %s，当前程序是 %s"
                               % (root, got_build, want_build),

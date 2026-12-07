@@ -29,6 +29,7 @@ for extra in (str(ROOT), str(ROOT / "src"), str(ROOT / "app")):
         sys.path.insert(0, extra)
 
 from l05 import l05_approval  # noqa: E402
+from agenthub_data_root import DataRootRefusal  # noqa: E402
 
 
 def _print(value) -> None:
@@ -186,5 +187,19 @@ def main(argv=None) -> int:
     return args.func(args)
 
 
+def safe_main(argv=None) -> int:
+    """AD01 fix: a data-root refusal is one JSON line, never a traceback.
+
+    The launcher resolves the data root early when nothing is declared, but when
+    AGENTHUB_DATA_DIR is set and the config disagrees the refusal is raised here.
+    Exit 9 with the stable code matches scripts/data_root_cli.py.
+    """
+    try:
+        return main(argv)
+    except DataRootRefusal as exc:
+        print(json.dumps(exc.payload(), ensure_ascii=False), file=sys.stderr)
+        return 9
+
+
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(safe_main())

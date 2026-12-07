@@ -42,14 +42,16 @@ const probe = await runNode(['tools/mcp-probe.mjs']);
 let probeJson = null;
 try { probeJson = JSON.parse(probe.stdout); } catch { probeJson = null; }
 
-const registryPath = 'D:\\AgentHub\\release\\AgentHub_V1.4_Personal\\panel\\state\\projects.json';
-const releaseRoot = 'D:\\AgentHub\\release\\AgentHub_V1.4_Personal';
-let registryPreview = null;
-try {
-  const preview = await runNode(['tools/agenthub-projects.mjs', '--registry', registryPath, '--release-root', releaseRoot]);
-  const parsed = JSON.parse(preview.stdout);
-  registryPreview = { ok: preview.code === 0, totalEntries: parsed.totalEntries, mapped: parsed.mapped, skipped: parsed.skipped.length, revision: parsed.revision };
-} catch { registryPreview = { ok: false, reason: 'preview unavailable' }; }
+const registryPath = process.env.AH_LB_REGISTRY || '';
+const releaseRoot = process.env.AH_LB_RELEASE_ROOT || '';
+let registryPreview = { ok: false, reason: 'AH_LB_REGISTRY / AH_LB_RELEASE_ROOT not set' };
+if (registryPath && releaseRoot) {
+  try {
+    const preview = await runNode(['tools/agenthub-projects.mjs', '--registry', registryPath, '--release-root', releaseRoot]);
+    const parsed = JSON.parse(preview.stdout);
+    registryPreview = { ok: preview.code === 0, totalEntries: parsed.totalEntries, mapped: parsed.mapped, skipped: parsed.skipped.length, revision: parsed.revision };
+  } catch { registryPreview = { ok: false, reason: 'preview unavailable' }; }
+}
 
 const session = await runSession(configPath, [legacyInit(1, '2025-11-25'), { jsonrpc: '2.0', method: 'notifications/initialized' }, { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }], { env });
 const tools = session.responses[1]?.result?.tools ?? [];

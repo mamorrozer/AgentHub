@@ -88,20 +88,72 @@ def project_marker(source, project_id: str) -> dict:
     return marker
 
 
-def project_files(source, project_id: str) -> list:
+def _n02_registration(project_id: str) -> dict:
+    """B3: a project absent from the N02 allowlist cannot become a task.
+
+    ``options()`` and ``validate()`` used to trust the in-memory, augmented
+    project map, so the form said "ok" and the draft was accepted while
+    ``task-scan`` (another process, the real allowlist) rejected it.  Asking the
+    allowlist itself keeps the two answers the same.
+    """
+    try:
+        from agenthub_integration import project_bridge
+        return project_bridge.is_registered(project_id)
+    except Exception as exc:  # noqa: BLE001 - never block a form render
+        return {"registered": False, "code": "N02_REGISTRY_UNAVAILABLE",
+                "project_id": project_id, "error": "%s: %s" % (type(exc).__name__, exc)}
+
+
+def _check_s03_grant(project_id: str) -> None:
+    try:
+        from agenthub_integration import project_bridge
+        from agenthub_projects import grants
+        s03_id = project_bridge.from_n02_id(project_id)
+        if project_bridge.find_project(s03_id):
+            access = grants.check_access(s03_id, need="read")
+            if not access.get("allowed"):
+                raise DraftRefused(access.get("code", "S03_GRANT_REVOKED"),
+                                   access.get("reason", "S03 项目授权已撤销或无效"))
+    except DraftRefused:
+        raise
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _ensure_s03_view(project_id: str) -> None:
+    try:
+        from agenthub_integration import project_bridge
+        s03_id = project_bridge.from_n02_id(project_id)
+        if project_bridge.find_project(s03_id):
+            project_bridge.ensure_view_fresh(s03_id)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def project_files(source, project_id: str, *, limit: int | None = FILES_LIMIT) -> list:
     root = Path(source.projects.get(project_id) or "")
     files_root = root / "files"
     out = []
-    # v0.4.0: an S03-imported project keeps its own layout (``src/``, ``tests/``,
-    # ``docs/``) and has no N02 ``files/`` wrapper.  Read the registered copy
-    # as-is instead of forcing every project to be reshaped by hand.
     if not files_root.is_dir():
         files_root = root
+    try:
+        from agenthub_projects import scanner
+        excluded_dirs = set(scanner.EXCLUDED_DIR_CATEGORY.keys()) | {".agenthub"}
+        is_secret = scanner._is_secret
+    except Exception:  # noqa: BLE001
+        excluded_dirs = {".git", "node_modules", ".venv", "venv", "__pycache__",
+                         ".agenthub_personal", ".agenthub"}
+        is_secret = lambda n: n.lower().startswith(".env")
     for path in sorted(files_root.rglob("*")):
-        if not path.is_file() or len(out) >= FILES_LIMIT:
+        if not path.is_file():
             continue
+        if limit is not None and len(out) >= limit:
+            break
         rel = path.relative_to(files_root).as_posix()
-        if rel == "project.json" or rel.startswith(".agenthub"):
+        parts = rel.split("/")
+        if rel == "project.json" or any(p.lower() in excluded_dirs for p in parts[:-1]):
+            continue
+        if is_secret(path.name):
             continue
         out.append({"path": rel, "bytes": path.stat().st_size})
     return out
@@ -130,6 +182,20 @@ def options(config) -> dict:
                 projects.append({"id": project_id, "state": "invalid", "detail": exc.message,
                                  "templates": []})
                 continue
+            registration = _n02_registration(project_id)
+            if not registration.get("registered"):
+                # Honest state: visible, but not offered as task-ready.
+                projects.append({
+                    "id": project_id,
+                    "name": marker.get("name") or project_id,
+                    "state": "unregistered",
+                    "detail": ("N02 允许列表未包含 %s（%s）；运行 python -m "
+                               "agenthub_projects refresh 重新投影后再建草稿"
+                               % (registration.get("project_id") or project_id,
+                                  registration.get("code") or "N02_NOT_REGISTERED")),
+                    "templates": [],
+                })
+                continue
             workflow = marker.get("workflow") or {}
             projects.append({
                 "id": project_id,
@@ -154,25 +220,13 @@ def _next_task_id(source, template: str, index: int = 0) -> str:
     return "N02-TC-%s-%s%d" % (stamp, str(sample)[:3].upper(), index)
 
 
-def _pick_inputs(files: list, mode: str, marker_workflow: dict, want: int = 8) -> list:
-    """Choose input files that the template and protocol actually accept.
+def _pick_inputs(files: list, want: int = 8) -> list:
+    """Select only paths that the workflow protocol can freeze and check."""
+    from n041_bridge.contract import is_source_path
 
-    For a workflow draft the Controller stages exactly the declared inputs, so
-    the selection has to cover the module *and* the tests: a test file left
-    behind changes the honest outcome of the verification step.
-    """
-    order = ("src/", "tests/", "docs/", "README.md", "VERSION")
-    candidates = []
-    for prefix in order:
-        for item in files:
-            rel = item["path"]
-            if prefix in ("README.md", "VERSION"):
-                if rel == prefix:
-                    candidates.append(rel)
-            elif rel.startswith(prefix) and rel not in candidates:
-                candidates.append(rel)
-    if mode != "WORKFLOW":
-        candidates = [c for c in candidates if c.endswith((".md", ".txt"))] or candidates
+    candidates = [entry["path"] for entry in files if is_source_path(entry["path"])]
+    # Keep documentation first so a long source listing cannot displace it.
+    candidates.sort(key=lambda path: not path.lower().endswith((".md", ".txt")))
     return candidates[:want]
 
 
@@ -189,8 +243,10 @@ def compose(config, *, source_id: str, template: str, project_id: str,
         raise DraftRefused("SOURCE_UNKNOWN", "未知来源：%s" % source_id)
     if template not in templates.SELECTABLE:
         raise DraftRefused("TEMPLATE_NOT_SELECTABLE", "只能生成 A/B/C/D 四类草稿：%s" % template)
-    marker = project_marker(source, project_id)
-    files = project_files(source, project_id)
+    _check_s03_grant(project_id)
+    _ensure_s03_view(project_id)
+    project_marker(source, project_id)
+    files = project_files(source, project_id, limit=None)
     spec = templates.form_spec(templates.load(config.templates_dir))[template]
 
     task_id = (task_id or "").strip() or _next_task_id(source, template, index)
@@ -199,9 +255,9 @@ def compose(config, *, source_id: str, template: str, project_id: str,
     hours = max(1, min(int(hours or DEFAULT_HOURS), MAX_HOURS))
 
     inputs = [str(x) for x in (allowed_files or []) if str(x).strip()] \
-        or _pick_inputs(files, "WORKFLOW", marker.get("workflow") or {})
+        or _pick_inputs(files)
     if not inputs:
-        raise DraftRefused("NO_INPUT_FILES", "工程 files/ 下没有可声明的输入文件")
+        raise DraftRefused("NO_INPUT_FILES", "工程没有可用于任务的 src/、tests/、docs/、README.md 或 VERSION 文件")
 
     lines = []
     if constraints:
@@ -248,10 +304,20 @@ def validate(config, draft: dict, source_id: str) -> dict:
         raise DraftRefused("SOURCE_UNKNOWN", "未知来源：%s" % source_id)
     protocol = _import_protocol(source)
     project_id = str(draft.get("project_id") or "")
+    _check_s03_grant(project_id)
     root = source.projects.get(project_id)
     if not root:
         return {"ok": False, "errors": [{"code": "PROJECT_NOT_REGISTERED",
                                          "message": "来源未登记工程：%s" % project_id}],
+                "warnings": [], "normalized": None}
+    registration = _n02_registration(project_id)
+    if not registration.get("registered"):
+        return {"ok": False,
+                "errors": [{"code": "PROJECT_NOT_REGISTERED",
+                            "message": ("N02 允许列表未包含 %s（%s）；运行 python -m "
+                                        "agenthub_projects refresh 重新投影后再建草稿"
+                                        % (registration.get("project_id") or project_id,
+                                           registration.get("code") or "N02_NOT_REGISTERED"))}],
                 "warnings": [], "normalized": None}
     try:
         marker = protocol.project_marker(Path(root))

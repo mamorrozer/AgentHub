@@ -1,8 +1,26 @@
+// Compare a K06 browser checkout against its own MANIFEST.json.
+// The root is never guessed: it must come from AGENTHUB_BROWSER_ROOT, so the
+// script works on any machine and refuses instead of reading a developer path.
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
-const root = 'D:\\AI\\AgentHubBrowser';
-const manifest = JSON.parse(fs.readFileSync(path.join(root, 'MANIFEST.json'), 'utf8'));
+
+const root = String(process.env.AGENTHUB_BROWSER_ROOT || '').trim();
+if (!root) {
+  console.error('AGENTHUB_BROWSER_ROOT is not set; refusing to guess a checkout path.');
+  process.exit(2);
+}
+if (!path.isAbsolute(root)) {
+  console.error(`AGENTHUB_BROWSER_ROOT must be absolute: ${root}`);
+  process.exit(2);
+}
+const manifestPath = path.join(root, 'MANIFEST.json');
+if (!fs.existsSync(manifestPath)) {
+  console.error(`MANIFEST.json not found under AGENTHUB_BROWSER_ROOT: ${manifestPath}`);
+  process.exit(2);
+}
+
+const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 const byPath = new Map(manifest.map((e) => [e.path.replace(/\\/g, '/'), e]));
 const changed = [];
 function walk(dir) {

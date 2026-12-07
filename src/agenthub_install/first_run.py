@@ -99,13 +99,19 @@ def write_config(root, *, client: str = "local", mode: str = "offline", workspac
     data_selection = {}
     try:
         existing = root / "config" / "data_root.json"
-        if keep_data_root and existing.is_file():
-            data_selection = {"ok": True, "conserved": True, "config": str(existing)}
+        if existing.is_file() and (keep_data_root or (not data_root and force)):
+            # C3: ``--force`` re-runs the wizard for the *program* config only.
+            # Without an explicit --data-root it must not silently switch the
+            # user's data root to the default suggestion (that would look like
+            # a migration without copying a single byte).
+            data_selection = {"ok": True, "conserved": True, "config": str(existing),
+                              "reason": "kept by --force without --data-root"
+                              if not keep_data_root else "kept by --keep-data-root"}
         else:
             from agenthub_data_root import prepare_selection
             selected = Path(data_root).expanduser() if data_root else suggested_root()
             selected = prepare_selection(root, selected, create=True)
-            data_selection = write_data_root(root, selected, force=force_data_root,
+            data_selection = write_data_root(root, selected, force=(force or force_data_root),
                                              selected_by="installer", write_meta=True)
     except DataRootRefusal as exc:
         return {"ok": False, "error": exc.code, "detail": exc.message,

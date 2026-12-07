@@ -157,11 +157,13 @@ def handle_post(path: str, payload: dict):
                 task_id=str(payload.get("task_id") or "").strip(),
                 read_source=payload.get("read_source", True) is not False))
         if action == "grant-revoke":
+            import getpass
             grant_id = str(payload.get("grant_id") or "").strip()
             if not grant_id:
                 raise S03Error("需要 grant_id", "E_BAD_REQUEST")
+            trusted_actor = "os:%s@local-ui" % getpass.getuser()
             return 200, _ok(service.grant_revoke(
-                grant_id, approver=str(payload.get("approver") or "local-ui"),
+                grant_id, approver=trusted_actor,
                 reason=str(payload.get("reason") or "ui revoke")))
         if action == "refresh":
             return 200, _ok(service.refresh())

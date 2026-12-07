@@ -196,7 +196,7 @@ def host_inventory() -> dict:
         "windows_iso_present": bool(windows_iso),
         "windows_iso": windows_iso,
         "windows_iso_note": ("只把 >=2.5GB 的 win*.iso 视为安装盘；"
-                             "D:\\VMware\\windows.iso 是 0.15GB Tools，不算"),
+                             "更小的说明镜像（如 VMware Tools）不算"),
         "virtual_machines_started": vmrun_list(),
         "deploy_decision": {
             "profile": selected or dynamic_profile,

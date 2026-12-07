@@ -41,3 +41,30 @@ projects/*
 !projects/imp__ext_sample/
 !projects/V14词频统计/
 demo/
+!tools/browser/demo/
+!tools/browser/demo/**
+
+# v0.4.1 发行卫生：这些文件必须能被审计，所以对上面的忽略规则开例外
+!tools/l03/fixtures/project/secrets/example.key
+
+# 运行时生成、只能由本机生成的配置；不要提交任何一台机器的渲染结果或发现快照
+panel/n03_panel_config.json
+tools/local_bridge/config/demo.json
+render/
+# C 探针是本地编译产物（gcc 在 targets/c_probe/probe.c 上现场编译），不进仓库
+testing_studio/tools/
+
+
+# v0.4.2 runtime artifacts (never shipped)
+.af04_state/
+.af04_backup/
+first_run.receipt.json
+config/data_root.json
+config/panel_port.json
+
+
+.af04_state/
+.af04_backup/
+first_run.receipt.json
+config/data_root.json
+.venv.previous*/

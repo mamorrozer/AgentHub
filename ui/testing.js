@@ -8,9 +8,11 @@ const S = {
 };
 
 const API_BASE = ((document.querySelector('meta[name="s07-api-base"]') || {}).content || "/api/testing").replace(/\/$/, "");
-const READONLY = API_BASE !== "/api/testing";
-const apiURL = (path) => (READONLY && path.indexOf("/api/testing") === 0 ? API_BASE + path.slice("/api/testing".length) : path);
-const downloadURL = (runId, path) => READONLY ? "" :
+const L05_TOKEN_RAW = ((document.querySelector('meta[name="l05-state-token"]') || {}).content || "").trim();
+const L05_TOKEN = L05_TOKEN_RAW && L05_TOKEN_RAW !== "__L05_STATE_TOKEN__" ? L05_TOKEN_RAW : "";
+const READONLY = API_BASE !== "/api/testing" && !L05_TOKEN;
+const apiURL = (path) => path.replace(/^\/api\/testing(?=\/|$)/, API_BASE);
+const downloadURL = (runId, path) => API_BASE !== "/api/testing" ? "" :
   `/api/testing/download?run_id=${encodeURIComponent(runId)}&path=${encodeURIComponent(path)}`;
 
 const el = (id) => document.getElementById(id);
@@ -28,9 +30,11 @@ async function api(path, params) {
   return doc.data;
 }
 async function post(path, body) {
+  const headers = { "Content-Type": "application/json", "X-S07-Token": S.csrf };
+  if (L05_TOKEN) headers["X-L05-Token"] = L05_TOKEN;
   const res = await fetch(apiURL(path), {
     method: "POST", credentials: "same-origin",
-    headers: { "Content-Type": "application/json", "X-S07-Token": S.csrf },
+    headers,
     body: JSON.stringify(body || {}),
   });
   const doc = await res.json();
@@ -387,8 +391,8 @@ function reportHTML() {
     <div class="card-head"><h2>测试报告</h2><span class="sub">${esc(S.report.run_id)} · sha256 ${esc(shortHash(S.report.sha256))}</span></div>
     <div class="btn-row" style="margin-bottom:12px">
       ${READONLY ? "" : `<button class="ghost" id="btnGenReport">重新生成</button>
-      <button class="ghost" id="btnExport">导出证据包</button>
-      <a class="ghost" style="text-decoration:none" href="${downloadURL(S.report.run_id, "REPORT.md")}">下载 Markdown</a>`}
+      <button class="ghost" id="btnExport">导出证据包</button>`}
+      ${downloadURL(S.report.run_id, "REPORT.md") ? `<a class="ghost" style="text-decoration:none" href="${downloadURL(S.report.run_id, "REPORT.md")}">下载 Markdown</a>` : ""}
       <button class="ghost" id="btnCopyReport">复制全文</button>
     </div>
     <div class="md">${mdToHTML(S.report.markdown || "")}</div>
@@ -616,7 +620,9 @@ async function pollJob() {
     }
     const done = ["done", "failed"].includes(S.job.status);
     if (!done) { setTimeout(tick, 1200); return; }
-    S.busy = false; el("btnStartRun").disabled = false;
+    S.busy = false;
+    const startButton = el("btnStartRun");
+    if (startButton) startButton.disabled = false;
     if (S.job.status === "failed") { banner("运行失败: " + (S.job.error || ""), "bad"); return; }
     banner("");
     await refreshOverview();

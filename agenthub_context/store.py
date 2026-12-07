@@ -42,7 +42,7 @@ class ContextStore:
         self.root = Path(root).resolve()
         self.name = name or self.root.name
         self.key = project_key(self.root, self.name)
-        self.store_root = Path(store_root).resolve() if store_root else C.DEFAULT_STORE_ROOT.resolve()
+        self.store_root = Path(store_root).resolve() if store_root else C.default_store_root()
         self.memory_store = Path(memory_store).resolve() if memory_store else None
         self.session_index = Path(session_index).resolve() if session_index else None
         self.extra_paths = list(extra_paths or [])

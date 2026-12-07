@@ -15,10 +15,10 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import n02_ledger, n04_tasks, panel, paths, templates
+from . import artifact_contract, artifact_state, n02_ledger, n04_tasks, panel, paths, templates
 
 GROUP_ORDER = ("pending", "approved", "running", "failed", "uncertain",
-               "done", "remote_draft", "closed")
+               "done", "remote_draft", "closed", "unknown")
 
 GROUP_LABEL = {
     "remote_draft": "远程草稿（未登记）",
@@ -29,6 +29,7 @@ GROUP_LABEL = {
     "failed": "失败",
     "uncertain": "UNCERTAIN",
     "closed": "已拒绝/已作废",
+    "unknown": "状态未知",
 }
 
 STATE_LABEL = {
@@ -56,7 +57,7 @@ def state_group(state: str, origin: str = "ledger") -> str:
         "RECEIVED": "pending", "APPROVED": "approved", "RUNNING": "running",
         "SUCCEEDED": "done", "FAILED": "failed", "UNCERTAIN": "uncertain",
         "REJECTED": "closed", "INVALIDATED": "closed",
-    }.get(str(state or "").upper(), "closed")
+    }.get(str(state or "").upper(), "unknown")
 
 
 def _parse_constraints(constraints) -> dict:
@@ -315,13 +316,45 @@ def _dag(task: dict, n04: dict | None, outbox: dict | None, table: dict) -> dict
     }
 
 
-def _version_block(runtime: dict) -> dict:
-    return {"baseline_id": runtime.get("baseline_id"), "build_id": runtime.get("build_id"),
-            "channel": runtime.get("channel"), "state": runtime.get("state")}
+def _as_version(value) -> dict:
+    if isinstance(value, dict):
+        version = value.get("version") or value.get("product_version")
+        if version or value.get("build_id"):
+            return {"version": version, "build_id": value.get("build_id"),
+                    "channel": value.get("channel"),
+                    "baseline_id": value.get("baseline_id")}
+    elif isinstance(value, str) and value.strip():
+        return {"version": value.strip(), "build_id": None, "channel": None,
+                "baseline_id": None}
+    return {}
+
+
+def _task_version_block(row: dict, n04: dict | None, outbox: dict | None) -> dict:
+    """The version a task actually ran under, never the current install.
+
+    N02/N04 do not always write a version.  A historical task without one is
+    reported as ``not_recorded`` instead of being back-filled with the version
+    of the product that renders the report.
+    """
+    for value in (row.get("runtime_version"), row.get("product_version"),
+                  (outbox or {}).get("runtime_version"),
+                  (outbox or {}).get("product_version"),
+                  (outbox or {}).get("runtime"),
+                  (outbox or {}).get("product_identity"),
+                  (n04 or {}).get("runtime"),
+                  (n04 or {}).get("product_identity"),
+                  (n04 or {}).get("runtime_version")):
+        found = _as_version(value)
+        if found.get("version"):
+            return {"state": "recorded", "source": "task_record", **found}
+    return {"state": "not_recorded", "source": "none", "version": None,
+            "build_id": None, "channel": None, "baseline_id": None,
+            "note": "历史任务未写入运行版本；不按当前安装版本回填"}
 
 
 def build_ledger_task(source, row: dict, *, n04: dict | None, outbox: dict | None,
-                      panel_doc: dict, runtime: dict, table: dict, plans: dict) -> dict:
+                      panel_doc: dict, runtime: dict, table: dict, plans: dict,
+                      verify_artifacts: bool = False) -> dict:
     task_id = row.get("task_id")
     plan = plans.get(task_id) or {}
     markers = _parse_constraints(row.get("constraints"))
@@ -339,20 +372,32 @@ def build_ledger_task(source, row: dict, *, n04: dict | None, outbox: dict | Non
         workspace = str(((outbox.get("execution") or {}).get("workspace")) or ""
                         ).replace("\\", "/")
     artifacts = []
-    for item in row.get("artifacts") or []:
-        artifacts.append({"name": item.get("name"), "step_id": item.get("step_id"),
-                          "sha256": item.get("sha256"), "bytes": item.get("size"),
-                          "rel_path": str(item.get("rel_path") or "").replace("\\", "/"),
-                          "exists": True})
-    if n04:
-        known = {(a["rel_path"] or "").split("/")[-1] for a in artifacts}
-        for item in n04.get("artifacts") or []:
-            name = str(item.get("rel_path") or "").split("/")[-1]
-            if name in known:
-                continue
-            artifacts.append({"name": name, "step_id": "", "sha256": item.get("sha256"),
-                              "bytes": item.get("bytes"), "rel_path": item.get("rel_path"),
-                              "exists": bool(item.get("exists"))})
+    attempt = str(row.get("attempt")
+                  or ((row.get("workflow") or {}) if isinstance(row.get("workflow"), dict) else {}
+                      ).get("attempt") or "1")
+    selected = artifact_contract.select(
+        row.get("artifacts") or [],
+        (outbox or {}).get("artifacts") or [] if isinstance(outbox, dict) else [],
+        (n04 or {}).get("artifacts") or [] if n04 else [],
+        task_id=task_id, attempt=attempt)
+
+    def _record(item: dict) -> dict:
+        rel = str(item.get("rel_path") or item.get("path") or "").replace("\\", "/")
+        name = str(item.get("name") or rel.rsplit("/", 1)[-1])
+        return {"name": name, "step_id": item.get("step_id") or "",
+                "sha256": item.get("sha256"),
+                "bytes": item.get("bytes", item.get("size")),
+                "rel_path": rel,
+                "artifact_type": artifact_contract.artifact_type(rel, name)}
+
+    records = [_record(item) for item in selected["registered"]]
+    supplementary = [
+        {**_record(item), "source": item.get("source"), "reason": item.get("reason") or ""}
+        for item in selected["supplementary"]]
+    artifact_report = artifact_state.inspect(
+        source, task_id, records, project_id=row.get("project_id") or "",
+        verify_hashes=verify_artifacts)
+    artifacts = artifact_report["items"]
     return {
         "schema": "agenthub.taskcenter.task/1",
         "key": "%s::%s" % (source.id, task_id),
@@ -396,12 +441,26 @@ def build_ledger_task(source, row: dict, *, n04: dict | None, outbox: dict | Non
             "budget": stay,
             "workspace": workspace,
             "workspace_exists": bool(workspace),
-            "version": _version_block(runtime),
+            "version": _task_version_block(row, n04, outbox),
         },
         "dag": _dag(task, n04, outbox, table),
         "failure": failure,
         "artifacts": artifacts,
-        "artifact_count": len(artifacts),
+        "artifact_count": artifact_report["registered"],
+        "artifact_present_count": artifact_report["present"],
+        "artifact_verified_count": artifact_report["verified"] if verify_artifacts else None,
+        "artifact_missing_count": artifact_report["missing"],
+        "artifact_mismatch_count": artifact_report["mismatch"],
+        "artifact_basis": selected["basis"],
+        "artifact_supplementary_count": selected["supplementary_count"],
+        "artifact_supplementary": supplementary,
+        "artifact_contract": {
+            "schema": artifact_contract.SCHEMA,
+            "identity": selected["identity"],
+            "dedupe": selected["dedupe"],
+            "log_rule": selected["log_rule"],
+            "attempt": attempt,
+        },
         "result": {
             "present": bool(row.get("result_rel_path")),
             "rel_path": str(row.get("result_rel_path") or "").replace("\\", "/"),
@@ -476,7 +535,11 @@ def build_draft_task(source, draft: dict, *, runtime: dict, table: dict, plans: 
                                                     "model": "local/deterministic",
                                                     "used": False}],
                     "model_calls": 0, "budget": {}, "workspace": "",
-                    "workspace_exists": False, "version": _version_block(runtime)},
+                    "workspace_exists": False,
+                    "version": {"state": "not_run", "source": "none",
+                                "version": None, "build_id": None, "channel": None,
+                                "baseline_id": None,
+                                "note": "草稿尚未运行，没有运行版本"}},
         "dag": {"planned_count": len(templates.planned_steps(table, template, mode)),
                 "steps": [dict(step, status="PLANNED", attempt=None, reason_code="", artifacts=[])
                           for step in templates.planned_steps(table, template, mode)],
@@ -487,6 +550,10 @@ def build_draft_task(source, draft: dict, *, runtime: dict, table: dict, plans: 
         "failure": None,
         "artifacts": [],
         "artifact_count": 0,
+        "artifact_present_count": 0,
+        "artifact_verified_count": 0,
+        "artifact_missing_count": 0,
+        "artifact_mismatch_count": 0,
         "result": {"present": False, "rel_path": "", "sha256": "", "bytes": None,
                    "controller_status": "", "status": "", "export": {}},
         "content_sha256": "",
@@ -530,7 +597,7 @@ def _runtime_for(config, controller_tree: str) -> dict:
 
 def collect(config, *, state=None, project=None, client=None, template=None,
             q=None, source=None, priority=None, batch=None, stale: str = "hide",
-            refresh: dict | None = None) -> dict:
+            refresh: dict | None = None, verify_artifacts: bool = False) -> dict:
     plans = load_plans(config.plans_dir)
     panel_doc = panel.panel(config.panel_config)
     table = templates.load(config.templates_dir)
@@ -562,7 +629,8 @@ def collect(config, *, state=None, project=None, client=None, template=None,
             outbox = _outbox_result(item.outbox, task_id)
             tasks.append(build_ledger_task(item, row, n04=n04, outbox=outbox,
                                            panel_doc=panel_doc, runtime=runtime,
-                                           table=table, plans=plans))
+                                           table=table, plans=plans,
+                                           verify_artifacts=verify_artifacts))
         for draft in n02_ledger.inbox_drafts(item):
             row = n02_ledger.lookup(item, task_id=draft.get("task_id") or "")
             task = build_draft_task(item, draft, runtime=runtime, table=table,
@@ -599,12 +667,22 @@ def collect(config, *, state=None, project=None, client=None, template=None,
     counts = {name: 0 for name in GROUP_ORDER}
     for item in tasks:
         counts[item["state_group"]] = counts.get(item["state_group"], 0) + 1
+    artifact_totals = {
+        "registered": sum(int(t.get("artifact_count") or 0) for t in tasks),
+        "present": sum(int(t.get("artifact_present_count") or 0) for t in tasks),
+        "missing": sum(int(t.get("artifact_missing_count") or 0) for t in tasks),
+        "mismatch": sum(int(t.get("artifact_mismatch_count") or 0) for t in tasks),
+        "verified": (sum(int(t.get("artifact_verified_count") or 0) for t in tasks)
+                     if verify_artifacts else None),
+        "verified_computed": bool(verify_artifacts),
+    }
     return {
         "schema": "agenthub.taskcenter.collection/1",
         "generated_at": now_iso(),
         "tasks": tasks,
         "counts": counts,
         "total": len(tasks),
+        "artifact_summary": artifact_totals,
         "stale_hidden": stale_hidden,
         "facets": _facets(tasks, panel_doc),
         "sources": source_states,

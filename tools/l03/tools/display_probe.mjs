@@ -1,8 +1,11 @@
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createSiteServer } from '../fixtures/site/server.mjs';
 import { tempDir } from '../tests/helpers.mjs';
 
-const adapter = await import(pathToFileURL('D:/AI/AgentHubBrowser/src/adapter.mjs').href);
+const BROWSER_ROOT = process.env.AGENTHUB_BROWSER_ROOT
+  || path.join(import.meta.dirname, '..', '..', 'browser');
+const adapter = await import(pathToFileURL(path.join(BROWSER_ROOT, 'src', 'adapter.mjs')).href);
 const site = createSiteServer();
 const base = await site.listen(0);
 const home = tempDir('l03-disp-probe-');

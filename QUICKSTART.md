@@ -1,18 +1,18 @@
-# 5 分钟上手 AgentHub v0.4.0-preview
+# 5 分钟上手 AgentHub v0.4.2-preview
 
 全程离线、只用本机 Local：不需要账号、不需要 API Key、不产生模型费用。
 
 ## 0. 前提
 
 - Windows 10/11，官方 Python 3.12（`python -V` 显示 `3.12.x`）。
-- 发行包 `AgentHub_v0.4.0-preview.zip`。
+- 发行包 `AgentHub_v0.4.2-preview-candidate.zip`。
 - 准备两个**不同的绝对路径**：程序目录（如 `<AGENTHUB_ROOT>`）与数据目录（如 `<DATA_ROOT>`）。
 
 ## 1. 安装（约 40 秒）
 
 ```powershell
-Expand-Archive .\AgentHub_v0.4.0-preview.zip -DestinationPath <AGENTHUB_ROOT>
-cd <AGENTHUB_ROOT>\AgentHub_v0.4.0-preview
+Expand-Archive .\AgentHub_v0.4.2-preview-candidate.zip -DestinationPath <AGENTHUB_ROOT>
+cd <AGENTHUB_ROOT>\AgentHub_v0.4.2-preview-candidate
 .\install.cmd
 ```
 
@@ -21,7 +21,7 @@ cd <AGENTHUB_ROOT>\AgentHub_v0.4.0-preview
 ## 2. 明确数据根（必须）
 
 ```powershell
-.\wizard.cmd --client local --mode offline --data-root <DATA_ROOT>\v0.4.0-preview
+.\wizard.cmd --client local --mode offline --data-root <DATA_ROOT>\v0.4.2-preview
 ```
 
 - 数据根必须是绝对路径、且与程序目录不同。

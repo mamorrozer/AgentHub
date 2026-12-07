@@ -69,6 +69,28 @@ class RegistryError(IdentityError):
     default_code = "E_REGISTRY_UNAVAILABLE"
 
 
+class RegistryBusy(RegistryError):
+    """A retryable resource conflict: another process holds the registry file.
+
+    Never reported as success and never collapsed into ``E_INIT_FAILED``: the
+    caller can retry once the foreign reader/writer releases the file.
+    """
+
+    default_code = "E_REGISTRY_BUSY"
+
+
+class IdentityConflict(RegistryError):
+    """Two project ids claim one state root (must be resolved by a person)."""
+
+    default_code = "E_IDENTITY_CONFLICT"
+
+
+class IdentityBusy(IdentityError):
+    """The per-state-root identity lock timed out; retryable, holder reported."""
+
+    default_code = "E_IDENTITY_BUSY"
+
+
 class InitFailed(IdentityError):
     default_code = "E_INIT_FAILED"
 
@@ -80,5 +102,6 @@ class MigrationError(IdentityError):
 __all__ = [
     "IdentityError", "BadQuery", "MissingArgument", "NotFound", "Ambiguous",
     "NotRegistered", "AuthorizationRequired", "PathInvalid", "ReparseRejected",
-    "DuplicateName", "RegistryError", "InitFailed", "MigrationError",
+    "DuplicateName", "RegistryError", "RegistryBusy", "IdentityConflict",
+    "IdentityBusy", "InitFailed", "MigrationError",
 ]

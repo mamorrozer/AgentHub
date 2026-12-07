@@ -16,6 +16,7 @@ the single ``<data>/projects`` level that AgentHub itself owns.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -26,8 +27,9 @@ from typing import Any
 from . import paths
 from . import registry as registry_mod
 from .errors import (Ambiguous, AuthorizationRequired, BadQuery, DuplicateName,
-                     InitFailed, NotFound, NotRegistered, PathInvalid,
-                     ReparseRejected, RegistryError)
+                     IdentityBusy, IdentityConflict, InitFailed, NotFound,
+                     NotRegistered, PathInvalid, RegistryBusy, ReparseRejected,
+                     RegistryError)
 
 STATE_FILE = "state.json"
 
@@ -42,9 +44,6 @@ def default_data_root() -> Path:
     v0.4.0 is fail-closed: when nothing is declared this raises
     ``agenthub_data_root.DataRootRefusal`` rather than inventing a path.
     """
-    env = os.environ.get("AGENTHUB_DATA_DIR")
-    if env:
-        return Path(env)
     from agenthub_data_root import resolve
     return resolve("identity")
 
@@ -365,64 +364,104 @@ class Resolver:
                 "登记外部项目需要明确授权（authorize=true）：%s" % root,
                 state_root=str(root), hint="pass authorize=true with an explicit display_name")
 
-        marker = registry_mod.read_marker(root)
-        existing = self.registry.find_by_path(root)
-        # An upstream authority (S03 import) may own the id for this state root.
-        # When it does, the registry must adopt that exact id instead of minting
-        # a second one; "one project, two ids" is the Issue #1 defect.
-        requested = str(project_id or "").strip()
-        if requested and not requested.lower().startswith("prj_"):
-            raise RegistryError("project_id 必须形如 prj_…：%s" % requested,
-                                state_root=str(root))
-        owner = self.registry.find_by_id(requested) if requested else None
-        if owner is not None and str(owner.get("state_root")) != str(root):
-            raise RegistryError(
-                "project_id %s 已属于另一状态目录 %s" % (requested, owner.get("state_root")),
-                state_root=str(root), conflicting_project_id=requested)
-        current = marker.get("project_id") or (existing or {}).get("project_id")
-        if requested and current and str(current) != requested:
-            if existing is None and origin in ("s03_import", "panel_register",
-                                              "project_init", "legacy_in_place"):
-                # First registration of this state root: a trusted upstream may
-                # own the canonical id, so adopt it.
-                current = requested
-            elif existing is not None and origin in ("s03_import", "panel_register"):
-                # X03: the state root already owns a canonical id; the upstream
-                # id is a compatibility alias, never a re-point.  Keep canonical.
-                requested = str(current)
-            else:
+        with registry_mod._FileLock(self._init_lock_path(root), purpose="register",
+                                    owner_meta={"state_root": str(root)},
+                                    error_cls=IdentityBusy):
+            if not self.is_initialized(root):
+                raise NotFound("目录中没有 AgentHub 项目状态（先初始化）：%s" % root,
+                               state_root=str(root),
+                               hint="run agenthub_project_init first")
+            marker = registry_mod.read_marker(root)
+            existing = self.registry.find_by_path(root)
+            # An upstream authority (S03 import) may own the id for this state
+            # root.  When it does, the registry must adopt that exact id instead
+            # of minting a second one; "one project, two ids" is the Issue #1
+            # defect.
+            requested = str(project_id or "").strip()
+            if requested and not requested.lower().startswith("prj_"):
+                raise RegistryError("project_id 必须形如 prj_…：%s" % requested,
+                                    state_root=str(root))
+            owner = self.registry.find_by_id(requested) if requested else None
+            if owner is not None and registry_mod.state_key(owner.get("state_root")) != \
+                    registry_mod.state_key(root):
                 raise RegistryError(
-                    "该状态目录已登记为 %s，不能改挂到 %s" % (current, requested),
-                    state_root=str(root), conflicting_project_id=str(current))
-        project_id = requested or current or registry_mod.new_project_id()
-        while self.registry.find_by_id(project_id) is not None and \
-                (existing is None or str(self.registry.find_by_id(project_id).get("state_root")) != str(root)):
-            project_id = registry_mod.new_project_id()
+                    "project_id %s 已属于另一状态目录 %s" % (requested, owner.get("state_root")),
+                    state_root=str(root), conflicting_project_id=requested)
+            current = marker.get("project_id") or (existing or {}).get("project_id")
+            if requested and current and str(current) != requested:
+                if existing is None and origin in ("s03_import", "panel_register",
+                                                  "project_init", "legacy_in_place"):
+                    # First registration of this state root: a trusted upstream
+                    # may own the canonical id, so adopt it.
+                    current = requested
+                elif existing is not None and origin in ("s03_import", "panel_register"):
+                    # X03: the state root already owns a canonical id; the
+                    # upstream id is a compatibility alias, never a re-point.
+                    requested = str(current)
+                else:
+                    raise RegistryError(
+                        "该状态目录已登记为 %s，不能改挂到 %s" % (current, requested),
+                        state_root=str(root), conflicting_project_id=str(current))
+            project_id = requested or current or registry_mod.new_project_id()
 
-        name = (display_name or marker.get("display_name") or root.name).strip()
-        short = (short_name or marker.get("short_name") or root.name).strip()
-        record = {
-            "schema": registry_mod.IDENTITY_SCHEMA,
-            "project_id": project_id,
-            "display_name": name,
-            "short_name": short,
-            "aliases": list(aliases or marker.get("aliases") or []),
-            "state_root": str(root),
-            "workspace_root": str(workspace),
-            "state_rel": self._state_rel(root),
-            "kind": kind or ("managed" if not external else "external"),
-            "origin": origin,
-            "registered": True,
-            "authorization": {
-                "kind": "user_explicit" if authorize else ("default_root" if not external else origin),
-                "note": note,
-                "at": _now(),
-            },
-            "created_at": (existing or marker or {}).get("created_at") or _now(),
-        }
-        record = self.registry.upsert(record, allow_name_conflict=allow_name_conflict)
-        registry_mod.write_marker(root, record)
-        return self.record(record, resolved_by="register", query=str(root))
+            name = (display_name or marker.get("display_name") or root.name).strip()
+            short = (short_name or marker.get("short_name") or root.name).strip()
+            record_root = str((existing or {}).get("state_root")
+                              or marker.get("state_root")
+                              or registry_mod.canonical_root(root))
+            record_workspace = str((existing or {}).get("workspace_root")
+                                   or marker.get("workspace_root")
+                                   or registry_mod.canonical_root(workspace))
+            record_aliases = list(aliases or marker.get("aliases") or [])
+            if existing is None and not marker.get("project_id"):
+                # Compatibility aliases for the pre-registry deterministic ids.
+                key = registry_mod.state_key(record_root)
+                legacy = registry_mod.legacy_project_id(record_root)
+                s03 = "prj_" + hashlib.sha256(("s03|" + key).encode("utf-8")).hexdigest()[:16]
+                for alias in (legacy, s03):
+                    if alias not in record_aliases:
+                        record_aliases.append(alias)
+            record = {
+                "schema": registry_mod.IDENTITY_SCHEMA,
+                "project_id": project_id,
+                "display_name": name,
+                "short_name": short,
+                "aliases": record_aliases,
+                "state_root": record_root,
+                "workspace_root": record_workspace,
+                "state_rel": self._state_rel(Path(record_root)),
+                "kind": kind or ("managed" if not external else "external"),
+                "origin": origin,
+                "registered": True,
+                "authorization": {
+                    "kind": "user_explicit" if authorize else ("default_root" if not external else origin),
+                    "note": note,
+                    "at": _now(),
+                },
+                "created_at": (existing or marker or {}).get("created_at") or _now(),
+            }
+            # ``ensure_record`` keeps the first id for this root and demotes a
+            # competing fresh id to an alias, so concurrent registration
+            # converges instead of overwriting.
+            row, _created = self.registry.ensure_record(
+                record, allow_name_conflict=allow_name_conflict,
+                claim_names=bool(display_name or short_name))
+            registry_mod.write_marker(root, row, only_if_changed=True)
+            return self.record(row, resolved_by="register", query=str(root))
+
+    def _init_lock_path(self, root: Path) -> Path:
+        return Path(root).parent / (".%s.init.lock" % Path(root).name)
+
+    def _row_exists_quietly(self, state_root: str | Path) -> bool:
+        """Best-effort read used only on a failure path (never waits on a lock)."""
+        try:
+            doc = json.loads(self.registry.path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            return False
+        key = registry_mod.state_key(state_root)
+        return any(isinstance(r, dict)
+                   and registry_mod.state_key(r.get("state_root") or r.get("path") or "") == key
+                   for r in (doc.get("projects") or []))
 
     def _state_rel(self, root: Path) -> str:
         try:
@@ -441,11 +480,14 @@ class Resolver:
             project=project, workspace=workspace, display_name=display_name,
             state_root=state_root, goal=goal)
 
-        # X031: serialise first-touch initialisation per state root.  Without
-        # this lock two processes can both pass the exists() check and the
-        # loser's rollback deletes the winner's fresh directory.
-        lock_path = state_target.parent / (".%s.init.lock" % state_target.name)
-        with registry_mod._FileLock(lock_path):
+        # Serialise first-touch initialisation per state root.  Without this
+        # lock two processes can both pass the exists() check and the loser's
+        # rollback deletes the winner's fresh directory.  ``register`` takes
+        # the same lock and re-enters this thread.
+        lock_path = self._init_lock_path(state_target)
+        with registry_mod._FileLock(lock_path, purpose="init",
+                                    owner_meta={"state_root": str(state_target)},
+                                    error_cls=IdentityBusy):
             return self._init_project_locked(
                 core, state_target, workspace_target, goal=goal,
                 display_name=display_name, note=note,
@@ -454,10 +496,23 @@ class Resolver:
     def _init_project_locked(self, core, state_target, workspace_target, *,
                              goal, display_name, note, authorize_external) -> dict:
         if self.state_file(state_target).is_file():
-            record = self.registry.find_by_path(state_target) or self.register(
-                state_root=state_target, workspace_root=workspace_target, display_name=display_name,
-                authorize=authorize_external or not self.is_default_root_path(state_target),
-                origin="project_init", kind=None, note=note, allow_name_conflict=True)
+            record = self.registry.find_by_path(state_target)
+            marker = registry_mod.read_marker(state_target)
+            needs_repair = (
+                record is None
+                or not marker
+                or str(marker.get("project_id") or "") != str(record.get("project_id") or "")
+                or sorted(str(a) for a in (marker.get("aliases") or []) if a)
+                != sorted(str(a) for a in (record.get("aliases") or []) if a))
+            if needs_repair:
+                # Row exists but the marker is missing/stale (split identity,
+                # crash between registry commit and marker replace): reconcile
+                # instead of returning the row while leaving marker A on disk.
+                record = self.register(
+                    state_root=state_target, workspace_root=workspace_target,
+                    display_name=display_name,
+                    authorize=authorize_external or not self.is_default_root_path(state_target),
+                    origin="project_init", kind=None, note=note, allow_name_conflict=True)
             return {"ok": True, "already_initialized": True, "created": False,
                     "project_id": record["project_id"],
                     "state_root": record["state_root"],
@@ -470,6 +525,22 @@ class Resolver:
             state_target.mkdir(parents=True, exist_ok=True)
             init_result = core.project_init(state_target, goal or "")
         except Exception as exc:
+            # A writer outside this lock may have completed the same project
+            # between our check and the create; join it instead of rolling
+            # back someone else's state.
+            if self.state_file(state_target).is_file():
+                record = self.registry.find_by_path(state_target) or self.register(
+                    state_root=state_target, workspace_root=workspace_target,
+                    display_name=display_name,
+                    authorize=authorize_external or not self.is_default_root_path(state_target),
+                    origin="project_init", note=note, allow_name_conflict=True)
+                return {"ok": True, "already_initialized": True, "created": False,
+                        "project_id": record["project_id"],
+                        "state_root": record["state_root"],
+                        "workspace_root": record["workspace_root"],
+                        "display_name": record["display_name"],
+                        "short_name": record["short_name"],
+                        "identity": record, "recovered": ["lost_create_race"]}
             if created_root:
                 self._rollback_dir(state_target)
             raise InitFailed("初始化失败：%s" % exc, state_root=str(state_target),
@@ -482,9 +553,17 @@ class Resolver:
                 authorize=authorize_external or not self.is_default_root_path(state_target),
                 origin="project_init", note=note, allow_name_conflict=True)
         except Exception as exc:
-            # a failed registration must not leave a half-registered project
-            if created_root:
+            # A failed registration must not leave a half-registered project.
+            # If the row was already committed but the marker replace hit a
+            # foreign handle, rolling the directory back would leave a row
+            # without state; keep both and let the retry repair the marker.
+            committed = self._row_exists_quietly(state_target)
+            if created_root and not committed:
                 self._rollback_dir(state_target)
+            if isinstance(exc, (RegistryBusy, IdentityBusy, IdentityConflict)):
+                # A retryable resource conflict keeps its own code; masking it
+                # as E_INIT_FAILED would hide that a plain retry can succeed.
+                raise
             raise InitFailed("登记失败，已回滚初始化目录：%s" % exc,
                              state_root=str(state_target),
                              error=type(exc).__name__) from exc

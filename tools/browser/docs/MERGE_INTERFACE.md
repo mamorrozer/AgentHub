@@ -32,8 +32,8 @@ AgentHub Controller / Panel 只需把 `browser_*` 工具当作普通 MCP 工具�
 ## 2. 进程内调用（可选）
 
 ```js
-import { BrowserWorkspace, loadConfig } from 'D:/AI/AgentHubBrowser/src/adapter.mjs';
-const ws = new BrowserWorkspace(loadConfig({ home: 'D:/AI/AgentHubBrowser/var' }));
+import { BrowserWorkspace, loadConfig } from '<AGENTHUB_ROOT>/tools/browser/src/adapter.mjs';
+const ws = new BrowserWorkspace(loadConfig({ home: '<DATA_ROOT>/browser' }));
 const t = ws.getTask((await ws.open({ url })).taskId);
 await t.dom({ maxNodes: 300 });
 ```

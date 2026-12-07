@@ -36,12 +36,12 @@ project = AGENTHUB_DATA_DIR + "/" + list_projects.projects[i].path
   "mcpServers": {
     "agenthub-controller": {
       "type": "stdio",
-      "command": "D:\\AgentHub\\app\\.venv\\Scripts\\python.exe",
-      "args": ["-u", "D:\\AgentHub\\app\\personal\\controller\\mcp_server.py"],
+      "command": "<AGENTHUB_ROOT>\\.venv\\Scripts\\python.exe",
+      "args": ["-u", "<AGENTHUB_ROOT>\\personal\\controller\\mcp_server.py"],
       "env": {
-        "PYTHONPATH": "D:\\AgentHub\\app",
+        "PYTHONPATH": "<AGENTHUB_ROOT>",
         "PYTHONUTF8": "1",
-        "AGENTHUB_DATA_DIR": "D:\\AgentHub\\data"
+        "AGENTHUB_DATA_DIR": "<DATA_ROOT>"
       }
     }
   }

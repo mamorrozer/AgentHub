@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="l05-state-token" content="__L05_STATE_TOKEN__">
+<title>手工协作台 · AgentHub</title>
+<link rel="stylesheet" href="/collab.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">AE03</span>
+      <div class="brand-text">
+        <strong>手工协作台</strong>
+        <span>把任务交给另一个 AI 对话，再把结果带回来</span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="pill" id="ws">正在读取工作区…</span>
+      <button type="button" class="btn btn-sm" id="refresh">刷新</button>
+      <a class="btn btn-sm" href="/">返回控制台</a>
+    </div>
+  </header>
+
+  <div id="banner" class="banner"></div>
+
+  <section class="kpis" id="kpis" aria-label="按状态筛选"></section>
+
+  <div class="filters">
+    <label for="project">项目</label>
+    <select id="project"><option value="">全部项目</option></select>
+    <label for="executor">执行者</label>
+    <select id="executor"><option value="">全部执行者</option></select>
+    <label for="priority">优先级</label>
+    <select id="priority">
+      <option value="">全部</option>
+      <option value="P0">P0</option><option value="P1">P1</option>
+      <option value="P2">P2</option><option value="P3">P3</option>
+    </select>
+    <input type="search" id="q" placeholder="搜任务编号、标题、目标">
+    <button type="button" class="btn btn-sm" id="clear">清除筛选</button>
+    <span class="spacer"></span>
+    <button type="button" class="btn btn-primary btn-sm" id="btnCreate">新建手工协作任务</button>
+  </div>
+
+  <div class="layout">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>任务</h2>
+        <span class="hint" id="countHint">—</span>
+      </div>
+      <div class="panel-body">
+        <div class="rows" id="rows"></div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="panel">
+        <div class="gate" id="gate">
+          <span class="dot"></span>
+          <strong id="gateTitle">风险检查</strong>
+          <span class="hint" id="gateCount"></span>
+        </div>
+        <div class="items" id="gateItems"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>下一批推荐</h2>
+          <span class="hint">只推荐，不派发</span>
+        </div>
+        <div class="panel-body" id="nextBody"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>工作区</h2></div>
+        <div class="panel-body" id="wsBody"></div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<div class="modal-back" id="modalBack">
+  <div class="modal" id="modal">
+    <div class="modal-head">
+      <h3 id="modalTitle">—</h3>
+      <button type="button" class="btn btn-sm x" id="modalClose">关闭</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+
+<script src="/collab.js"></script>
+</body>
+</html>

@@ -13,21 +13,28 @@ node tools\policy-lint.mjs config\demo.json
 node tools\demo.mjs               # 启动 STDIO 子进程，完成读取、索引、变更、撤销演示
 ```
 
-真实 MCP 客户端使用 STDIO：
+真实 MCP 客户端使用 STDIO。下面是**模板**，占位符需要渲染后才能用：
 
 ```json
 {
   "mcpServers": {
     "agenthub-local-bridge-v2": {
-      "command": "C:\\Program Files\\nodejs\\node.exe",
-      "args": ["D:\\AI\\AgentHubLocalBridge_V2\\src\\server.mjs", "stdio"],
-      "env": { "AH_LB_CONFIG": "D:\\AI\\AgentHubLocalBridge_V2\\config\\demo.json" }
+      "command": "<NODE_EXE>",
+      "args": ["<AGENTHUB_ROOT>/tools/local_bridge/src/server.mjs", "stdio"],
+      "env": { "AH_LB_CONFIG": "<AGENTHUB_ROOT>/tools/local_bridge/config/demo.json" }
     }
   }
 }
 ```
 
-把 `command` 换成 `where node` 的结果。服务只向 stdout 写 JSON-RPC；诊断写 stderr。
+渲染命令（在程序根执行，输出写到 `<数据根>\rendered\clients\`）：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\render_client_configs.py --target clients --write
+```
+
+`<NODE_EXE>` 由渲染器用 `where node` 的结果填入；服务只向 stdout 写 JSON-RPC，诊断写 stderr。
+`config\demo.json` 由 `node tools\init-demo.mjs` 按本机路径生成，不随包分发。
 
 ## 授权模型
 

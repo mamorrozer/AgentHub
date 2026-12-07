@@ -219,7 +219,20 @@ def load_config(config_path: Optional[str] = None, overrides: Optional[Dict[str,
     cfg = Config()
     # v0.4.0: mutable browser-workspace state belongs to the external data root,
     # never to the read-only program tree.
-    data_root = os.environ.get("AGENTHUB_DATA_DIR") or os.environ.get("AGENTHUB_TEST_DATA_ROOT")
+    if str(os.environ.get("AGENTHUB_DATA_ROOT_MODE") or "").strip().lower() == "test":
+        data_root = os.environ.get("AGENTHUB_TEST_DATA_ROOT")
+    else:
+        data_root = os.environ.get("AGENTHUB_DATA_DIR") or os.environ.get("AGENTHUB_TEST_DATA_ROOT")
+    if not data_root:
+        try:
+            import sys
+            app_root = os.path.abspath(os.path.join(ROOT, "..", ".."))
+            if app_root not in sys.path:
+                sys.path.insert(0, app_root)
+            from agenthub_data_root import resolve
+            data_root = str(resolve("s05", app_root_override=app_root))
+        except Exception:
+            data_root = ""
     if data_root:
         cfg.var_dir = os.path.join(os.path.abspath(data_root), "s05", "var")
         cfg.evidence_dir = os.path.join(os.path.abspath(data_root), "s05", "evidence")
@@ -260,11 +273,12 @@ def load_config(config_path: Optional[str] = None, overrides: Optional[Dict[str,
     cfg.ui_window_height = _int(display.get("uiWindowHeight"), cfg.ui_window_height, 480, 1600)
 
     paths = raw.get("paths") or {}
-    if paths.get("var"):
-        cfg.var_dir = paths["var"] if os.path.isabs(paths["var"]) else os.path.join(ROOT, paths["var"])
-    if paths.get("evidence"):
-        cfg.evidence_dir = paths["evidence"] if os.path.isabs(paths["evidence"]) \
-            else os.path.join(ROOT, paths["evidence"])
+    if not data_root:
+        if paths.get("var"):
+            cfg.var_dir = paths["var"] if os.path.isabs(paths["var"]) else os.path.join(ROOT, paths["var"])
+        if paths.get("evidence"):
+            cfg.evidence_dir = paths["evidence"] if os.path.isabs(paths["evidence"]) \
+                else os.path.join(ROOT, paths["evidence"])
 
     for key, value in (overrides or {}).items():
         if hasattr(cfg, key) and value is not None:

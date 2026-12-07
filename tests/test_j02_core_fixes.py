@@ -6,6 +6,8 @@ import shutil
 import sys
 import tempfile
 import unittest
+
+import agenthub_data_root  # noqa: E402
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -40,6 +42,7 @@ class CommandSafetyRegressionTests(unittest.TestCase):
         return core.regress_step(project, state["steps"][0]["step_id"])
 
     def test_python_code_is_denied_even_when_unittest_is_a_later_argument(self):
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory(prefix="ah-j02-python-c-") as tmp:
             project = Path(tmp) / "project"
             project.mkdir()
@@ -51,6 +54,7 @@ class CommandSafetyRegressionTests(unittest.TestCase):
             self.assertFalse(marker.exists())
 
     def test_versioned_python_and_python_module_codex_are_denied(self):
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory(prefix="ah-j02-python-modes-") as tmp:
             project = Path(tmp) / "project"
             project.mkdir()
@@ -60,6 +64,7 @@ class CommandSafetyRegressionTests(unittest.TestCase):
                 self.assertEqual(result["reason_code"], "LOCAL_REGRESSION_COMMAND_DENIED", result)
 
     def test_real_unittest_discovery_remains_available_for_interpreter_under_codex_path(self):
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory(prefix="ah-j02-codex-python-") as tmp:
             base = Path(tmp)
             project = base / "project"
@@ -84,6 +89,7 @@ class CommandSafetyRegressionTests(unittest.TestCase):
             self.assertEqual(result["status"], "PASSED", result)
 
     def test_shell_injection_and_ambiguous_executable_are_denied(self):
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory(prefix="ah-j02-shell-") as tmp:
             project = Path(tmp) / "project"
             project.mkdir()
@@ -97,6 +103,7 @@ class CommandSafetyRegressionTests(unittest.TestCase):
     def test_local_partial_artifact_write_does_not_modify_project(self):
         from personal.workers.bridge import execute_step
 
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory(prefix="ah-j02-local-partial-") as tmp:
             project = Path(tmp) / "project"
             project.mkdir()
@@ -125,6 +132,7 @@ class QuotaBoundaryRegressionTests(unittest.TestCase):
         self.addCleanup(CommandSafetyRegressionTests._close_quota)
 
     def test_grant_fails_without_existing_bucket_and_does_not_create_override(self):
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory(prefix="ah-j02-grant-") as tmp:
             project = Path(tmp)
             with self.assertRaises((LookupError, ValueError)):
@@ -133,6 +141,7 @@ class QuotaBoundaryRegressionTests(unittest.TestCase):
             self.assertFalse(override.exists())
 
     def test_direct_online_quota_requires_origin(self):
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory(prefix="ah-j02-origin-") as tmp:
             project = Path(tmp)
             decision = quota.acquire(entrypoint="controller", project=project,
@@ -141,6 +150,7 @@ class QuotaBoundaryRegressionTests(unittest.TestCase):
             self.assertEqual(decision["reason_code"], "ORIGIN_REQUIRED")
 
     def test_approval_is_bound_to_project_model_and_expiry(self):
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory(prefix="ah-j02-approval-") as tmp:
             state = quota_state.QuotaState(str(Path(tmp) / "quota.sqlite3"), clock=lambda: 1000.0)
             config = {
@@ -170,6 +180,7 @@ class QuotaBoundaryRegressionTests(unittest.TestCase):
             state.close()
 
     def test_correct_scoped_approval_is_single_use(self):
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory(prefix="ah-j02-approval-positive-") as tmp:
             state = quota_state.QuotaState(str(Path(tmp) / "quota.sqlite3"))
             expires = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
@@ -194,6 +205,7 @@ class QuotaBoundaryRegressionTests(unittest.TestCase):
             state.close()
 
     def test_launch_reservation_cannot_be_started_twice(self):
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory(prefix="ah-j02-launch-once-") as tmp:
             state = quota_state.QuotaState(str(Path(tmp) / "quota.sqlite3"), clock=lambda: 1000.0)
             state.seed_budget("codex", "execute", 1)
@@ -223,6 +235,7 @@ class ConfigurationConsistencyTests(unittest.TestCase):
 
     def test_controller_plan_is_bound_to_explicit_project_and_catalog(self):
         from personal.authorization import decide
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory(prefix="ah-j02-project-auth-") as tmp:
             project = Path(tmp) / "project"
             core.project_init(project, "project scoped policy test")
@@ -257,6 +270,7 @@ class ArtifactTransactionRegressionTests(unittest.TestCase):
         return hashlib.sha256(path.read_bytes()).hexdigest()
 
     def test_failed_rollback_is_reported_as_failure_and_preserves_quarantine_evidence(self):
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory(prefix="ah-j02-artifact-rollback-") as tmp:
             root = Path(tmp)
             project, run_root = root / "project", root / "run"
@@ -287,6 +301,7 @@ class ArtifactTransactionRegressionTests(unittest.TestCase):
             self.assertTrue(any(p.is_file() for p in quarantine), quarantine)
 
     def test_antigravity_missing_second_artifact_keeps_project_batch_unchanged(self):
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory(prefix="ah-j02-antigravity-") as tmp:
             root = Path(tmp)
             project, state_root = root / "project", root / "state"
@@ -316,6 +331,7 @@ class ArtifactTransactionRegressionTests(unittest.TestCase):
             self.assertTrue((run_root / "quarantine" / "QUARANTINE.json").is_file())
 
     def test_antigravity_and_codex_commit_two_verified_files(self):
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory(prefix="ah-j02-batch-success-") as tmp:
             root = Path(tmp)
             project, state_root = root / "project", root / "state"
@@ -344,6 +360,7 @@ class ArtifactTransactionRegressionTests(unittest.TestCase):
             self.assertEqual((project / "b.txt").read_text(encoding="utf-8"), "new-b")
 
     def test_codex_hash_mismatch_and_write_conflict_quarantine_without_commit(self):
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory(prefix="ah-j02-artifact-validate-") as tmp:
             root = Path(tmp)
             project, run_root = root / "project", root / "run"
@@ -358,6 +375,7 @@ class ArtifactTransactionRegressionTests(unittest.TestCase):
             self.assertEqual((project / "a.txt").read_text(encoding="utf-8"), "old-a")
             self.assertTrue((run_root / "quarantine" / "QUARANTINE.json").is_file())
 
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory(prefix="ah-j02-artifact-conflict-") as tmp:
             root = Path(tmp)
             project, run_root = root / "project", root / "run"
@@ -382,6 +400,7 @@ class ArtifactTransactionRegressionTests(unittest.TestCase):
             self.assertTrue((run_root / "quarantine" / "QUARANTINE.json").is_file())
 
     def test_codex_stage_copy_failure_cleans_partial_stage_and_quarantines(self):
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory(prefix="ah-j02-artifact-stage-failure-") as tmp:
             root = Path(tmp)
             project, run_root = root / "project", root / "run"

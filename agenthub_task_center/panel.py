@@ -48,8 +48,30 @@ def panel(panel_path: Path | None) -> dict:
     }
 
 
+def _manifest_doc(path: Path):
+    """Read the authoritative product manifest.
+
+    ``agenthub_runtime.version`` is the product version authority (VERSION.json
+    at the app root); the raw JSON read is only a fallback for a tree that does
+    not ship that module.  The returned source string tells the caller which
+    path answered, so a report never presents a guess as the product version.
+    """
+    root = Path(path).parent
+    try:
+        from agenthub_runtime import version as runtime_version
+        doc = runtime_version.load_manifest(root)
+        if doc.get("manifest_present") and not doc.get("_error"):
+            return doc, "agenthub_runtime.version.load_manifest"
+    except Exception:  # noqa: BLE001 - older trees without the module
+        pass
+    raw = _read(path)
+    if isinstance(raw, dict):
+        return raw, "VERSION.json"
+    return None, ""
+
+
 def runtime_version(controller_tree: str, extra_candidates: list | None = None) -> dict:
-    """Baseline/build identity from the VERSION.json the console already ships."""
+    """Product/build identity from the VERSION.json the console ships."""
     candidates = []
     for value in (os.environ.get("AGENTHUB_ROOT"), controller_tree):
         if value:
@@ -57,11 +79,13 @@ def runtime_version(controller_tree: str, extra_candidates: list | None = None) 
     for value in extra_candidates or []:
         candidates.append(Path(value) / "VERSION.json")
     for path in candidates:
-        doc = _read(path)
+        doc, source = _manifest_doc(path)
         if not isinstance(doc, dict):
             continue
         return {
             "state": "ok",
+            "version": doc.get("version"),
+            "product_version": doc.get("version"),
             "baseline_id": doc.get("baseline_id"),
             "baseline_label": doc.get("baseline_label"),
             "build_id": doc.get("build_id"),
@@ -70,6 +94,8 @@ def runtime_version(controller_tree: str, extra_candidates: list | None = None) 
             "capabilities": sorted((doc.get("capabilities") or {}).keys())
             if isinstance(doc.get("capabilities"), dict) else [],
             "path": str(path),
+            "source": source,
+            "rule": "产品版本只从 VERSION.json 读取；baseline_id 是基线标识，不是产品版本",
         }
     return {"state": "unavailable", "detail": "没有找到 VERSION.json",
             "candidates": [str(p) for p in candidates]}

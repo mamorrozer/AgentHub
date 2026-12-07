@@ -20,6 +20,52 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 DEMO_NAME = "V14演示项目"
+DEMO_PROJECT_KEY = "v14-demo"
+
+
+def _ensure_demo_policy(project: Path) -> dict:
+    """Register the demo project's explicit, local-only authorization.
+
+    The demo plan names online clients (implement/review are routed to
+    antigravity/doubao) but never executes them.  C2 had no project block at
+    all, so ``build_steps`` refused the whole plan with PROJECT_NOT_AUTHORIZED.
+    The honest fix is an explicit project-level policy: local is enabled, and
+    the online clients are declared *plan-only* - planning may record them,
+    execution is always refused (see ``personal.authorization.decide``).
+    This is a project-scoped declaration, not a relaxation of production
+    permissions: no client is enabled for a send.
+    """
+    path = project / ".agenthub_personal" / "worker_policy.json"
+    if path.is_file():
+        return {"status": "kept", "path": str(path)}
+    policy = {
+        "schema": "agenthub.external-workers.config/1",
+        "updated_at": "2026-12-04",
+        "default_project": DEMO_PROJECT_KEY,
+        "defaults": {
+            "local": {"enabled": True, "enabled_by": "V14 offline demo"},
+            "codex": {"enabled": False},
+        },
+        "projects": {
+            DEMO_PROJECT_KEY: {
+                "project_id": str(Path(project).resolve()),
+                "preferred_clients": ["local"],
+                "automatic_fallback": False,
+                "local": {"enabled": True, "enabled_by": "built-in deterministic adapter"},
+                "plan_only_clients": ["antigravity", "doubao"],
+                "antigravity": {"enabled": False,
+                                "enabled_by": "plan-only in the offline demo; never sent"},
+                "doubao": {"enabled": False,
+                           "enabled_by": "plan-only in the offline demo; never sent"},
+                "codex": {"enabled": False},
+                "computer_use": {"prefer_local_api": True, "allow_clients": [],
+                                 "exclusive_desktop": True},
+            }
+        },
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(policy, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return {"status": "created", "path": str(path)}
 
 
 def main() -> int:
@@ -57,6 +103,11 @@ def main() -> int:
     print("  项目:", chat["project"])
     print("  草稿:", chat.get("draft_id"), "· 会话:", chat.get("session_id"))
     print((chat.get("reply") or "").strip())
+    auth = _ensure_demo_policy(Path(project))
+    if auth["status"] == "created":
+        print("  授权: 已写入项目级 worker_policy.json（local 启用；antigravity/doubao 仅计划态，不发送）")
+    else:
+        print("  授权: 保留已有的项目级 worker_policy.json（未覆盖）")
 
     print("\n[3] 改计划：改成深度模式 + 测试改用 Antigravity")
     rev = conversation.revise(project, "改成深度模式", session_id=chat["session_id"])

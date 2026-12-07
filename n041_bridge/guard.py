@@ -56,6 +56,7 @@ def workflow_policy(marker: dict) -> dict:
     return {
         "enabled": bool(raw.get("enabled")),
         "synthetic": bool(raw.get("synthetic")),
+        "s03_authorized": bool(raw.get("s03_authorized")),
         "fake_workers_only": bool(raw.get("fake_workers_only")),
         "allow_local_execution": bool(raw.get("allow_local_execution")),
         "templates": [str(item) for item in raw.get("templates") or []],
@@ -68,9 +69,10 @@ def project_allows(marker: dict, template: str) -> dict:
     if not settings.get("enabled"):
         return {"ok": False, "code": "WORKFLOW_PROJECT_DISABLED",
                 "detail": "registered project does not opt into workflow templates"}
-    if not settings.get("synthetic"):
+    s03_authorized = bool(settings.get("s03_authorized")) and settings.get("allow_local_execution")
+    if not settings.get("synthetic") and not s03_authorized:
         return {"ok": False, "code": "WORKFLOW_PROJECT_NOT_SYNTHETIC",
-                "detail": "workflow templates are limited to synthetic lab projects"}
+                "detail": "workflow templates are limited to synthetic lab or S03-authorized projects"}
     if not settings.get("allow_local_execution"):
         return {"ok": False, "code": "WORKFLOW_LOCAL_EXECUTION_DISABLED",
                 "detail": "project did not authorize Local test execution"}

@@ -67,6 +67,8 @@ function syncUrl(extra = {}) {
   if (state.sub) params.set("sub", state.sub); else params.delete("sub");
   if (state.project) params.set("project", state.project); else params.delete("project");
   if (state.source && state.source !== "auto") params.set("source", state.source); else params.delete("source");
+  if (state.filter === "all") params.delete("task_status");
+  else params.set("task_status", state.filter);
   Object.entries(extra).forEach(([k, v]) => v ? params.set(k, v) : params.delete(k));
   history.replaceState(null, "", `${location.pathname}?${params.toString()}`);
 }
@@ -166,7 +168,7 @@ function fillShell() {
   $("#sourceChipText").textContent = sourceText(m.source);
   $("#railSource").textContent = sourceText(m.source);
   $("#railSource").className = `rail-mode ${src}`;
-  $("#railVersion").textContent = `v${m.version || "?"} · ${m.source === "synthetic" ? "未接入 T01" : m.source === "legacy" ? "L05 兼容回退" : "接口已接入"}`;
+  $("#railVersion").textContent = `v${m.version || "0.4.2"} · ${m.source === "synthetic" ? "合成样本" : m.source === "legacy" ? "L05 兼容回退" : "实时数据"}`;
   const h = m.home || {};
   const actions = h.actions || [];
   const failed = (m.tasks && m.tasks.summary && m.tasks.summary.failed) || 0;
@@ -217,6 +219,41 @@ function render() {
   applyDensity();
   const renderer = RENDER[state.view];
   $("#view").innerHTML = renderer(state.model);
+  if (state.view === "projects" && state.sub === "memory") {
+    loadS06Context();
+  }
+}
+
+async function loadS06Context() {
+  const box = $("#s06ContextBox");
+  if (!box) return;
+  const pid = currentProject();
+  if (!pid) {
+    box.innerHTML = `<div class="empty">请先选择一个项目</div>`;
+    return;
+  }
+  box.innerHTML = `<div class="muted small">正在读取 S06 工程上下文…</div>`;
+  try {
+    const res = await api.getJSON(`/api/l06/context/overview?project=${encodeURIComponent(pid)}`);
+    if (!res.available) {
+      box.innerHTML = `<div class="warnbox">${esc(res.reason || "S06 上下文模块未安装")}</div>`;
+      return;
+    }
+    const p = res.panel || {};
+    const counts = p.counts || {};
+    const proj = p.project || {};
+    const store = p.store || {};
+    const items = (p.claims_preview || p.highlights || []).slice(0, 8);
+    box.innerHTML = `
+      <div class="kv">
+        <span class="k">项目根</span><span class="v mono tiny">${esc(proj.root || "—")}</span>
+        <span class="k">存储位置</span><span class="v mono tiny">${esc(store.dir || store.root || "—")}</span>
+        <span class="k">证据源 / 声明 / 冲突</span><span class="v"><b>${esc(counts.sources ?? 0)}</b> 个证据源 · <b>${esc(counts.claims ?? 0)}</b> 条声明 · <b>${esc(counts.conflicts ?? 0)}</b> 个冲突</span>
+      </div>
+      ${items.length ? `<div class="list mt-s">${items.map((c) => `<div class="list-item"><span class="chip blue">${esc(c.class || c.kind || "fact")}</span><div class="li-main"><div class="li-title">${esc(c.text || c.subject || "")}</div><div class="li-sub mono tiny">${esc(c.source || c.path || "")}</div></div></div>`).join("")}</div>` : `<div class="notice mt-s">已索引 ${esc(counts.sources ?? 0)} 个证据源。</div>`}`;
+  } catch (err) {
+    box.innerHTML = `<div class="dangerbox">${esc(err.code || "S06_ERROR")} · ${esc(err.message)}</div>`;
+  }
 }
 
 function renderError(err) {
@@ -226,11 +263,10 @@ function renderError(err) {
   $("#railSource").className = "rail-mode unconfigured";
   $("#banner").hidden = true;
   $("#view").innerHTML = `<div class="page-head"><div><h1>无法读取界面数据</h1>
-    <p class="lede">没有静默切换到合成数据。请修复接口或显式使用 <span class="mono">?source=synthetic</span>。</p></div></div>
+    <p class="lede">没有静默切换到合成数据。请修复接口，或尝试 L05 兼容接口。</p></div></div>
     <div class="panel"><div class="dangerbox"><b>${esc(err.code || "READ_FAILED")}</b> · ${esc(err.message)}</div>
       <div class="row mt wrap">
         <button class="btn btn-sm" data-act="refresh">重试</button>
-        <button class="btn btn-sm" data-source-set="synthetic">显式加载合成样本</button>
         <button class="btn btn-sm" data-source-set="legacy">尝试 L05 兼容接口</button>
       </div>
       <div class="notice mt-s">UI 不会把失败画成“暂无数据”，也不会用合成数据冒充真实状态。</div>
@@ -292,61 +328,218 @@ async function handleAct(name, el) {
 }
 
 function importWizard(mode) {
-  const body = `<div class="notice">只读扫描：不执行目标自带代码或脚本，不写入目标目录。</div>
-    <label class="field mt-s"><span>工程目录</span><input id="importPath" value="D:\\AgentHub\\lab\\demo\\new_project" autocomplete="off"></label>
-    <label class="field"><span>导入方式</span><select id="importMode"><option value="attach">attach（原地接入）</option><option value="copy">copy（复制到数据区）</option></select></label>
+  _pendingImportPlan = null;
+  const body = `<div class="notice">S03 只读扫描与导入：不执行目标自带代码或脚本，不复制凭据（.env/密钥/.git/node_modules）。</div>
+    <label class="field mt-s"><span>工程目录（绝对路径）</span><input id="importPath" placeholder="例如：C:\\Work\\my-project" autocomplete="off"></label>
+    <label class="field"><span>导入方式</span><select id="importMode"><option value="attach">attach（原地只读接入）</option><option value="copy">copy（复制到数据区）</option></select></label>
     <label class="field"><span>显示名称（可选）</span><input id="importName" placeholder="默认取目录名"></label>
-    <div class="tiny faint">扫描结果只作建议；构建/测试命令不会被执行。</div>`;
-  openModal(mode === "scan" ? "只读扫描" : "导入工程", body,
-    `<button class="btn" data-act="close-modal">取消</button><button class="btn btn-primary" data-act="import-run">开始只读扫描</button>`);
+    <label class="field"><span>工程目标（可选）</span><input id="importGoal" placeholder="例如：修复核心缺陷并补充回归测试"></label>
+    <div id="importResultBox" class="mt-s" role="status" aria-live="polite"></div>`;
+  openModal(mode === "scan" ? "S03 只读扫描" : "S03 导入工程", body,
+    `<button class="btn" data-act="close-modal">关闭</button><button class="btn btn-primary" data-act="import-run">开始只读扫描</button>`);
 }
 
-function showScanResult() {
-  const path = $("#importPath")?.value || "";
+let _pendingImportPlan = null;
+
+async function showScanResult() {
+  const path = ($("#importPath")?.value || "").trim();
   const mode = $("#importMode")?.value || "attach";
-  const name = $("#importName")?.value || path.split("\\").pop() || "未命名工程";
-  openModal("扫描结果（合成预览）", `<div class="row wrap" style="margin-bottom:12px">${truthBadge("synthetic", "合成扫描结果")}${chip("未执行代码", "mint")}${chip("只读", "grey")}</div>
-    <div class="kv">
-      <span class="k">目录</span><span class="v mono">${esc(path)}</span>
-      <span class="k">名称</span><span class="v">${esc(name)}</span>
-      <span class="k">类型</span><span class="v">python · 检测到 pyproject.toml / pytest.ini</span>
-      <span class="k">Git</span><span class="v">main · dirty=false · remote 未读取</span>
-      <span class="k">测试入口</span><span class="v mono">python -m pytest -q（建议，不执行）</span>
-      <span class="k">导入计划</span><span class="v">${esc(mode)} · 工程 ID 由路径 + 清单 SHA 派生</span>
-    </div>
-    <div class="code mt-s">${esc(`agenthub-projects import --path "${path}" --mode ${mode} --name "${name}"\n# 生成计划后需本机 approve 票据，网页不授予权限`)}</div>
-    <div class="notice mt-s">真实导入需要 S03 端点；当前为合成预览，复制命令不代表已执行。</div>`,
-    `<button class="btn" data-act="close-modal">关闭</button><button class="btn" data-copy="${esc(encodeURIComponent(`agenthub-projects import --path "${path}" --mode ${mode} --name "${name}"`))}">${icon("i-copy")}复制导入命令</button>`);
+  const name = ($("#importName")?.value || "").trim();
+  const goal = ($("#importGoal")?.value || "").trim();
+  const box = $("#importResultBox");
+  if (!box || box.getAttribute("aria-busy") === "true") return;
+  _pendingImportPlan = null;
+  if (!path) { toast("请填写工程目录绝对路径", "err"); return; }
+  setModalBusy(box, true);
+  box.innerHTML = `<div class="muted small">正在调用 S03 只读扫描与导入计划…</div>`;
+  try {
+    const plan = await api.postJSON("/api/s03/action", {
+      action: "import-plan", path, import_mode: mode, name, goal,
+    });
+    if (!box.isConnected || !$("#modal").open) return;
+    if (plan.already_registered) {
+      if (box) box.innerHTML = `<div class="warnbox">该工程已登记（${esc(plan.project_id)}），未重复导入。</div>`;
+      return;
+    }
+    const scan = plan.scan || {};
+    const stack = (scan.stack || {}).primary_label || (scan.stack || {}).primary || "未知";
+    const files = ((scan.totals || {}).files ?? (scan.fingerprint || {}).file_count ?? "?");
+    const secrets = (((scan.exclusions || {}).counts || {}).secret ?? 0);
+    if (box) {
+      box.innerHTML = `<div class="panel mt-s">
+        <div class="row wrap" style="margin-bottom:8px">${truthBadge("live", "S03 真实扫描")}${chip(mode, "blue")}${chip(`排除敏感文件 ${secrets} 个`, "mint")}</div>
+        <div class="kv">
+          <span class="k">项目 ID</span><span class="v mono">${esc(plan.project_id)}</span>
+          <span class="k">技术栈</span><span class="v">${esc(stack)} · 文件 ${esc(files)}</span>
+          <span class="k">目标路径</span><span class="v mono tiny">${esc(plan.target)}</span>
+        </div>
+        ${(plan.blocking_conflicts || []).length ? `<div class="dangerbox mt-s">存在阻断冲突：${esc(plan.blocking_conflicts.map((c) => c.path).join(", "))}</div>` : ""}
+      </div>`;
+    }
+    if (plan.can_apply && plan.token) {
+      _pendingImportPlan = plan;
+      $("#modalFoot").innerHTML = importFooter(mode === "copy" ? "确认复制并登记" : "确认只读接入", "import-apply");
+    }
+  } catch (err) {
+    if (box.isConnected) box.innerHTML = `<div class="dangerbox">${esc(err.code || "SCAN_FAILED")} · ${esc(err.message)}</div>`;
+  } finally {
+    if (box.isConnected) setModalBusy(box, false);
+  }
 }
 
-function draftModal() {
+function importFooter(primary, action = "import-run") {
+  return `<button class="btn" data-act="close-modal">关闭</button><button class="btn btn-primary" data-act="${action}">${primary}</button>`;
+}
+
+function setModalBusy(box, busy) {
+  box.setAttribute("aria-busy", String(busy));
+  box.closest("#modal").querySelectorAll("#modalBody input, #modalBody select, #modalBody textarea, #modalFoot .btn-primary")
+    .forEach((control) => { control.disabled = busy; });
+}
+
+async function applyImportPlan() {
+  const box = $("#importResultBox");
+  if (!box || box.getAttribute("aria-busy") === "true") return;
+  const token = _pendingImportPlan?.token;
+  if (!token) { toast("请重新扫描并确认导入计划", "err"); return; }
+  _pendingImportPlan = null;
+  setModalBusy(box, true);
+  box.textContent = "正在登记项目并检查只读权限与任务接入…";
+  try {
+    const res = await api.postJSON("/api/s03/action", { action: "import-apply", token },
+      ["REGISTERED_NOT_READY", "REJECTED"]);
+    if (!box.isConnected || !$("#modal").open) return;
+    if (res.status === "READY" && res.task_ready === true && res.ok === true && res.project_id) {
+      state.project = res.project_id;
+      localStorage.setItem("agenthub.v040.project", state.project);
+      syncUrl();
+      closeModal();
+      toast("工程导入成功");
+      await load(false);
+      return;
+    }
+    const registered = res.status === "REGISTERED_NOT_READY";
+    const reason = res.message || res.warning || res.code || "服务未确认项目已就绪";
+    const recovery = registered
+      ? '<p>排查授权或登记问题后，可在项目管理页重新同步，已登记项目无需再次导入。</p><a href="/projects">打开项目管理</a>'
+      : '<p>请处理以上原因，再重新扫描生成导入计划。</p>';
+    box.innerHTML = `<div class="${registered ? "warnbox" : "dangerbox"}">
+      <strong>${registered ? "已登记，尚未就绪" : "导入未完成"}</strong><p>${esc(reason)}</p>${recovery}</div>`;
+    if (registered) await load(false);
+  } catch (err) {
+    if (box.isConnected) box.innerHTML = `<div class="dangerbox">${esc(err.code || "IMPORT_FAILED")} · ${esc(err.message)}</div>`;
+  } finally {
+    if (box.isConnected && $("#modal").open) {
+      $("#modalFoot").innerHTML = importFooter("重新扫描");
+      setModalBusy(box, false);
+    }
+  }
+}
+
+let _pendingDraft = null;
+let _pendingDraftSource = "n02";
+
+async function draftModal() {
+  _pendingDraft = null;
+  let form = null;
+  try {
+    form = await api.getJSON("/api/taskcenter/form");
+  } catch (err) {
+    toast("无法读取任务中心表单：" + err.message, "err");
+    return;
+  }
+  const sources = (form.sources || []).filter((s) => s.state === "ok" || s.state === "no-ledger");
+  const sourceObj = sources[0] || {};
+  _pendingDraftSource = sourceObj.id || "n02";
+  const readyProjects = (sourceObj.projects || []).filter((p) => p.state === "ok");
+  const cur = currentProject();
+  const curAlias = cur === "v030-demo" ? "v030-demo" : (cur ? `s03-${cur.replace(/_/g, "-").toLowerCase()}` : "");
+  const projOptions = readyProjects.map((p) =>
+    `<option value="${esc(p.id)}" ${p.id === cur || p.id === curAlias ? "selected" : ""}>${esc(p.name)} (${esc(p.id)})</option>`
+  ).join("") || `<option value="">（没有就绪工程，请先导入）</option>`;
   const body = `<div class="grid grid-2">
     <label class="field"><span>模板</span><select id="draftTemplate"><option value="A_quick_fix">A · 快速修复</option><option value="B_parallel_dev">B · 并行开发</option><option value="C_software_testing">C · 软件测试</option><option value="D_release">D · 版本发行</option></select></label>
-    <label class="field"><span>优先级</span><select id="draftPriority"><option>P1</option><option>P2</option><option>P3</option></select></label>
+    <label class="field"><span>优先级</span><select id="draftPriority"><option>P1</option><option selected>P2</option><option>P3</option></select></label>
   </div>
-  <label class="field"><span>目标（一句话）</span><textarea id="draftGoal" placeholder="例如：修复登录页在窄屏下的溢出，并补一条回归用例"></textarea></label>
-  <label class="field"><span>工程</span><select id="draftProject">${(state.model.projects || []).map((p) => `<option value="${esc(p.id)}" ${p.id === currentProject() ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>
-  <div class="warnbox">草稿只写 inbox；不会复用旧审批，也不会带旧 content_sha256。批准与执行在本机控制台。</div>`;
-  openModal("新建任务草稿", body,
-    `<button class="btn" data-act="close-modal">取消</button><button class="btn btn-primary" data-act="draft-preview">生成草稿预览</button>`);
+  <label class="field"><span>目标（一句话）</span><textarea id="draftGoal" placeholder="例如：修复核心模块的边界条件并补充回归测试"></textarea></label>
+  <label class="field"><span>工程（来自 S02/N02 已登记列表）</span><select id="draftProject">${projOptions}</select></label>
+  <div id="draftResultBox" class="mt-s"></div>
+  <div class="warnbox mt-s">草稿只写 inbox；批准与执行仍在本机终端执行。</div>`;
+  openModal("S02 新建任务草稿", body,
+    `<button class="btn" data-act="close-modal">取消</button><button class="btn btn-primary" data-act="draft-preview">校验并生成草稿</button>`);
 }
 
-function showDraftPreview() {
+async function showDraftPreview() {
   const goal = ($("#draftGoal")?.value || "").trim();
   if (!goal) { toast("请先填写目标", "err"); return; }
   const template = $("#draftTemplate")?.value || "A_quick_fix";
-  const priority = $("#draftPriority")?.value || "P1";
-  const project = $("#draftProject")?.value || currentProject();
-  const draft = {
-    schema: "agenthub.taskcenter.draft/1",
-    project_id: project, template, priority, goal,
-    mode: "balanced", steps: template.startsWith("A") ? ["L04-W1", "L04-CHK"] : template.startsWith("C") ? ["C-REQ", "C-CASE", "C-RUN"] : ["L04-LEAD", "L04-T1", "L04-VERIFY"],
-    approval: "required_local", content_sha256: "computed-at-write",
-  };
-  openModal("草稿预览（未写入）", `<div class="row wrap" style="margin-bottom:10px">${truthBadge("synthetic", "合成草稿")}${chip("inbox 未写入", "amber")}</div>
-    <pre class="code">${esc(JSON.stringify(draft, null, 2))}</pre>
-    <div class="notice mt-s">T01 接入后，此按钮调用 /api/v040/action draft-write；当前只生成预览与命令。</div>`,
-    `<button class="btn" data-act="close-modal">关闭</button><button class="btn" data-copy="${esc(encodeURIComponent(JSON.stringify(draft, null, 2)))}">${icon("i-copy")}复制草稿 JSON</button>`);
+  const priority = $("#draftPriority")?.value || "P2";
+  const project_id = $("#draftProject")?.value || "";
+  const box = $("#draftResultBox");
+  if (!project_id) { toast("没有可用的工程", "err"); return; }
+  if (!box || box.getAttribute("aria-busy") === "true") return;
+  _pendingDraft = null;
+  setModalBusy(box, true);
+  box.innerHTML = `<div class="muted small">正在通过 N02 协议校验器组装并校验草稿…</div>`;
+  try {
+    const res = await api.postJSON("/api/taskcenter/action", {
+      action: "draft-compose",
+      payload: { source: _pendingDraftSource, template, project_id, goal, priority },
+    });
+    if (!box.isConnected || !$("#modal").open) return;
+    const check = res.check || {};
+    if (check.ok !== true || !res.draft?.task_id) {
+      const errs = (check.errors || []).map((e) => `${e.code}: ${e.message}`).join("；");
+      if (box) box.innerHTML = `<div class="dangerbox">N02 协议校验未通过，禁止写入：${esc(errs)}</div>`;
+      return;
+    }
+    if (box) {
+      box.innerHTML = `<div class="panel">
+        <div class="row wrap" style="margin-bottom:8px">${truthBadge("live", "N02 校验通过")}${chip(res.draft.task_id, "mint")}</div>
+        <pre class="code" style="max-height:220px">${esc(JSON.stringify(res.draft, null, 2))}</pre>
+      </div>`;
+    }
+    _pendingDraft = res.draft;
+    $("#modalFoot").innerHTML = `<button class="btn" data-act="close-modal">取消</button><button class="btn btn-primary" data-act="draft-write">写入 N02 草稿箱</button>`;
+  } catch (err) {
+    if (box.isConnected) box.innerHTML = `<div class="dangerbox">${esc(err.code || "COMPOSE_FAILED")} · ${esc(err.message)}</div>`;
+  } finally {
+    if (box.isConnected) setModalBusy(box, false);
+  }
+}
+
+async function writeDraftToInbox() {
+  if (!_pendingDraft) { toast("没有已校验的草稿", "err"); return; }
+  const box = $("#draftResultBox");
+  if (!box || box.getAttribute("aria-busy") === "true") return;
+  setModalBusy(box, true);
+  try {
+    const res = await api.postJSON("/api/taskcenter/action", {
+      action: "draft-write",
+      payload: { source: _pendingDraftSource, draft: _pendingDraft },
+    });
+    if (!box.isConnected || !$("#modal").open) return;
+    const result = res.result || {};
+    if (!result.path || (!result.written && !result.duplicate)) {
+      throw new Error("服务未返回草稿写入凭证");
+    }
+    const tid = _pendingDraft.task_id;
+    _pendingDraft = null;
+    const message = result.duplicate ? "草稿已在 N02 草稿箱中" : "草稿已写入 N02 草稿箱";
+    toast(message);
+    if (box) {
+      box.innerHTML = `<div class="panel">
+        <div class="row wrap">${truthBadge("live", message)}</div>
+        <div class="code mt-s">${esc(`agenthub-admin.cmd task-scan\nagenthub-admin.cmd task-approve ${tid}\nagenthub-admin.cmd task-run ${tid}`)}</div>
+      </div>`;
+    }
+    $("#modalFoot").innerHTML = `<button class="btn btn-primary" data-act="close-modal">完成</button>`;
+    await load(false);
+  } catch (err) {
+    if (box.isConnected) box.innerHTML = `<div class="dangerbox">${esc(err.code || "WRITE_FAILED")} · ${esc(err.message)}</div>`;
+  } finally {
+    if (box.isConnected) setModalBusy(box, false);
+  }
 }
 
 function probeModal() {
@@ -438,6 +631,9 @@ function bind() {
   $("#nav").addEventListener("click", (e) => {
     const b = e.target.closest(".nav-item");
     if (!b) return;
+    // AE03：带 href 的条目是外挂页面（手工协作台），交给浏览器导航，
+    // 不走视图切换，否则会把 state.view 设成 undefined 让主区变空。
+    if (b.getAttribute("href") && !b.dataset.view) return;
     state.sub = "";
     setView(b.dataset.view);
     closeRail();
@@ -481,7 +677,7 @@ function bind() {
       syncUrl(); await load(); return;
     }
     const tf = e.target.closest("[data-tfilter]");
-    if (tf) { state.filter = tf.dataset.tfilter; window.__AH_FILTER__ = state.filter; render(); return; }
+    if (tf) { state.filter = tf.dataset.tfilter; window.__AH_FILTER__ = state.filter; syncUrl(); render(); return; }
     const task = e.target.closest("[data-task]");
     if (task) {
       const [p, s] = task.dataset.task.split("|");
@@ -511,8 +707,27 @@ function bind() {
     const act = e.target.closest("[data-act]");
     if (!act) return;
     if (act.dataset.act === "close-modal") { closeModal(); return; }
-    if (act.dataset.act === "import-run") { showScanResult(); return; }
-    if (act.dataset.act === "draft-preview") { showDraftPreview(); return; }
+    if (act.dataset.act === "import-run") { await showScanResult(); return; }
+    if (act.dataset.act === "import-apply") { await applyImportPlan(); return; }
+    if (act.dataset.act === "draft-preview") { await showDraftPreview(); return; }
+    if (act.dataset.act === "draft-write") { await writeDraftToInbox(); return; }
+  });
+  $("#modal").addEventListener("submit", (event) => {
+    if (event.submitter?.getAttribute("value") !== "close") event.preventDefault();
+  });
+  $("#modal").addEventListener("input", () => {
+    const importResult = $("#importResultBox");
+    if (_pendingImportPlan && importResult) {
+      _pendingImportPlan = null;
+      importResult.textContent = "表单已修改，请重新扫描。";
+      $("#modalFoot").innerHTML = importFooter("重新扫描");
+    }
+    const draftResult = $("#draftResultBox");
+    if (_pendingDraft && draftResult) {
+      _pendingDraft = null;
+      draftResult.textContent = "表单已修改，请重新校验。";
+      $("#modalFoot").innerHTML = importFooter("重新校验", "draft-preview");
+    }
   });
   $("#modal").addEventListener("close", () => { $("#modalBody").innerHTML = ""; $("#modalFoot").innerHTML = ""; });
 

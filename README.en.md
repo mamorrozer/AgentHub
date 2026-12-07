@@ -1,61 +1,64 @@
-# AgentHub v0.3.0-dev
+# AgentHub
 
-AgentHub v0.3.0-dev is a personal, local-first development build. It integrates L01–L05 workers, collaboration, Workspace, Browser/LocalBridge, and an eight-page console behind one Controller, one authorization layer, and one quota ledger, plus four day-to-day entry points: the start page, a controlled task bridge (N02), engineering workflows (N04/N04.1), and a low-cost mode (N05). It is not a stable release or a multi-tenant service.
+[简体中文](README.md) · [Windows downloads](https://github.com/mamorrozer/AgentHub/releases) · [Getting started](START_HERE.md)
 
-See [START_HERE.md](START_HERE.md) for the shortest path, [RESULT.json](RESULT.json) for the checks of this round, and [docs/DEPLOY_GUIDE_v0.3.0.md](docs/DEPLOY_GUIDE_v0.3.0.md) for the deployment matrix.
+**AgentHub is a local engineering workbench for individual developers.** Import a repository, collect project context, draft a task, approve execution in a local terminal, and trace the result back to logs and artifacts. AgentHub runs on Windows and opens in your browser.
 
-## Requirements
+![A demo project in Task Center on the Windows preview](docs/assets/agenthub-workbench.jpg)
 
-| Component | Version / installation | Purpose |
-| --- | --- | --- |
-| Windows | Windows 10/11 | Local console and Local execution |
-| CPython | Official 3.12 (tested with 3.12.10) | Core, MCP, and the eight-page service |
-| Node.js | 22 LTS, e.g. `winget install OpenJS.NodeJS.LTS` | Browser / LocalBridge MCP |
-| Playwright | Bundled `playwright-core` 1.64.0; no npm install needed | Browser automation client |
-| Chromium | `install-browser.cmd` one-click install | Actual browser windows |
+[View the synthetic loopback run in the testing workbench](docs/assets/agenthub-testing.jpg)
 
-`install.cmd` does not change PATH, the registry, or global configuration. Node.js and Chromium are only needed for Browser MCP; the console and Local tasks work without them.
+## From a project to a checked result
 
-## Install and start
+| Step | Where it happens |
+| --- | --- |
+| Import | **Projects** scans a directory before you attach it read-only or make a managed copy. It reports whether the project is ready for tasks. |
+| Plan | **Task Center** validates and stages drafts, sends them to the inbox, and displays the queue, execution state, artifacts and approval information. |
+| Approve and run | The **local terminal** shows the approval summary and waits for confirmation. The offline Local path requires no model account. |
+| Check evidence | The **task ledger** shows execution results. The **testing workbench** runs bundled loopback examples and produces verifiable reports. |
+| Review changes | **DevOps** displays task assignments, patches, conflicts and merge preflight snapshots. |
+
+## Install a preview
+
+Download the Windows ZIP and its matching SHA-256 file. Install **CPython 3.12 x64**, extract the ZIP to a writable folder, and open a Windows terminal there. Select a separate data directory for your work.
 
 ```bat
 install.cmd
-install-browser.cmd
+wizard.cmd --client local --mode offline --data-root "%LOCALAPPDATA%\AgentHub\preview-data" --yes
 doctor.cmd
 start.cmd
 ```
 
-Open `http://127.0.0.1:8765`. Stop with `stop.cmd`. The default installation is offline. `doctor.cmd` reports optional Python packages and browser readiness.
+Open the address printed by the launcher. Run `stop.cmd` when you finish. Browser MCP additionally needs Node.js 22 and a browser installed through `install-browser.cmd`. See the [installation guide](docs/INSTALL_AND_USAGE_en.md) and [MCP guide](docs/MCP_GUIDE.md).
 
-## Eight pages
+### Run your first task
 
-Home / AI / Tasks / Workspace / Cost / Files / History / Settings.
+1. Import a project and check that it is ready.
+2. Describe a goal in Task Center, validate the draft, and send it to the inbox.
+3. Run `agenthub-admin.cmd task-scan` in your terminal. Use the task ID shown in the workbench with `task-approve`, `task-run`, and `task-result`.
+4. Return to Task Center to review the output and its evidence. Try the bundled loopback example in the testing workbench.
 
-- **Home**: one-sentence goal, plan generation, Local trial, current project, recent artifacts.
-- **AI**: installation, authentication, budget, and online verification are shown separately; unverified clients are not presented as callable online.
-- **Tasks**: running, failed, queued, and completed groups; pause/resume/stop only act on a real live process.
-- **Workspace**: synthetic Workspace connect, screenshot, pause/resume, and stop. A real Windows VM has not been accepted.
-- **Cost**: LIVE, estimated, and UNKNOWN remain distinct; a budget request can only create a pending record.
-- **Files**: revoke/restore project read authorization. Revoke updates the core authorization layer and the K07 PolicyStore.
-- **History**: session resume, handoff document, event timeline.
-- **Settings**: runtime, modes, read-only routing matrix, and L01–L04 service state.
+## Architecture
 
-## Secure defaults
+```mermaid
+flowchart LR
+    UI["Local browser workbench"] --> GW["Loopback HTTP gateway"]
+    MCP["MCP client"] --> Controller["Controller"]
+    GW --> Catalog["Project catalog and context"]
+    GW --> Ledger["Task inbox and ledger"]
+    Controller --> Catalog
+    Terminal["Interactive terminal approval"] --> Ledger
+    Ledger --> Local["Authorized Local execution"]
+    Local --> Evidence["Results, logs and artifacts"]
+    GW --> Testing["Testing and reports"]
+    Testing --> Evidence
+```
 
-- Online workers are disabled by default; Codex, Doubao, and WorkBuddy are `enabled=false` in `config/worker_policy.json`.
-- Online budgets are zero by default; only Local `execute/plan/review` are unlimited.
-- File-read authorization starts empty; first run registers only a local synthetic sample, read-only.
-- The Panel grant / approve / reject HTTP endpoints return `410`. Approval only works through the real console of `agenthub-admin.cmd`.
-- Local runs with the current user's permissions and is **not an OS sandbox**. Use trusted projects only.
+## Defaults and limits
 
-## Current limitations
+- Online workers start disabled and online budgets start at zero. Live providers, production workers and Windows VM isolation require separate verification.
+- Local execution uses your Windows account's permissions. Import projects you trust and review the project, goal and actions at each approval.
+- The maintainer has yet to select a project license. Third-party licenses and attribution are listed in the [third-party notices](THIRD_PARTY_NOTICES.md).
+- Planned work includes live client and human-approval testing, upgrades between releases, and independently isolated execution. See [known limitations](docs/KNOWN_LIMITATIONS.md) and the [changelog](CHANGELOG.md).
 
-- Online workers and a real Windows VM have not been accepted; they appear as experimental or unconfigured and do not block local use.
-- L02/L03 use a synthetic Guest and synthetic site; they are not production browser or real-VM evidence.
-- The Browser enables DNS/loopback protection by default; local ports outside the allowlist are rejected.
-- `doctor.cmd` may report optional `cryptography` packages as missing; use `install.cmd --with-deps` only if engine signing is needed.
-- No project license has been selected. Confirm ownership and redistribution terms before a public release.
-
-See [limitations](docs/KNOWN_LIMITATIONS.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
-
-Chinese: [README.md](README.md)
+See the [contribution guide](CONTRIBUTING.md) for development and verification.

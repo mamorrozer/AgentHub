@@ -13,6 +13,8 @@ import os
 import shutil
 import tempfile
 import unittest
+
+import agenthub_data_root  # noqa: E402
 from pathlib import Path
 from unittest import mock
 
@@ -21,8 +23,17 @@ from personal.v14 import adaptive, conversation, dashboard, memory, modes, plann
 
 
 def _tmp_project(goal="写一个纯本地脚本 app.py，只用标准库"):
+    agenthub_data_root.reset_entries()
     root = Path(tempfile.mkdtemp(prefix="v14test_"))
     core.project_init(root, goal)
+    # The panel/workbench resolves projects through the identity registry and
+    # refuses unregistered paths by design, so a fixture must register itself
+    # the same way a real import would (register_project is idempotent per path).
+    try:
+        from personal import workbench
+        workbench.register_project(root, root.name, goal, None)
+    except ImportError:  # pragma: no cover - identity registry always ships
+        pass
     return root
 
 
@@ -268,6 +279,7 @@ class DashboardTests(unittest.TestCase):
             shutil.rmtree(root, ignore_errors=True)
 
     def test_home_rejects_uninitialised_path(self):
+        agenthub_data_root.reset_entries()
         tmp = Path(tempfile.mkdtemp(prefix="v14missing_"))
         try:
             with self.assertRaises(FileNotFoundError):
@@ -331,6 +343,7 @@ class AdaptivePolicyTests(unittest.TestCase):
 
 class ImportTests(unittest.TestCase):
     def setUp(self):
+        agenthub_data_root.reset_entries()
         self.tmp = Path(tempfile.mkdtemp(prefix="v14import_"))
         self.registry = self.tmp / "projects.json"
         self.processes = self.tmp / "processes.json"

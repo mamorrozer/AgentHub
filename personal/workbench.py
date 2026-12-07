@@ -51,7 +51,8 @@ def _read_json(path: Path, default):
 
 def _write_json(path: Path, payload) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
+    import uuid
+    tmp = path.with_suffix(path.suffix + ".tmp.%d.%s" % (os.getpid(), uuid.uuid4().hex[:8]))
     tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     os.replace(str(tmp), str(path))
 

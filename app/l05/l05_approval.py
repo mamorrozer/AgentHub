@@ -135,15 +135,28 @@ def _snapshot(project):
         return []
 
 
-def _require_console() -> str:
-    """Proof of a real local approval: an interactive console + OS account."""
-    if os.environ.get("AGENTHUB_APPROVAL_TEST") == "1":
-        # Only the automated concurrency test may invoke this non-interactively;
-        # it still has to run on the same machine and cannot be reached by HTTP.
-        return l05_core.current_user()
+def _console_kind() -> str:
+    """How this process proves a real local approval.
+
+    ``AGENTHUB_APPROVAL_TEST=1`` is *not* a trust boundary on its own: it is
+    honored only inside an explicitly isolated test data root, and the request
+    is stamped ``console_kind=TEST_HARNESS`` so no production reader can mistake
+    it for a human TTY approval.  On a production root the flag changes nothing
+    and a non-TTY caller is still refused.
+    """
+    if os.environ.get("AGENTHUB_APPROVAL_TEST") == "1" \
+            and os.environ.get("AGENTHUB_DATA_ROOT_MODE") == "test" \
+            and os.environ.get("AGENTHUB_TEST_DATA_ROOT"):
+        return "TEST_HARNESS"
     if not sys.stdin.isatty():
         raise PermissionError("预算审批必须从真实控制台运行 agenthub-admin.cmd；"
                               "HTTP 不能作为审批通道")
+    return "TTY"
+
+
+def _require_console() -> str:
+    """Proof of a real local approval: an interactive console + OS account."""
+    _console_kind()
     return l05_core.current_user()
 
 
@@ -198,6 +211,7 @@ def approve_cli(request_id: str, confirm_text: str) -> dict:
         item["granting_at"] = _now().isoformat(timespec="seconds")
         item["approved_by"] = actor
         item["approval_channel"] = "console"
+        item["console_kind"] = _console_kind()
         _save(doc)
 
         try:
@@ -226,7 +240,8 @@ def approve_cli(request_id: str, confirm_text: str) -> dict:
         return {"schema": "agenthub.l05.budget-approval/1", "ok": True,
                 "request_id": request_id, "project": project, "client": client,
                 "role": role, "granted": amount, "approved_by": actor,
-                "channel": "console", "grant_id": grant_id,
+                "channel": "console", "console_kind": item.get("console_kind"),
+                "grant_id": grant_id,
                 "ledger_before": before_limit, "ledger_after": after_limit,
                 "budget": after_rows,
                 "note": "经本机控制台人工审批后调用核心 quota.grant 一次。"}

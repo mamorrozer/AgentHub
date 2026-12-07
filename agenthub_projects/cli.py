@@ -123,7 +123,14 @@ def main(argv=None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     if getattr(args, "data_dir", ""):
-        os.environ["AGENTHUB_S03_DATA"] = args.data_dir
+        # v0.4.2: one import must point *every* projection at the same root.
+        # Only S03 used to be redirected, so the N02 allowlist sync aborted with
+        # DATA_ROOT_UNSET and the four views could never agree (AH05 residual).
+        resolved = os.path.abspath(os.path.expanduser(args.data_dir))
+        os.environ["AGENTHUB_S03_DATA"] = resolved
+        os.environ["AGENTHUB_DATA_DIR"] = resolved
+        os.environ.setdefault("AGENTHUB_N02_CONFIG",
+                              os.path.join(resolved, "config", "n02.json"))
     if not getattr(args, "command", None):
         parser.print_help()
         return 1
@@ -140,9 +147,17 @@ def main(argv=None) -> int:
                                        import_mode=args.mode)
             if result.get("already_registered"):
                 return _print({"ok": True, "project": result["profile"],
+                               "already_registered": True,
                                "message": result["message"]}, args.json)
             return _print({"ok": bool(result.get("ok")),
+                           "status": result.get("status"),
+                           "code": result.get("code"),
+                           "project_id": result.get("project_id"),
                            "project": result["profile"],
+                           "n02_sync": result.get("n02_sync"),
+                           "consistency": result.get("consistency"),
+                           "task_ready": result.get("task_ready"),
+                           "message": result.get("message"),
                            "grant": result.get("grant"), "warning": result.get("warning")},
                           args.json)
         if args.command == "import-plan":

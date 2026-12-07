@@ -22,8 +22,14 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+import tempfile
 ROOT = Path(__file__).resolve().parents[1]
-DATA_ROOT = Path(os.environ.get("AGENTHUB_DATA_DIR", ROOT)).resolve()
+if str(os.environ.get("AGENTHUB_DATA_ROOT_MODE") or "").strip().lower() == "test" and os.environ.get("AGENTHUB_TEST_DATA_ROOT"):
+    DATA_ROOT = Path(os.environ["AGENTHUB_TEST_DATA_ROOT"]).resolve()
+elif os.environ.get("AGENTHUB_DATA_DIR"):
+    DATA_ROOT = Path(os.environ["AGENTHUB_DATA_DIR"]).resolve()
+else:
+    DATA_ROOT = Path(tempfile.mkdtemp(prefix="v14panel_")).resolve()
 SAMPLE = ""
 TEST_PROJECT_NAME = "V14面板集成测试"
 TEST_PROJECT = "projects/" + TEST_PROJECT_NAME
@@ -44,9 +50,15 @@ class PanelHttpTest(unittest.TestCase):
     def setUpClass(cls):
         global DATA_ROOT, SAMPLE
         cls._old_data_dir = os.environ.get("AGENTHUB_DATA_DIR")
+        cls._old_mode = os.environ.get("AGENTHUB_DATA_ROOT_MODE")
+        cls._old_test_root = os.environ.get("AGENTHUB_TEST_DATA_ROOT")
         cls._data_tmp = __import__("tempfile").TemporaryDirectory(prefix="agenthub-panel-test-")
         DATA_ROOT = Path(cls._data_tmp.name).resolve()
-        os.environ["AGENTHUB_DATA_DIR"] = str(DATA_ROOT)
+        import agenthub_data_root
+        agenthub_data_root.reset_entries()
+        os.environ["AGENTHUB_DATA_ROOT_MODE"] = "test"
+        os.environ["AGENTHUB_TEST_DATA_ROOT"] = str(DATA_ROOT)
+        os.environ.pop("AGENTHUB_DATA_DIR", None)
         from personal import core
         from personal import workbench
         sample = DATA_ROOT / "projects" / "imp__ext_sample"
@@ -85,7 +97,7 @@ class PanelHttpTest(unittest.TestCase):
             {"path": "results/test_stderr.log"}]}, reserved=False)
         if proc.returncode != 0 or not ran:
             raise RuntimeError("synthetic Panel fixture unittest failed: %s" % stdout[-1000:])
-        workbench.register_project("projects/imp__ext_sample", "合成面板测试项目",
+        workbench.register_project(str(sample), "合成面板测试项目",
                                    "合成面板回归项目：运行项目内 unittest")
         from personal.v14 import conversation
         conversation.save_draft(sample, {"id": "SYNTHETIC-PANEL-DRAFT", "goal": "合成面板回归项目",
@@ -104,7 +116,8 @@ class PanelHttpTest(unittest.TestCase):
             [str(py), "-B", "-X", "utf8", "-m", "personal.panel.server", "--port", str(port)],
             cwd=str(ROOT), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             env=dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8",
-                     AGENTHUB_DATA_DIR=str(DATA_ROOT)),
+                     AGENTHUB_DATA_ROOT_MODE="test",
+                     AGENTHUB_TEST_DATA_ROOT=str(DATA_ROOT)),
         )
         deadline = time.time() + 40
         while time.time() < deadline:
@@ -244,9 +257,7 @@ class PanelHttpTest(unittest.TestCase):
         self.assertEqual(rev.get("mode"), "deep")
 
         from agenthub_test_support import owner_enable_test_workers
-        project_path = Path(chat["project"])
-        if not project_path.is_absolute():
-            project_path = DATA_ROOT / project_path
+        project_path = DATA_ROOT / TEST_PROJECT
         owner_enable_test_workers(project_path, ["antigravity", "doubao"])
 
         applied = self.data(self.post("/api/v14", {

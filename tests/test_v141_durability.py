@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+
+import agenthub_data_root  # noqa: E402
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,7 +42,10 @@ def _codex_bucket(snapshot: dict) -> dict:
 
 
 class CrossProcessLedgerTests(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get("AGENTHUB_CODEX_EXE"),
+                         "codex CLI not configured; fail-closed RUNTIME_NOT_INSTALLED preserved")
     def test_child_commit_is_visible_to_parent_and_after_cache_reset(self) -> None:
+        agenthub_data_root.reset_entries()
         p = Path(tempfile.mkdtemp(prefix="ah-durable-"))
         owner_enable_codex(p)
         quota.snapshot(p)  # open a parent-side gateway first
@@ -60,6 +67,7 @@ class CrossProcessLedgerTests(unittest.TestCase):
         self.assertEqual(_codex_bucket(snap2)["spent"], 1)
 
     def test_cooldown_survives_restart(self) -> None:
+        agenthub_data_root.reset_entries()
         p = Path(tempfile.mkdtemp(prefix="ah-cooldown-"))
         quota.circuit_failure(p, "codex", "DETERMINISTIC")
         self.assertFalse(quota.circuit_allow(p, "codex")["allowed"])
@@ -72,6 +80,7 @@ class CrossProcessLedgerTests(unittest.TestCase):
 
 class TaskStateDurabilityTests(unittest.TestCase):
     def test_task_state_reloads_from_disk(self) -> None:
+        agenthub_data_root.reset_entries()
         p = Path(tempfile.mkdtemp(prefix="ah-state-"))
         core.project_init(p, "durable task state")
         from agenthub_test_support import owner_enable_codex

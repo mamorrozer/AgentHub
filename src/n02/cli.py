@@ -4,7 +4,12 @@
 State-changing: ``task-scan`` (writes the ledger and rejection sidecars),
 ``task-approve`` / ``task-reject`` / ``task-run`` / ``task-reconcile``.
 Read-only: ``task-list`` / ``task-show`` / ``task-status`` / ``task-result`` /
-``task-export`` / ``task-doctor``.
+``task-export`` / ``task-doctor`` / ``task-history``.
+
+``task-ledger-migrate`` is the only command that may add the additive history
+schema to an existing ledger; it plans by default, backs up before applying and
+can restore a verified backup.  Neither command approves, runs or replays
+anything.
 
 ``task-approve`` refuses to run without a real console (stdin is a TTY) and
 requires the exact confirmation phrase.  A TTY is an interaction check that
@@ -217,6 +222,18 @@ def cmd_reject(args, cfg) -> int:
 def cmd_run(args, cfg) -> int:
     store = open_store(cfg.ledger)
     try:
+        task_row = store.task(args.task_id)
+        if task_row:
+            pid = str(task_row.get("project_id") or "")
+            if pid.startswith("s03-") or pid == "v030-demo":
+                from agenthub_projects import grants as s03_grants
+                s03_id = pid[4:].replace("-", "_") if pid.startswith("s03-") else pid
+                access = s03_grants.check_access(s03_id, need="read")
+                if not access.get("allowed"):
+                    print("%s: %s" % (access.get("code", "S03_GRANT_REVOKED"),
+                                      access.get("reason", "S03 授权无效")),
+                          file=sys.stderr)
+                    return EXIT_REFUSED
         bundle = controller.execute(cfg, store, args.task_id)
     except (controller.ControllerError, StoreError, protocol.DraftError) as exc:
         code = getattr(exc, "code", "ERROR")
@@ -420,6 +437,103 @@ def cmd_repair(args, cfg) -> int:
         store.close()
 
 
+def _history_reader(cfg):
+    """Import AE04's read-only query layer without adding engine imports."""
+    tree = str(getattr(cfg, "tree", "") or "")
+    if tree and tree not in sys.path:
+        sys.path.insert(0, tree)
+    from agenthub_task_center import n02_history  # noqa: E402
+    return n02_history
+
+
+def cmd_history(args, cfg) -> int:
+    """Read-only execution history for one task (current state vs attempts)."""
+    if not args.task_id and not args.attempt and not args.diff:
+        print("task-history needs a task_id (or --attempt <id> / --diff A,B)",
+              file=sys.stderr)
+        return EXIT_USAGE
+    reader = _history_reader(cfg)
+
+    class _Source:
+        ledger = str(cfg.ledger)
+
+    source = _Source()
+    if args.attempt:
+        doc = reader.attempt(source, args.attempt)
+    elif args.diff:
+        pair = str(args.diff).split(",")
+        if len(pair) != 2 or not all(pair):
+            print("DIFF_ARGUMENT: --diff expects <attempt-a>,<attempt-b>", file=sys.stderr)
+            return EXIT_USAGE
+        doc = reader.diff(source, pair[0].strip(), pair[1].strip())
+    elif args.failure:
+        doc = reader.failure(source, args.task_id)
+    elif args.timeline:
+        doc = reader.timeline(source, args.task_id, limit=args.limit)
+    else:
+        doc = reader.task_history(source, args.task_id, limit=args.limit)
+    _print(doc, args.json)
+    if args.json:
+        return EXIT_OK if doc.get("ok") else EXIT_REFUSED
+    if not doc.get("ok"):
+        print("%s: %s" % (doc.get("code"), doc.get("detail")), file=sys.stderr)
+        return EXIT_REFUSED
+    print("task=%s  state=%s  history=%s  attempts=%d"
+          % (doc.get("task_id"), (doc.get("current") or {}).get("state"),
+             doc.get("history_state"), len(doc.get("attempts") or [])))
+    for item in doc.get("attempts") or []:
+        print("  #%s %-9s %-9s %s@%s  env=%s  artifacts=%s"
+              % (item.get("ordinal"), item.get("outcome"), item.get("state"),
+                 item.get("runtime_version"), item.get("build_id"),
+                 item.get("environment_class"), item.get("artifact_count")))
+    return EXIT_OK
+
+
+def cmd_ledger_migrate(args, cfg) -> int:
+    """Plan, apply or roll back the additive history schema on a ledger copy."""
+    from . import history_migrate  # noqa: E402
+
+    target = Path(args.db) if args.db else Path(cfg.ledger)
+    try:
+        if args.rollback:
+            receipt = history_migrate.rollback(
+                target, args.rollback,
+                expected_sha256=args.expect_sha256,
+                keep_current=not args.no_keep)
+            print("ROLLED_BACK: %s" % target)
+            _print(receipt, args.json)
+            return EXIT_OK if receipt.get("ok") else EXIT_REFUSED
+        if args.apply:
+            receipt = history_migrate.apply(
+                target, backup_dir=args.backup_dir or str(Path(target).parent / "backups"),
+                tool="AE04")
+            if receipt.get("result") == "ALREADY_CURRENT":
+                print("ALREADY_CURRENT: %s is at v%d, no bytes written"
+                      % (target, receipt["after"]["sqlite_user_version"]))
+            else:
+                print("MIGRATED: %s -> v%d  backup=%s"
+                      % (target, receipt["after"]["sqlite_user_version"],
+                         (receipt.get("backup") or {}).get("path")))
+            _print(receipt, args.json)
+            return EXIT_OK if receipt.get("ok") else EXIT_REFUSED
+        report = history_migrate.plan(target)
+        if not args.json:
+            print("DRY RUN (no bytes written): %s" % target)
+            print("  state=%s  version=%d  required=%s"
+                  % (report["state"], report["sqlite_user_version"],
+                     report["migration_required"]))
+            for action in report["actions"]:
+                print("  - %s %s" % (action.get("action"),
+                                     action.get("names") or action.get("why") or ""))
+            print("  apply with: task-ledger-migrate --apply "
+                  "--backup-dir <dir>")
+        _print(report, args.json)
+        return EXIT_OK if report.get("ok") else EXIT_REFUSED
+    except history_migrate.MigrationError as exc:
+        print("%s: %s" % (exc.code, exc.message), file=sys.stderr)
+        return EXIT_REFUSED
+
+
 def cmd_doctor(args, cfg) -> int:
     store = open_store(cfg.ledger)
     try:
@@ -545,6 +659,27 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--policy", choices=["retry", "restore-payload"], default="retry")
     p.add_argument("--reason", default="targeted local repair")
     p.set_defaults(func=cmd_repair)
+    p = sub.add_parser("task-history", parents=[common],
+                       help="read-only execution history: current state vs attempts")
+    p.add_argument("task_id", nargs="?")
+    p.add_argument("--attempt", default=None, help="show one attempt by id")
+    p.add_argument("--diff", default=None, metavar="A,B",
+                   help="field diff between two attempts of one task")
+    p.add_argument("--failure", action="store_true", help="why the latest attempt failed")
+    p.add_argument("--timeline", action="store_true", help="lifecycle timeline only")
+    p.add_argument("--limit", type=int, default=50)
+    p.set_defaults(func=cmd_history)
+    p = sub.add_parser("task-ledger-migrate", parents=[common],
+                       help="plan/apply/rollback the additive history schema")
+    p.add_argument("--db", default=None, help="ledger file (defaults to the configured one)")
+    p.add_argument("--apply", action="store_true", help="migrate one ledger copy (writes)")
+    p.add_argument("--backup-dir", default=None)
+    p.add_argument("--rollback", default=None, metavar="BACKUP",
+                   help="restore a verified backup over the ledger")
+    p.add_argument("--expect-sha256", default=None)
+    p.add_argument("--no-keep", action="store_true",
+                   help="do not keep a pre-rollback copy of the current ledger")
+    p.set_defaults(func=cmd_ledger_migrate)
     sub.add_parser("task-templates", parents=[common],
                    help="list locally selectable workflow templates").set_defaults(
                        func=cmd_templates)

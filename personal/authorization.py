@@ -614,6 +614,31 @@ def evaluate(*, project, client: str, entrypoint: str = "worker",
                          role=role_text, model=str(model or ""), required=required,
                          checks=checks, policy=policy, global_policy=glob)
 
+    # C3: a plan may name a client that this project has explicitly marked as
+    # "plan only" (the offline demo's antigravity/doubao steps).  This never
+    # authorizes a send: it is honoured only while building a plan
+    # (allow_deferred_model=True), and every execution path calls decide()
+    # without that flag and is refused with PLAN_ONLY_CLIENT.
+    plan_only = {str(item).strip().lower()
+                 for item in ((policy.get("block") or {}).get("plan_only_clients") or [])}
+    if family in plan_only:
+        if not allow_deferred_model:
+            _fmt_checks(checks, "plan_only", False, "PLAN_ONLY_CLIENT",
+                        "client %s is declared plan-only for this project" % family)
+            return _decision(allowed=False, code="PLAN_ONLY_CLIENT",
+                             reason="client %s may appear in a plan but is not authorized to send"
+                             % family, project=project_dir, client=client_text,
+                             entrypoint=entry, role=role_text, model=str(model or ""),
+                             required=required, checks=checks, policy=policy,
+                             global_policy=glob)
+        _fmt_checks(checks, "plan_only", True, detail="planning only; no model call")
+        return _decision(allowed=True, code="PLAN_ONLY_PLAN_AUTHORIZED",
+                         reason="client %s is declared plan-only; planning records the step, execution will be refused"
+                         % family, project=project_dir, client=client_text,
+                         entrypoint=entry, role=role_text, model=str(model or ""),
+                         required=required, checks=checks, policy=policy,
+                         global_policy=glob)
+
     _fmt_checks(checks, "client", _bool(cfg.get("enabled"), False),
                 "" if _bool(cfg.get("enabled"), False) else "CLIENT_DISABLED",
                 "declared=%d source=%s" % (len(declared), policy.get("source")))

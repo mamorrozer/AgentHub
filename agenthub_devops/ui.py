@@ -97,7 +97,7 @@ def build(root, draft: dict) -> dict:
 def export(root, draft: dict, *, target=None) -> dict:
     root = Path(root).resolve()
     doc = build(root, draft)
-    path = Path(target) if target else root / "ui" / "data" / "snapshot.json"
+    path = Path(target) if target else root / "snapshot.json"
     if not Path(path).is_absolute():
         path = root / path
     util.write_json(path, doc)

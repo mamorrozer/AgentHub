@@ -212,17 +212,24 @@ def l01_worker_snapshot(project: str) -> dict:
     """Real worker capability/status from the single core, no dispatch."""
     catalog = l05_core.mod("client_catalog").catalog("deep")
     rows = []
+    resolved_proj = _project_bounds(project)
+    proj_arg = (
+        str(resolved_proj)
+        if resolved_proj is not None
+        else (str(Path(project).resolve()) if project and Path(project).is_absolute() else "")
+    )
     try:
         policy_rows = l05_core.mod("authorization").resolve_client(
-            project=project, role="execute", entrypoint="panel", candidates=None)
+            project=proj_arg or project, role="execute", entrypoint="panel", candidates=None)
     except Exception as exc:  # noqa: BLE001
         policy_rows = {"allowed": False, "code": "AUTH_EVAL_FAILED", "reason": str(exc),
                        "evaluated": []}
     snapshot = {}
-    try:
-        snapshot = l05_core.mod("quota").snapshot(project)
-    except Exception:  # noqa: BLE001
-        snapshot = {}
+    if proj_arg:
+        try:
+            snapshot = l05_core.mod("quota").snapshot(proj_arg)
+        except Exception:  # noqa: BLE001
+            snapshot = {}
     buckets = {}
     for b in snapshot.get("buckets") or []:
         buckets.setdefault(b.get("client"), {})[b.get("role")] = b

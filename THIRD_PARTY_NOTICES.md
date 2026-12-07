@@ -1,6 +1,6 @@
 # Third-party notices and licensing status
 
-Last updated: 2026-12-03 (AgentHub v0.3.0-dev)
+Last updated: 2026-12-06 (AgentHub v0.4.2-preview, final product closure candidate)
 
 The licence for AgentHub itself is **TBD**. Nothing here grants a right to redistribute
 AgentHub or its bundled components until the owner selects a licence and this file is updated.
@@ -29,15 +29,30 @@ opt-in to query PyPI and is not the shipped default.
 (`licenses/playwright-core-LICENSE`, `licenses/playwright-core-NOTICE`). The NOTICE
 records code derived from the Puppeteer project, also Apache-2.0.
 
+The vendored tree also keeps the upstream third-party evidence that ships with the package,
+so the notices travel with the code instead of being summarised away:
+
+| File | Covers |
+| --- | --- |
+| `playwright-core/ThirdPartyNotices.txt` | bundled third-party components |
+| `playwright-core/lib/serverRegistry.js.LICENSE` | generated server bundle |
+| `playwright-core/lib/utilsBundle.js.LICENSE` | generated utility bundle |
+| `playwright-core/lib/webp_codec.LICENSE` | WebP codec in the generated bundle |
+
+These five files are part of the pinned 1.64.0 tree recorded in
+`tools/browser/NODE_MODULES_SHA256.txt`; the release guard refuses a tree where any of them
+is missing or changed.
+
 Chromium itself is **not** bundled in this ZIP. `install-browser.cmd` downloads the
 Playwright-pinned Chromium build (`chromium-1248`) into the user's Playwright cache;
 Chromium's own licence and third-party notices are installed with that browser build.
 Node.js is not bundled either; install Node.js 22 LTS separately.
 
-## First-party code under `upstream/`
+## First-party code under `upstream/` and `client_integration/vendor/task27_src/`
 
 `upstream/planner`, `upstream/memory` and `upstream/adaptive_execution` are copies of earlier
-AgentHub tasks (TASK40/41/42) kept as optional adapters. They are **not** third-party
+AgentHub tasks (TASK40/41/42) kept as optional adapters. `client_integration/vendor/task27_src/`
+contains the vendored local launch broker code from TASK27. They are **not** third-party
 dependencies and carry the same TBD licence as the rest of the repository.
 
 ## Client integrations
@@ -52,15 +67,15 @@ dependencies and carry the same TBD licence as the rest of the repository.
 
 ## Assets
 
-No screenshots are included in this candidate. Confirm provenance of any assets added before public release. The two projects under
-`projects/` (`imp__ext_sample`, `V14词频统计`) are synthetic fixtures written for this repository;
-they contain no personal data.
+No screenshots are included in this candidate. Confirm provenance of any assets added before public release. The synthetic
+project fixtures (`imp__ext_sample`, `V14词频统计`) live under the workspace state directory and are
+**excluded** from the package; they contain no personal data.
 
 ## Before public release
 
 1. The owner selects the repository licence and adds a `LICENSE` file.
 2. Re-check each pinned package's licence metadata for the exact version.
 3. Confirm the staging tree has no client binary, private path, credential or internal run
-   evidence — build it with `scripts/build_release.py` and inspect `MANIFEST.json` /
-   `SHA256SUMS`; `scripts/release_guard.py` remains a hygiene check.
+   evidence — `scripts/build_release.py` refuses such a tree automatically, and
+   `scripts/release_guard.py --mode package` reproduces the same checks for review.
 4. Treat an automated scan as a hygiene check only. It is **not** a rights or licence review.

@@ -154,7 +154,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path in ("/projects", "/projects.html", "/projects.js", "/projects.css",
                         "/task_center.html", "/testing.html", "/devops.html",
-                        "/devops.js", "/devops.css", "/integration.html"):
+                        "/devops.js", "/devops.css", "/integration.html",
+                        "/collab.html", "/collab.js", "/collab.css"):
                 if v04_panel is None:
                     self._json(_error("统一接入层未安装（缺 agenthub_integration）",
                                       "V04_UNAVAILABLE", 501), 501)
@@ -169,6 +170,7 @@ class Handler(BaseHTTPRequestHandler):
                     or path.startswith("/api/taskcenter/")
                     or path.startswith("/api/s03/")
                     or path.startswith("/api/l05/testing/")
+                    or path.startswith("/api/collab/")
                     or path.startswith("/api/l06/")):
                 if v04_panel is None:
                     self._json(_error("统一接入层未安装（缺 agenthub_integration）",
@@ -283,13 +285,10 @@ class Handler(BaseHTTPRequestHandler):
     def _download(self, project: str, rel: str):
         if not project or not rel:
             raise PermissionError("缺少项目或产物路径")
-        base = _project_path(project)
+        base = _project_path(project).resolve()
         target = (base / rel.replace("\\", "/")).resolve()
-        try:
-            if os.path.commonpath([str(base), str(target)]) != str(base):
-                raise PermissionError("禁止读取项目目录之外的产物")
-        except ValueError as exc:
-            raise PermissionError("非法产物路径") from exc
+        if not target.is_relative_to(base):
+            raise PermissionError("禁止读取项目目录之外的产物")
         if not target.is_file():
             raise FileNotFoundError("产物不存在")
         name = target.name
@@ -301,9 +300,12 @@ class Handler(BaseHTTPRequestHandler):
         l05_core.audit("artifact_download", "%s/%s" % (project, rel))
 
     def _handoff_download(self, name: str):
-        if "/" in name or "\\" in name or not name.endswith(".md"):
+        if not name or "/" in name or "\\" in name or ":" in name or ".." in name or not name.endswith(".md"):
             raise PermissionError("非法交接文件名")
-        target = (l05_paths.state_dir() / "handoffs" / name).resolve()
+        handoff_root = (l05_paths.state_dir() / "handoffs").resolve()
+        target = (handoff_root / name).resolve()
+        if not target.is_relative_to(handoff_root):
+            raise PermissionError("非法交接文件名")
         if not target.is_file():
             raise FileNotFoundError("交接文件不存在")
         self._send_bytes(target.read_bytes(), "text/markdown; charset=utf-8",
@@ -314,14 +316,13 @@ class Handler(BaseHTTPRequestHandler):
         row = next((s for s in l05_probe.load_sessions() if s.get("id") == session_id), None)
         if not row or not row.get("authorized"):
             raise PermissionError("截图会话未授权")
-        base = _project_path(str(row.get("project") or ""))
+        base = _project_path(str(row.get("project") or "")).resolve()
         workspace = (base / str(row.get("workspace") or "")).resolve()
-        try:
-            if os.path.commonpath([str(base), str(workspace)]) != str(base):
-                raise PermissionError("工作空间越界")
-        except ValueError as exc:
-            raise PermissionError("工作空间越界") from exc
+        if not workspace.is_relative_to(base):
+            raise PermissionError("工作空间越界")
         target = (workspace / str(row.get("screenshot") or "")).resolve()
+        if not target.is_relative_to(workspace):
+            raise PermissionError("工作空间越界")
         if not target.is_file() or target.suffix.lower() not in (".png", ".jpg", ".jpeg"):
             raise FileNotFoundError("授权工作空间内没有截图")
         self._send_bytes(target.read_bytes(),
@@ -370,7 +371,9 @@ class Handler(BaseHTTPRequestHandler):
             self._json(_error("请求体必须是 JSON 对象", "BAD_JSON"), 400)
             return
         if (parsed.path.startswith("/api/s03/action")
-                or parsed.path == "/api/taskcenter/action"):
+                or parsed.path == "/api/taskcenter/action"
+                or parsed.path.startswith("/api/l05/testing/")
+                or parsed.path.startswith("/api/collab/")):
             if v04_panel is None:
                 self._json(_error("统一接入层未安装（缺 agenthub_integration）",
                                   "V04_UNAVAILABLE", 501), 501)
@@ -423,13 +426,20 @@ class Handler(BaseHTTPRequestHandler):
         sys.stderr.write("[l05] %s - %s\n" % (self.address_string(), fmt % args))
 
 
+def _send_session_page(self, target: Path):
+    """A second console tab shares the browser's valid local session."""
+    sid = SECURITY.cookies(self).get(l05_security.SESSION_COOKIE)
+    token = SECURITY.state_token(sid)
+    headers = {"Vary": "Cookie"}
+    if not token:
+        sid, token = SECURITY.new_session()
+        headers["Set-Cookie"] = SECURITY.cookie_header(sid)
+    body = target.read_text(encoding="utf-8").replace("__L05_STATE_TOKEN__", token)
+    self._send_bytes(body.encode("utf-8"), "text/html; charset=utf-8", headers=headers)
+
+
 def _serve_page(self, name: str):
-    """Serve a page with a fresh session cookie (kept out of the static path)."""
-    sid, _token = SECURITY.new_session()
-    body = (UI_DIR / name).read_bytes()
-    self._send_bytes(body, "text/html; charset=utf-8",
-                     headers={"Set-Cookie": SECURITY.cookie_header(sid),
-                              "Vary": "Cookie"})
+    _send_session_page(self, UI_DIR / name)
 
 
 def _serve_index(self):
@@ -442,12 +452,7 @@ def _serve_s03_page(self):
     if not target.is_file():
         self._json(_error("S03 UI 缺失: projects.html", "S03_UI_MISSING", 404), 404)
         return
-    sid, token = SECURITY.new_session()
-    body = target.read_text(encoding="utf-8")
-    body = body.replace("__L05_STATE_TOKEN__", token)
-    self._send_bytes(body.encode("utf-8"), "text/html; charset=utf-8",
-                     headers={"Set-Cookie": SECURITY.cookie_header(sid),
-                              "Vary": "Cookie"})
+    _send_session_page(self, target)
 
 
 def _serve_s03_asset(self, path: str):
@@ -466,11 +471,7 @@ def _serve_module_page(self, entry: dict):
     suffix = target.suffix.lower()
     content_type = CONTENT_TYPES.get(suffix, "application/octet-stream")
     if entry.get("inject"):
-        sid, token = SECURITY.new_session()
-        body = target.read_text(encoding="utf-8").replace("__L05_STATE_TOKEN__", token)
-        self._send_bytes(body.encode("utf-8"), content_type,
-                         headers={"Set-Cookie": SECURITY.cookie_header(sid),
-                                  "Vary": "Cookie"})
+        _send_session_page(self, target)
         return
     self._send_bytes(target.read_bytes(), content_type)
 

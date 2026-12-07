@@ -127,6 +127,7 @@ class TestAdapterLifecycle(unittest.TestCase):
     def test_cli_adapter_full_lifecycle_and_continuation(self):
         state_root = self.root / "state_ok"
         broker = Task27HostBrokerBridge(root=self.root / "br_ok", state_root=state_root)
+        broker.test_only = True
         adapter = AntigravityCliWorkerAdapter(self._make_cfg("ok"), broker, state_root)
         task = self._make_task("OK", session_id="conv-fake-1")
         res = run_antigravity_task(adapter, task, poll_attempts=20, poll_interval=0.1)
@@ -141,6 +142,7 @@ class TestAdapterLifecycle(unittest.TestCase):
         for mode, expected_code in (("quota", "QUOTA_EXHAUSTED"), ("unauth", "UNAUTHENTICATED")):
             state_root = self.root / f"state_{mode}"
             broker = Task27HostBrokerBridge(root=self.root / f"br_{mode}", state_root=state_root)
+            broker.test_only = True
             adapter = AntigravityCliWorkerAdapter(self._make_cfg(mode), broker, state_root)
             res = run_antigravity_task(adapter, self._make_task(mode), poll_attempts=20, poll_interval=0.1)
             self.assertEqual(res["final_status"], "BLOCKED")
@@ -154,6 +156,7 @@ class TestAdapterLifecycle(unittest.TestCase):
     def test_cli_adapter_cancel_while_running(self):
         state_root = self.root / "state_cancel"
         broker = Task27HostBrokerBridge(root=self.root / "br_cancel", state_root=state_root)
+        broker.test_only = True
         adapter = AntigravityCliWorkerAdapter(self._make_cfg("sleep"), broker, state_root)
         task = self._make_task("CANCEL")
         self.assertEqual(adapter.prepare(task)["status"], "PREPARED")

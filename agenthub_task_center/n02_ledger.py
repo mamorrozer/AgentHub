@@ -42,7 +42,33 @@ def sha256_file(path: Path) -> str:
 
 def _connect(db_path: Path) -> tuple[sqlite3.Connection, str]:
     """Open the ledger read-only.  Returns (connection, mode-used)."""
+    return open_read_only(db_path)
+
+
+def _corrupt_error(exc) -> bool:
+    """True when SQLite says the *file* cannot be parsed (not a lock race).
+
+    ``SQLITE_CORRUPT`` (11) and ``SQLITE_NOTADB`` (26) are the two result codes
+    that mean "the bytes are not a usable database".  They must never be
+    retried, copied or repaired implicitly; the only recovery is the verified
+    backup path (``task-ledger-migrate --rollback``).
+    """
+    code = getattr(exc, "sqlite_errorcode", None)
+    if code in (11, 26):
+        return True
+    text = str(exc).lower()
+    return ("malformed" in text or "not a database" in text
+            or "file is encrypted" in text)
+
+
+def open_read_only(db_path: Path) -> tuple[sqlite3.Connection, str]:
+    """Open the ledger read-only.  Returns (connection, mode-used).
+
+    This is the single read-only entry point used by the task centre; AE04's
+    history reader reuses it so no second read policy can drift from this one.
+    """
     uri = "file:%s?mode=ro" % Path(db_path).as_posix()
+    con = None
     try:
         con = sqlite3.connect(uri, uri=True, timeout=2.0)
         con.row_factory = sqlite3.Row
@@ -50,10 +76,21 @@ def _connect(db_path: Path) -> tuple[sqlite3.Connection, str]:
         con.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchall()
         return con, "ro"
     except sqlite3.Error as first:
+        # A half-open connection still owns a file handle on Windows; leaving it
+        # open would block the verified restore (os.replace) later.
+        if con is not None:
+            try:
+                con.close()
+            except sqlite3.Error:
+                pass
+        if _corrupt_error(first):
+            raise LedgerError("LEDGER_CORRUPT",
+                              "账本文件已损坏，不能作为 SQLite 读取：%s" % first)
         # A live writer can hold the -shm file in a way a read-only handle
         # cannot attach to.  ``immutable=1`` reads the committed image without
         # touching locks; it may miss bytes still sitting in an unmerged WAL,
         # and that fact is surfaced in the answer instead of hidden.
+        con = None
         try:
             con = sqlite3.connect("file:%s?immutable=1&mode=ro" % Path(db_path).as_posix(),
                                   uri=True, timeout=2.0)
@@ -61,7 +98,15 @@ def _connect(db_path: Path) -> tuple[sqlite3.Connection, str]:
             con.execute("PRAGMA query_only=1")
             con.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchall()
             return con, "immutable"
-        except sqlite3.Error:
+        except sqlite3.Error as second:
+            if con is not None:
+                try:
+                    con.close()
+                except sqlite3.Error:
+                    pass
+            if _corrupt_error(second):
+                raise LedgerError("LEDGER_CORRUPT",
+                                  "账本文件已损坏，不能作为 SQLite 读取：%s" % second)
             raise LedgerError("LEDGER_UNAVAILABLE", str(first))
 
 
@@ -94,6 +139,17 @@ def list_tasks(source, limit: int = 400) -> dict:
             counts[str(row["state"])] = int(row["n"])
         rows = [row_to_dict(row) for row in con.execute(
             "SELECT * FROM tasks ORDER BY received_at DESC LIMIT ?", (int(limit),))]
+        # The tasks table has no artifact column: registered artifacts live in
+        # the ``artifacts`` table.  Attach them per task in one query so list
+        # rows can be reported without a second connection per task.
+        artifacts = {}
+        for row in con.execute("SELECT * FROM artifacts ORDER BY step_id, name"):
+            artifacts.setdefault(str(row["task_id"]), []).append({
+                "name": row["name"], "step_id": row["step_id"],
+                "sha256": row["sha256"], "size": row["size"],
+                "rel_path": row["rel_path"], "created_at": row["created_at"]})
+        for row in rows:
+            row["artifacts"] = artifacts.get(str(row.get("task_id")), [])
         rejected = con.execute("SELECT COUNT(*) FROM rejects").fetchone()[0]
     finally:
         con.close()

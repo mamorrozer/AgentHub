@@ -1,12 +1,12 @@
-# 给朋友的最短使用说明（AgentHub V1.4.2 J03）
+# 给朋友的最短使用说明（AgentHub v0.4.2-preview）
 
 目标：在自己的 Windows 10/11 电脑上，把一个解压出来的 AgentHub 跑起来。不需要开发机目录、不需要别人的账号、不需要 AI 客户端。
 
 ## 你需要准备
 
 1. Windows 10/11 x64，至少 2 GB 空闲磁盘。
-2. 官方 Python **3.12 或 3.13**：<https://www.python.org/downloads/windows/>，安装时勾选 **Add python.exe to PATH**。不需要管理员权限。
-3. 把发行包解压到任意可写目录，例如 `D:\工具\AgentHub` 或 `C:\Users\Public\AgentHub test`。**中文、空格、非 C 盘都可以。**
+2. 官方 Python **3.12**（唯一实测系列；3.13 未验证）：<https://www.python.org/downloads/windows/>，安装时勾选 **Add python.exe to PATH**。不需要管理员权限。
+3. 把发行包解压到任意可写目录，例如 `D:\Tools\AgentHub`，并另选一个独立的**外部数据目录**（例如 `D:\Tools\AgentHub_Data`）。**中文、空格、非 C 盘都可以。**
 
 不要做：不要复制别人的 `.venv`，不要把 WorkBuddy / 豆包 / 任何沙箱里的 Python 指给安装器，发布包里也没有任何人的登录态。
 
@@ -23,7 +23,7 @@ start.cmd
 （可选）只有本机有多个 Python 且自动选择不对时才需要：
 
 ```bat
-install.cmd --python "C:\Python312\python.exe"
+install.cmd --python "<Python 安装目录>\python.exe"
 ```
 
 ### 每一步应该看到什么
@@ -31,10 +31,10 @@ install.cmd --python "C:\Python312\python.exe"
 | 步骤 | 正常输出 | 说明 |
 | --- | --- | --- |
 | `install.cmd` | `[1/5] Base Python: ...` → `Python 3.12.x` → `[DONE] AgentHub installed` | 只用官方 Python 建独立 `.venv`；自动跳过 WorkBuddy/豆包沙箱/开发机解释器 |
-| `wizard.cmd` | 三个回车（默认 local / offline / demo/workspace）→ `[DONE] config.json written` | 只写 `config.json` 和 `first_run.receipt.json`，**不写任何凭据** |
-| `start.cmd` | `[首次启动] 已生成合成示例：...` → `[OK] Panel: http://127.0.0.1:8765` | 第一次启动自动生成两个合成示例项目，不需要手工初始化 |
+| `wizard.cmd` | 设置外部数据目录并回车（默认 `local` / `offline`）→ `[DONE]` | 只写 `config/data_root.json` 和 `first_run.receipt.json`，**不写任何凭据** |
+| `start.cmd` | `[首次启动] 已初始化 v030-demo` → `[OK] Panel: http://127.0.0.1:8765` | 第一次启动自动注册 S03 合成示例项目 `v030-demo`，不需要手工初始化 |
 
-浏览器打开 `http://127.0.0.1:8765`，左侧能看到两个示例项目；点进去就是完整工作台。停止用 `stop.cmd`，自检用 `doctor.cmd`（`"status": "PASS"` 即基础可用），离线演示用 `run_demo.cmd`。
+浏览器打开 `http://127.0.0.1:8765`，左侧能看到 `v030-demo` 示例项目；点进去就是完整工作台，也可通过顶部导航进入 `/projects`、`/task_center.html`、`/testing.html`、`/devops.html`。停止用 `stop.cmd`，自检用 `doctor.cmd`（`"status": "PASS"` 即基础可用），离线演示用 `run_demo.cmd`。
 
 ## 只用本地 / 只用 Codex
 
@@ -48,7 +48,7 @@ install.cmd --python "C:\Python312\python.exe"
 
 | 现象 | 可执行解法 |
 | --- | --- |
-| `No usable official Python (3.10+) found` | 装 Python 3.12/3.13 并勾选 Add to PATH；或 `install.cmd --python "C:\Python312\python.exe"` |
+| `No usable official Python (3.12+) found` | 装 Python 3.12 并勾选 Add to PATH；或 `install.cmd --python "<Python 安装目录>\python.exe"` |
 | `--python is not a usable official interpreter` | 路径写错，或指向了 WorkBuddy/沙箱解释器；换成 `...\Programs\Python\Python312\python.exe` |
 | `.venv is missing. Run install.cmd first` | 还没装或 `.venv` 被删；重新 `install.cmd`（会隔离旧环境后重建） |
 | `Port 8765 is already in use ... refusing` | 换端口：`set AGENTHUB_PANEL_PORT=8781` 再 `start.cmd`；不要杀不认识的进程 |

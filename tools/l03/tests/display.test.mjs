@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createSiteServer } from '../fixtures/site/server.mjs';
 import { tempDir } from './helpers.mjs';
 
-const adapter = await import(pathToFileURL('D:/AI/AgentHubBrowser/src/adapter.mjs').href);
+const BROWSER_ROOT = process.env.AGENTHUB_BROWSER_ROOT
+  || path.join(import.meta.dirname, '..', '..', 'browser');
+const adapter = await import(pathToFileURL(path.join(BROWSER_ROOT, 'src', 'adapter.mjs')).href);
 const { BrowserWorkspace, loadConfig } = adapter;
 
 test('window placement distinguishes a real dual-display move from single-screen simulation', async () => {

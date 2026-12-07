@@ -5,7 +5,7 @@
 
 ## 1. 准备
 
-1. 安装 **Python 3.10 或更新版本**（推荐 3.12 / 3.13），安装时勾选
+1. 安装 **Python 3.12**（当前离线包唯一实测系列；3.13 未验证、默认拒绝），安装时勾选
    “Add python.exe to PATH”；在终端执行 `python -V` 能看到版本号。
 2. 准备一个 **本地磁盘目录**（例如 `C:\Tools\AgentHub`）。
    中文和空格路径已实测可用；不要放在网络盘、只读目录或 OneDrive 实时同步目录。
@@ -30,7 +30,7 @@ install.cmd
 
 它会：
 
-1. 检查 Python 版本（低于 3.10 直接失败）；
+1. 检查 Python 版本（要求官方 CPython 3.12）；
 2. 在本目录创建私有 `.venv`（不需要联网、不需要管理员）；
 3. 清洗 `pyvenv.cfg` 中的构建机路径，保证目录可整体复制；
 4. 默认**不**安装第三方依赖；需要联网安装时用：
@@ -151,7 +151,7 @@ uninstall.cmd
 
 | 错误 | 原因 | 处理 |
 | --- | --- | --- |
-| `Python 3.10+ not found` | PATH 中没有 python，或版本过低 | 安装 Python 3.13 并勾选 Add to PATH，重开 cmd |
+| `Python 3.10+ not found` | PATH 中没有 python，或版本过低 | 安装 Python 3.12 并勾选 Add to PATH，重开 cmd |
 | `python -m venv failed` | 目录受管/网络盘/权限不足 | 换到本地可写目录后重试 |
 | `start.cmd` 返回 3 | 端口被占用 | 改 `AGENTHUB_PANEL_PORT`；不要杀别的安装的面板 |
 | `Port ... is not the AgentHub panel` | 端口上是另一个程序 | 换端口，不要强行结束 |

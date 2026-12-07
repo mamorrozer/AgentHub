@@ -12,9 +12,9 @@ short name, an alias, a registered path or a project id.
 from __future__ import annotations
 
 from .errors import (Ambiguous, AuthorizationRequired, BadQuery, DuplicateName,
-                     IdentityError, InitFailed, MigrationError, MissingArgument,
-                     NotFound, NotRegistered, PathInvalid, RegistryError,
-                     ReparseRejected)
+                     IdentityBusy, IdentityConflict, IdentityError, InitFailed,
+                     MigrationError, MissingArgument, NotFound, NotRegistered,
+                     PathInvalid, RegistryBusy, RegistryError, ReparseRejected)
 from .migration import Migrator
 from .registry import IDENTITY_SCHEMA, MARKER_NAME, Registry
 from .resolver import (Resolver, default_data_root, init_project, list_projects,
@@ -30,5 +30,6 @@ __all__ = [
     "IdentityError", "BadQuery", "MissingArgument", "NotFound", "Ambiguous",
     "NotRegistered",
     "AuthorizationRequired", "PathInvalid", "ReparseRejected", "DuplicateName",
-    "RegistryError", "InitFailed", "MigrationError",
+    "RegistryError", "RegistryBusy", "IdentityConflict", "IdentityBusy",
+    "InitFailed", "MigrationError",
 ]

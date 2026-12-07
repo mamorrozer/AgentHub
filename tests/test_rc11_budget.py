@@ -1,9 +1,12 @@
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+
+import agenthub_data_root  # noqa: E402
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,7 +33,10 @@ class BudgetRc11Tests(unittest.TestCase):
         self.assertIsNotNone(guard)
         self.assertEqual(guard['blocked']['status'], 'BLOCKED')
 
+    @unittest.skipUnless(os.environ.get("AGENTHUB_CODEX_EXE"),
+                         "codex CLI not configured; fail-closed RUNTIME_NOT_INSTALLED preserved")
     def test_uncertain_must_keep_reservation_after_restart(self):
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory() as tmp:
             self.addCleanup(self.close_gateways)
             project = Path(tmp)
@@ -50,7 +56,10 @@ class BudgetRc11Tests(unittest.TestCase):
             self.assertEqual(bucket['reserved'], 1, bucket)
             self.assertEqual(bucket['spent'], 0, bucket)
 
+    @unittest.skipUnless(os.environ.get("AGENTHUB_CODEX_EXE"),
+                         "codex CLI not configured; fail-closed RUNTIME_NOT_INSTALLED preserved")
     def test_last_budget_is_reserved_once_across_processes_and_restart(self):
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory() as tmp:
             self.addCleanup(self.close_gateways)
             project = Path(tmp)
@@ -75,7 +84,10 @@ class BudgetRc11Tests(unittest.TestCase):
             self.close_gateways()
             self.assertEqual((bucket['reserved'], bucket['spent']), (1, 0), bucket)
 
+    @unittest.skipUnless(os.environ.get("AGENTHUB_CODEX_EXE"),
+                         "codex CLI not configured; fail-closed RUNTIME_NOT_INSTALLED preserved")
     def test_native_uncertain_keeps_reservation(self):
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory() as tmp:
             self.addCleanup(self.close_gateways)
             project = Path(tmp)

@@ -261,8 +261,8 @@
       renderCounts(data);
       renderFacets(data);
       renderTable(data);
-      renderSources(data);
       if (!keepToast) banner("");
+      renderSources(data);
       $("#ov-meta").textContent =
         "生成 " + shortTime(data.generated_at) + " · 任务 " + data.total +
         " · 隐藏残留 " + (data.stale_hidden || 0);
@@ -408,15 +408,16 @@
         <span class="sid">${esc(s.step_id)}</span>
         <span class="hint">${esc(s.role || "")} · ${esc(s.agent || "")}</span>
         <span class="st">${esc(s.status)}</span>
-        ${s.reason_code ? `<span class="why">${esc(s.reason_code)}</span>` : ""}
+        ${s.reason_code ? `<span class="why" title="${esc(s.reason_detail || s.error || "")}">${esc(s.reason_code)}</span>` : ""}
       </div>`;
     }).join("") || '<div class="hint">无步骤数据</div>';
     const failure = t.failure ? renderFailure(t.failure) : "";
     const artifacts = (t.artifacts || []).length
-      ? `<table class="plan" style="margin-top:0"><tr><th>产物</th><th>步骤</th><th>字节</th><th>SHA-256</th></tr>` +
+      ? `<table class="plan" style="margin-top:0"><tr><th>产物</th><th>步骤</th><th>字节</th><th>SHA-256</th><th>复核</th></tr>` +
         (t.artifacts || []).map((a) => `<tr><td>${esc(a.name)}${a.exists ? "" : ' <span class="why">missing</span>'}</td>
           <td>${esc(a.step_id || "—")}</td><td class="num">${esc(a.bytes === null || a.bytes === undefined ? "—" : a.bytes)}</td>
-          <td class="num" title="${esc(a.sha256 || "")}">${esc((a.sha256 || "").slice(0, 16))}…</td></tr>`).join("") + "</table>"
+          <td class="num" title="${esc(a.sha256 || "")}">${esc((a.sha256 || "").slice(0, 16))}…</td>
+          <td>${esc(a.status || "—")}</td></tr>`).join("") + "</table>"
       : '<div class="hint">尚无产物记录。</div>';
     const card = doc.approval_card || {};
     const approval = (card.approval || t.approval || {});
@@ -446,14 +447,17 @@
         <dt>模型调用</dt><dd class="num">${esc(rt.model_calls === null || rt.model_calls === undefined ? "—" : rt.model_calls)}</dd>
         <dt>预算</dt><dd class="num">${esc(JSON.stringify(budget) === "{}" ? "—" : JSON.stringify(budget))}</dd>
         <dt>工作区</dt><dd class="num">${esc(rt.workspace || "—")}</dd>
-        <dt>运行版本</dt><dd>${esc([version.channel, version.build_id, version.baseline_id].filter(Boolean).join(" · ") || "—")}</dd>
+        <dt>运行版本</dt><dd>${esc(version.state === "recorded"
+          ? [version.version, version.build_id, version.channel].filter(Boolean).join(" · ")
+          : (version.note || (version.state === "not_run" ? "未运行" : "未记录")))}
+          ${version.baseline_id && version.version ? `<span class="hint">（基线 ${esc(version.baseline_id)}）</span>` : ""}</dd>
         <dt>内容哈希</dt><dd class="num">${esc((t.content_sha256 || "").slice(0, 24) || "—")}</dd>
       </dl>
       <h4>DAG 进度 ${dag.done || 0}/${dag.total || 0}（${dag.percent || 0}%）</h4>
       <div class="hint" style="margin-bottom:6px">依据：${esc(dag.source || "—")}</div>
       <div class="steps">${steps}</div>
       ${failure}
-      <h4>产物（${t.artifact_count || 0}）</h4>
+      <h4>产物（登记 ${t.artifact_count || 0} · 存在 ${t.artifact_present_count || 0} · 校验通过 ${t.artifact_verified_count === null || t.artifact_verified_count === undefined ? "—" : t.artifact_verified_count}）</h4>
       ${artifacts}
       <h4>结果回读</h4>
       <dl class="kv">
@@ -706,6 +710,9 @@
   async function validateForm(stageOnly, write) {
     const status = $("#form-status");
     const out = $("#form-out");
+    const buttons = ["#btn-validate", "#btn-stage", "#btn-write"].map((selector) => $(selector));
+    if (buttons.some((button) => button.disabled)) return;
+    buttons.forEach((button) => { button.disabled = true; });
     status.textContent = "处理中…";
     try {
       if (app.batch) {
@@ -728,21 +735,28 @@
         return;
       }
       const item = formItem();
-      if (write) {
-        const composed = app.composed || (await apiPost("draft-compose", item));
-        const data = await apiPost("draft-write", {
-          source: item.source, draft: composed.draft, staged_only: !!stageOnly,
+      const data = await apiPost("draft-compose", item);
+      const check = data.check || {};
+      if ((stageOnly || write) && check.ok === true) {
+        const response = await apiPost("draft-write", {
+          source: item.source, draft: data.draft, staged_only: stageOnly,
         });
-        const r = data.result || {};
-        out.textContent = JSON.stringify(r, null, 2);
-        status.textContent = r.written ? "已写入 N02 草稿箱：" + (r.path || "") : "只暂存：" + (r.staged || "");
-        toast(r.written ? "草稿已写入 inbox（仍需本地 task-scan 与审批）" : "草稿已暂存");
+        const result = response.result || {};
+        out.textContent = JSON.stringify(result, null, 2);
+        if (result.written && result.path) {
+          status.textContent = "已写入 N02 草稿箱：" + result.path;
+          toast("草稿已写入 inbox，下一步在本地扫描并审批");
+        } else if (result.duplicate && result.path) {
+          status.textContent = "草稿箱中已有同一草稿：" + result.path;
+        } else if (stageOnly && result.staged) {
+          status.textContent = "已暂存：" + result.staged;
+          toast("草稿已暂存");
+        } else {
+          throw new Error("服务未返回草稿写入凭证");
+        }
         loadOverview();
         return;
       }
-      const data = await apiPost("draft-compose", item);
-      app.composed = data;
-      const check = data.check || {};
       out.textContent = JSON.stringify({ draft: data.draft, check }, null, 2);
       status.textContent = check.ok
         ? "校验通过" + ((check.warnings || []).length ? "（有 " + check.warnings.length + " 条警告）" : "")
@@ -752,24 +766,35 @@
       status.textContent = "失败：" + e.message;
       out.textContent = JSON.stringify({ error: e.message, code: e.code }, null, 2);
       toast(e.message, true);
+    } finally {
+      buttons.forEach((button) => { button.disabled = false; });
     }
   }
 
   // --------------------------------------------------------------- reports
   function wireReports() {
     $("#btn-report").addEventListener("click", async () => {
+      const button = $("#btn-report");
       const scope = $("#report-scope").value;
+      button.disabled = true;
+      app.reportText = "";
+      $("#report-path").textContent = "";
       $("#report-out").innerHTML = '<p class="hint">生成中…</p>';
       try {
-        const data = await apiGet("/api/taskcenter/report", { scope, save: "1", source: app.filters.source });
-        app.reportText = data.text || "";
+        const data = await apiPost("report-write", { scope, source: app.filters.source });
+        const written = data.result || {};
+        if (!(written.path || written.md) || !written.sha256) {
+          throw new Error("服务未返回报告写入凭证");
+        }
+        app.reportText = written.text || "";
         $("#report-out").innerHTML = md(app.reportText) || '<p class="hint">（空）</p>';
-        const written = data.written || {};
-        $("#report-path").textContent = [written.path || written.md, written.json, written.sha256 ?
-          "SHA-256 " + (written.sha256.md || written.sha256) : ""].filter(Boolean).join(" · ");
-        toast("报告已生成并落盘");
+        $("#report-path").textContent = [written.path || written.md, written.json,
+          "SHA-256 " + (written.sha256.md || written.sha256)].filter(Boolean).join(" · ");
+        toast("报告已保存");
       } catch (e) {
         $("#report-out").innerHTML = '<p class="hint" style="color:#ef6b6b">失败：' + esc(e.message) + "（" + esc(e.code || "") + "）</p>";
+      } finally {
+        button.disabled = false;
       }
     });
     $("#btn-copy-report").addEventListener("click", () => copy(app.reportText || ""));

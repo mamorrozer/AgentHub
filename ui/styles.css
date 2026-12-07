@@ -158,6 +158,8 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
   text-align: left; position: relative;
 }
 .nav-item:hover { background: var(--panel-2); color: var(--text); }
+/* AE03: 外挂页面条目（href 指向 /collab.html），保持和按钮一致的外观 */
+.nav-item[href] { text-decoration: none; }
 .nav-item.active {
   background: var(--panel-2); color: var(--text);
   border-color: var(--line);

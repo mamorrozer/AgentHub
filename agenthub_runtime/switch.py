@@ -81,6 +81,7 @@ def describe(app_root, data_root=None, interpreter=None, profile=None, allow_wea
         default_python if default_python.is_file() else Path(sys.executable))
     dig = version.source_digest(root)
     weak_version = version.read_constant("personal/panel/server.py", "APP_VERSION", root)
+    problem = version.digest_problem(manifest)
     return {
         "profile": profile,
         "app_root": str(root),
@@ -93,8 +94,10 @@ def describe(app_root, data_root=None, interpreter=None, profile=None, allow_wea
         "identity_strength": "weak" if weak else "strong",
         "source_digest": dig["sha256"],
         "recorded_digest": manifest.get("source_digest"),
-        "drift": (not weak) and bool(manifest.get("source_digest"))
-        and manifest["source_digest"] != dig["sha256"],
+        # F-02：身份不可校验（缺失/空/格式非法）同样算 drift。
+        # 「没有记录值」不是「没有漂移」，否则清空该字段即可永久关闭检测。
+        "identity_problem": problem,
+        "drift": problem is not None or manifest.get("source_digest") != dig["sha256"],
         "registered_at": _now(),
     }
 
@@ -107,6 +110,10 @@ def register(profile, app_root, data_root=None, interpreter=None, allow_weak=Fal
     default_data = selector / "data" / profile
     record = describe(root, data_root or default_data, interpreter, profile,
                       allow_weak=allow_weak)
+    # F-02：强身份但摘要不可校验时拒绝登记，不把一个无法验证的基线写进指针。
+    if record.get("identity_problem") and record.get("identity_strength") == "strong":
+        raise ValueError("VERSION.json 身份无效（%s）：拒绝登记一个无法校验的基线"
+                         % record["identity_problem"])
     doc = _load_pointer(root)
     doc["baselines"][profile] = record
     doc.setdefault("history", []).append({"at": record["registered_at"], "action": "register",
@@ -136,6 +143,10 @@ def activate(profile, app_root, *, allow_drift=False, activate_previous=False) -
     current = describe(target, record.get("data_root"), record.get("interpreter"), profile,
                        allow_weak=True)
     if current["drift"] and not allow_drift:
+        problem = current.get("identity_problem")
+        if problem:
+            raise ValueError("基线 %s 身份不可校验（%s）；修复 VERSION.json 后重新 register，"
+                             "确认要绕过可加 --allow-drift" % (profile, problem))
         raise ValueError("基线 %s 源码已漂移（记录 %s / 实际 %s）；确认后加 --allow-drift"
                          % (profile, current["recorded_digest"][:23], current["source_digest"][:23]))
     if current["drift"]:

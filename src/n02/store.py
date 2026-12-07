@@ -19,11 +19,14 @@ State machine (one direction, no automatic transitions):
 
 from __future__ import annotations
 
+import collections
 import json
 import os
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
+
+from . import history
 
 SCHEMA = "agenthub.n02.ledger/1"
 
@@ -141,9 +144,35 @@ CREATE TABLE IF NOT EXISTS rejects (
 """
 
 
+#: The N04.1 bridge columns this store owns.  Single source of truth: the
+#: migration tool never hard-codes this list, it asks the installed product
+#: (``ahmig.store_bridge.contract``) and then verifies the observed delta.
+N041_COLUMNS = collections.OrderedDict((
+    ("draft_schema", "TEXT NOT NULL DEFAULT 'agenthub.n02.task-draft/1'"),
+    ("mode", "TEXT NOT NULL DEFAULT 'L0'"),
+    ("template", "TEXT NOT NULL DEFAULT 'L0_deterministic'"),
+    ("engineering_id", "TEXT NOT NULL DEFAULT ''"),
+    ("input_digest", "TEXT NOT NULL DEFAULT ''"),
+    ("policy_digest", "TEXT NOT NULL DEFAULT ''"),
+    ("task_key", "TEXT NOT NULL DEFAULT ''"),
+    ("workflow", "TEXT"),
+    ("handoff", "TEXT"),
+))
+
+N041_INDEXES = (
+    ("idx_tasks_task_key", "tasks(task_key)"),
+    ("idx_tasks_content", "tasks(content_sha256)"),
+)
+
+
 class TaskStore:
     def __init__(self, db_path: Path):
         self.db_path = Path(db_path)
+        # AE04: a *new* ledger is created with the history schema; an existing
+        # file is never rewritten implicitly.  A legacy ledger has to be
+        # migrated explicitly (``task-ledger-migrate --apply``) so ordinary
+        # opens and ordinary task runs cannot silently alter production data.
+        is_new = not self.db_path.exists()
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(str(self.db_path))
         self.db.row_factory = sqlite3.Row
@@ -152,29 +181,28 @@ class TaskStore:
         self.db.execute("PRAGMA busy_timeout=3000")
         self.db.executescript(DDL)
         self._migrate()
+        if is_new:
+            history.ensure_schema(self.db)
+            self.db.execute(
+                "INSERT OR REPLACE INTO ledger_migrations(migration_id, from_version, "
+                "to_version, applied_at, backup_path, backup_sha256, tool, note) "
+                "VALUES (?,?,?,?,?,?,?,?)",
+                ("AE04-initial-v2", 0, history.LEDGER_SCHEMA_VERSION,
+                 datetime.now(timezone.utc).isoformat(timespec="seconds").replace(
+                     "+00:00", "Z"), None, None, "AE04", "new ledger with history schema"))
+        # Recording is enabled exactly when the attempts table exists.  Without
+        # it every history call below is a no-op and the ledger stays v1.
+        self.history_enabled = history.table_present(self.db)
         self.db.commit()
 
     def _migrate(self) -> None:
         """Add N04.1 bridge columns to an existing ledger, non-destructively."""
         existing = {row[1] for row in self.db.execute("PRAGMA table_info(tasks)")}
-        additions = {
-            "draft_schema": "TEXT NOT NULL DEFAULT 'agenthub.n02.task-draft/1'",
-            "mode": "TEXT NOT NULL DEFAULT 'L0'",
-            "template": "TEXT NOT NULL DEFAULT 'L0_deterministic'",
-            "engineering_id": "TEXT NOT NULL DEFAULT ''",
-            "input_digest": "TEXT NOT NULL DEFAULT ''",
-            "policy_digest": "TEXT NOT NULL DEFAULT ''",
-            "task_key": "TEXT NOT NULL DEFAULT ''",
-            "workflow": "TEXT",
-            "handoff": "TEXT",
-        }
-        for name, ddl in additions.items():
+        for name, ddl in N041_COLUMNS.items():
             if name not in existing:
                 self.db.execute("ALTER TABLE tasks ADD COLUMN %s %s" % (name, ddl))
-        self.db.execute(
-            "CREATE INDEX IF NOT EXISTS idx_tasks_task_key ON tasks(task_key)")
-        self.db.execute(
-            "CREATE INDEX IF NOT EXISTS idx_tasks_content ON tasks(content_sha256)")
+        for index, target in N041_INDEXES:
+            self.db.execute("CREATE INDEX IF NOT EXISTS %s ON %s" % (index, target))
 
     def close(self) -> None:
         try:
@@ -184,11 +212,31 @@ class TaskStore:
 
     # ------------------------------------------------------------- events
     def event(self, task_id, action: str, *, actor: str, state: str | None = None,
-              detail=None) -> None:
-        self.db.execute(
-            "INSERT INTO events(task_id, at, actor, action, state, detail) VALUES (?,?,?,?,?,?)",
-            (task_id, _now(), str(actor)[:80], str(action)[:60], state,
-             None if detail is None else _json(detail)[:2000]))
+              detail=None, attempt_id: str | None = None,
+              lifecycle: str | None = None) -> None:
+        """Append one lifecycle event.
+
+        AE04 adds ``attempt_id`` / ``seq`` / ``lifecycle`` so a reader can link
+        each event to the attempt that produced it and order the timeline
+        deterministically.  On a legacy (v1) ledger the extra columns do not
+        exist and the insert falls back to the original three-field shape.
+        """
+        name = lifecycle or history.LIFECYCLE_BY_ACTION.get(action) or "OTHER"
+        payload = None if detail is None else _json(detail)[:2000]
+        if self.history_enabled:
+            seq = int(self.db.execute(
+                "SELECT COALESCE(MAX(seq),0) FROM events WHERE task_id=?",
+                (task_id,)).fetchone()[0] or 0) + 1
+            self.db.execute(
+                "INSERT INTO events(task_id, at, actor, action, state, detail, "
+                "attempt_id, seq, lifecycle) VALUES (?,?,?,?,?,?,?,?,?)",
+                (task_id, _now(), str(actor)[:80], str(action)[:60], state,
+                 payload, attempt_id, seq, name))
+        else:
+            self.db.execute(
+                "INSERT INTO events(task_id, at, actor, action, state, detail) "
+                "VALUES (?,?,?,?,?,?)",
+                (task_id, _now(), str(actor)[:80], str(action)[:60], state, payload))
         self.db.commit()
 
     def events(self, task_id: str, limit: int = 30) -> list[dict]:
@@ -350,37 +398,56 @@ class TaskStore:
                    approval_expires_at = ?, approval_console = ?, updated_at = ?
                WHERE task_id = ?""",
             (APPROVED, stamp, approved_by[:60], digest, expires_at, console[:120], stamp, task_id))
+        approval_id = None
+        if self.history_enabled:
+            approval = history.record_approval(
+                self.db, dict(self.require(task_id)), decision="GRANTED",
+                approved_by=approved_by, digest=digest, expires_at=expires_at,
+                console=console)
+            approval_id = approval.get("approval_id")
         self.db.commit()
         self.event(task_id, "approve", actor=approved_by, state=APPROVED,
                    detail={"approval_digest": digest, "approval_expires_at": expires_at,
-                           "console": console})
+                           "console": console, "approval_id": approval_id},
+                   lifecycle="APPROVAL_GRANTED")
         return self.require(task_id)
 
     def reject(self, task_id: str, *, reason: str, actor: str) -> sqlite3.Row:
         row = self.require(task_id)
         if row["state"] not in (RECEIVED, APPROVED):
             raise StoreError("STATE", "cannot reject a %s task" % row["state"])
+        was_approved = row["state"] == APPROVED
         stamp = _now()
         self.db.execute(
             "UPDATE tasks SET state = ?, last_error = ?, updated_at = ? WHERE task_id = ?",
             (REJECTED, str(reason)[:300], stamp, task_id))
+        if self.history_enabled:
+            history.record_approval(self.db, dict(self.require(task_id)),
+                                    decision="REJECTED", reason=reason, approved_by=actor)
         self.db.commit()
-        self.event(task_id, "reject", actor=actor, state=REJECTED, detail={"reason": reason})
+        self.event(task_id, "reject", actor=actor, state=REJECTED,
+                   detail={"reason": reason, "was_approved": was_approved},
+                   lifecycle="TASK_CANCELLED" if was_approved else "TASK_REJECTED")
         return self.require(task_id)
 
     def invalidate(self, task_id: str, *, reason: str, actor: str) -> sqlite3.Row:
+        previous = dict(self.require(task_id))
         stamp = _now()
         self.db.execute(
             "UPDATE tasks SET state = ?, last_error = ?, updated_at = ? WHERE task_id = ?",
             (INVALIDATED, str(reason)[:300], stamp, task_id))
+        if self.history_enabled:
+            history.record_approval(self.db, previous, decision="INVALIDATED",
+                                    reason=reason, approved_by=actor)
         self.db.commit()
         self.event(task_id, "approval_invalidated", actor=actor, state=INVALIDATED,
-                   detail={"reason": reason})
+                   detail={"reason": reason}, lifecycle="APPROVAL_INVALIDATED")
         return self.require(task_id)
 
     # ------------------------------------------------------------- execution
     def begin_execution(self, task_id: str, *, approval_digest: str,
-                        moment: str | None = None) -> sqlite3.Row:
+                        moment: str | None = None,
+                        epoch_token: str | None = None) -> sqlite3.Row:
         """Atomically move APPROVED -> RUNNING.
 
         The single conditional UPDATE is the only gate between approval and
@@ -388,8 +455,46 @@ class TaskStore:
         re-checked inside the same SQLite statement, so two concurrent
         ``task-run`` processes cannot both win and an expired approval cannot
         slip through between a read-only preflight and the actual start.
+
+        AF05-R2 adds the authorization epoch to the same gate: the caller must
+        present the epoch token it verified, the token must still be the current
+        one, and the approval must be inside that epoch.  A legacy approval -
+        even with an unchanged digest - cannot cross this line.
         """
+        from . import epoch_gate
+
         stamp = moment or _now()
+        task_row = dict(self.require(task_id))
+        # v0.4.2: the epoch is not opt-in.  A data root that is managed
+        # (data_root.meta.json), migrated (.ahmig marker) or carries approval
+        # evidence must present the current token; omitting it, passing None or
+        # replaying an old one is a refusal, not a fallback to the legacy SQL.
+        # Only a directory that is not a data root at all (synthetic unit-test
+        # roots, no meta and no approvals) stays on the legacy conditions.
+        epoch_state = epoch_gate.status(self.db_path, conn=self.db)
+        epoch_required = epoch_state.get("code") != "UNMANAGED"
+        if epoch_required:
+            if not epoch_state.get("ok"):
+                raise StoreError(epoch_state.get("code") or epoch_gate.E_MISSING,
+                                 epoch_state.get("detail") or "authorization epoch invalid")
+            if epoch_token is None:
+                raise StoreError(
+                    epoch_gate.E_REQUIRED,
+                    "APPROVED->RUNNING on a managed data root requires the "
+                    "authorization epoch token (epoch gate says %s)"
+                    % epoch_state.get("code"))
+            try:
+                epoch_gate.enforce(task_row, self.db_path, conn=self.db,
+                                   token=epoch_token, now=None)
+            except epoch_gate.EpochError as exc:
+                raise StoreError(exc.code, str(exc)) from None
+        attempt = None
+        if self.history_enabled:
+            # The attempt row is written in the SAME transaction as the
+            # APPROVED->RUNNING transition, so a crash cannot leave a RUNNING
+            # task with no recorded attempt identity.
+            attempt = history.begin_attempt(self.db, dict(self.require(task_id)),
+                                            moment=stamp)
         cursor = self.db.execute(
             """UPDATE tasks
                    SET state = ?, execution_started_at = ?, updated_at = ?
@@ -397,17 +502,40 @@ class TaskStore:
                    AND approval_expires_at IS NOT NULL AND approval_expires_at > ?
                    AND expires_at > ?""",
             (RUNNING, stamp, stamp, task_id, APPROVED, approval_digest, stamp, stamp))
-        self.db.commit()
         if cursor.rowcount != 1:
+            # Refused atomically: drop the speculative attempt row with it.
+            self.db.rollback()
             fresh = self.require(task_id)
             raise StoreError(
                 "STATE_TRANSITION_REFUSED",
                 "APPROVED->RUNNING refused atomically (state=%s, approval_expires_at=%s, "
                 "draft_expires_at=%s)" % (fresh["state"], fresh["approval_expires_at"],
                                          fresh["expires_at"]))
+        if epoch_required:
+            # Consistency boundary: the token is re-read inside the same write
+            # transaction, and the transition is committed only if the epoch is
+            # still the one that was checked.  A marker swapped between the
+            # check and the commit therefore rolls the transition back.
+            try:
+                current = epoch_gate.current_token(self.db_path, conn=self.db)
+            except epoch_gate.EpochError as exc:
+                self.db.rollback()
+                raise StoreError(exc.code, str(exc)) from None
+            if current != epoch_token:
+                self.db.rollback()
+                raise StoreError(epoch_gate.E_CHANGED,
+                                 "authorization epoch changed between check and commit")
+        self.db.commit()
         self.event(task_id, "execute_start", actor="local-user", state=RUNNING,
                    detail={"approval_digest": approval_digest,
-                           "approval_expires_at": self.require(task_id)["approval_expires_at"]})
+                           "authorization_epoch": epoch_token,
+                           "approval_expires_at": self.require(task_id)["approval_expires_at"],
+                           "attempt_id": (attempt or {}).get("attempt_id"),
+                           "attempt_ordinal": (attempt or {}).get("ordinal"),
+                           "runtime_version": (attempt or {}).get("runtime_version"),
+                           "build_id": (attempt or {}).get("build_id")},
+                   attempt_id=(attempt or {}).get("attempt_id"),
+                   lifecycle="EXECUTION_STARTED")
         return self.require(task_id)
 
     def attach_plan(self, task_id: str, *, plan_id: str, plan_sha256: str,
@@ -426,10 +554,13 @@ class TaskStore:
                    reservation_id = ?, updated_at = ?
                  WHERE task_id = ? AND state = ?""",
             (plan_id, plan_sha256, payload, reservation, stamp, task_id, RUNNING))
-        self.db.commit()
         if cursor.rowcount != 1:
+            self.db.rollback()
             raise StoreError("STATE_TRANSITION_REFUSED",
                              "plan attach refused: task is no longer RUNNING")
+        if self.history_enabled:
+            history.attach_plan(self.db, task_id, plan_id=plan_id, plan_sha256=plan_sha256)
+        self.db.commit()
         self.event(task_id, "plan_attached", actor="local-user", state=RUNNING,
                    detail={"plan_id": plan_id, "plan_sha256": plan_sha256,
                            "authorization_code": (authorization or {}).get("code")})
@@ -443,19 +574,35 @@ class TaskStore:
             raise StoreError("STATE", "only a RUNNING task can be closed as UNCERTAIN "
                              "(current: %s)" % row["state"])
         stamp = _now()
+        mapping = history.outcome_for_controller_status(UNCERTAIN, controller_status)
         cursor = self.db.execute(
             """UPDATE tasks SET state = ?, execution_finished_at = ?, controller_status = ?,
                    result_status = ?, last_error = ?, updated_at = ?
                  WHERE task_id = ? AND state = ?""",
             (UNCERTAIN, stamp, controller_status[:80], UNCERTAIN, str(reason)[:300],
              stamp, task_id, RUNNING))
-        self.db.commit()
         if cursor.rowcount != 1:
+            self.db.rollback()
             raise StoreError("STATE_TRANSITION_REFUSED",
                              "RUNNING->UNCERTAIN refused: task is no longer RUNNING")
+        settled = None
+        if self.history_enabled:
+            settled = history.settle_attempt(
+                self.db, task_id, outcome=mapping["outcome"],
+                controller_status=controller_status, failure_code=controller_status,
+                failure_summary=reason, stop_reason=mapping["stop_reason"],
+                moment=stamp,
+                acceptance={"verdict": "UNKNOWN", "checks": None,
+                            "source": "execution_uncertain"})
+        self.db.commit()
         self.event(task_id, "execution_uncertain", actor=actor, state=UNCERTAIN,
                    detail={"reason": reason, "controller_status": controller_status,
-                           "replay": "FORBIDDEN"})
+                           "attempt_outcome": mapping["outcome"],
+                           "stop_reason": mapping["stop_reason"],
+                           "replay": "FORBIDDEN"},
+                   attempt_id=(settled or {}).get("attempt_id"),
+                   lifecycle="EXECUTION_STOPPED" if mapping["outcome"] == "STOPPED"
+                   else "EXECUTION_UNCERTAIN")
         return self.require(task_id)
 
     def reopen_for_repair(self, task_id: str, *, step_id: str, actor: str) -> sqlite3.Row:
@@ -473,10 +620,19 @@ class TaskStore:
         self.db.execute(
             "UPDATE tasks SET state = ?, updated_at = ? WHERE task_id = ? AND state = ?",
             (RUNNING, stamp, task_id, FAILED))
+        attempt = None
+        if self.history_enabled:
+            attempt = history.begin_attempt(self.db, dict(self.require(task_id)),
+                                            moment=stamp, attempt_kind="REPAIR")
         self.db.commit()
         self.event(task_id, "repair_start", actor=actor, state=RUNNING,
                    detail={"step_id": step_id, "policy": "targeted-only",
-                           "budget": "unchanged", "replay": "explicit-local"})
+                           "budget": "unchanged", "replay": "explicit-local",
+                           "attempt_id": (attempt or {}).get("attempt_id"),
+                           "attempt_ordinal": (attempt or {}).get("ordinal"),
+                           "retry_of": (attempt or {}).get("retry_of")},
+                   attempt_id=(attempt or {}).get("attempt_id"),
+                   lifecycle="RETRY_STARTED")
         return self.require(task_id)
 
     def finish(self, task_id: str, *, state: str, controller_status: str,
@@ -492,14 +648,45 @@ class TaskStore:
             (state, stamp, controller_status, result.get("status"), result.get("result_sha256"),
              result.get("result_bytes"), result.get("result_rel_path"),
              result.get("export_rel_path"), result.get("export_sha256"), stamp, task_id, RUNNING))
-        self.db.commit()
         if cursor.rowcount != 1:
+            self.db.rollback()
             raise StoreError("STATE_TRANSITION_REFUSED",
                              "terminal finish refused: task is no longer RUNNING")
+        settled = None
+        acceptance = None
+        if self.history_enabled:
+            criteria = result.get("success_criteria")
+            checks = None
+            if isinstance(criteria, dict):
+                checks = {str(key): bool(value) for key, value in criteria.items()}
+            verdict = ("PASS" if state == SUCCEEDED
+                       else "FAIL" if state == FAILED else "UNKNOWN")
+            acceptance = {
+                "verdict": verdict,
+                "criteria": criteria if isinstance(criteria, dict) else None,
+                "checks": checks,
+                "rejection": result.get("success_rejection") or None,
+                "authority": "local-user",
+                "source": "n02.result",
+            }
+            settled = history.settle_attempt(
+                self.db, task_id,
+                outcome="SUCCEEDED" if state == SUCCEEDED
+                else "FAILED" if state == FAILED else "UNCERTAIN",
+                controller_status=controller_status,
+                failure_code=result.get("error_code"),
+                failure_summary=result.get("error"),
+                moment=stamp, acceptance=acceptance)
+        self.db.commit()
         self.event(task_id, "execute_finish", actor="local-user", state=state,
                    detail={"controller_status": controller_status,
                            "artifacts": len(result.get("artifacts") or []),
-                           "result_sha256": result.get("result_sha256")})
+                           "result_sha256": result.get("result_sha256"),
+                           "attempt_id": (settled or {}).get("attempt_id"),
+                           "acceptance_verdict": (acceptance or {}).get("verdict")},
+                   attempt_id=(settled or {}).get("attempt_id"),
+                   lifecycle="RESULT_PUBLISHED" if state == SUCCEEDED
+                   else "EXECUTION_FAILED" if state == FAILED else "EXECUTION_UNCERTAIN")
         return self.require(task_id)
 
     def add_artifact(self, task_id: str, *, name: str, step_id: str, sha256: str,
@@ -508,6 +695,9 @@ class TaskStore:
             """INSERT OR REPLACE INTO artifacts(task_id, name, step_id, sha256, size, rel_path, created_at)
                VALUES (?,?,?,?,?,?,?)""",
             (task_id, name, step_id, sha256, size, rel_path, _now()))
+        if self.history_enabled:
+            history.add_attempt_artifact(self.db, task_id, name=name, step_id=step_id,
+                                         sha256=sha256, size=size, rel_path=rel_path)
         self.db.commit()
 
     def artifacts(self, task_id: str) -> list[dict]:

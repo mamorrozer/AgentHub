@@ -7,12 +7,15 @@ bounded; writes are atomic.  None of this is a security boundary.
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
 import re
 import stat as stat_module
+import threading
 import time
+import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -100,6 +103,97 @@ def workspaces_root() -> Path:
     return s03_root() / "workspaces"
 
 
+# ---------------------------------------------------------------- cross-process writer gate
+# C3: catalog.json / grants.json / the project registry / K07 policy / the N02
+# allowlist are separate files, but one import updates all of them from one
+# read-modify-write transaction.  The thread RLock alone only serialised the
+# threads of a single process, so six concurrent import processes still lost
+# records (last writer wins).  The gate below is a real OS byte-range lock on
+# ``<data>/s03/.s03-writer.lock``; it is re-entrant per thread so the nested
+# grant/K07 calls inside one import do not deadlock.
+_PROCESS_GATE = threading.RLock()
+_HELD_LOCKS: dict[tuple[str, int], list[Any]] = {}
+_WRITER_TIMEOUT = 300.0
+
+
+class WriterBusy(S03Error):
+    def __init__(self, message: str, **detail: Any):
+        super().__init__(message, "E_S03_WRITER_BUSY", **detail)
+
+
+def _acquire_os_lock(handle, timeout: float) -> None:
+    deadline = time.monotonic() + max(0.0, float(timeout))
+    if os.name == "nt":
+        import msvcrt
+        while True:
+            handle.seek(0)
+            try:
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                return
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise WriterBusy("另一个 S03 写入事务仍在进行（等待 %.1fs 超时）" % timeout)
+                time.sleep(0.05)
+    import fcntl
+    while True:
+        try:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return
+        except OSError:
+            if time.monotonic() >= deadline:
+                raise WriterBusy("另一个 S03 写入事务仍在进行（等待 %.1fs 超时）" % timeout)
+            time.sleep(0.05)
+
+
+def _release_os_lock(handle) -> None:
+    try:
+        if os.name == "nt":
+            import msvcrt
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+    finally:
+        try:
+            handle.close()
+        except OSError:
+            pass
+
+
+@contextlib.contextmanager
+def writer_lock(*, timeout: float | None = None):
+    """Serialise every S03 writer transaction across processes.
+
+    The lock is taken on the S03 data directory (not the program tree), is
+    re-entrant for the same thread, and is released by the OS when the process
+    dies - so a crashed importer cannot leave a permanent lock behind.
+    """
+    root = s03_root()
+    lock_path = root / ".s03-writer.lock"
+    key = (norm_key(lock_path), threading.get_ident())
+    waited = _WRITER_TIMEOUT if timeout is None else float(timeout)
+    with _PROCESS_GATE:
+        entry = _HELD_LOCKS.get(key)
+        if entry is None:
+            handle = lock_path.open("a+b")
+            try:
+                _acquire_os_lock(handle, waited)
+            except BaseException:
+                handle.close()
+                raise
+            entry = [handle, 0]
+            _HELD_LOCKS[key] = entry
+        entry[1] += 1
+        try:
+            yield lock_path
+        finally:
+            entry[1] -= 1
+            if entry[1] <= 0:
+                _HELD_LOCKS.pop(key, None)
+                _release_os_lock(entry[0])
+
+
 def k07_dir() -> Path:
     return s03_root() / "k07"
 
@@ -122,14 +216,14 @@ def read_json(path: Path, default: Any = None) -> Any:
 def write_json(path: Path, payload: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=False) + "\n"
-    tmp = path.with_name(path.name + ".tmp.%d" % os.getpid())
+    tmp = path.with_name(path.name + ".tmp.%d.%s" % (os.getpid(), uuid.uuid4().hex[:8]))
     tmp.write_text(text, encoding="utf-8")
     os.replace(str(tmp), str(path))
 
 
 def write_text_atomic(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp.%d" % os.getpid())
+    tmp = path.with_name(path.name + ".tmp.%d.%s" % (os.getpid(), uuid.uuid4().hex[:8]))
     tmp.write_text(text, encoding="utf-8", newline="\n")
     os.replace(str(tmp), str(path))
 

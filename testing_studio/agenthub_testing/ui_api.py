@@ -91,7 +91,7 @@ def overview() -> Dict[str, Any]:
     for rid in {row["run_id"] for row in runs}:
         doc = util.read_json(util.runs_dir(ROOT) / rid / "defects.json") or {}
         confirmed += len([d for d in doc.get("defects") or [] if d.get("status") == "CONFIRMED"])
-    cases = util.read_json(ROOT / "specs" / "cases_v1.json") or {}
+    cases = util.read_cases(ROOT) or {}
     latest_id = _latest_run_id()
     latest = util.read_json(util.runs_dir(ROOT) / latest_id / "summary.json") if latest_id else None
     return {
@@ -133,14 +133,14 @@ def handle_get(path: str, query: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
         if path == "/api/testing/runs":
             return _ok({"runs": list_runs(int(query.get("limit") or 60))})
         if path == "/api/testing/cases":
-            doc = util.read_json(ROOT / "specs" / "cases_v1.json")
+            doc = util.read_cases(ROOT)
             if not doc:
                 return _err("NO_CASES", "尚未生成用例，先运行 design", 404)
             return _ok(doc)
         if path == "/api/testing/run":
             rid = _with_run(query)
             return _ok(util.read_json(run_dir(rid) / "summary.json"))
-        if path == "/api/testing/matrix":
+        if path in ("/api/testing/matrix", "/api/testing/coverage"):
             rid = _with_run(query)
             doc = util.read_json(run_dir(rid) / "coverage.json")
             if not doc:
@@ -236,7 +236,7 @@ def _job_worker(job_id: str, target: str, channels: List[str], label: str, tools
 
 
 def _cases() -> List[Dict[str, Any]]:
-    doc = util.read_json(ROOT / "specs" / "cases_v1.json") or {}
+    doc = util.read_cases(ROOT) or {}
     return doc.get("cases") or []
 
 
@@ -296,3 +296,12 @@ def handle_post(path: str, payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]
         return _err("INVALID", str(exc), 400)
     except Exception as exc:  # noqa: BLE001
         return _err("API_FAILED", "%s: %s" % (type(exc).__name__, exc), 500)
+
+
+def dispatch_post(path: str, payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
+    """Return the normalised L05 envelope for POST testing endpoints."""
+    status, doc = handle_post(path, payload)
+    if status >= 400:
+        return status, {"ok": False, "data": {}, "error": doc.get("error") or "API 失败",
+                        "code": doc.get("code") or "API_FAILED"}
+    return status, {"ok": True, "data": doc, "error": None}

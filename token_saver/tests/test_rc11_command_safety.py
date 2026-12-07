@@ -16,7 +16,7 @@ class CommandSafetyRegression(unittest.TestCase):
                 self.assertIsNotNone(self.check(command, True, True))
 
     def test_python_unittest_entrypoint_remains_available(self):
-        self.assertIsNone(self.check(r'"C:\\codex\\runtime\\python.exe" -B -X utf8 -m unittest discover -s tests', True, True))
+        self.assertIsNone(self.check(r'"C:\\tools\\python\\python.exe" -B -X utf8 -m unittest discover -s tests', True, True))
         for command in ("python3.13 -c pass", "python -m codex", "python -c pass unittest"):
             with self.subTest(command=command):
                 self.assertIsNotNone(self.check(command, True, True))

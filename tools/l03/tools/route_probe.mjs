@@ -1,4 +1,9 @@
-import { chromium } from 'file:///D:/AI/AgentHubBrowser/node_modules/playwright-core/index.mjs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+const BROWSER_ROOT = process.env.AGENTHUB_BROWSER_ROOT
+  || path.join(import.meta.dirname, '..', '..', 'browser');
+const { chromium } = await import(
+  pathToFileURL(path.join(BROWSER_ROOT, 'node_modules', 'playwright-core', 'index.mjs')).href);
 import { createSiteServer } from '../fixtures/site/server.mjs';
 
 const site = createSiteServer();

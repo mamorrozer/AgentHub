@@ -1,12 +1,12 @@
 {
   "schema": "ah-l03-tools/1",
   "capabilities": ["browser", "file_read"],
-  "home": "..\\var\\headed",
+  "home": "<DATA_ROOT>/l03/headed",
   "browser": {
     "command": "node",
-    "args": ["D:\\AI\\AgentHubBrowser\\mcp\\server.mjs"],
-    "cwd": "D:\\AI\\AgentHubBrowser",
-    "home": "..\\var\\headed\\browser",
+    "args": ["<AGENTHUB_ROOT>/tools/browser/mcp/server.mjs"],
+    "cwd": "<AGENTHUB_ROOT>/tools/browser",
+    "home": "<DATA_ROOT>/browser/headed",
     "headless": false,
     "networkPolicy": "local_only",
     "allowLoopback": true,
@@ -16,9 +16,9 @@
   },
   "fileBridge": {
     "command": "node",
-    "args": ["D:\\AI\\AgentHubLocalBridge_V2\\src\\server.mjs", "stdio"],
-    "cwd": "D:\\AI\\AgentHubLocalBridge_V2",
-    "policy": "policy.synthetic.json"
+    "args": ["<AGENTHUB_ROOT>/tools/local_bridge/src/server.mjs", "stdio"],
+    "cwd": "<AGENTHUB_ROOT>/tools/local_bridge",
+    "policy": "<AGENTHUB_ROOT>/tools/l03/config/policy.synthetic.json"
   },
   "output": {
     "maxStringChars": 320,

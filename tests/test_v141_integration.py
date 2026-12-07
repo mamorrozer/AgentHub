@@ -14,6 +14,8 @@ import sys
 import tempfile
 import time
 import unittest
+
+import agenthub_data_root  # noqa: E402
 from pathlib import Path
 from unittest import mock
 
@@ -37,6 +39,7 @@ class ArtifactBatchCommitTests(unittest.TestCase):
     """Review A: one missing file must not commit an earlier file."""
 
     def test_missing_second_artifact_leaves_project_untouched(self):
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory(prefix="ah-a1-") as tmp:
             project = Path(tmp) / "project"
             run_root = Path(tmp) / "run"
@@ -55,6 +58,7 @@ class ArtifactBatchCommitTests(unittest.TestCase):
             self.assertEqual((project / "a.txt").read_text(encoding="utf-8"), "old-a")
 
     def test_commit_failure_rolls_back_the_whole_batch(self):
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory(prefix="ah-a2-") as tmp:
             project = Path(tmp) / "project"
             run_root = Path(tmp) / "run"
@@ -102,6 +106,7 @@ class CodexCancelTests(unittest.TestCase):
         from client_integration.broker_bridge import (LAUNCH_REQUEST_SCHEMA,
                                                       Task27HostBrokerBridge)
 
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory(prefix="ah-b-") as tmp:
             base = Path(tmp)
             work = base / "work"
@@ -145,6 +150,7 @@ class CodexCancelTests(unittest.TestCase):
                 os.environ.pop("AGENTHUB_PERSONAL_WORKERS_STATE", None)
 
     def test_cancel_unknown_run_is_not_found(self):
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory(prefix="ah-b2-") as tmp:
             os.environ["AGENTHUB_PERSONAL_WORKERS_STATE"] = tmp
             try:
@@ -178,6 +184,7 @@ class BoundedCacheTests(unittest.TestCase):
     """Review D: login/capability/subscription refresh is bounded."""
 
     def test_policy_change_is_visible_without_a_forced_refresh(self):
+        agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory(prefix="ah-d-") as tmp:
             project = Path(tmp)
             state_dir = project / ".agenthub_personal"

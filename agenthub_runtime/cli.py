@@ -66,8 +66,36 @@ def cmd_bindings(args) -> int:
     return 0
 
 
-def cmd_switch(args) -> int:
-    app_root = args.app_root or str(version.APP_ROOT)
+SWITCH_ERROR_SCHEMA = "agenthub.runtime.switch-error/1"
+# 非零且与 doctor FAIL / install 失败保持同一约定。
+EXIT_SWITCH_REFUSED = 2
+
+
+def _emit_switch_error(args, app_root, exc) -> None:
+    """把 switch 的 ValueError 变成结构化输出，而不是 traceback。
+
+    只做输出转换：调用方拿到非零退出码后立即中止，因此完整性校验失败时
+    绝不会继续激活。原始异常类型与消息完整保留在 error 字段里供诊断。
+    """
+    doc = {
+        "schema": SWITCH_ERROR_SCHEMA,
+        "ok": False,
+        "action": args.action,
+        "profile": getattr(args, "profile", None),
+        "app_root": app_root,
+        "error": {
+            "code": "SWITCH_REFUSED",
+            "type": type(exc).__name__,
+            "message": str(exc),
+        },
+        "hint": ("源码摘要与登记值不一致时不会激活。确认改动后加 --allow-drift "
+                 "显式接受漂移，或先 register 重新登记当前摘要。"),
+    }
+    _print_json(doc)
+    print("switch %s 被拒绝：%s" % (args.action, exc), file=sys.stderr)
+
+
+def _switch_dispatch(args, app_root) -> int:
     if args.action == "register":
         record = switch.register(args.profile, app_root, args.data_root, args.interpreter,
                                  allow_weak=args.allow_weak_identity)
@@ -89,6 +117,15 @@ def cmd_switch(args) -> int:
             print("%-8s %s  %s" % (name, record.get("version"), record.get("app_root")))
         return 0
     raise SystemExit("unknown action")
+
+
+def cmd_switch(args) -> int:
+    app_root = args.app_root or str(version.APP_ROOT)
+    try:
+        return _switch_dispatch(args, app_root)
+    except ValueError as exc:
+        _emit_switch_error(args, app_root, exc)
+        return EXIT_SWITCH_REFUSED
 
 
 def cmd_install(args) -> int:

@@ -256,10 +256,18 @@ def get_resume_plan(
     project: str | Path,
     *,
     global_index_path: Path | None = None,
+    sync: bool = False,
 ) -> dict[str, Any]:
-    """Build a safe resume recommendation across clients without auto-replaying UNCERTAIN."""
+    """Build a safe resume recommendation across clients without auto-replaying UNCERTAIN.
+
+    AG02-R2: the plan is a *read*.  ``sync_from_project_state`` writes
+    ``client_sessions.json`` and the global index, so it is no longer implied:
+    a caller that wants the index refreshed passes ``sync=True``.  With the
+    default the query leaves the project untouched (READ_ONLY_PROOF.json).
+    """
     proj = Path(project).resolve()
-    sync_from_project_state(proj, global_index_path=global_index_path)
+    if sync:
+        sync_from_project_state(proj, global_index_path=global_index_path)
     all_entries = list_client_sessions(proj, global_index_path=global_index_path)["entries"]
     blocked_reconcile = [e for e in all_entries if e.get("requires_manual_reconcile")]
     resumable = [e for e in all_entries if e.get("resumable")]

@@ -15,12 +15,25 @@ Design rules encoded here:
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 PACKAGE_ROOT = Path(__file__).resolve().parent
 LAB_ROOT = PACKAGE_ROOT.parent
-DEFAULT_STORE_ROOT = Path(os.environ.get("AGENTHUB_CONTEXT_HOME")
-                          or (LAB_ROOT / ".context_store"))
+
+
+def default_store_root() -> Path:
+    """Resolve writable context store root outside the program directory."""
+    env = str(os.environ.get("AGENTHUB_CONTEXT_HOME") or "").strip().strip('"')
+    if env:
+        return Path(env).expanduser().resolve()
+    if str(LAB_ROOT) not in sys.path:
+        sys.path.insert(0, str(LAB_ROOT))
+    from agenthub_data_root import resolve
+    return (resolve("context") / "context").resolve()
+
+
+DEFAULT_STORE_ROOT: Path | None = None
 
 # --------------------------------------------------------------------------- schemas
 SCHEMA_PROJECT = "agenthub.context.project/1"

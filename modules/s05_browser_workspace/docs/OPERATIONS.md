@@ -2,10 +2,13 @@
 
 ## 前置
 
-- Node ≥ 18（本机 v22.23.2），Python 3.8+（本机 3.13.18）。
-- K06 浏览器包：默认用 R01 冻结包
-  `<AGENTHUB_LAB>\v030_deployment\R01_frozen_deployment\release_candidate\AgentHub_v0.3.0-dev\tools\browser`，
-  不存在时回退 `D:\AI\AgentHubBrowser`；可用 `AGENTHUB_BROWSER_WS_K06_ROOT` 覆盖。
+- Node 22 LTS，Python 3.12/3.13（与发行包 `VERSION.json` 的 `python` / `node` 一致）。
+- K06 浏览器包：按顺序找 `<程序根>\tools\browser`、`<程序根>\tools\l03`；
+  都没有时**停止**并提示 `AGENTHUB_BROWSER_WS_K06_ROOT`，不猜测、不回退到任何开发机目录。
+  显式指定时：
+  ```powershell
+  $env:AGENTHUB_BROWSER_WS_K06_ROOT = '<AGENTHUB_ROOT>\tools\browser'
+  ```
 - 端口：面板 `127.0.0.1:8799`，合成站点 `127.0.0.1:8899`，两者都在 loopback 白名单内。
 
 ## 常用入口

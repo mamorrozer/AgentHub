@@ -18,7 +18,7 @@ def _root() -> Path:
 def cmd_design(args) -> int:
     root = _root()
     doc = design.build_case_document()
-    util.write_json(root / "specs" / "cases_v1.json", doc)
+    util.write_json(util.specs_dir(root) / "cases_v1.json", doc)
     print(json.dumps({"cases": doc["case_count"], "ok": doc["validation"]["ok"],
                       "errors": doc["validation"]["errors"]}, ensure_ascii=False))
     return 0 if doc["validation"]["ok"] else 1
@@ -28,7 +28,7 @@ def cmd_validate(args) -> int:
     root = _root()
     protocol = spec.load_protocol()
     doc = spec.validate_protocol(protocol)
-    cases_doc = util.read_json(root / "specs" / "cases_v1.json") or {}
+    cases_doc = util.read_cases(root) or {}
     req_ids = [r["id"] for r in spec.requirements(protocol)]
     errors = list(doc["errors"])
     for case in cases_doc.get("cases") or []:
@@ -45,7 +45,7 @@ def cmd_validate(args) -> int:
 
 def cmd_run(args) -> int:
     root = _root()
-    cases_doc = util.read_json(root / "specs" / "cases_v1.json")
+    cases_doc = util.read_cases(root)
     if not cases_doc:
         raise SystemExit("先运行 design 生成用例")
     channels = [c.strip() for c in args.channels.split(",") if c.strip()] or None
@@ -70,7 +70,7 @@ def cmd_run(args) -> int:
 
 def cmd_run_all(args) -> int:
     root = _root()
-    cases_doc = util.read_json(root / "specs" / "cases_v1.json")
+    cases_doc = util.read_cases(root)
     if not cases_doc:
         raise SystemExit("先运行 design 生成用例")
     catalog = util.read_json(root / "targets" / "targets.json") or {}

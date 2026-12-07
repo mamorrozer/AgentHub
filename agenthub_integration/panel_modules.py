@@ -26,8 +26,8 @@ if TESTING_DIR.is_dir() and str(TESTING_DIR) not in sys.path:
 
 # Pages served by the unified console.  ``inject`` replaces the S03 placeholder.
 PAGES = {
-    "task_center.html": {"file": ROOT / "ui" / "task_center.html", "inject": False},
-    "testing.html": {"file": ROOT / "ui" / "testing.html", "inject": False},
+    "task_center.html": {"file": ROOT / "ui" / "task_center.html", "inject": True},
+    "testing.html": {"file": ROOT / "ui" / "testing.html", "inject": True},
     "projects": {"file": ROOT / "agenthub_projects" / "ui" / "projects.html", "inject": True},
     "projects.html": {"file": ROOT / "agenthub_projects" / "ui" / "projects.html", "inject": True},
     "projects.js": {"file": ROOT / "agenthub_projects" / "ui" / "projects.js", "inject": False},
@@ -36,6 +36,12 @@ PAGES = {
     "devops.js": {"file": ROOT / "agenthub_devops_ui" / "app.js", "inject": False},
     "devops.css": {"file": ROOT / "agenthub_devops_ui" / "styles.css", "inject": False},
     "integration.html": {"file": ROOT / "ui" / "integration.html", "inject": False},
+    # AE03 手工协作台：同一个面板服务器、同一套注入规则，多三个文件而已。
+    # collab.html 走 inject=True，只为把 __L05_STATE_TOKEN__ 换成 meta 里的令牌，
+    # 这样单独打开这一页也能拿到会话（不需要用户先回首页）。
+    "collab.html": {"file": ROOT / "ui" / "collab.html", "inject": True},
+    "collab.js": {"file": ROOT / "ui" / "collab.js", "inject": False},
+    "collab.css": {"file": ROOT / "ui" / "collab.css", "inject": False},
 }
 
 # Prefix -> (module, attribute, path translation or None)
@@ -44,11 +50,16 @@ GET_ROUTES = [
     ("/api/s03/", "agenthub_projects.api", "handle_get", None),
     ("/api/l05/testing/", "agenthub_testing.ui_api", "dispatch_get", "testing"),
     ("/api/l06/", "agenthub_ux.panel_api", "handle_get", None),
+    # AE03：只读投影 + 三个需要人工确认的写入，全部在 agenthub_collab_ui.api
+    ("/api/collab/", "agenthub_collab_ui.api", "handle_get", None),
 ]
 
 POST_ROUTES = [
     ("/api/taskcenter/", "agenthub_task_center.panel_api", "handle_post", None),
     ("/api/s03/", "agenthub_projects.api", "handle_post", None),
+    ("/api/l05/testing/", "agenthub_testing.ui_api", "dispatch_post", "testing"),
+    # AE03：唯一写入口；审批/执行/合并/发布在这里一律 410 MANUAL_CLI_REQUIRED
+    ("/api/collab/", "agenthub_collab_ui.api", "handle_post", None),
 ]
 
 

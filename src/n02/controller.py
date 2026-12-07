@@ -59,7 +59,22 @@ def workspace_for(config: Config, task: dict) -> Path:
 
 
 def authorize(config: Config, task: dict, workspace: Path) -> dict:
-    """One authorization + one quota reservation, through the existing gate."""
+    """One authorization + one quota reservation, through the existing gate.
+
+    AF05-R2: the migration epoch is checked before the existing
+    ``personal.authorization`` gate.  This is the "send" authority of the
+    product, so a legacy approval must not obtain a grant here either - and it
+    must not spend a unit of budget while doing so.
+    """
+    from . import epoch_gate
+    state = epoch_gate.status(config)
+    if not state.get("ok"):
+        return {"allowed": False, "code": state["code"], "reason": state.get("detail"),
+                "authorization_epoch": state, "granted": False}
+    verdict = epoch_gate.check_task(task, config)
+    if not verdict.get("ok"):
+        return {"allowed": False, "code": verdict["code"], "reason": verdict.get("detail"),
+                "authorization_epoch": state, "granted": False}
     for path in (str(config.tree), str(config.engine)):
         if path not in sys.path:
             sys.path.insert(0, path)
@@ -409,7 +424,8 @@ def execute(config: Config, store: TaskStore, task_id: str) -> dict:
             raise ControllerError(exc.code, exc.message)
 
     try:
-        store.begin_execution(task_id, approval_digest=task["approval_digest"])
+        store.begin_execution(task_id, approval_digest=task["approval_digest"],
+                              epoch_token=(check.get("authorization_epoch") or {}).get("token"))
     except Exception as exc:
         # Re-read through the same preflight so the caller sees the real reason
         # (expired approval, concurrent run, changed state).

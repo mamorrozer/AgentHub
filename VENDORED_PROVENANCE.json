@@ -1,0 +1,112 @@
+{
+  "schema": "agenthub.collab_ui.vendored/1",
+  "source": "lab/post_release/AC05_COLLAB_PRACTICAL/aa04_manual_collab",
+  "vendored_at": "aa04_manual_collab/",
+  "files": [
+    {
+      "file": "__init__.py",
+      "source_sha256": "c853f55303caf1ea4f978260dbae9d9fb5a802cd3ccd2b59f1c6e591a7c76cd4",
+      "vendored_sha256": "c853f55303caf1ea4f978260dbae9d9fb5a802cd3ccd2b59f1c6e591a7c76cd4",
+      "identical": true
+    },
+    {
+      "file": "__main__.py",
+      "source_sha256": "95b4a706b4bcb5066a591d9561caef99fa967d111a800d029a8c4bb424ab277d",
+      "vendored_sha256": "95b4a706b4bcb5066a591d9561caef99fa967d111a800d029a8c4bb424ab277d",
+      "identical": true
+    },
+    {
+      "file": "adapter.py",
+      "source_sha256": "79f34928352c11ea52beff93853cb9737cb8071915b07bf26344a7f3aff003bf",
+      "vendored_sha256": "79f34928352c11ea52beff93853cb9737cb8071915b07bf26344a7f3aff003bf",
+      "identical": true
+    },
+    {
+      "file": "baseline.py",
+      "source_sha256": "872fa14e9aaa8d152116aabe4fc47fa8ef75f99b7e4a2ddb867f38f4838efd56",
+      "vendored_sha256": "872fa14e9aaa8d152116aabe4fc47fa8ef75f99b7e4a2ddb867f38f4838efd56",
+      "identical": true
+    },
+    {
+      "file": "benchmark.py",
+      "source_sha256": "d178d4c1d29c86f82f926f6d1aa6f6a08b4e75dc973dfe449c09adb4b6feb328",
+      "vendored_sha256": "d178d4c1d29c86f82f926f6d1aa6f6a08b4e75dc973dfe449c09adb4b6feb328",
+      "identical": true
+    },
+    {
+      "file": "checks.py",
+      "source_sha256": "599e992c206a7cd0e09cc6f92cbd22c55cbb5c2246e4c7bd7bb8cd9000119a97",
+      "vendored_sha256": "599e992c206a7cd0e09cc6f92cbd22c55cbb5c2246e4c7bd7bb8cd9000119a97",
+      "identical": true
+    },
+    {
+      "file": "cli.py",
+      "source_sha256": "5ec32f8717764cde7953c761fa0a67a6b8f0a9ca2e120e2ec986602e679fd71c",
+      "vendored_sha256": "5ec32f8717764cde7953c761fa0a67a6b8f0a9ca2e120e2ec986602e679fd71c",
+      "identical": true
+    },
+    {
+      "file": "demo.py",
+      "source_sha256": "c22092e7315f60b450f13cad28d68995a4fb7725793e84360969981e2ba331b1",
+      "vendored_sha256": "c22092e7315f60b450f13cad28d68995a4fb7725793e84360969981e2ba331b1",
+      "identical": true
+    },
+    {
+      "file": "manifest.py",
+      "source_sha256": "7c6c6f286f90cc7176f24d0c854c1ef45a4f456c022eb1214f46b747ae2c3381",
+      "vendored_sha256": "7c6c6f286f90cc7176f24d0c854c1ef45a4f456c022eb1214f46b747ae2c3381",
+      "identical": true
+    },
+    {
+      "file": "pack.py",
+      "source_sha256": "e6641ea9df1b86a4f292ce1a4920592365e1a23425d39bb231dc808294924f28",
+      "vendored_sha256": "e6641ea9df1b86a4f292ce1a4920592365e1a23425d39bb231dc808294924f28",
+      "identical": true
+    },
+    {
+      "file": "prompt.py",
+      "source_sha256": "278b4aaf5f161987a9585abb7ad38535c882930ffa0f7660549190c59f319b53",
+      "vendored_sha256": "278b4aaf5f161987a9585abb7ad38535c882930ffa0f7660549190c59f319b53",
+      "identical": true
+    },
+    {
+      "file": "results.py",
+      "source_sha256": "92d6641309f93250309aae4dbf149b75ee0216c0d1b49ac45c293a89e3b9d8a6",
+      "vendored_sha256": "92d6641309f93250309aae4dbf149b75ee0216c0d1b49ac45c293a89e3b9d8a6",
+      "identical": true
+    },
+    {
+      "file": "reuse.py",
+      "source_sha256": "354d1ffee17e986ae1dec3f174c8f81f0c4b21a2528b2197fa196e03d3b07088",
+      "vendored_sha256": "354d1ffee17e986ae1dec3f174c8f81f0c4b21a2528b2197fa196e03d3b07088",
+      "identical": true
+    },
+    {
+      "file": "snapshot.py",
+      "source_sha256": "29b85ca44c6fd0e1c9d1c6c89c68e7597fc1fda8dd44801c0ffb5a6c91364ca4",
+      "vendored_sha256": "29b85ca44c6fd0e1c9d1c6c89c68e7597fc1fda8dd44801c0ffb5a6c91364ca4",
+      "identical": true
+    },
+    {
+      "file": "store.py",
+      "source_sha256": "2987bb9b7e1600426be907f5ac5bf6da99b7a91492fee574e9e52a7fcc50efbd",
+      "vendored_sha256": "2987bb9b7e1600426be907f5ac5bf6da99b7a91492fee574e9e52a7fcc50efbd",
+      "identical": true
+    },
+    {
+      "file": "suggest.py",
+      "source_sha256": "a94154385c6c4070414e017b09808584d46e43bf04eb55b9f9451320512d7e01",
+      "vendored_sha256": "a94154385c6c4070414e017b09808584d46e43bf04eb55b9f9451320512d7e01",
+      "identical": true
+    },
+    {
+      "file": "util.py",
+      "source_sha256": "50bb9eb283be77f3247a7f6edd2f853eed064e2778fe491733f4ed96f36560f9",
+      "vendored_sha256": "50bb9eb283be77f3247a7f6edd2f853eed064e2778fe491733f4ed96f36560f9",
+      "identical": true
+    }
+  ],
+  "identical_count": 17,
+  "file_count": 17,
+  "note": "AC05 的 pack/prompt/import/check/suggest 原样复用；补丁里不带任何检查逻辑的重写。"
+}

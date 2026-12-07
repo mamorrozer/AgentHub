@@ -7,6 +7,8 @@ import shutil
 import tempfile
 import threading
 import unittest
+
+import agenthub_data_root  # noqa: E402
 from pathlib import Path
 
 from personal import core
@@ -14,6 +16,7 @@ from personal.v14 import memory
 
 
 def _project(name: str) -> Path:
+    agenthub_data_root.reset_entries()
     root = Path(tempfile.mkdtemp(prefix="task43_%s_" % name))
     core.project_init(root, "TASK43 测试项目 %s" % name)
     return root

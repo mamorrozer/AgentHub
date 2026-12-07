@@ -65,11 +65,16 @@ def env_int(name: str, default: int) -> int:
 
 
 def data_root() -> Path:
-    """v0.4.0: testing state never lands in the program root.
-
-    Production uses ``AGENTHUB_DATA_DIR``; tests must bind
-    ``AGENTHUB_DATA_ROOT_MODE=test`` plus ``AGENTHUB_TEST_DATA_ROOT``.
-    """
+    """v0.4.2: testing state never lands in the program root."""
+    import sys
+    app_root = Path(__file__).resolve().parents[2]
+    if str(app_root) not in sys.path:
+        sys.path.insert(0, str(app_root))
+    try:
+        from agenthub_data_root import resolve
+        return resolve("testing", app_root_override=app_root)
+    except ImportError:
+        pass
     mode = str(os.environ.get("AGENTHUB_DATA_ROOT_MODE") or "production").strip().lower()
     if mode == "test":
         value = str(os.environ.get("AGENTHUB_TEST_DATA_ROOT") or "").strip().strip('"')
@@ -102,3 +107,20 @@ def runs_dir(root: Path) -> Path:
 
 def evidence_dir(root: Path) -> Path:
     return data_root() / "testing_studio" / "evidence"
+
+
+def specs_dir(root: Path) -> Path:
+    return data_root() / "testing_studio" / "specs"
+
+
+def tools_dir(root: Path) -> Path:
+    return data_root() / "testing_studio" / "tools"
+
+
+def read_cases(root: Path) -> Optional[dict]:
+    """Read generated cases from writable data root first, then read-only shipped specs."""
+    for candidate in (specs_dir(root) / "cases_v1.json", Path(root) / "specs" / "cases_v1.json"):
+        doc = read_json(candidate)
+        if doc:
+            return doc
+    return None

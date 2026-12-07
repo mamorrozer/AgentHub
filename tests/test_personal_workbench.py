@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 from personal import core, routing, telemetry, templates, workbench
+import agenthub_data_root
 
 
 class RoutingTests(unittest.TestCase):
@@ -90,11 +91,16 @@ class TemplateTests(unittest.TestCase):
                                 for a in s["expected_artifacts"]))
 
     def test_template_applies_without_prebuilt_artifacts(self):
+        agenthub_data_root.reset_entries()
         tmp = Path(tempfile.mkdtemp(prefix="ah_tpl_"))
         try:
             core.project_init(tmp, "测试模板：实现一个小模块")
             from agenthub_test_support import owner_enable_test_workers
             owner_enable_test_workers(tmp, ["antigravity", "doubao"])
+            # apply_template resolves through the identity registry, which
+            # refuses unregistered paths; fixtures must register like a real
+            # project import does.
+            workbench.register_project(tmp, tmp.name, "测试模板：实现一个小模块", None)
             result = workbench.apply_template(tmp, "02_python_general_dev")
             self.assertEqual(result["status"], "CONFIGURED")
             state = core.load_state(tmp)
@@ -113,12 +119,18 @@ class TemplateTests(unittest.TestCase):
 
 class WorkbenchTests(unittest.TestCase):
     def test_project_list_is_curated_and_chinese(self):
+        agenthub_data_root.reset_entries()
         tmp = Path(tempfile.mkdtemp(prefix="ah_wb_list_"))
         old_env = os.environ.get("AGENTHUB_DATA_DIR")
+        old_test_root = os.environ.get("AGENTHUB_TEST_DATA_ROOT")
         old = (workbench.PANEL_STATE, workbench.REGISTRY_PATH,
                workbench.PROCESS_PATH)
         try:
-            os.environ["AGENTHUB_DATA_DIR"] = str(tmp)
+            agenthub_data_root.reset_entries()
+            if os.environ.get("AGENTHUB_DATA_ROOT_MODE", "").strip().lower() == "test":
+                os.environ["AGENTHUB_TEST_DATA_ROOT"] = str(tmp)
+            else:
+                os.environ["AGENTHUB_DATA_DIR"] = str(tmp)
             workbench.PANEL_STATE = tmp / "panel" / "state"
             workbench.REGISTRY_PATH = workbench.PANEL_STATE / "projects.json"
             workbench.PROCESS_PATH = workbench.PANEL_STATE / "processes.json"
@@ -143,9 +155,15 @@ class WorkbenchTests(unittest.TestCase):
                 os.environ.pop("AGENTHUB_DATA_DIR", None)
             else:
                 os.environ["AGENTHUB_DATA_DIR"] = old_env
+            if old_test_root is None:
+                os.environ.pop("AGENTHUB_TEST_DATA_ROOT", None)
+            else:
+                os.environ["AGENTHUB_TEST_DATA_ROOT"] = old_test_root
+            agenthub_data_root.reset_entries()
             shutil.rmtree(tmp, ignore_errors=True)
 
     def test_create_project_registers_and_applies_template(self):
+        agenthub_data_root.reset_entries()
         tmp = Path(tempfile.mkdtemp(prefix="ah_wb_"))
         old = (workbench.WORKSPACE, workbench.PANEL_STATE,
                workbench.REGISTRY_PATH, workbench.PROCESS_PATH)

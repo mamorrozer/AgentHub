@@ -27,7 +27,7 @@ def fake_probe(version="3.13.18", executable=None, family="OFFICIAL"):
 def make_venv_tree(root: Path) -> Path:
     (root / ".venv" / "Scripts").mkdir(parents=True)
     (root / ".venv" / "pyvenv.cfg").write_text(
-        "home = C:\\Users\\ExampleUser\\.workbuddy\\binaries\\python\\versions\\3.13.12\n"
+        "home = C:\\probe\\workbuddy\\binaries\\python\\versions\\3.13.12\n"
         "include-system-site-packages = false\nversion = 3.13.18\n", encoding="utf-8")
     touch_python(root / ".venv" / "Scripts")
     return root

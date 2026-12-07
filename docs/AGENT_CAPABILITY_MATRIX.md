@@ -8,7 +8,7 @@
 | Local 确定性任务 | 可用 | 离线、无模型请求 | ZIP 中通过 stdio MCP 创建 `requirements` 任务，dispatch 1/1、产物 verified；Panel UI 同一路径通过。Local 不提供任意模型式代码生成。 |
 | Controller MCP / CLI | 可用 | stdio/本机 | 工具列表以 `personal/controller/TOOL_MATRIX.json` 为准；`serverInfo.version=1.4.2`（Controller 兼容版本），MCP `2025-06-18`；产品版本经 `productVersion` 显示为 `0.3.0-dev`。 |
 | 产物完整性 | 核心回归通过 | staging 后校验提交 | Local、通用 Worker、Antigravity 故障测试包含缺文件、哈希错误、冲突、部分提交、回滚和 quarantine；未模拟 OS 级断电/磁盘损坏。 |
-| Python 支持 | 已验证系列 | CPython 3.12/3.13 | 安装策略只接受这两个官方系列；最终 ZIP 在 3.12.10 中文空格目录真实安装。 |
+| Python 支持 | 实测系列 | CPython 3.12（已验证） | 安装策略只接受 3.12；3.13 未在当前离线包中验证，本版本不宣称兼容。 |
 | Token-Saver | 实验性 | Codex handoff 默认关闭 | 79 项回归通过；在线 Worker 默认关闭、预算 0，需真实项目授权与有效审批。 |
 | 在线 Codex / Antigravity | 实验性，默认禁用 | `allow_codex_worker=false`，在线预算 0 | 没有最新版真实 Worker 验收；J01 的历史 Leader 证据不等同于 Worker 通过。 |
 | `vendor/task27_src` 外部 Worker | 禁用 | 源码不进入候选 | 权属未确认而排除；相关依赖能力不宣称可用。 |

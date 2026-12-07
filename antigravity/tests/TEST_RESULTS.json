@@ -1,0 +1,88 @@
+{
+  "schema": "agenthub.antigravity_native.test-results/1",
+  "total": 19,
+  "passed": 19,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "all_ok": true,
+  "cases": [
+    {
+      "name": "test_adapter_lifecycle.TestAdapterLifecycle.test_cli_adapter_cancel_while_running",
+      "status": "PASS"
+    },
+    {
+      "name": "test_adapter_lifecycle.TestAdapterLifecycle.test_cli_adapter_full_lifecycle_and_continuation",
+      "status": "PASS"
+    },
+    {
+      "name": "test_adapter_lifecycle.TestAdapterLifecycle.test_cli_adapter_quota_and_unauth_classification",
+      "status": "PASS"
+    },
+    {
+      "name": "test_adapter_lifecycle.TestAdapterLifecycle.test_factory_blocks_codex",
+      "status": "PASS"
+    },
+    {
+      "name": "test_adapter_lifecycle.TestAdapterLifecycle.test_local_fallback_adapter_zero_secret_leak",
+      "status": "PASS"
+    },
+    {
+      "name": "test_commands_and_parsers.TestCommandsAndParsers.test_agentapi_and_conversation_state_compat",
+      "status": "PASS"
+    },
+    {
+      "name": "test_commands_and_parsers.TestCommandsAndParsers.test_build_agy_cli_argv_real_flags",
+      "status": "PASS"
+    },
+    {
+      "name": "test_commands_and_parsers.TestCommandsAndParsers.test_forbids_bypass_flags_and_auto_mode",
+      "status": "PASS"
+    },
+    {
+      "name": "test_commands_and_parsers.TestCommandsAndParsers.test_parse_real_json_error_and_quota_classification",
+      "status": "PASS"
+    },
+    {
+      "name": "test_commands_and_parsers.TestCommandsAndParsers.test_parse_real_v15_stream_json_and_unknown_model",
+      "status": "PASS"
+    },
+    {
+      "name": "test_commands_and_parsers.TestCommandsAndParsers.test_parse_stream_json_tool_scope_violation_on_parameters",
+      "status": "PASS"
+    },
+    {
+      "name": "test_commands_and_parsers.TestCommandsAndParsers.test_sanitize_prompt_and_env",
+      "status": "PASS"
+    },
+    {
+      "name": "test_models_and_routing.TestModelsAndRouting.test_everyday_routing_profiles_avoid_premium_opus",
+      "status": "PASS"
+    },
+    {
+      "name": "test_models_and_routing.TestModelsAndRouting.test_forbids_codex_and_paid_overages",
+      "status": "PASS"
+    },
+    {
+      "name": "test_models_and_routing.TestModelsAndRouting.test_telemetry_keeps_unknown_separate",
+      "status": "PASS"
+    },
+    {
+      "name": "test_templates_and_mcp.TestTemplatesAndMcp.test_all_five_templates_complete_and_valid",
+      "status": "PASS"
+    },
+    {
+      "name": "test_templates_and_mcp.TestTemplatesAndMcp.test_configs_consistent_and_no_paid_overages",
+      "status": "PASS"
+    },
+    {
+      "name": "test_templates_and_mcp.TestTemplatesAndMcp.test_project_mcp_bridge_stdio_handshake",
+      "status": "PASS"
+    },
+    {
+      "name": "test_templates_and_mcp.TestTemplatesAndMcp.test_workflow_task_builders_and_artifact_ref",
+      "status": "PASS"
+    }
+  ],
+  "raw_log": "tests/test_raw.log"
+}

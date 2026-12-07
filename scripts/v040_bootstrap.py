@@ -68,7 +68,10 @@ def main(argv=None) -> int:
 
     for rel in ("taskcenter/config", "taskcenter/reports", "taskcenter/plans",
                 "taskcenter/requests", "taskcenter/staged_drafts",
-                "devops", "integration", "s05", "s08", "testing_studio"):
+                "devops", "integration", "s05", "s08", "context",
+                "writeback/plans", "writeback/backups",
+                "testing_studio/runs", "testing_studio/evidence",
+                "testing_studio/specs"):
         (data / rel).mkdir(parents=True, exist_ok=True)
 
     taskcenter_config = data / "taskcenter" / "config" / "task_center.json"
@@ -89,6 +92,12 @@ def main(argv=None) -> int:
     # copies a historical ledger.
     import v030_bootstrap
     rc = v030_bootstrap.main(["--root", str(ROOT), "--data-root", str(data)])
+    try:
+        from agenthub_projects import service as s03_service
+        demo_res = s03_service.ensure_demo_project(data / "projects" / "v030-demo")
+        print("DEMO   %s" % demo_res.get("state", "ok"))
+    except Exception as exc:  # noqa: BLE001
+        print("DEMO   WARN: %s: %s" % (type(exc).__name__, exc))
     print("DATA   %s" % data)
     print("IDENT  %s" % target)
     print("S10-RC %s" % rc)

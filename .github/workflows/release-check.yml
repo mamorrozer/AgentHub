@@ -1,113 +1,68 @@
 name: release-check
 
-# 发行候选检查：只跑离线安装与回归，不登录任何客户端、不调用任何模型 API。
-# 3.12 / 3.13 矩阵覆盖 install.cmd 的版本窗口；任何一个失败即视为不能发版。
-
 on:
   workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
 jobs:
-  windows-install:
-    name: Windows / Python ${{ matrix.python }} / 离线安装与回归
+  windows-candidate:
+    name: Windows / CPython 3.12 x64 / candidate ZIP
     runs-on: windows-latest
     timeout-minutes: 35
-    strategy:
-      fail-fast: false
-      matrix:
-        python: [ "3.12", "3.13" ]
+    env:
+      PYTHONUTF8: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python }}
+          python-version: "3.12"
           architecture: x64
 
-      - name: 记录解释器
-        run: python -c "import sys,platform;print(sys.version);print(platform.architecture())"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
 
-      - name: 一键安装（独立 venv，不装可选依赖）
-        shell: cmd
-        run: install.cmd --python "%pythonLocation%\python.exe"
+      - name: Scan tracked files and prepare pinned build dependencies
+        shell: pwsh
+        run: |
+          $pattern = 'sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|-----BEGIN ([A-Z0-9]+ )?PRIVATE KEY-----'
+          $matches = git grep --files-with-matches --extended-regexp -e $pattern --
+          if ($LASTEXITCODE -eq 0) { throw "Possible credentials in tracked files: $matches" }
+          if ($LASTEXITCODE -ne 1) { throw "Credential scan failed" }
+          npm ci --prefix tools/browser --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: 自检
-        shell: cmd
-        run: doctor.cmd
+      - name: Test browser interactions
+        shell: pwsh
+        run: |
+          node tools/browser/node_modules/playwright-core/cli.js install chromium
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:AGENTHUB_PLAYWRIGHT = Join-Path $env:GITHUB_WORKSPACE 'tools/browser/node_modules/playwright-core'
+          node --test tests/panel_browser.test.cjs
 
-      - name: 首次配置（纯 Local 离线）
-        shell: cmd
-        run: wizard.cmd --client local --mode offline --force
+      - name: Build candidate ZIP
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'AgentHub-windows-preview-candidate.zip'
+          python scripts/build_release.py --stage "$env:RUNNER_TEMP/agenthub-stage" --zip $archive --version 0.4.2-preview-candidate --build-id "ci-$env:GITHUB_SHA-$env:GITHUB_RUN_ATTEMPT" --channel preview --edition candidate
 
-      - name: 离线演示
-        shell: cmd
-        run: python scripts\demo_v14.py --no-browser
+      - name: Check and exercise the same ZIP
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'AgentHub-windows-preview-candidate.zip'
+          python scripts/accept_candidate.py $archive --work "$env:RUNNER_TEMP/agenthub-acceptance" --full-tests
 
-      - name: 离线回归
-        shell: cmd
-        run: run_tests.cmd
-
-      - name: 可移植性扫描（严格）
-        shell: cmd
-        run: python scripts\portability_scan.py --strict --json scripts\state\portability_ci.json
-
-      - name: 上传日志
+      - name: Upload acceptance summary
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: release-check-py${{ matrix.python }}
-          path: |
-            scripts/state/*.log
-            scripts/state/*.json
-            first_run.receipt.json
-          if-no-files-found: ignore
-
-  tree-hygiene:
-    name: 发行树卫生检查
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: 不应存在的运行期目录
-        run: |
-          set -eu
-          for p in .venv .deps scripts/state config.json first_run.receipt.json; do
-            if [ -e "$p" ]; then echo "::error::unexpected runtime artifact: $p"; exit 1; fi
-          done
-          test -f MANIFEST.json || { echo "::error::MANIFEST.json missing"; exit 1; }
-          test -f SHA256SUMS || { echo "::error::SHA256SUMS missing"; exit 1; }
-          echo "runtime artifacts absent, manifest present"
-
-      - name: 校验清单哈希
-        run: |
-          python - <<'PY'
-          import hashlib, pathlib, sys
-          bad = []
-          for line in pathlib.Path("SHA256SUMS").read_text(encoding="utf-8").splitlines():
-              if not line.strip():
-                  continue
-              digest, path = line.split("  ", 1)
-              p = pathlib.Path(path)
-              if not p.is_file():
-                  bad.append("missing: " + path); continue
-              actual = hashlib.sha256(p.read_bytes()).hexdigest()
-              if actual != digest:
-                  bad.append("mismatch: " + path)
-          if bad:
-              print("\n".join(bad)); sys.exit(1)
-          print("SHA256SUMS verified")
-          PY
-
-      - name: 没有开发机绝对路径或凭据
-        run: |
-          set -eu
-          if grep -rInE '<dev-root>\\\\lab|User Data[\\\\/]Doubao|workbuddy' --include='*.py' --include='*.cmd' --include='*.json' . | grep -v 'docs/' ; then
-            echo "::error::developer path found"; exit 1
-          fi
-          if grep -rInE '(sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})' . ; then
-            echo "::error::possible credential found"; exit 1
-          fi
-          echo "no developer paths or credential patterns"
+          name: windows-candidate-acceptance
+          path: ${{ runner.temp }}/agenthub-acceptance/acceptance.json
+          if-no-files-found: warn

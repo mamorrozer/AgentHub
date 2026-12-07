@@ -184,8 +184,11 @@ def main(argv=None) -> int:
         workflows = ["ERROR: %s: %s" % (type(exc).__name__, exc)]
 
     # Selector: one pointer for dev profile, kept under the external data root.
+    # B5 (AD01): the selector env names a *directory* (switch.selector_dir()
+    # appends ACTIVE_BASELINE.json).  Pointing at the pointer file itself used
+    # to create runtime\ACTIVE_BASELINE.json\ACTIVE_BASELINE.json.
     try:
-        os.environ["AGENTHUB_RUNTIME_SELECTOR"] = str(data / "runtime" / "ACTIVE_BASELINE.json")
+        os.environ["AGENTHUB_RUNTIME_SELECTOR"] = str(data / "runtime")
         from agenthub_runtime import switch  # noqa: WPS433
         record = switch.register("dev", str(root), str(data), str(python),
                                  allow_weak=False)

@@ -66,7 +66,7 @@ def build(channel: str, build_id: str, baseline_id: str, version_text: str | Non
         # 不写构建机的绝对路径：安装后该字段仍然是可读的产品标签。
         "source_origin": "AgentHub_v0.3.0-dev",
         "built_at": None,
-        "python_requires": ">=3.10,<3.14",
+        "python_requires": ">=3.12,<3.13",
         "python_tested": "3.12.10",
         "source_digest": dig["sha256"],
         "source_file_count": dig["files"],

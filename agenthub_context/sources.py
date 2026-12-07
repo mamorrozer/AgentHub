@@ -51,6 +51,11 @@ def _kind_of(name: str) -> str:
         return "memory"
     if low == "tasks.jsonl":
         return "task_log"
+    if low == "project.json":
+        return "project_meta"
+    if low in ("readme.md", "readme.txt", "pyproject.toml", "package.json",
+               "goal.md", "contract.md", "requirement.md", "notes.md") or low.endswith(".md"):
+        return "doc"
     if low.endswith(".log"):
         return "log"
     return "other"
@@ -99,8 +104,16 @@ class Scanner:
             seen.add(key)
             found.append(path)
 
-        for name in C.SOURCE_FILE_NAMES:
+        for name in C.SOURCE_FILE_NAMES + ("project.json", "README.md", "README.txt",
+                                           "pyproject.toml", "package.json"):
             add(self.root / name)
+        for sub_rel in ("inputs/goal.md", "inputs/contract.md",
+                        "files/requirement.md", "files/notes.md"):
+            add(self.root / sub_rel)
+        docs_dir = self.root / "docs"
+        if docs_dir.is_dir():
+            for path in sorted(docs_dir.glob("*.md"))[:10]:
+                add(path)
         for pattern in ("RESULT*.json", "REPORT*.json", "VERSION*.json"):
             for path in sorted(self.root.glob(pattern)):
                 add(path)
@@ -225,6 +238,9 @@ class Scanner:
             if source["kind"] == "changelog":
                 self._parse_text_source(source, text)
                 continue
+            if source["kind"] == "doc":
+                self._parse_doc_source(source, text)
+                continue
             if source["kind"] == "task_log":
                 self._parse_task_log(source, path)
                 continue
@@ -245,6 +261,8 @@ class Scanner:
                 self._parse_memory(source, doc, text)
             elif source["kind"] == "project_report":
                 self._parse_project_report(source, doc, text)
+            elif source["kind"] == "project_meta":
+                self._parse_project_meta(source, doc, text)
             elif source["kind"] == "version":
                 self.declared_version = self._parse_version_source(source, doc, text)
             elif source["kind"] == "checksums":
@@ -554,6 +572,26 @@ class Scanner:
         # Changelogs and checksum listings carry no claims of their own beyond
         # the checksum parser; they stay available for retrieval.
         return
+
+    def _parse_project_meta(self, source: dict, doc: Any, text: str) -> None:
+        if not isinstance(doc, dict):
+            return
+        for key in ("project_id", "name", "goal"):
+            if doc.get(key):
+                self._add(source, subject=f"project.{key}", predicate="value",
+                          value=str(doc[key]), text=f"{key}={doc[key]}",
+                          klass=C.VERIFIED,
+                          line_start=self._span(text, '"%s"' % key)[0])
+
+    def _parse_doc_source(self, source: dict, text: str) -> None:
+        lines = [line.strip() for line in text.splitlines() if line.strip()]
+        if not lines:
+            return
+        summary = lines[0].lstrip("# ").strip()[:200]
+        if summary:
+            self._add(source, subject="doc.%s" % slug(source["path"], 48),
+                      predicate="summary", value=summary, text=summary,
+                      klass=C.INFERRED, line_start=1, line_end=1)
 
 
 def scan(root: str | Path, *, memory_store: str | Path | None = None,

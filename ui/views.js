@@ -228,8 +228,9 @@ function renderActivity(rows) {
 export function renderProjects(m) {
   const sub = stateSub("projects");
   const p = currentProject();
-  return `${phead("项目", "工程导入、文件权限、项目记忆与产物都在这里；记忆与报告不新增一级导航。",
-    `<button class="btn btn-sm" data-act="import">${icon("i-folder")}导入工程</button>`)}
+  return `${phead("项目", "工程导入、文件权限、工程上下文与产物都在这里。",
+    `<a class="btn btn-sm" href="/projects">${icon("i-external")}S03 工作台</a>
+     <button class="btn btn-sm" data-act="import">${icon("i-folder")}导入工程</button>`)}
     ${subTabs("projects")}
     ${sub === "overview" ? projectOverview(m) : ""}
     ${sub === "files" ? projectFiles(m, p) : ""}
@@ -303,18 +304,8 @@ function projectFiles(m, p) {
 }
 
 function projectMemory(m, p) {
-  const mem = (m.projects || []).find((x) => x.id === p) || {};
-  const records = [
-    { kind: "goal", text: mem.goal || "未设置目标", at: mem.updated_at },
-    { kind: "constraint", text: "只复用现有接口；不重写后台；不修改 T01 工作区", at: "2026-12-03T10:20:00+08:00" },
-    { kind: "decision", text: "项目记忆与报告作为项目子区域，不新增一级导航", at: "2026-12-03T11:05:00+08:00" },
-    { kind: "decision", text: "审批只复制本机命令，页面不授予预算", at: "2026-12-03T11:40:00+08:00" },
-  ];
   return `<div class="grid grid-2 mt">
-    ${panel("项目记忆", `<div class="list">${records.map((r) => `<div class="list-item">
-      <span class="chip ${r.kind === "decision" ? "blue" : r.kind === "constraint" ? "amber" : "grey"}">${esc(r.kind)}</span>
-      <div class="li-main"><div class="li-title">${esc(r.text)}</div><div class="li-sub">${esc(fmtTime(r.at))} · 来源 project memory</div></div>
-    </div>`).join("")}</div>`, "示例记录 · 未接写入路径")}
+    ${panel("S06 工程上下文", `<div id="s06ContextBox"><div class="muted small">正在读取 S06 工程上下文…</div></div>`, "来自 /api/l06/context/overview")}
     ${panel("精简交接", `<div class="tiny faint">由任务状态与事件生成；复制按钮会附带数据来源标记。</div>
       <pre class="code mt-s" style="max-height:280px">${esc(handoffText())}</pre>
       <button class="btn btn-primary btn-sm mt-s"${copyAttr(handoffText())}>${icon("i-copy")}复制交接文本</button>`, "不写核心状态")}
@@ -352,8 +343,9 @@ function projectTimeline(m, p) {
    ====================================================================== */
 export function renderTasks(m) {
   const sub = stateSub("tasks");
-  return `${phead("任务", "草稿、批次、DAG、结果与审批在同一条工作流里；失败不会自动变成成功。",
-    `<button class="btn btn-sm" data-act="new-draft">${icon("i-tasks")}新建草稿</button>
+  return `${phead("任务中心", "查看执行进度、待审批任务和已验证产物。",
+    `<button class="btn btn-primary btn-sm" data-act="new-draft">${icon("i-tasks")}新建草稿</button>
+     <a class="btn btn-sm" href="/task_center.html">${icon("i-external")}打开任务账本</a>
      <button class="btn btn-sm"${copyAttr(handoffText())}>${icon("i-copy")}复制交接</button>`)}
     ${subTabs("tasks")}
     ${sub === "overview" ? taskOverview(m) : ""}
@@ -374,16 +366,17 @@ function taskOverview(m) {
     ? [].concat(groups.running || [], groups.failed || [], groups.queued || [], groups.done || [])
     : (groups[filter === "failed" ? "failed" : filter] || []);
   const counts = { running: s.running, failed: s.failed, queued: s.queued, completed: s.completed };
+  const approvals = (t.approvals || []).filter((approval) => approval.state === "PENDING").length;
   return `<div class="mt">
     ${metricGrid([
       metric("运行中", num(counts.running), `并行上限 ${num(s.parallel_limit)}`, counts.running ? "good" : ""),
       metric("失败 / 待核对", num(counts.failed), "失败需修复后重跑", counts.failed ? "bad" : ""),
-      metric("排队", num(counts.queued), "等待前置或空闲槽", ""),
+      metric("待处理", num(counts.queued), `${approvals} 项等待本机审批`, approvals ? "warn" : ""),
       metric("已完成", num(counts.completed), "有产物才计完成", "good"),
     ])}
     ${panel("任务队列", `<div class="spread wrap" style="margin-bottom:10px">
-      <div class="tabs">${[["all", "全部"], ["running", "运行中"], ["failed", "失败/待核对"], ["queued", "排队"], ["done", "完成"]]
-        .map(([k, v]) => `<button data-tfilter="${k}" class="${filter === k ? "on" : ""}">${v}</button>`).join("")}</div>
+      <div class="tabs">${[["all", "全部"], ["running", "运行中"], ["failed", "失败/待核对"], ["queued", "待处理"], ["done", "完成"]]
+        .map(([k, v]) => `<button data-tfilter="${k}" aria-pressed="${filter === k}" class="${filter === k ? "on" : ""}">${v}</button>`).join("")}</div>
       <span class="tiny faint">进程 ${proc.running ? `运行中 · PID ${esc(proc.pid)}` : "未运行"}${proc.paused ? " · 已暂停" : ""}</span>
     </div>
     <div class="list">${rows.length ? rows.map(taskRow).join("") : empty("该分组没有任务", "切换筛选或创建草稿。")}</div>`, "跨工程队列 · state.json")}
@@ -398,7 +391,7 @@ function taskRow(t) {
     </div>
     <div class="li-end">
       <span class="tiny mono faint">${esc(fmtTime(t.started_at))}</span>
-      ${st(t.status)}
+      ${st(t.state || t.status, t.state === "RECEIVED" ? "待本机审批" : undefined)}
       <button class="btn btn-ghost btn-sm" data-task="${esc((t.project || "") + "|" + (t.step_id || ""))}">详情</button>
     </div>
   </div>`;
@@ -762,11 +755,11 @@ export function renderTesting(m) {
   const sub = stateSub("testing");
   const t = m.testing || {};
   if (!m.testing || m.testing.available === false) {
-    return `${phead("软件测试", "需求、用例、缺陷与证据。", "")}
-      ${empty("S07 接口未接入", (m.sections || {}).testing?.reason || "T01 尚未挂载 /api/testing/*。")}`;
+    return `${phead("软件测试", "需求、用例、缺陷与证据。", `<a class="btn btn-sm" href="/testing.html">${icon("i-external")}打开 S07 测试台</a>`)}
+      ${empty("S07 测试数据暂不可用", (m.sections || {}).testing?.reason || "尚未产生运行记录，可前往 S07 测试台启动运行。")}`;
   }
   return `${phead("软件测试", "任务成功、被测程序通过、缺陷发现是三件不同的事；证据永远和结论放在一起。",
-    `${truthBadge(t.truth, t.truth === "live" ? "实时运行" : "离线验收")}<button class="btn btn-sm"${goAttr("testing", "evidence", "证据")}>${icon("i-box")}证据</button>`)}
+    `${truthBadge(t.truth, t.truth === "live" ? "实时运行" : "离线验收")}<a class="btn btn-sm" href="/testing.html">${icon("i-external")}S07 测试台</a><button class="btn btn-sm"${goAttr("testing", "evidence", "证据")}>${icon("i-box")}证据</button>`)}
     ${subTabs("testing")}
     ${sub === "overview" ? testOverview(t) : ""}
     ${sub === "requirements" ? testRequirements(t) : ""}
@@ -794,7 +787,7 @@ function testOverview(t) {
         <div class="tiny faint" style="margin-top:4px">${esc(t.latest_run.target)} · ${esc(t.latest_run.label)} · ${Math.round(Number(t.latest_run.duration_ms) / 60000)} 分钟</div>
       </div><div class="row">${counter("通过", t.latest_run.counts.pass, "mint")}${counter("失败", t.latest_run.counts.fail, "red")}${counter("阻断", t.latest_run.counts.blocked, "amber")}</div></div>` : empty("暂无运行", "先在本机执行设计→执行→归账。"), "单任务、无队列")}
     ${panel("协议", `<div class="kv">
-      <span class="k">协议</span><span class="v">${esc(t.protocol.id)} · ${esc(t.protocol.title)}</span>
+      <span class="k">协议</span><span class="v">${esc(t.protocol.protocol_id || t.protocol.id)} · ${esc(t.protocol.title)}</span>
       <span class="k">需求 / 消息</span><span class="v">${esc(t.protocol.requirements)} / ${esc(t.protocol.messages)} · 最大 payload ${esc(t.protocol.max_payload)} B</span>
       <span class="k">网络</span><span class="v">${esc(t.policy.network)} · 单任务 ${t.policy.single_job ? "是" : "否"} · 硬件 ${t.policy.hardware ? "是" : "否"}</span>
       <span class="k">说明</span><span class="v">${esc(t.protocol.disclaimer)}</span>
@@ -869,11 +862,11 @@ export function renderDev(m) {
   const sub = stateSub("dev");
   const d = m.dev || {};
   if (!m.dev || m.dev.available === false) {
-    return `${phead("开发协作", "任务拆分、补丁、冲突、合并与发行。", "")}
-      ${empty("S09 接口未接入", (m.sections || {}).dev?.reason || "T01 尚未挂载 /api/snapshot。")}`;
+    return `${phead("开发协作", "任务拆分、补丁、冲突、合并与发行。", `<a class="btn btn-sm" href="/devops.html">${icon("i-external")}S09 协作台</a>`)}
+      ${empty("S09 快照未生成", (m.sections || {}).dev?.reason || "请运行 agenthub_devops ui-export 在数据根生成 snapshot.json。")}`;
   }
   return `${phead("开发协作", "多 AI 并行开发，但只有一个合并写入者；冲突不隐藏，补丁不自动合并。",
-    `${truthBadge(d.truth, "离线自举")}<span class="chip red mono">${esc(d.project.counts.conflict_errors)} 个冲突错误</span>`)}
+    `${truthBadge(d.truth, "离线自举")}<a class="btn btn-sm" href="/devops.html">${icon("i-external")}S09 协作台</a><span class="chip red mono">${esc(d.project.counts.conflict_errors)} 个冲突错误</span>`)}
     ${subTabs("dev")}
     ${sub === "overview" ? devOverview(d) : ""}
     ${sub === "tasks" ? devTasks(d) : ""}
@@ -885,6 +878,13 @@ export function renderDev(m) {
 function devOverview(d) {
   const p = d.project || {};
   const c = p.counts || {};
+  const conflicts = (d.conflicts || []).filter((entry) => entry.severity === "ERROR");
+  const unverified = (d.patches || []).filter((patch) =>
+    patch.status !== "EXCLUDED" && patch.test !== "PASS");
+  const followUps = [
+    [conflicts, "冲突待解决", "conflicts", "red"],
+    [unverified, "补丁测试待核对", "patches", "amber"],
+  ].filter(([rows]) => rows.length);
   return `<div class="mt">
     ${metricGrid([
       metric("模块", num(p.modules), "每个模块一个 owner"),
@@ -902,18 +902,17 @@ function devOverview(d) {
       <span class="k">预检</span><span class="v">${(d.preflight || {}).ok ? "通过" : "未通过"} · ${esc(num((d.preflight || {}).targets))} 目标 · ${esc(num((d.preflight || {}).findings))} 提示</span>
     </div>`, "合成基线")}
     <div class="grid grid-2">
-      ${panel("待你处理", `<div class="list">
-        <div class="list-item"><span class="chip red">ERROR</span><div class="li-main"><div class="li-title">C-01 / C-02 冲突未解决</div><div class="li-sub">src/store.py 被两个任务同时声明；P-04 已排除，需合并前裁决。</div></div><button class="btn btn-ghost btn-sm"${goAttr("dev", "conflicts", "查看")}>查看</button></div>
-        <div class="list-item"><span class="chip amber">PENDING</span><div class="li-main"><div class="li-title">P-06 文档补丁测试未完成</div><div class="li-sub">合并计划已将它放在末尾，但 gate 需要测试通过。</div></div><button class="btn btn-ghost btn-sm"${goAttr("dev", "patches", "查看")}>查看</button></div>
-        <div class="list-item"><span class="chip grey">EXCLUDED</span><div class="li-main"><div class="li-title">P-07 已排除</div><div class="li-sub">任务被取消，补丁不进入发行；不自动删除文件。</div></div></div>
-      </div>`, "冲突优先")}
+      ${panel("待你处理", followUps.length ? `<div class="list">${followUps.map(([rows, label, route, tone]) =>
+        `<div class="list-item">${chip(rows.length, tone)}<div class="li-main"><div class="li-title">${label}</div></div>
+          <button class="btn btn-ghost btn-sm"${goAttr("dev", route, "查看")}>查看</button></div>`
+      ).join("")}</div>` : empty("没有待处理的冲突或测试", "请检查合并计划及门禁。"))}
       ${panel("合并计划", `<div class="kv">
         <span class="k">计划</span><span class="v mono">${esc((d.merge_plan || {}).plan_id)} · ${st((d.merge_plan || {}).status, "待本机执行")}</span>
         <span class="k">顺序</span><span class="v">${((d.merge_plan || {}).order || []).map((x) => chip(x, "grey")).join(" ")}</span>
         <span class="k">排除</span><span class="v">${((d.merge_plan || {}).excluded || []).map((x) => chip(typeof x === "string" ? x : (x.task_id || x.patch_id || "已排除"), "red")).join(" ")}</span>
         <span class="k">门禁</span><span class="v">${((d.merge_plan || {}).gates || []).map((x) => chip(typeof x === "string" ? x : `${x.gate || x.name}${x.ok === false ? " ✗" : ""}`, "grey")).join(" ")}</span>
       </div>
-      <button class="btn btn-sm mt"${copyAttr("python -m agenthub_devops merge --plan MP-20261203-01 --writer integrator")}>${icon("i-copy")}复制合并命令</button>`, "只在本机执行")}
+      ${devPlanButton(d)}`, "只在本机执行")}
     </div>
   </div>`;
 }
@@ -949,17 +948,25 @@ function devConflicts(d) {
     <div class="dangerbox mt">存在 ERROR 冲突时合并被阻塞；页面不提供“强制合并”。解决冲突只能在本机由 integrator 执行。</div></div>`;
 }
 
+function devPlanButton(d) {
+  const goal = (d.project || {}).goal_id;
+  if (!goal || !/^[A-Za-z0-9_-]+$/.test(goal)) return "";
+  return `<button class="btn btn-sm"${copyAttr("python -m agenthub_devops.cli merge-plan --goal " + goal)}>${icon("i-copy")}复制合并预检命令</button>`;
+}
+
 function devMerge(d) {
   const plan = d.merge_plan || {};
   const rel = d.release || {};
   return `<div class="mt">
-    ${panel("合并计划", `<div class="table-wrap"><table class="table"><thead><tr><th>补丁</th><th>测试</th><th>门禁</th><th>状态</th></tr></thead><tbody>
+    ${panel("合并计划", `<div class="table-wrap"><table class="table"><thead><tr><th>任务</th><th>补丁</th><th>测试</th><th>补丁状态</th></tr></thead><tbody>
       ${(plan.order || []).map((id) => {
-        const p = (d.patches || []).find((x) => x.patch_id === id) || {};
-        return `<tr><td class="mono">${esc(id)}</td><td>${esc((plan.tests || {})[id] || "—")}</td><td>${chip("owned_files", "grey")} ${chip("tests", "grey")}</td><td>${p.status ? st(p.status) : st("PENDING")}</td></tr>`;
+        const entry = (plan.patches || []).find((patch) => patch.task_id === id);
+        const patch = (d.patches || []).find((item) => entry && item.patch_id === entry.patch_id);
+        return `<tr><td class="mono">${esc(id)}</td><td class="mono">${esc(entry?.patch_id || "—")}</td>
+          <td>${esc(patch?.test || "未记录")}</td><td>${patch?.status ? st(patch.status) : "未记录"}</td></tr>`;
       }).join("")}
     </tbody></table></div>
-    <div class="row mt wrap"><button class="btn btn-primary btn-sm"${copyAttr("python -m agenthub_devops merge --plan MP-20261203-01 --writer integrator")}>${icon("i-copy")}复制合并命令</button><span class="tiny faint">页面不写入文件，也不 push GitHub。</span></div>`, "单一写入者")}
+    <div class="row mt wrap">${devPlanButton(d)}<span class="tiny faint">页面不写入文件，也不 push GitHub。</span></div>`, "单一写入者")}
     ${panel("发行", `<div class="kv">
       <span class="k">目录</span><span class="v mono">${esc(rel.dir)}</span>
       <span class="k">写入者</span><span class="v">${esc(rel.writer)}</span>
@@ -1016,7 +1023,7 @@ function settingsGeneral(m) {
         <button data-source-set="auto" class="${mode === "auto" ? "on" : ""}">auto</button>
         <button data-source-set="legacy" class="${mode === "legacy" ? "on" : ""}">L05 兼容</button>
       </div>
-      <div class="tiny faint mt-s">正式包不发行合成样本（ui/data/synthetic-model.json），因此只保留 auto 与 L05 兼容两种读取路径。</div>
+      <div class="tiny faint mt-s">正式包不发行合成样本（ui/data/synthetic-model.json），因此只保留 auto 与 L05 兼容两种读取路径；请求 synthetic 会直接报错。</div>
       <div class="tiny faint mt-s">当前：${truthBadge(m.truth || m.source, sourceText(m.source))} ${m.fallback_reason ? ` · 回退原因：${esc(m.fallback_reason)}` : ""}</div>`, "不写配置")}
     ${panel("统一接口", `<div class="kv">
       <span class="k">状态</span><span class="v">${truthBadge(integ.state || "unconfigured", integ.mounted ? "已挂载" : "未挂载")}</span>

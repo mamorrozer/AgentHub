@@ -133,8 +133,16 @@ def _client_state(row: dict) -> tuple:
 def _quota_buckets(project: str) -> dict:
     if not project:
         return {}
+    resolved_proj = k10_probe._project_bounds(project)
+    proj_arg = (
+        str(resolved_proj)
+        if resolved_proj is not None
+        else (str(Path(project).resolve()) if Path(project).is_absolute() else "")
+    )
+    if not proj_arg:
+        return {}
     try:
-        snap = k10_core.mod("quota").snapshot(project)
+        snap = k10_core.mod("quota").snapshot(proj_arg)
     except Exception:  # noqa: BLE001
         return {}
     out = {}

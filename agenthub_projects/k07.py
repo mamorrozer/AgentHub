@@ -13,6 +13,7 @@ import json
 import os
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 from .util import S03Error, digest_json, now_iso, read_json, write_json
@@ -181,7 +182,11 @@ def apply(profiles: dict, grants: list[dict]) -> dict:
     config.parent.mkdir(parents=True, exist_ok=True)
     document = build_policy(profiles, grants)
     document["revision"] = "s03-" + digest_json(document)[:12]
-    staged = config.with_name("projects.staged.json")
+    # AD05/C2: one fixed staged name meant two concurrent applies validated each
+    # other's document and the loser's ``os.replace`` hit a file the winner had
+    # already consumed (WinError 2 / ENOENT).  One staging file per writer keeps
+    # the validate-then-install sequence local to that writer.
+    staged = config.with_name("projects.staged.%d.%d.json" % (os.getpid(), time.time_ns()))
     write_json(staged, document)
     result = validate(staged)
     if not result.get("ok"):

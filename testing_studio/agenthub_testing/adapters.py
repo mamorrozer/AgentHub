@@ -50,7 +50,7 @@ def _record(root: Path, check_id: str, argv: List[str], cwd: Path,
         rc = 126
         out = "OSError: %s" % exc
         timed_out = False
-    log_dir = root / "tools"
+    log_dir = util.tools_dir(root)
     log_dir.mkdir(parents=True, exist_ok=True)
     log_path = log_dir / ("%s.log" % check_id)
     log_path.write_text(out, encoding="utf-8", newline="\n")
@@ -103,7 +103,7 @@ def run_c_probe(root: Path) -> Dict[str, Any]:
             "reason": "未找到 gcc，无法编译 C 探针；不联网下载工具链",
             "argv": [], "exit_code": None,
         }
-    out_dir = root / "tools"
+    out_dir = util.tools_dir(root)
     out_dir.mkdir(parents=True, exist_ok=True)
     exe = out_dir / "snap1_probe.exe"
     compile_argv = [gcc, "-std=c99", "-O2", "-Wall", "-Wextra",

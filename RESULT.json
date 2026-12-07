@@ -1,0 +1,21 @@
+{
+  "schema": "agenthub.result/1",
+  "product": "AgentHub",
+  "version": "0.4.2-preview",
+  "candidate_version": "0.4.2-preview-candidate",
+  "channel": "preview",
+  "license": "UNRESOLVED_PENDING_OWNER_DECISION",
+  "publishable": false,
+  "build_id": "v042-20261208-product",
+  "deliverable_state": "CANDIDATE_SOURCE",
+  "tests": {
+    "runner": "scripts/accept_candidate.py",
+    "report": "acceptance.json",
+    "identity": "ZIP SHA-256 + build_id"
+  },
+  "known_issues": [
+    "项目许可待维护者决定。",
+    "审批及任务执行状态以候选包实际验收报告为准。",
+    "在线供应商、生产 Worker、真实设备与操作系统沙箱需要独立验收。"
+  ]
+}

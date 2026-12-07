@@ -91,7 +91,10 @@ def init_core():
     core = l05_paths.core_dir()
     if not (core / "personal" / "workbench.py").is_file():
         raise RuntimeError("未找到唯一 AgentHub Core：%s" % core)
-    os.environ["AGENTHUB_DATA_DIR"] = str(l05_paths.ensure_dirs())
+    if str(os.environ.get("AGENTHUB_DATA_ROOT_MODE") or "").strip().lower() != "test":
+        os.environ["AGENTHUB_DATA_DIR"] = str(l05_paths.ensure_dirs())
+    else:
+        l05_paths.ensure_dirs()
     for path in (str(core), str(core / "personal" / "panel")):
         if path not in sys.path:
             sys.path.insert(0, path)
@@ -203,7 +206,7 @@ def redact(value) -> str:
     for needle, token in replacements:
         if needle and needle in text:
             text = text.replace(needle, token)
-    for marker in ("C:\\Users\\", "D:\\AgentHub\\"):
+    for marker in ("C:\\Users\\", "D:\\AgentHub\\"):  # portability:ignore: redaction markers of the local-path scrubber
         if marker in text:
             text = "<LOCAL_PATH>"
     return text

@@ -1,8 +1,8 @@
-# AgentHub 完整使用教程（v0.4.0-preview）
+# AgentHub 完整使用教程（v0.4.2-preview）
 
-> 读者假设：从未用过 AgentHub，机器上有 Python 3.10+，会开 PowerShell。
+> 读者假设：从未用过 AgentHub，机器上有官方 Python 3.12，会开 PowerShell。
 > 全程离线可完成；只有“在线客户端”一节需要额外授权，本教程不会引导你付费。
-> 5 分钟版见根目录 `QUICK_START.md`；本文是它的展开版，遇到报错查 `TROUBLESHOOTING.md`。
+> 5 分钟版见根目录 `QUICKSTART.md`；本文是它的展开版，遇到报错查 `TROUBLESHOOTING.md`。
 
 ## 0. 先建立三个概念
 

@@ -58,6 +58,9 @@ if not defined WORKSPACE set "WORKSPACE=demo/workspace"
 echo.
 echo   data root: absolute, outside the program folder; user data is never migrated.
 set "SUGGEST=%LOCALAPPDATA%\AgentHub\data\v0.4.0-preview"
+rem AD05: suggested folder name follows VERSION.json, not a stale literal.
+for /f "delims=" %%v in ('call "%~dp0ah_version.cmd"') do set "AH_VERSION=%%v"
+if defined AH_VERSION set "SUGGEST=%LOCALAPPDATA%\AgentHub\data\v%AH_VERSION%"
 set "DATA_ROOT="
 set /p DATA_ROOT=Data root [%SUGGEST%]:
 if not defined DATA_ROOT set "DATA_ROOT=%SUGGEST%"

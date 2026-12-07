@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -95,6 +96,10 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 "timeout": {"type": "integer"},
                 "max_concurrent_projects": {"type": "integer"},
             },
+            # AD06/B6: the handler requires one of project/projects; the schema
+            # used to declare neither, so a client could omit both and only
+            # learn about it from INVALID_ARGUMENT.
+            "anyOf": [{"required": ["project"]}, {"required": ["projects"]}],
         },
     },
     {
@@ -388,7 +393,67 @@ if _mcp_metadata is not None:
     TOOL_DEFINITIONS = _mcp_metadata.apply(TOOL_DEFINITIONS)
 
 
+# --- AE05: minimal-exposure profile ------------------------------------------
+# Generated client configs set AGENTHUB_MCP_PROFILE=readonly. In that profile the
+# server advertises and accepts only the explicit read-only allowlist below, so an
+# execution-capable tool (dispatch/cancel/resume/register/migrate) is neither
+# listed nor callable by the client. Unset keeps the historical full surface.
+def tool_profile() -> str:
+    return os.environ.get("AGENTHUB_MCP_PROFILE", "all").strip().lower()
+
+
+READ_ONLY_TOOL_NAMES = frozenset({
+    "agenthub_list_projects",
+    "agenthub_read_project",
+    "agenthub_get_status",
+    "agenthub_get_artifacts",
+    "agenthub_summarize",
+    "agenthub_sessions",
+    "agenthub_memory_handoff",
+    "agenthub_client_capabilities",
+    "agenthub_project_locate",
+    "agenthub_project_identity",
+    "agenthub_get_status_batch",
+    "agenthub_read_memory",
+    "agenthub_get_execution_evidence",
+})
+
+
+def exposed_tools() -> list[dict[str, Any]]:
+    if tool_profile() != "readonly":
+        return TOOL_DEFINITIONS
+    return [tool for tool in TOOL_DEFINITIONS
+            if tool.get("name") in READ_ONLY_TOOL_NAMES
+            or (tool.get("annotations") or {}).get("readOnlyHint") is True]
+
+
+def tool_is_exposed(name: str) -> bool:
+    if tool_profile() != "readonly":
+        return True
+    return any(tool.get("name") == name for tool in exposed_tools())
+
+
+def _force_utf8_stdio() -> None:
+    """MCP stdio JSON-RPC 必须是 UTF-8。
+
+    中文 Windows 上子进程的 ``sys.stdout`` 默认编码是 cp936。响应体用
+    ``ensure_ascii=False`` 输出，中文会被编码成 GBK 字节；按 UTF-8 解码的
+    客户端（MCP 协议要求 UTF-8）当场 UnicodeDecodeError，管道读线程崩溃后
+    整条 stdio 通道变成不可用。在写第一行响应之前把编码固定下来。
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is None:  # StringIO / 已包装的流：没有可改的编码
+            continue
+        try:
+            reconfigure(encoding="utf-8")
+        except (ValueError, OSError):
+            # 流已被关闭或不可重配置：保持原状，不要因此拒绝启动。
+            pass
+
+
 def main() -> int:
+    _force_utf8_stdio()
     parser = argparse.ArgumentParser(description="AgentHub Controller MCP stdio JSON-RPC 2.0 server")
     parser.parse_args()
     # N01：启动即握手；不兼容（例如旧 PYTHONPATH 抢先导入别的版本）明确拒绝。
@@ -433,12 +498,14 @@ def main() -> int:
                 "protocolVersion": proto,
                 "capabilities": {"tools": {"listChanged": False}},
                 "serverInfo": runtime_server_info(),
-                "instructions": "AgentHub Leader Controller MCP: manage projects, tasks, dispatch, status, artifacts, cancel, resume, and summaries.",
+                "instructions": ("AgentHub Leader Controller MCP: manage projects, tasks, dispatch, status, "
+                                 "artifacts, cancel, resume, and summaries. Tool profile: %s."
+                                 % tool_profile()),
             }
         elif method == "ping":
             result = {}
         elif method == "tools/list":
-            result = {"tools": TOOL_DEFINITIONS}
+            result = {"tools": exposed_tools()}
         elif method == "resources/list":
             result = {"resources": []}
         elif method == "prompts/list":
@@ -447,6 +514,9 @@ def main() -> int:
             tool_name = params.get("name")
             if not isinstance(tool_name, str):
                 result = _fail("INVALID_TOOL_NAME", "name must be a string")
+            elif not tool_is_exposed(tool_name):
+                result = _fail("READ_ONLY_PROFILE",
+                               "tool '%s' is not exposed in the read-only profile" % tool_name)
             else:
                 result = call_tool(tool_name, params.get("arguments") or {})
         elif method == "shutdown":

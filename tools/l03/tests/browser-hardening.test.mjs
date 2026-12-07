@@ -6,8 +6,10 @@ import { pathToFileURL } from 'node:url';
 import { createSiteServer } from '../fixtures/site/server.mjs';
 import { tempDir, sleep, readEvents, eventsOfType } from './helpers.mjs';
 
-const adapter = await import(pathToFileURL('D:/AI/AgentHubBrowser/src/adapter.mjs').href);
-const policy = await import(pathToFileURL('D:/AI/AgentHubBrowser/src/policy.mjs').href);
+const BROWSER_ROOT = process.env.AGENTHUB_BROWSER_ROOT
+  || path.join(import.meta.dirname, '..', '..', 'browser');
+const adapter = await import(pathToFileURL(path.join(BROWSER_ROOT, 'src', 'adapter.mjs')).href);
+const policy = await import(pathToFileURL(path.join(BROWSER_ROOT, 'src', 'policy.mjs')).href);
 const { BrowserWorkspace, loadConfig } = adapter;
 
 async function withBrowser(port, run, extra = {}) {

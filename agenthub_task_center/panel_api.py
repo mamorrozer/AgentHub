@@ -61,7 +61,7 @@ def _config() -> cfg.TaskCentreConfig:
     return cfg.load()
 
 
-def _collection(params: dict, config) -> dict:
+def _collection(params: dict, config, *, verify_artifacts: bool = False) -> dict:
     return model.collect(
         config,
         state=params.get("state") or None,
@@ -72,7 +72,8 @@ def _collection(params: dict, config) -> dict:
         source=params.get("source") or None,
         priority=params.get("priority") or None,
         batch=params.get("batch") or None,
-        stale=str(params.get("stale") or "hide"))
+        stale=str(params.get("stale") or "hide"),
+        verify_artifacts=verify_artifacts)
 
 
 def overview(params: dict) -> dict:
@@ -94,7 +95,7 @@ def task(params: dict) -> dict:
     source = config.source(source_id)
     if source is None:
         raise Refused("未知来源：%s" % source_id, "SOURCE_UNKNOWN", 404)
-    collection = model.collect(config, source=source_id)
+    collection = model.collect(config, source=source_id, verify_artifacts=True)
     found = model.find(collection, source_id, task_id)
     if not found:
         raise Refused("该来源下没有此任务：%s" % task_id, "TASK_NOT_FOUND", 404)
@@ -142,7 +143,7 @@ def result(params: dict) -> dict:
 def report(params: dict) -> dict:
     config = _config()
     scope = params.get("scope") or "concise"
-    collection = _collection(params, config)
+    collection = _collection(params, config, verify_artifacts=True)
     rendered = reports.render(config, collection, scope)
     # v0.4.0: a GET never writes.  ``save`` is accepted for compatibility but
     # ignored; persistence is only reachable through POST action report-write.
@@ -315,7 +316,7 @@ def dispatch(payload: dict) -> dict:
         return {"schema": SCHEMA, "ok": True, "action": name, "result": result}
 
     if name == "report-write":
-        collection = model.collect(config)
+        collection = _collection({"source": body.get("source")}, config, verify_artifacts=True)
         result = reports.write(config, collection, str(body.get("scope") or "concise"))
         return {"schema": SCHEMA, "ok": True, "action": name, "result": result}
 

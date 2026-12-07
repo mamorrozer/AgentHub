@@ -1,0 +1,35 @@
+{
+  "schema": "agenthub.n03.panel-config/1",
+  "generated_at": null,
+  "generated_by": "python -m agenthub_n03 panel",
+  "catalog_version": "n03.0.1",
+  "model_requests": 0,
+  "credentials_read": false,
+  "global_config_written": false,
+  "summary": {
+    "clients": 0,
+    "installed": 0,
+    "cli_usable": 0,
+    "execution_verified": 0,
+    "errors": 0,
+    "warnings": 0,
+    "verdict": "NOT_RUN"
+  },
+  "clients": [],
+  "modes": {
+    "leader_only": [],
+    "worker_only": [],
+    "both": [],
+    "manual": []
+  },
+  "actions": [],
+  "findings": [],
+  "policy": {
+    "auto_start_external": false,
+    "auto_select_expensive_model": false,
+    "real_request_requires_independent_approval": true,
+    "file_write_gate_doubao": "CLOSED_UNVERIFIED",
+    "codex_autostart": "BLOCKED_BILLING_UNKNOWN",
+    "workbuddy": "MANUAL_ONLY"
+  }
+}

@@ -5,7 +5,7 @@ Goal: a fresh machine with no developer account can install, run the offline dem
 
 ## 1. Prerequisites
 
-1. Install **Python 3.10+** (3.12 / 3.13 recommended) with “Add python.exe to PATH”; verify with `python -V`.
+1. Install **Python 3.12** (the only verified series; 3.13 is unverified and refused) with “Add python.exe to PATH”; verify with `python -V`.
 2. Use a **local writable folder** (e.g. `C:\Tools\AgentHub`). Chinese characters and spaces
    are supported; avoid network drives, read-only folders and live-synced OneDrive folders.
 3. No administrator rights; the scripts never touch PATH, registry, services or ACLs.
@@ -25,17 +25,17 @@ install.cmd --with-deps     :: optional: pip install requirements.lock from PyPI
 To rebuild, run `stop.cmd`, move/delete `.venv`, then run `install.cmd` again; the installer
 also quarantines an old venv automatically.
 
-Under Python 3.10 the installer fails fast. `pyvenv.cfg` is sanitised so the folder can be
+Under Python <3.12 the installer fails fast. `pyvenv.cfg` is sanitised so the folder can be
 copied to another machine.
 
 ## 4. First-run config and doctor
 
 ```bat
-wizard.cmd --client local --mode offline
+wizard.cmd --client local --mode offline --data-root C:\AgentHubData
 doctor.cmd
 ```
 
-The wizard writes `config.json`, creates the relative workspace and never writes credentials.
+The wizard writes `config/data_root.json` (pointing to your external data root) and `first_run.receipt.json`, never storing credentials.
 Stdout is pure JSON (the banner goes to stderr). Check:
 
 - `status: PASS`;
@@ -77,9 +77,7 @@ installed and logged in, or `AGENTHUB_AGY_EXE` pointing at the executable.
 
 ## 8. Update
 
-1. `stop.cmd`; 2. back up `projects\` and `scripts\state\`; 3. replace program files (not
-`projects\`); 4. run `install.cmd` (old venv is quarantined); 5. `wizard.cmd`, then `doctor.cmd`
-and `start.cmd`.
+1. `stop.cmd`; 2. back up your external data root (`AGENTHUB_DATA_DIR`); 3. replace program files (program root stays read-only); 4. run `install.cmd` (old venv is quarantined); 5. `wizard.cmd --data-root <data_root>`, then `doctor.cmd` and `start.cmd`.
 
 ## 9. Uninstall
 
@@ -87,14 +85,13 @@ and `start.cmd`.
 uninstall.cmd
 ```
 
-Type `REMOVE`, then `YES`. It removes only `.venv\` and `scripts\state\`. Project data, demo
-results and everything else stay. Delete the folder manually when you no longer need it.
+Type `REMOVE`, then `YES`. It removes only `.venv\` and `scripts\state\`. Your external data root, project data, and everything else stay. Delete the folder manually when you no longer need it.
 
 ## 10. Troubleshooting
 
 | Symptom | Fix |
 | --- | --- |
-| `Python 3.10+ not found` | Install Python 3.12/3.13 with Add to PATH; reopen cmd |
+| `Python 3.12+ not found` | Install Python 3.12 with Add to PATH; reopen cmd |
 | `python -m venv failed` | Move to a local writable folder and retry |
 | `start.cmd` exit 3 | Port in use: set `AGENTHUB_PANEL_PORT`; do not kill another install's panel |
 | Demo says panel failed to start | Port conflict only; offline demo content still runs |

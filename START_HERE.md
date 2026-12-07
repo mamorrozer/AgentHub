@@ -1,6 +1,8 @@
-# AgentHub v0.4.0-preview · PREVIEW 最终发行集成
+# AgentHub v0.4.2-preview · 最终收口候选
 
-这是 AgentHub v0.4.0-preview 的唯一最终发行候选 **PREVIEW-R1**（build `v040-20261204-PREVIEW-R1`）。产品基线是 v0.4.0-preview PREVIEW 展开树，包含 X04 文件防护、统一数据根身份解析与离线默认配置。
+这是 v0.4.2-preview 的最终收口候选，基于 v0.4.1-preview 与六模块集成（AE03/AE04/AE05/AF04/AF05/AG02），完成了程序根只读契约、首启演示项目注册、安全任务投影与经批准的回写/回滚、S06/S07/S09 闭环与测试隔离。
+
+包的身份以 `VERSION.json` 的 `version` / `channel` / `build_id` 为准；`MANIFEST.json` 记录同样的身份与文件清单，不另设第二处事实来源。
 
 ## 1. 环境
 
@@ -10,7 +12,7 @@
 ## 2. 安装
 
 ```powershell
-$ROOT = '<AGENTHUB_ROOT>\AgentHub_v0.4.0-preview'
+$ROOT = '<AGENTHUB_ROOT>\AgentHub_v0.4.2-preview'
 Set-Location $ROOT
 .\install.cmd
 ```
@@ -22,7 +24,7 @@ Set-Location $ROOT
 v0.4.0 是 **fail-closed**：没有 `config/data_root.json` 且没有 `AGENTHUB_DATA_DIR` 时，`start.cmd` / `agenthub.cmd` / `agenthub-admin.cmd` 一律拒绝启动（`[REFUSED]`，exit 5），不会回退到任何历史目录、作者目录或 `%LOCALAPPDATA%`。
 
 ```powershell
-.\wizard.cmd --client local --mode offline --data-root '<DATA_ROOT>\v0.4.0-preview'
+.\wizard.cmd --client local --mode offline --data-root '<DATA_ROOT>\v0.4.2-preview'
 ```
 
 向导把选择写进 `config\data_root.json`（含产品、版本、build_id），并在数据根建立 `config/n02.json` 等运行配置。`install.cmd` 结束时会提示一个建议路径，那只是提示，不会被自动采用。
@@ -63,7 +65,7 @@ v0.4.0 是 **fail-closed**：没有 `config/data_root.json` 且没有 `AGENTHUB_
 .\agenthub.cmd where
 ```
 
-设置页显示真实 build ID（本候选 `v040-20261204-PREVIEW-R1`）、程序根与当前数据根。MCP、CLI、Panel 读同一个 `project_id`：S03 导入时把 S03 的 id 直接写进身份注册表，不再二次生成。
+设置页显示真实 build ID（以 `VERSION.json` 为准）、程序根与当前数据根。MCP、CLI、Panel 读同一个 `project_id`：S03 导入时把 S03 的 id 直接写进身份注册表，不再二次生成。
 
 ## 7. 本地真实路径（无网页旁路）
 
@@ -75,13 +77,13 @@ v0.4.0 是 **fail-closed**：没有 `config/data_root.json` 且没有 `AGENTHUB_
 ## 8. 已知边界
 
 - 项目许可证未由所有者确定，本候选不附 LICENSE，也不宣称可公开发行。
-- 包内保留 5 份内部任务报告（`REPORT_v0.2.0-preview.md` 等）；公开发行前需所有者决定是否移除。
+- 内部验收与交付报告（9 份，如 `docs/Q01_DEPLOYMENT.md`、`tools/browser/REPORT_K06.md`）**不随包**：它们留在源码树作为历史证据，构建时由 `scripts/release_guard.py` 的拒绝清单排除。包内也不含编辑器备份、编译产物与作者机客户端发现快照。
 - S08 桌面为 `SIMULATED_GUEST` 合成访客；S09 开发页是只读快照，不是实时调度。
 
 ## 9. 校验
 
 ```powershell
-Get-FileHash .\AgentHub_v0.4.0-preview.zip -Algorithm SHA256
+Get-FileHash .\AgentHub_*.zip -Algorithm SHA256
 ```
 
 以交付目录的 `SHA256SUMS`、`CANDIDATE.json`、`FROZEN.json` 为准。

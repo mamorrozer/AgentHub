@@ -129,9 +129,9 @@ def _rows(tasks: list) -> list:
 
 
 def _summary(counts: dict, tasks: list) -> dict:
-    running = int(counts.get("approved", 0)) + int(counts.get("running", 0))
+    running = int(counts.get("running", 0))
     failed = int(counts.get("failed", 0)) + int(counts.get("uncertain", 0))
-    queued = int(counts.get("pending", 0)) + int(counts.get("remote_draft", 0))
+    queued = sum(int(counts.get(state, 0)) for state in ("approved", "pending", "remote_draft"))
     completed = int(counts.get("done", 0))
     return {
         "running": running, "failed": failed, "queued": queued,
@@ -220,7 +220,7 @@ def _approvals(tasks: list) -> list:
             "confirm_phrase": approval.get("phrase") or "（审批短语由本机 CLI 生成）",
             "command": approval.get("command") or (
                 "agenthub-admin.cmd task-run %s" % (task.get("task_id") or "")
-                if not pending else
+                if state == "APPROVED" else
                 "agenthub-admin.cmd task-approve %s" % (task.get("task_id") or "")),
             "task_id": task.get("task_id") or "",
             "state": "PENDING" if pending else state,
@@ -269,11 +269,11 @@ def _tasks_block(tasks: list, collection_error: str) -> dict:
     groups = {"running": [], "failed": [], "queued": [], "done": []}
     for row in rows:
         group = row["status"]
-        if group in ("approved", "running"):
+        if group == "running":
             groups["running"].append(row)
         elif group in ("failed", "uncertain"):
             groups["failed"].append(row)
-        elif group in ("pending", "remote_draft"):
+        elif group in ("approved", "pending", "remote_draft"):
             groups["queued"].append(row)
         elif group == "done":
             groups["done"].append(row)
@@ -585,7 +585,15 @@ def _http_json(url: str, opener=None, timeout: float = 2.0):
         return json.loads(response.read().decode("utf-8"))
 
 
+_PROBE_CACHE: dict = {}
+
+
 def _probe_service(base: str):
+    cached = _PROBE_CACHE.get(base)
+    if cached and (time.monotonic() - cached[0]) < 10.0:
+        if cached[1] is not None:
+            raise cached[1]
+        return cached[2]
     import http.cookiejar
     parsed = urllib.parse.urlsplit(base)
     host = parsed.hostname or "127.0.0.1"
@@ -596,14 +604,18 @@ def _probe_service(base: str):
         with socket.create_connection((host, port), timeout=0.25):
             pass
     except OSError as exc:
-        raise ConnectionError("service down: %s:%s (%s)" % (host, port, exc))
+        err = ConnectionError("service down: %s:%s (%s)" % (host, port, exc))
+        _PROBE_CACHE[base] = (time.monotonic(), err, None)
+        raise err
     opener = urllib.request.build_opener(
         urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
     try:
         opener.open(base + "/", timeout=1.0).read()
     except Exception:  # noqa: BLE001 - a 303 redirect may still carry the cookie
         pass
-    return _http_json(base + "/api/state", opener=opener, timeout=1.5)
+    data = _http_json(base + "/api/state", opener=opener, timeout=1.5)
+    _PROBE_CACHE[base] = (time.monotonic(), None, data)
+    return data
 
 
 def _browser_block() -> dict:
@@ -748,7 +760,8 @@ def _testing_block() -> dict:
                 "counts": latest.get("counts") or {},
                 "run_id": rid,
             }]
-        cases_doc = _read_json(TESTING_DIR / "specs" / "cases_v1.json", {}) or {}
+        from agenthub_testing import util as testing_util
+        cases_doc = testing_util.read_cases(TESTING_DIR) or {}
         cases = []
         for item in (cases_doc.get("cases") or []):
             cases.append({
@@ -818,7 +831,7 @@ def _testing_block() -> dict:
                 "finished_at": latest.get("finished_at"),
                 "duration_ms": duration_ms,
                 "tri_state": tri,
-            },
+            } if rid else None,
             "tri_state": {
                 "task": {"value": tri.get("task_status") or "UNKNOWN", "label": "任务执行",
                          "detail": "计划 %s · 已归账 %s · 执行器错误 %s · 工具检查问题 %s" % (
@@ -1128,7 +1141,7 @@ def build(project: str | None = None) -> dict:
     scoped_tasks = tasks
     if current_id and current:
         alias = _task_alias(current_id)
-        scoped_tasks = [t for t in tasks if t.get("project_id") == alias] or tasks
+        scoped_tasks = [t for t in tasks if t.get("project_id") in (alias, current_id)] or tasks
 
     tasks_block = _tasks_block(scoped_tasks if current_id else tasks, tasks_error)
     ai_block = _ai_block(current)

@@ -68,16 +68,54 @@ def context_overview(project: str | None = None) -> dict:
     """Read-only S06 engineering context panel (no action endpoints)."""
     if not project:
         raise Refused("需要 project（先选择一个项目）", "UX_NO_PROJECT")
+    import sys
+    from pathlib import Path
+    app_root = Path(__file__).resolve().parents[1]
+    if str(app_root) not in sys.path:
+        sys.path.insert(0, str(app_root))
+    real_root = None
+    display_name = ""
+    s03_id = ""
+    try:
+        from agenthub_integration import project_bridge
+        row = project_bridge.find_project(project)
+        if row:
+            s03_id = str(row.get("project_id") or "")
+            real_root = Path(row["path"])
+            display_name = str(row.get("display_name") or s03_id)
+    except Exception:  # noqa: BLE001
+        pass
+    if real_root is None:
+        try:
+            from agenthub_project_identity import Resolver
+            rec = Resolver().resolve(project, allow_unregistered_path=False)
+            if rec and rec.get("registered", True) is not False and rec.get("state_root"):
+                real_root = Path(rec["state_root"])
+                display_name = str(rec.get("display_name") or rec.get("project_id") or project)
+        except Exception:  # noqa: BLE001
+            pass
+    if real_root is None or not real_root.is_dir():
+        raise Refused("项目未登记或目录不存在：%s" % project, "UX_PROJECT_UNREGISTERED")
+    if s03_id:
+        from agenthub_projects import grants as s03_grants
+        access = s03_grants.check_access(s03_id, need="read")
+        if not access.get("allowed"):
+            raise Refused(access.get("reason", "S03 授权无效"),
+                          access.get("code", "S03_GRANT_REVOKED"))
     try:
         from agenthub_context import ContextService
     except Exception as exc:  # noqa: BLE001 - absent module must not break the console
         return {"schema": SCHEMA, "ok": True, "available": False,
                 "reason": "agenthub_context 未安装：%s" % exc}
-    service = ContextService.open(project)
+    from agenthub_data_root import resolve
+    store_root = (resolve("context", app_root_override=app_root) / "context").resolve()
+    service = ContextService.open(real_root, name=display_name, store_root=store_root)
     if not service.store.snapshot_file.exists():
         service.refresh()
+    panel = service.panel()
+    panel["store"] = {"dir": str(service.store.dir), "root": str(service.store.store_root)}
     return {"schema": SCHEMA, "ok": True, "available": True,
-            "panel": service.panel()}
+            "panel": panel}
 
 
 def _is_forbidden(name: str) -> bool:

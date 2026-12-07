@@ -35,7 +35,7 @@ MCP 里：
 
 ```json
 {"ok": true, "already_initialized": false,
- "project": "D:\\AgentHub\\data\\projects\\demo"}
+ "project": "<DATA_ROOT>\\projects\\demo"}
 ```
 
 随后项目自动获得默认 6 步 Local 计划（`read_project` 显示 `{"PENDING":6,"total":6}`）。
@@ -145,12 +145,12 @@ v0.4.0 实测返回：
 ```json
 {
   "name": "agenthub-controller",
-  "command": "D:\\AgentHub\\app\\.venv\\Scripts\\python.exe",
-  "args": ["-u", "D:\\AgentHub\\app\\personal\\controller\\mcp_server.py"],
+  "command": "<AGENTHUB_ROOT>\\.venv\\Scripts\\python.exe",
+  "args": ["-u", "<AGENTHUB_ROOT>\\personal\\controller\\mcp_server.py"],
   "env": {
-    "PYTHONPATH": "D:\\AgentHub\\app",
+    "PYTHONPATH": "<AGENTHUB_ROOT>",
     "PYTHONUTF8": "1",
-    "AGENTHUB_DATA_DIR": "D:\\AgentHub\\data"
+    "AGENTHUB_DATA_DIR": "<DATA_ROOT>"
   }
 }
 ```
