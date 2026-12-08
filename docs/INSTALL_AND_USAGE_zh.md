@@ -33,7 +33,8 @@ install.cmd
 1. 检查 Python 版本（要求官方 CPython 3.12）；
 2. 在本目录创建私有 `.venv`（不需要联网、不需要管理员）；
 3. 清洗 `pyvenv.cfg` 中的构建机路径，保证目录可整体复制；
-4. 默认**不**安装第三方依赖；需要联网安装时用：
+4. 从随包 `wheels/` 离线安装固定的 `cryptography`、`cffi`、`pycparser` 依赖；
+5. 如确实需要解析额外的可选依赖，才使用联网安装：
 
 ```bat
 install.cmd --with-deps
@@ -50,7 +51,7 @@ install.cmd
 ## 4. 首次配置与自检
 
 ```bat
-wizard.cmd --client local --mode offline
+wizard.cmd --client local --mode offline --data-root "%LOCALAPPDATA%\AgentHub\preview-data" --yes
 doctor.cmd
 ```
 
@@ -58,8 +59,7 @@ doctor.cmd
 输出是纯 JSON（进度横幅写到 stderr）。重点看：
 
 - `status: PASS`：必检项通过；
-- `shipped_doctor.optional_missing` 可能包含 `cryptography`、`engine_cli`；
-  这些是可选项，不影响离线 demo 与 Local 执行；
+- `cryptography`、`cffi`、`pycparser` 由离线 wheels 提供；若 doctor 报这些依赖缺失，先重跑 `install.cmd` 并检查安装日志。`engine_cli` 和未安装的客户端可显示为可选缺项；
 - 客户端状态为 `UNKNOWN` 是正常现象：没有证据时不编造。
 
 如需保存结果：`doctor.cmd > doctor.json`（JSON 在 stdout）。
@@ -109,6 +109,19 @@ stop.cmd
 
 - **复制到 projects/（推荐）**：原目录不改动；
 - **就地初始化**：会在原目录写 `.agenthub_personal/`，请先备份。
+
+### 人工审批与任务执行
+
+审批必须在真实交互式 Windows 终端完成：
+
+```bat
+agenthub-admin.cmd task-scan
+agenthub-admin.cmd task-approve <task-id>
+agenthub-admin.cmd task-run <task-id>
+agenthub-admin.cmd task-result <task-id>
+```
+
+`task-approve` 会显示任务、工程、目标、权限、内容摘要、审批有效期和确认短语。逐项核对后，由操作者本人逐字输入短语；网页请求、重定向、管道输入或测试模式不能代替此步骤。草稿或审批过期、任务内容改变时必须重新扫描并审批。获准执行的 Local 工作流只运行本地支持的固定模板；在线模型、生产 Worker 和系统级隔离不由此获得资格。TTY 检查用于防止误操作，不是抵御同一账户任意代码的安全边界。
 
 ### 产物与测试
 

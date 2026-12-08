@@ -1,8 +1,10 @@
 # AgentHub
 
-[English](README.en.md) · [下载安装包](https://github.com/mamorrozer/AgentHub/releases) · [首次使用](START_HERE.md)
+[English](README.en.md) · [已发布版本与历史下载](https://github.com/mamorrozer/AgentHub/releases) · [首次使用](START_HERE.md)
 
 **AgentHub 是面向个人开发者的本地工程协作工作台。** 导入仓库、整理项目上下文、编写任务草稿，在本机批准执行，再用日志、产物和 SHA-256 回查结果。控制台在 Windows 上运行，通过本机浏览器访问。
+
+当前 v0.4.2 Preview 候选仅用于本地验收，没有作为 GitHub Release 发布。项目许可证仍待维护者决定，请勿据此将候选包作为正式发行版转发或再分发。
 
 ![Windows 候选版任务中心的演示工程](docs/assets/agenthub-workbench.jpg)
 
@@ -35,8 +37,9 @@ start.cmd
 
 1. 在「项目」页导入工程并确认显示「已就绪」。
 2. 在「任务中心」写下目标，校验后写入草稿箱。
-3. 在本机终端运行 `agenthub-admin.cmd task-scan`，再使用界面给出的任务 ID 执行 `task-approve`、`task-run` 和 `task-result`。
-4. 回到任务中心读取产物和报告。在测试工作台可单独运行合成回环示例。
+3. 在真实 Windows 终端运行 `agenthub-admin.cmd task-scan`，再执行 `agenthub-admin.cmd task-approve <task-id>`。先核对终端列出的工程、目标、权限、有效期和审批摘要，再亲自逐字输入确认短语；网页请求、管道输入和测试模式不能替代人工审批。
+4. 获准后单独运行 `agenthub-admin.cmd task-run <task-id>`，用 `task-result` 回读结果，并在任务中心核对账本和历史。
+5. 回到任务中心读取产物和报告。在测试工作台可单独运行合成回环示例。
 
 ## 组件如何协作
 
@@ -59,6 +62,6 @@ flowchart LR
 - 在线 Worker 默认关闭，在线预算默认为零。真实 Provider、生产 Worker 和 Windows VM 隔离还需单独验收。
 - Local 执行使用当前 Windows 用户的权限。只接入你信任的工程，并检查每次审批的项目、目标和动作。
 - 项目级许可仍待维护者确认。第三方组件的许可证和归属见 [第三方声明](THIRD_PARTY_NOTICES.md)。
-- 后续重点包括真实客户端与人工审批端到端验证、跨版本迁移、独立执行环境。详见 [已知限制](docs/KNOWN_LIMITATIONS.md) 和 [变更记录](CHANGELOG.md)。
+- 本地 TTY 审批只确认一次明确任务，不提供操作系统沙箱，也不能抵御同一 Windows 账户下有权运行任意代码的程序。在线 Provider、生产 Worker、Windows VM 隔离和真实浏览器隔离仍需单独验收。详见 [已知限制](docs/KNOWN_LIMITATIONS.md) 和 [变更记录](CHANGELOG.md)。
 
 开发环境和验证命令见 [贡献指南](CONTRIBUTING.md)。

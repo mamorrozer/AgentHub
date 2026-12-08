@@ -1,8 +1,10 @@
 # AgentHub
 
-[简体中文](README.md) · [Windows downloads](https://github.com/mamorrozer/AgentHub/releases) · [Getting started](START_HERE.md)
+[简体中文](README.md) · [Published versions and historical downloads](https://github.com/mamorrozer/AgentHub/releases) · [Getting started](START_HERE.md)
 
 **AgentHub is a local engineering workbench for individual developers.** Import a repository, collect project context, draft a task, approve execution in a local terminal, and trace the result back to logs and artifacts. AgentHub runs on Windows and opens in your browser.
+
+The v0.4.2 Preview candidate is for local acceptance only and has not been published as a GitHub Release. The project license is still pending maintainer decision; do not treat the candidate as an official or redistributable release.
 
 ![A demo project in Task Center on the Windows preview](docs/assets/agenthub-workbench.jpg)
 
@@ -35,8 +37,9 @@ Open the address printed by the launcher. Run `stop.cmd` when you finish. Browse
 
 1. Import a project and check that it is ready.
 2. Describe a goal in Task Center, validate the draft, and send it to the inbox.
-3. Run `agenthub-admin.cmd task-scan` in your terminal. Use the task ID shown in the workbench with `task-approve`, `task-run`, and `task-result`.
-4. Return to Task Center to review the output and its evidence. Try the bundled loopback example in the testing workbench.
+3. Run `agenthub-admin.cmd task-scan` in a real Windows terminal, then run `agenthub-admin.cmd task-approve <task-id>`. Check the project, goal, permissions, expiry and approval digest shown there, then type the exact confirmation phrase yourself. An HTTP request, piped input or test mode cannot replace this approval.
+4. After approval, run `agenthub-admin.cmd task-run <task-id>` separately. Read the result with `task-result` and check the ledger and history in Task Center.
+5. Return to Task Center to review the artifacts and report. Try the bundled loopback example separately in the testing workbench.
 
 ## Architecture
 
@@ -59,6 +62,6 @@ flowchart LR
 - Online workers start disabled and online budgets start at zero. Live providers, production workers and Windows VM isolation require separate verification.
 - Local execution uses your Windows account's permissions. Import projects you trust and review the project, goal and actions at each approval.
 - The maintainer has yet to select a project license. Third-party licenses and attribution are listed in the [third-party notices](THIRD_PARTY_NOTICES.md).
-- Planned work includes live client and human-approval testing, upgrades between releases, and independently isolated execution. See [known limitations](docs/KNOWN_LIMITATIONS.md) and the [changelog](CHANGELOG.md).
+- A local TTY approval authorizes one explicit task; it is not an operating-system sandbox and does not contain arbitrary code running as the same Windows user. Live providers, production workers, Windows VM isolation and real browser isolation still require separate verification. See [known limitations](docs/KNOWN_LIMITATIONS.md) and the [changelog](CHANGELOG.md).
 
 See the [contribution guide](CONTRIBUTING.md) for development and verification.

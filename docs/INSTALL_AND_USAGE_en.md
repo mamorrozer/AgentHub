@@ -18,8 +18,8 @@ The folder must contain `install.cmd`, `start.cmd`, `personal\`, `docs\`.
 ## 3. Install
 
 ```bat
-install.cmd                 :: offline-safe: private .venv, no network
-install.cmd --with-deps     :: optional: pip install requirements.lock from PyPI (needs network)
+install.cmd                 :: private .venv and pinned bundled wheels, no network
+install.cmd --with-deps     :: optional extra dependencies from PyPI (needs network)
 ```
 
 To rebuild, run `stop.cmd`, move/delete `.venv`, then run `install.cmd` again; the installer
@@ -31,7 +31,7 @@ copied to another machine.
 ## 4. First-run config and doctor
 
 ```bat
-wizard.cmd --client local --mode offline --data-root C:\AgentHubData
+wizard.cmd --client local --mode offline --data-root "%LOCALAPPDATA%\AgentHub\preview-data" --yes
 doctor.cmd
 ```
 
@@ -39,8 +39,7 @@ The wizard writes `config/data_root.json` (pointing to your external data root) 
 Stdout is pure JSON (the banner goes to stderr). Check:
 
 - `status: PASS`;
-- `shipped_doctor.optional_missing` may list `cryptography`, `engine_cli` — optional and not
-  needed for the offline demo;
+- `cryptography`, `cffi` and `pycparser` are installed from the bundled offline wheels. If doctor reports one missing, rerun `install.cmd` and inspect its log. `engine_cli` and uninstalled clients may appear as optional missing components;
 - `UNKNOWN` client values are intentional when no evidence exists.
 
 ## 5. Offline demo (about 3 minutes)
@@ -67,6 +66,19 @@ First-run order: **Overview** (goal → preview plan → confirm in Chat & plan)
 
 Import a project from the top-right action. “Copy into projects/” leaves the source untouched;
 “Link in place” writes `.agenthub_personal/` into the source — back up first.
+
+### Human approval and task execution
+
+Approval must happen in a real interactive Windows terminal:
+
+```bat
+agenthub-admin.cmd task-scan
+agenthub-admin.cmd task-approve <task-id>
+agenthub-admin.cmd task-run <task-id>
+agenthub-admin.cmd task-result <task-id>
+```
+
+`task-approve` displays the task, project, goal, permissions, content digest, expiry and confirmation phrase. Review them and type the phrase yourself. HTTP requests, redirected or piped input, and test mode do not replace this step. Expired drafts or changed task content require a fresh scan and approval. Approved Local workflows use supported fixed local templates; they do not enable online models, production workers or system-level isolation. The TTY check prevents accidental approval; it is not a security boundary against arbitrary code running under the same account.
 
 ## 7. Clients
 

@@ -1,8 +1,8 @@
 {
   "baseline_id": "v0.3.0-dev",
   "baseline_label": "v0.3.0-dev 收口：P01 集成树 + P02 客户端修复 + P03 使用层",
-  "build_id": "v042-20261208-product-r2",
-  "built_at": "2026-12-07T17:08:39.470363+00:00",
+  "build_id": "v042-20261208-final-acceptance-r1",
+  "built_at": "2026-12-08T04:29:55.932689+00:00",
   "channel": "preview",
   "compatibility": {
     "peer_rule": "release 渠道要求 build_id 完全一致；dev/preview 允许同版本不同构建并给出 WARN",
@@ -220,7 +220,7 @@
   "python_requires": ">=3.12,<3.13",
   "python_tested": "3.12.10",
   "schema": "agenthub.release/1",
-  "source_digest": "sha256:49d4e530f18c8befe04e94cea296646756ce690bac3333b4ef67b95e420c0ea9",
+  "source_digest": "sha256:99c304c8677a34b69d3d21c25f39b250a8e1404f399fb1a1d34c0a626f7ad445",
   "source_file_count": 1408,
   "source_origin": "AgentHub_v0.3.0-dev",
   "version": "0.4.2-preview"
