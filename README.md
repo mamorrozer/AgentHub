@@ -34,7 +34,7 @@
 
 ```bat
 install.cmd
-wizard.cmd --client local --mode offline --data-root "%LOCALAPPDATA%\\AgentHub\\preview-data" --yes
+wizard.cmd --client local --mode offline --data-root "%LOCALAPPDATA%\AgentHub\preview-data" --yes
 doctor.cmd
 start.cmd
 ```
