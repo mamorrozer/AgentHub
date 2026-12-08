@@ -33,6 +33,8 @@ start.cmd
 
 用启动输出中的地址打开控制台。结束后运行 `stop.cmd`。Browser MCP 需要额外安装 Node.js 22 和浏览器，可通过 `install-browser.cmd` 配置。更多步骤见 [安装与使用](docs/INSTALL_AND_USAGE_zh.md) 和 [MCP 接入](docs/MCP_GUIDE.md)。
 
+首次向导只会自动初始化**全新的空数据根**。选中的目录若已有数据但缺少 AF05 授权纪元，向导会以 `DATA_ROOT_MIGRATION_REQUIRED` 停止并保留数据。按[已有数据根迁移步骤](docs/INSTALL_AND_USAGE_zh.md#已有数据根迁移)先检查、预检和确认快照计划，再执行迁移。不要手工创建纪元文件。
+
 ### 第一个任务
 
 1. 在「项目」页导入工程并确认显示「已就绪」。

@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -133,16 +134,30 @@ class VenvTests(unittest.TestCase):
 class FirstRunTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.root = Path(self.tmp.name)
+        base = Path(self.tmp.name)
+        self.root = base / "app"
+        self.data_root = base / "data"
+        self.root.mkdir()
+        self._previous_data_root = os.environ.get("AGENTHUB_DATA_DIR")
+        os.environ["AGENTHUB_DATA_DIR"] = str(self.data_root)
+        shutil.copy2(ROOT / "VERSION.json", self.root / "VERSION.json")
+        shutil.copytree(ROOT / "tools" / "af05_migration" / "ahmig",
+                        self.root / "tools" / "af05_migration" / "ahmig",
+                        ignore=shutil.ignore_patterns("__pycache__"))
         (self.root / "config.example.json").write_text(json.dumps({
             "schema": "agenthub.personal.config/1", "mode": "PERSONAL_LOCAL",
             "agents": ["local", "doubao"], "workspace_root": "demo/workspace", "notes": []}), encoding="utf-8")
 
     def tearDown(self):
+        if self._previous_data_root is None:
+            os.environ.pop("AGENTHUB_DATA_DIR", None)
+        else:
+            os.environ["AGENTHUB_DATA_DIR"] = self._previous_data_root
         self.tmp.cleanup()
 
     def test_offline_is_default(self):
-        doc = first_run.write_config(self.root, client="codex", mode="offline")
+        doc = first_run.write_config(self.root, client="codex", mode="offline",
+                                       data_root=str(self.data_root))
         self.assertTrue(doc["ok"])
         self.assertEqual(doc["config"]["agents"], ["local"])
         self.assertEqual(doc["config"]["mode"], "PERSONAL_LOCAL")
@@ -153,6 +168,7 @@ class FirstRunTests(unittest.TestCase):
     def test_online_enables_selected_client_only(self):
         doc = first_run.write_config(
             self.root, client="antigravity", mode="online", force=True,
+            data_root=str(self.data_root),
             probe_fn=lambda _client, _root: {"status": "AVAILABLE", "detail": "synthetic test client"})
         self.assertIn("antigravity", doc["config"]["agents"])
         self.assertNotIn("codex", doc["config"]["agents"])

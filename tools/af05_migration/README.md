@@ -31,6 +31,8 @@ from ahmig import upgrade
 result = upgrade({"mode": "apply", "data_root": D, "app_root": APP})
 ```
 
+随包 Windows 安装的操作者说明与可直接运行的 `cmd` 示例见 [安装指南：已有数据根迁移](../../docs/INSTALL_AND_USAGE_zh.md#已有数据根迁移)。本程序树内的入口位于 `tools\af05_migration`，运行 CLI 前需把该目录加入 `PYTHONPATH`；不要照搬上面的 `cp` 示例到已安装候选。
+
 ## 非目标
 
 - 不切换现役安装、不改 `config/data_root.json` 的指向、不动 ACTIVE_BASELINE

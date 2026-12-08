@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import tempfile
 import unittest
@@ -97,18 +98,30 @@ class WizardForceTests(unittest.TestCase):
             root = Path(tmp) / "program"
             root.mkdir()
             data_one = Path(tmp) / "data-one"
+            shutil.copyfile(tree / "VERSION.json", root / "VERSION.json")
             shutil.copyfile(tree / "config.example.json", root / "config.example.json")
-            first = first_run.write_config(root, client="local", mode="offline",
-                                           data_root=str(data_one),
-                                           force=True, probe_fn=lambda *a: {"status": "AVAILABLE"})
-            self.assertTrue(first["ok"], first)
-            before = json.loads((root / "config" / "data_root.json").read_text(encoding="utf-8"))
-            second = first_run.write_config(root, client="local", mode="offline",
-                                            force=True, probe_fn=lambda *a: {"status": "AVAILABLE"})
-            self.assertTrue(second["ok"], second)
-            after = json.loads((root / "config" / "data_root.json").read_text(encoding="utf-8"))
-            self.assertEqual(before.get("data_root"), after.get("data_root"))
-            self.assertTrue(second["receipt"]["data_root"].get("conserved"))
+            shutil.copytree(tree / "tools" / "af05_migration" / "ahmig",
+                            root / "tools" / "af05_migration" / "ahmig",
+                            ignore=shutil.ignore_patterns("__pycache__"))
+            previous_data_root = os.environ.get("AGENTHUB_DATA_DIR")
+            os.environ["AGENTHUB_DATA_DIR"] = str(data_one)
+            try:
+                first = first_run.write_config(root, client="local", mode="offline",
+                                               data_root=str(data_one),
+                                               force=True, probe_fn=lambda *a: {"status": "AVAILABLE"})
+                self.assertTrue(first["ok"], first)
+                before = json.loads((root / "config" / "data_root.json").read_text(encoding="utf-8"))
+                second = first_run.write_config(root, client="local", mode="offline",
+                                                force=True, probe_fn=lambda *a: {"status": "AVAILABLE"})
+                self.assertTrue(second["ok"], second)
+                after = json.loads((root / "config" / "data_root.json").read_text(encoding="utf-8"))
+                self.assertEqual(before.get("data_root"), after.get("data_root"))
+                self.assertTrue(second["receipt"]["data_root"].get("conserved"))
+            finally:
+                if previous_data_root is None:
+                    os.environ.pop("AGENTHUB_DATA_DIR", None)
+                else:
+                    os.environ["AGENTHUB_DATA_DIR"] = previous_data_root
 
 
 if __name__ == "__main__":

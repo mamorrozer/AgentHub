@@ -33,6 +33,8 @@ start.cmd
 
 Open the address printed by the launcher. Run `stop.cmd` when you finish. Browser MCP additionally needs Node.js 22 and a browser installed through `install-browser.cmd`. See the [installation guide](docs/INSTALL_AND_USAGE_en.md) and [MCP guide](docs/MCP_GUIDE.md).
 
+The first-run wizard initializes only a **new empty data root** automatically. If the selected directory already contains data but lacks the AF05 authorization epoch, setup stops with `DATA_ROOT_MIGRATION_REQUIRED` and preserves the data. Follow the runnable Windows [existing data root migration steps](docs/INSTALL_AND_USAGE_en.md#existing-data-root-migration), review inspect and preflight results, and approve the planned snapshot before applying. Do not create epoch files by hand.
+
 ### Run your first task
 
 1. Import a project and check that it is ready.

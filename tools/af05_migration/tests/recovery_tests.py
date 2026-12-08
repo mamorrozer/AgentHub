@@ -571,6 +571,27 @@ def r21_rollback_contract(c: Case) -> None:
             {"content": victim.read_text().strip()})
 
 
+def r22_completed_journal_missing_auth_epoch(c: Case) -> None:
+    """A COMPLETE journal without its auth marker must not report ALREADY_CURRENT."""
+    info = fresh(c, "v0.4.1-preview")
+    root, app = api_roots(info)
+    initial = api.upgrade({"mode": "apply", "data_root": str(root), "app_root": str(app)})
+    marker_path = root / ".ahmig" / "authorization_epoch.json"
+    c.check("initial_migration_complete", initial.get("status") == "MIGRATED" and
+            (initial.get("verify") or {}).get("ok") is True)
+    c.check("journal_complete_before_marker_loss", journal_mod.Journal(root).completed() and marker_path.is_file())
+    marker_path.unlink()
+    recovered = api.upgrade({"mode": "apply", "data_root": str(root), "app_root": str(app)})
+    c.check("missing_epoch_reinitialized", recovered.get("ok") is True
+            and recovered.get("status") == "MIGRATED" and marker_path.is_file(),
+            {"status": recovered.get("status"), "code": recovered.get("code")})
+    verification = api.upgrade({"mode": "verify", "data_root": str(root), "app_root": str(app)})
+    marker = fsutil.read_json(marker_path) if marker_path.is_file() else {}
+    c.check("restored_epoch_verified", verification.get("ok") is True
+            and marker.get("policy") == authorize.POLICY
+            and marker.get("writes_to_approval_columns") is False,
+            {"verify_ok": verification.get("ok"), "marker": marker})
+
 CASES = [
     ("R01", "v0.3.0 -> v0.4.2 升级", "版本升级", r01_v03),
     ("R02", "v0.4.0-preview -> v0.4.2（含 AD06 刷新、在线账本归档）", "版本升级", r02_v040),
@@ -593,6 +614,7 @@ CASES = [
     ("R19", "Local 执行链未被迁移触发（计数器/运行记录不变）", "执行许可", r19_local_execution_chain),
     ("R20", "AE04 缺失/契约不符拒绝，成功时记录证据", "AE04", r20_ae04),
     ("R21", "回滚恢复迁移后被改动的文件", "回滚", r21_rollback_contract),
+    ("R22", "已完成日志缺授权纪元时重新初始化并验证", "授权纪元", r22_completed_journal_missing_auth_epoch),
 ]
 
 

@@ -114,6 +114,7 @@ def _next_step(code: str) -> str:
         "E_ROOT_DECLARATION_MISMATCH": "修正 AGENTHUB_DATA_DIR / config/data_root.json 后重试",
         "E_LOCK_HELD": "确认没有另一个迁移进程；必要时人工检查 .ahmig/MIGRATION.lock",
         "E_JOURNAL_IN_PROGRESS": "用 mode=resume 续跑，或 mode=rollback 回到快照",
+        "E_VERIFY_FAILED": "校验未通过；保留原数据并按 verify.details 恢复有效快照，不要手工编辑纪元文件",
     }
     return table.get(code, "按 OPERATOR_PLAN.md 对应条目处理")
 
@@ -134,14 +135,22 @@ def _apply(request: dict, root: Path, app_root, target: str,
                            assume_stopped=bool(request.get("assume_stopped")),
                            snapshot_dir=snapshot_dir)
     jr = journal_mod.Journal(root)
-    if jr.completed():
+    auth_epoch_missing = not (root / ".ahmig" / "authorization_epoch.json").is_file()
+    if jr.completed() and not auth_epoch_missing:
+        verification = _verify_only(root, target, started)
+        if not verification.get("ok"):
+            raise Refusal("E_VERIFY_FAILED", "已完成迁移但当前校验失败；拒绝返回 ALREADY_CURRENT",
+                           {"verification": verification}, stage="verify")
         after = detect.inventory(root)
         return _envelope(ok=True, mode="apply", status="ALREADY_CURRENT",
                          root=str(root), target=target, snapshot=jr.snapshot(),
-                         units=jr.unit_results(), tree=after["tree"],
+                         units=jr.unit_results(), tree=after["tree"], verify=verification,
                          elapsed_ms=int((time.time() - started) * 1000),
-                         note="已存在完成的迁移；未写任何字节")
-    if report.get("already_target") and not jr.begin():
+                         note="已存在完成且校验通过的迁移；未写任何字节")
+    # A root stamped with the current product version by first-run still needs
+    # AF05's authorization epoch. Without a marker or prior journal, initialize
+    # it through the normal snapshot and verification path.
+    if report.get("already_target") and not jr.begin() and not auth_epoch_missing:
         after = detect.inventory(root)
         return _envelope(ok=True, mode="apply", status="ALREADY_CURRENT",
                          root=str(root), target=target, from_version=report["detected"],

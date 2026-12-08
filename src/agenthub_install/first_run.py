@@ -44,6 +44,60 @@ def build_config(template: dict, *, client: str = "local", online: bool = False)
     return doc
 
 
+def _initialize_data_root(app_root: Path, data_root: Path, *, fresh: bool) -> dict:
+    # New empty roots are initialized through AF05's snapshot and verify path.
+    marker = data_root / ".ahmig" / "authorization_epoch.json"
+    try:
+        entries = list(data_root.iterdir())
+    except OSError as exc:
+        return {"ok": False, "error": "DATA_ROOT_UNREADABLE", "detail": str(exc)}
+    if fresh:
+        unexpected = [path.name for path in entries if path.name != "data_root.meta.json"]
+        if unexpected:
+            return {"ok": False, "error": "DATA_ROOT_CHANGED_DURING_SETUP",
+                    "detail": {"unexpected_entries": unexpected}}
+    elif not marker.is_file():
+        return {"ok": False, "error": "DATA_ROOT_MIGRATION_REQUIRED",
+                "detail": "Existing data was preserved. Run the AF05 inspect and preflight workflow before migration."}
+    migration_path = app_root / "tools" / "af05_migration"
+    if not (migration_path / "ahmig" / "__init__.py").is_file():
+        return {"ok": False, "error": "AF05_UNAVAILABLE",
+                "detail": "The bundled AF05 migration package is missing."}
+    import_path = str(migration_path)
+    added_path = import_path not in sys.path
+    if added_path:
+        sys.path.insert(0, import_path)
+    try:
+        from ahmig import upgrade
+        request = {"data_root": str(data_root), "app_root": str(app_root)}
+        if not fresh:
+            result = upgrade({**request, "mode": "verify"})
+            if not result.get("ok"):
+                return {"ok": False, "error": "DATA_ROOT_AUTHORIZATION_UNVERIFIED", "detail": result}
+            version_doc = json.loads((app_root / "VERSION.json").read_text(encoding="utf-8-sig"))
+            from agenthub_data_root import write_config as write_data_root
+            write_data_root(app_root, data_root, force=True, version=version_doc,
+                            selected_by="installer", write_meta=True)
+            return {"ok": True, "status": "ALREADY_INITIALIZED"}
+        version_doc = json.loads((app_root / "VERSION.json").read_text(encoding="utf-8-sig"))
+        result = upgrade({**request, "mode": "apply", "target_build": version_doc.get("build_id")})
+        if not result.get("ok") or not marker.is_file():
+            return {"ok": False, "error": "DATA_ROOT_INITIALIZATION_FAILED", "detail": result}
+        verified = upgrade({**request, "mode": "verify"})
+        if not verified.get("ok"):
+            return {"ok": False, "error": "DATA_ROOT_INITIALIZATION_UNVERIFIED", "detail": verified}
+        return {"ok": True, "status": result.get("status"), "snapshot": result.get("snapshot"),
+                "authorization_gate": result.get("authorization_gate")}
+    except Exception as exc:
+        return {"ok": False, "error": "DATA_ROOT_INITIALIZATION_FAILED",
+                "detail": "%s: %s" % (type(exc).__name__, exc)}
+    finally:
+        if added_path:
+            try:
+                sys.path.remove(import_path)
+            except ValueError:
+                pass
+
 def write_config(root, *, client: str = "local", mode: str = "offline", workspace: str = "demo/workspace",
                  force: bool = False, data_root: str | None = None,
                  force_data_root: bool = False, keep_data_root: bool = False,
@@ -111,8 +165,15 @@ def write_config(root, *, client: str = "local", mode: str = "offline", workspac
             from agenthub_data_root import prepare_selection
             selected = Path(data_root).expanduser() if data_root else suggested_root()
             selected = prepare_selection(root, selected, create=True)
+            fresh_root = not any(selected.iterdir())
             data_selection = write_data_root(root, selected, force=(force or force_data_root),
-                                             selected_by="installer", write_meta=True)
+                                             selected_by="installer", write_meta=fresh_root)
+            initialization = _initialize_data_root(root, selected, fresh=fresh_root)
+            data_selection["initialization"] = initialization
+            if not initialization.get("ok"):
+                return {"ok": False, "error": initialization["error"],
+                        "detail": initialization.get("detail"),
+                        "config_written": str(target)}
     except DataRootRefusal as exc:
         return {"ok": False, "error": exc.code, "detail": exc.message,
                 "config_written": str(target)}

@@ -64,6 +64,31 @@ doctor.cmd
 
 如需保存结果：`doctor.cmd > doctor.json`（JSON 在 stdout）。
 
+向导对全新的空数据根会创建 AF05 数据纪元与授权纪元，并在完成后校验。若所选目录已有数据但缺少授权纪元，会返回 `DATA_ROOT_MIGRATION_REQUIRED`；已有数据不会被自动迁移或清空。
+
+### 已有数据根迁移
+
+仅在你确认要沿用这个数据根时执行。先停止正在运行的 AgentHub，并核对下面的 `DATA_ROOT` 与当前 `config\data_root.json` 或 `AGENTHUB_DATA_DIR` 指向完全一致。以下命令适用于随包 Windows 安装；本候选的构建标识为 `v042-20261208-final-acceptance-r9`。
+
+```bat
+:: 在 AgentHub 产品目录的 cmd 中运行
+set "DATA_ROOT=%LOCALAPPDATA%\AgentHub\preview-data"
+set "AGENTHUB_DATA_DIR=%DATA_ROOT%"
+set "PYTHONPATH=%CD%\tools\af05_migration"
+.venv\Scripts\python.exe -m ahmig.cli inspect --data-root "%DATA_ROOT%" --app-root "%CD%" --json --out "%TEMP%\agenthub-af05-inspect.json"
+.venv\Scripts\python.exe -m ahmig.cli preflight --data-root "%DATA_ROOT%" --app-root "%CD%" --assume-stopped --json --out "%TEMP%\agenthub-af05-preflight.json"
+```
+
+先打开并检查两个 JSON 的 `ok`、目标版本、拒绝项、所需空间和快照目录。若预检未通过或快照位置/空间不合适，停止并保留原数据。确认服务已停止且计划可接受后，再运行：
+
+```bat
+.venv\Scripts\python.exe -m ahmig.cli apply --data-root "%DATA_ROOT%" --app-root "%CD%" --assume-stopped --on-failure stop --target-build "v042-20261208-final-acceptance-r9" --json --out "%TEMP%\agenthub-af05-apply.json"
+.venv\Scripts\python.exe -m ahmig.cli verify --data-root "%DATA_ROOT%" --app-root "%CD%" --json --out "%TEMP%\agenthub-af05-verify.json"
+wizard.cmd --client local --mode offline --data-root "%DATA_ROOT%" --force --yes
+```
+
+`apply` 会先按预检计划创建并核验快照；完成后必须确认 `verify.json` 中 `ok` 为 `true`，再重跑向导。向导只在 verify 成功后更新当前构建元数据。任一步返回拒绝或错误时，不要删除、手改数据根或 epoch 文件；保留快照和输出供恢复判断。
+
 ## 5. 三分钟离线 Demo
 
 ```bat

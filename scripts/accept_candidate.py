@@ -69,6 +69,8 @@ def digest(path: Path) -> str:
 def accept(archive: Path, work: Path, *, full_tests: bool, port: int | None,
            approval_window: int = 0) -> dict:
     work.mkdir(parents=True, exist_ok=False)
+    empty_stdin = work / "empty-stdin.bin"
+    empty_stdin.write_bytes(b"")
     data_dir = work / "验收 数据"
     temp_dir = work / "temp"
     temp_dir.mkdir()
@@ -81,6 +83,12 @@ def accept(archive: Path, work: Path, *, full_tests: bool, port: int | None,
                AGENTHUB_DATA_DIR=str(data_dir), TEMP=str(temp_dir), TMP=str(temp_dir))
     port = port or free_port()
     env["AGENTHUB_PANEL_PORT"] = str(port)
+    bypass_vars = ("AGENTHUB_APPROVAL_TEST", "AGENTHUB_DATA_ROOT_MODE",
+                   "AGENTHUB_TEST_DATA_ROOT")
+    require(not any(name in env for name in bypass_vars),
+            "Test-only authorization environment variable reached the candidate")
+    checks["authorization_environment"] = {
+        "outcome": "PASS", "test_variables_absent": list(bypass_vars)}
     install_dir = work / "验收 安装"
     app = install_dir / archive.stem
     installed_python = app / ".venv" / "Scripts" / "python.exe"
@@ -105,6 +113,32 @@ def accept(archive: Path, work: Path, *, full_tests: bool, port: int | None,
     def cmd(label: str, filename: str, *args: str, timeout: int = 180) -> str:
         return run(label, "cmd.exe", "/d", "/c", filename, *args, timeout=timeout)
 
+    def refuse(label: str, filename: str, *args: str, expected_code: str) -> str:
+        log_path = work / (label + ".log")
+        with log_path.open("wb") as log, empty_stdin.open("rb") as no_tty:
+            result = subprocess.run(["cmd.exe", "/d", "/c", filename, *args],
+                                    cwd=app, env=env, stdin=no_tty, stdout=log,
+                                    stderr=subprocess.STDOUT, timeout=180, check=False)
+        output = log_path.read_text(encoding="utf-8", errors="replace")
+        passed = (result.returncode != 0 and expected_code in output
+                  and "确认短语:" not in output)
+        checks[label] = {"outcome": "PASS" if passed else "FAIL",
+                         "exit_code": result.returncode, "expected_refusal": expected_code,
+                         "stdin": "zero-byte regular file; no approval text transmitted"}
+        require(passed, f"{label} did not refuse with {expected_code}")
+        return output
+
+    def ledger_snapshot(label: str, task_id: str) -> dict:
+        probe = (
+            "import json,sqlite3,sys; from pathlib import Path; "
+            "p=Path(sys.argv[1]).resolve(); db=sqlite3.connect(p.as_uri()+'?mode=ro',uri=True); "
+            "db.row_factory=sqlite3.Row; "
+            "tables=('tasks','approvals','attempts','events'); "
+            "print(json.dumps({t:[dict(r) for r in db.execute('SELECT * FROM '+t+' WHERE task_id=? ORDER BY rowid',(sys.argv[2],))] for t in tables},default=str))")
+        output = run(label, str(installed_python), "-c", probe,
+                     str(data_dir / "n02" / "var" / "n02.db"), task_id)
+        return json.loads(output.strip().splitlines()[-1])
+
     def source_digest(label: str) -> str:
         stdout = run(label, str(installed_python), "-c",
                      "from agenthub_runtime.version import source_digest; print(source_digest()['sha256'])")
@@ -118,7 +152,25 @@ def accept(archive: Path, work: Path, *, full_tests: bool, port: int | None,
         cmd("install", "install.cmd", "--python", sys.executable, timeout=600)
         cmd("wizard", "wizard.cmd", "--client", "local", "--mode", "offline",
             "--data-root", str(data_dir), "--port", str(port), "--yes")
+        auth_epoch_file = data_dir / ".ahmig" / "authorization_epoch.json"
+        data_epoch_file = data_dir / ".ahmig" / "data_epoch.json"
+        require(auth_epoch_file.is_file() and data_epoch_file.is_file(),
+                "First-run setup did not initialize both AF05 epochs")
+        auth_epoch_sha = digest(auth_epoch_file)
+        data_epoch_sha = digest(data_epoch_file)
+        checks["first_run_af05_initialization"] = {
+            "outcome": "PASS", "authorization_epoch_sha256": auth_epoch_sha,
+            "data_epoch_sha256": data_epoch_sha}
         require(source_digest("digest_after_wizard") == version["source_digest"], "Install changed source identity")
+        if full_tests:
+            cmd("installed_tests", "run_tests.cmd", timeout=1200)
+            require(source_digest("digest_after_tests") == version["source_digest"],
+                    "Installed tests changed the candidate source identity")
+            require(digest(auth_epoch_file) == auth_epoch_sha
+                    and digest(data_epoch_file) == data_epoch_sha,
+                    "Installed tests changed the isolated data-root epochs")
+            checks["test_isolation"] = {"outcome": "PASS", "source_digest_stable": True,
+                                        "authorization_epoch_stable": True}
 
         started = True
         cmd("start", "start.cmd", "--port", str(port), "--no-browser")
@@ -135,12 +187,38 @@ def accept(archive: Path, work: Path, *, full_tests: bool, port: int | None,
         for page in ("/projects", "/task_center.html", "/testing.html", "/devops.html", "/integration.html"):
             require("<html" in panel.get_page(page).lower(), f"Console page unavailable: {page}")
         checks["installed_pages"] = {"outcome": "PASS", "pages": 5, "views": 8}
+        second_session = Panel(port)
+        require(second_session.json("/api/l05/health").get("ok") is True,
+                "A second independent console session could not read the service")
+        checks["independent_api_sessions"] = {"outcome": "PASS", "sessions": 2}
+        checks["browser_multitab_ui"] = {
+            "outcome": "UNVERIFIED",
+            "reason": "HTTP sessions do not exercise a rendered browser or JavaScript multi-tab behavior"}
 
         project = work / "示例 工程"
         project.mkdir()
-        (project / "README.md").write_text("# Candidate smoke project\n\nCheck string normalization.\n", encoding="utf-8")
+        (project / "README.md").write_text("""# Candidate smoke project
+
+Fix the pricing discount order before tax.
+""", encoding="utf-8")
         (project / "src").mkdir()
-        (project / "src" / "sample.py").write_text("def normalize(value):\n    return value.strip()\n", encoding="utf-8")
+        (project / "tests").mkdir()
+        (project / "src" / "pricing.py").write_text("""def subtotal(items):
+    return sum(int(item['price']) * int(item['qty']) for item in items)
+
+def total(items, tax_rate=0.1, discount=0.0):
+    return round(subtotal(items) * (1 + float(tax_rate)) - float(discount), 2)
+""", encoding="utf-8")
+        (project / "tests" / "test_pricing.py").write_text("""import unittest
+from src.pricing import total
+
+class PricingTest(unittest.TestCase):
+    def test_discount_is_applied_before_tax(self):
+        self.assertEqual(total([{'price': 100, 'qty': 2}], discount=50), 165.0)
+
+if __name__ == '__main__':
+    unittest.main()
+""", encoding="utf-8")
         plan = panel.json("/api/s03/action", {"action": "import-plan", "path": str(project),
                                              "import_mode": "attach", "name": "Candidate smoke project"})
         require(bool(plan["can_apply"]), "Project could not be imported")
@@ -154,7 +232,7 @@ def accept(archive: Path, work: Path, *, full_tests: bool, port: int | None,
         alias = "s03-" + project_id.replace("_", "-").lower()
         source = next(s for s in form["sources"] if any(p["id"] == alias for p in s.get("projects", [])))
         composed = panel.task_action("draft-compose", source=source["id"], project_id=alias,
-                                     goal="Verify the sample normalizes whitespace", template="A_quick_fix")
+                                     goal="Fix the pricing discount order so discount is applied before tax, then run the regression tests", template="A_quick_fix")
         if not composed["check"]["ok"]:
             (work / "draft_validation.json").write_text(json.dumps(composed["check"], ensure_ascii=False),
                                                          encoding="utf-8")
@@ -169,17 +247,63 @@ def accept(archive: Path, work: Path, *, full_tests: bool, port: int | None,
         task = json.loads(cmd("task_readback", "agenthub-admin.cmd", "task-show", task_id, "--json"))
         require(task["task"]["state"] == "RECEIVED", "Local ledger did not receive the task")
         checks["draft_roundtrip"] = {"outcome": "PASS", "task_id": task_id, "state": "RECEIVED"}
+        task_url = "/api/taskcenter/task?" + urlencode({"source": source["id"], "task_id": task_id})
+        refuse("unapproved_task_run", "agenthub-admin.cmd", "task-run", task_id,
+               expected_code="APPROVAL_REQUIRED")
+        refuse("approval_without_tty", "agenthub-admin.cmd", "task-approve", task_id,
+               expected_code="requires a real console")
+        before = ledger_snapshot("ledger_before_approval", task_id)
+        pending_task = before["tasks"][0] if before["tasks"] else {}
+        require(pending_task.get("state") == "RECEIVED" and not before["approvals"]
+                and not before["attempts"] and not pending_task.get("execution_started_at"),
+                "A refused unapproved task changed approval or execution state")
+        ui_pending = panel.json(task_url)["task"]
+        require(ui_pending.get("state") == "RECEIVED",
+                "The UI does not show the backend's RECEIVED state")
+        checks["preapproval_fail_closed"] = {"outcome": "PASS", "state": "RECEIVED",
+                                              "approval_rows": 0, "attempt_rows": 0}
         if approval_window:
             pending = {"app": str(app), "task_id": task_id, "port": port,
-                       "command": f"agenthub-admin.cmd task-approve {task_id}"}
+                       "data_root": str(data_dir), "working_directory": str(app),
+                       "command": f"agenthub-admin.cmd task-approve {task_id}",
+                       "confirmation_phrase": "APPROVE %s %s %s" % (
+                           task_id, pending_task["content_sha256"][:10], pending_task["template"])}
             (work / "approval-pending.json").write_text(json.dumps(pending, ensure_ascii=False),
                                                         encoding="utf-8")
             print("Waiting for interactive local approval for " + task_id, flush=True)
             deadline = time.monotonic() + approval_window
-            task_url = "/api/taskcenter/task?" + urlencode({"source": source["id"], "task_id": task_id})
             while time.monotonic() < deadline:
                 task = panel.json(task_url)["task"]
                 if task["state"] == "APPROVED":
+                    approved_status = json.loads(cmd(
+                        "task_status_after_approval", "agenthub-admin.cmd",
+                        "task-status", task_id, "--json"))
+                    executable = approved_status.get("executable") or {}
+                    require(executable.get("ok") and executable.get("code") == "APPROVED_AND_STABLE",
+                            "Approval does not match the current task content and authorization epoch")
+                    approved_ledger = ledger_snapshot("ledger_after_approval", task_id)
+                    approved_task = approved_ledger["tasks"][0]
+                    approvals = approved_ledger["approvals"]
+                    require(approved_task.get("state") == "APPROVED" and len(approvals) == 1
+                            and not approved_ledger["attempts"],
+                            "Approval ledger is not a single approved task with no execution yet")
+                    approval_row = approvals[0]
+                    fields = ("content_sha256", "file_sha256", "input_digest",
+                              "policy_digest", "project_identity", "task_key")
+                    require(approval_row.get("decision") == "GRANTED"
+                            and approval_row.get("task_id") == task_id
+                            and approval_row.get("approved_by")
+                            and approval_row.get("console", "").startswith("win32-console TTY")
+                            and approval_row.get("approval_digest") == approved_task.get("approval_digest")
+                            and all(approval_row.get(key) == approved_task.get(key) for key in fields)
+                            and executable.get("authorization_epoch"),
+                            "TTY approval evidence does not bind the task, content, policy and epoch")
+                    report["approval_evidence"] = {
+                        "approved_by": approval_row["approved_by"],
+                        "console": approval_row["console"],
+                        "approval_digest": approval_row["approval_digest"],
+                        "content_sha256": approval_row["content_sha256"],
+                        "authorization_epoch": executable["authorization_epoch"]}
                     report["task_approval"] = "PASS"
                     cmd("task_run", "agenthub-admin.cmd", "task-run", task_id)
                     result = json.loads(cmd("task_result", "agenthub-admin.cmd", "task-result", task_id, "--json"))
@@ -187,7 +311,40 @@ def accept(archive: Path, work: Path, *, full_tests: bool, port: int | None,
                             and len(result.get("sha256") or "") == 64,
                             "Local task result did not confirm success")
                     cmd("task_export", "agenthub-admin.cmd", "task-export", task_id, "--json")
+                    after = ledger_snapshot("ledger_after_execution", task_id)
+                    final_task = after["tasks"][0]
+                    attempts = after["attempts"]
+                    lifecycles = {event.get("lifecycle") for event in after["events"]}
+                    require(final_task.get("state") == "SUCCEEDED" and len(attempts) == 1
+                            and attempts[0].get("outcome") == "SUCCEEDED"
+                            and attempts[0].get("approval_digest") == approval_row["approval_digest"]
+                            and attempts[0].get("build_id") == version["build_id"]
+                            and attempts[0].get("source_digest") == version["source_digest"]
+                            and {"EXECUTION_STARTED", "EXECUTION_FINISHED"}.issubset(lifecycles),
+                            "Execution history does not match approval and candidate identity")
+                    ui_done = panel.json(task_url)
+                    ui_result = panel.json("/api/taskcenter/result?" + urlencode(
+                        {"source": source["id"], "task_id": task_id}))
+                    require(ui_done["task"].get("state") == "SUCCEEDED"
+                            and (ui_done.get("ledger") or {}).get("state") == "SUCCEEDED"
+                            and ui_result.get("verified") is True
+                            and ui_result.get("sha256") == result["sha256"],
+                            "UI result differs from the ledger")
+                    pricing = (project / "src" / "pricing.py").read_text(encoding="utf-8")
+                    pricing_tests = (project / "tests" / "test_pricing.py").read_text(encoding="utf-8")
+                    require("base = subtotal(items) - float(discount)" in pricing
+                            and "test_total_with_discount" in pricing_tests,
+                            "Approved quick-fix did not write its declared files")
+                    checks["business_flow"] = {"outcome": "PASS", "task_id": task_id,
+                                               "state": "SUCCEEDED", "attempts": 1,
+                                               "result_sha256": result["sha256"]}
                     report["task_execution"] = "PASS"
+                    refuse("task_run_replay", "agenthub-admin.cmd", "task-run", task_id,
+                           expected_code="ALREADY_EXECUTED")
+                    replayed = ledger_snapshot("ledger_after_replay_refusal", task_id)
+                    require(len(replayed["attempts"]) == 1
+                            and replayed["tasks"][0].get("state") == "SUCCEEDED",
+                            "A refused duplicate task-run changed execution history")
                     break
                 if task["state"] != "RECEIVED":
                     break
@@ -243,8 +400,6 @@ def accept(archive: Path, work: Path, *, full_tests: bool, port: int | None,
         with socket.socket() as connection:
             require(connection.connect_ex(("127.0.0.1", port)) != 0, "Console port remained occupied")
         checks["port_released"] = {"outcome": "PASS"}
-        if full_tests:
-            cmd("installed_tests", "run_tests.cmd", timeout=1200)
         require(source_digest("digest_after_tests") == version["source_digest"],
                 "Installed tests changed source identity")
 
@@ -264,8 +419,43 @@ restored = backup.restore(snapshot['snapshot_dir'], root)
 assert restored['ok'] and restored['tree_matches_snapshot'] and probe.read_bytes() == b'before'
 print('Verified snapshot and restored isolated data bytes')
 """)
+        require(digest(auth_epoch_file) == auth_epoch_sha
+                and digest(data_epoch_file) == data_epoch_sha,
+                "Backup restore or tests changed the data-root authorization identity")
+        meta = json.loads((data_dir / "data_root.meta.json").read_text(encoding="utf-8-sig"))
+        require(meta.get("build_id") == version["build_id"],
+                "Data-root identity no longer matches this candidate")
+        cmd("restart_after_restore", "start.cmd", "--port", str(port), "--no-browser")
+        started = True
+        restarted_panel = Panel(port)
+        restarted_health = restarted_panel.json("/api/l05/health")
+        restarted_model = restarted_panel.json("/api/v040/model")
+        expected_state = "SUCCEEDED" if report["task_execution"] == "PASS" else "RECEIVED"
+        restarted_task = restarted_panel.json(task_url)
+        require(restarted_health.get("ok") and restarted_model.get("build_id") == version["build_id"]
+                and restarted_task["task"].get("state") == expected_state
+                and (restarted_task.get("ledger") or {}).get("state") == expected_state,
+                "A new UI session did not read back the persisted task after restart")
+        if expected_state == "SUCCEEDED":
+            persisted_result = restarted_panel.json("/api/taskcenter/result?" + urlencode(
+                {"source": source["id"], "task_id": task_id}))
+            require(persisted_result.get("verified") is True
+                    and persisted_result.get("sha256") == checks["business_flow"]["result_sha256"]
+                    and "EXECUTION_FINISHED" in {
+                        event.get("lifecycle") for event in (restarted_task.get("ledger") or {}).get("events", [])},
+                    "Restarted UI did not retain the verified result and execution history")
+        require(source_digest("digest_after_restart") == version["source_digest"],
+                "Repeated startup changed the candidate source identity")
+        checks["restart_and_persistence"] = {"outcome": "PASS", "task_state": expected_state,
+                                             "authorization_epoch_stable": True}
+        cmd("final_stop", "stop.cmd")
+        started = False
+        with socket.socket() as connection:
+            require(connection.connect_ex(("127.0.0.1", port)) != 0,
+                    "Console port remained occupied after final stop")
+        checks["final_stop"] = {"outcome": "PASS"}
         report["outcome"] = ("PASS" if report["task_execution"] == "PASS"
-                             else "PARTIAL" if approval_window else "SMOKE_PASS")
+                             and checks["browser_multitab_ui"]["outcome"] == "PASS" else "PARTIAL")
         return report
     except Exception:
         report["outcome"] = "FAIL"
@@ -294,7 +484,7 @@ def main() -> None:
     result = accept(args.archive.resolve(), args.work.resolve(), full_tests=args.full_tests,
                     port=args.port, approval_window=args.approval_window)
     print(json.dumps(result, ensure_ascii=False))
-    if result["outcome"] == "PARTIAL":
+    if result["outcome"] != "PASS":
         raise SystemExit(2)
 
 

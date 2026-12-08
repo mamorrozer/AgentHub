@@ -42,6 +42,31 @@ Stdout is pure JSON (the banner goes to stderr). Check:
 - `cryptography`, `cffi` and `pycparser` are installed from the bundled offline wheels. If doctor reports one missing, rerun `install.cmd` and inspect its log. `engine_cli` and uninstalled clients may appear as optional missing components;
 - `UNKNOWN` client values are intentional when no evidence exists.
 
+For a new empty data root, the wizard creates both AF05 epochs and verifies them. If the selected directory already contains data but lacks the authorization epoch, setup returns `DATA_ROOT_MIGRATION_REQUIRED`; existing data is not automatically migrated or cleared.
+
+### Existing data root migration
+
+Use this only when you intend to keep the selected data root. Stop AgentHub first and confirm `DATA_ROOT` exactly matches `config\data_root.json` or `AGENTHUB_DATA_DIR`. These commands work from the bundled Windows install; this candidate build is `v042-20261208-final-acceptance-r9`.
+
+```bat
+:: Run in cmd from the AgentHub product directory
+set "DATA_ROOT=%LOCALAPPDATA%\AgentHub\preview-data"
+set "AGENTHUB_DATA_DIR=%DATA_ROOT%"
+set "PYTHONPATH=%CD%\tools\af05_migration"
+.venv\Scripts\python.exe -m ahmig.cli inspect --data-root "%DATA_ROOT%" --app-root "%CD%" --json --out "%TEMP%\agenthub-af05-inspect.json"
+.venv\Scripts\python.exe -m ahmig.cli preflight --data-root "%DATA_ROOT%" --app-root "%CD%" --assume-stopped --json --out "%TEMP%\agenthub-af05-preflight.json"
+```
+
+Open both JSON files and review `ok`, the target version, refusals, required space and snapshot directory. Stop if preflight fails or the snapshot location/space is unsuitable. Only after confirming the service is stopped and the plan is acceptable, run:
+
+```bat
+.venv\Scripts\python.exe -m ahmig.cli apply --data-root "%DATA_ROOT%" --app-root "%CD%" --assume-stopped --on-failure stop --target-build "v042-20261208-final-acceptance-r9" --json --out "%TEMP%\agenthub-af05-apply.json"
+.venv\Scripts\python.exe -m ahmig.cli verify --data-root "%DATA_ROOT%" --app-root "%CD%" --json --out "%TEMP%\agenthub-af05-verify.json"
+wizard.cmd --client local --mode offline --data-root "%DATA_ROOT%" --force --yes
+```
+
+`apply` creates and verifies the snapshot described by preflight. Confirm `verify.json` reports `ok: true` before rerunning the wizard. The wizard updates build metadata only after verification. If any step refuses or errors, keep the data and snapshot intact; do not delete or hand-edit data or epoch files.
+
 ## 5. Offline demo (about 3 minutes)
 
 ```bat
