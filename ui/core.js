@@ -142,7 +142,12 @@ export const bytes = (v) => {
 export const fmtTime = (iso) => {
   if (!iso) return "—";
   const text = String(iso);
-  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(text)) return text.slice(5, 16).replace("T", " ");
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(text)) {
+    const date = new Date(text);
+    if (Number.isNaN(date.getTime())) return text;
+    const pad = (value) => String(value).padStart(2, "0");
+    return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
   return text;
 };
 export const fmtDate = (iso) => String(iso || "").slice(0, 10);
@@ -428,6 +433,7 @@ function fromLegacy(boot, v, project) {
   };
 
   const pendingApprovals = ((cb.approvals || {}).pending || []).map((r) => ({
+    kind: "budget",
     id: r.id, project: r.project, client: r.client, amount: r.amount,
     requested_by: r.requested_by, expires_at: r.expires_at, confirm_phrase: r.confirm_phrase,
     command: `agenthub-admin.cmd budget-approve ${r.id}`,

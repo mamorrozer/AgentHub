@@ -127,6 +127,31 @@ def upstream_probe() -> dict:
 # --------------------------------------------------------------------------
 # 写（跨进程串行化；并行 Worker 一律经主线统一写入）
 # --------------------------------------------------------------------------
+def _try_create_lock(lock: Path) -> int | None:
+    """Create an exclusive lock, retrying Windows' disappearing-lock race.
+
+    Windows can report PermissionError for O_EXCL while another owner has the
+    lock open. That owner may release and unlink it before the following
+    ``exists`` check, so retry a missing-path error briefly before treating it
+    as an unrelated access failure.
+    """
+    flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
+    last_error = None
+    for _ in range(3):
+        try:
+            return os.open(str(lock), flags)
+        except FileExistsError:
+            return None
+        except PermissionError as exc:
+            if lock.exists():
+                return None
+            last_error = exc
+            time.sleep(0.01)
+    if last_error is not None:
+        raise last_error
+    return None
+
+
 @contextlib.contextmanager
 def _locked(project: Path):
     """项目级写锁：同一项目的多进程/多线程写入不会互相覆盖。
@@ -140,29 +165,20 @@ def _locked(project: Path):
     fd = None
     deadline = time.time() + float(os.environ.get("AGENTHUB_MEMORY_LOCK_TIMEOUT", "10"))
     while True:
-        try:
-            fd = os.open(str(lock), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        fd = _try_create_lock(lock)
+        if fd is not None:
             os.write(fd, ("%d %s" % (os.getpid(), _now())).encode("utf-8"))
             break
-        except OSError as exc:
-            # On Windows, attempting O_EXCL while another thread/process has
-            # just created and opened the lock may surface as PermissionError
-            # instead of FileExistsError. Treat it as contention only when
-            # the lock path actually exists; unrelated access failures must
-            # remain visible to the caller.
-            if not isinstance(exc, FileExistsError):
-                if not isinstance(exc, PermissionError) or not lock.exists():
-                    raise
-            try:
-                if time.time() - lock.stat().st_mtime > 15:
-                    lock.unlink(missing_ok=True)
-                    continue
-            except OSError:
-                pass
-            if time.time() >= deadline:
-                # 退化继续写：宁可牺牲串行化，也不让主流程死等。
-                break
-            time.sleep(0.05)
+        try:
+            if time.time() - lock.stat().st_mtime > 15:
+                lock.unlink(missing_ok=True)
+                continue
+        except OSError:
+            pass
+        if time.time() >= deadline:
+            # 退化继续写：宁可牺牲串行化，也不让主流程死等。
+            break
+        time.sleep(0.05)
     try:
         yield
     finally:

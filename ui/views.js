@@ -477,11 +477,18 @@ function taskApprovals(m) {
 }
 
 function approvalCard(a) {
-  const isBudget = (a.kind || "budget") === "budget";
+  const isBudget = a.kind === "budget";
+  const isTask = a.kind === "task" || Boolean(a.task_id);
+  const expiry = isTask
+    ? `草稿有效至（本地） ${fmtTime(a.expires_at)}${a.approval_expires_at ? ` · 批准有效至（本地） ${fmtTime(a.approval_expires_at)}` : ""}`
+    : `到期（本地） ${fmtTime(a.expires_at)}`;
+  const title = isBudget
+    ? `预算申请 · ${esc(a.client)} ${esc(num(a.amount))} 次`
+    : isTask ? `任务审批 · ${esc(a.task_id || "")}` : "审批事项";
   return `<div class="approval-card">
-    <div class="spread"><span class="ac-id">${esc(a.id)}</span>${st("PENDING")}</div>
-    <div class="ac-title">${isBudget ? `预算申请 · ${esc(a.client)} ${esc(num(a.amount))} 次` : `远程任务批准 · ${esc(a.task_id || "")}`}</div>
-    <div class="ac-meta">${esc(projectName(a.project))} · 申请人 ${esc(a.requested_by || "owner")} · 到期 ${esc(fmtTime(a.expires_at))}</div>
+    <div class="spread"><span class="ac-id">${esc(a.id)}</span>${st(a.state || "PENDING")}</div>
+    <div class="ac-title">${title}</div>
+    <div class="ac-meta">${esc(projectName(a.project))} · 申请人 ${esc(a.requested_by || "owner")} · ${esc(expiry)}</div>
     <div class="ac-cmd">${esc(a.command || `agenthub-admin.cmd budget-approve ${a.id}`)}\n确认短语：${esc(a.confirm_phrase || "")}</div>
     <div class="ac-foot">
       <button class="btn btn-sm"${copyAttr(approvalCommand(a))}>${icon("i-copy")}复制命令与短语</button>

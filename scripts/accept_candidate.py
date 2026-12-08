@@ -403,9 +403,10 @@ if __name__ == '__main__':
         require(source_digest("digest_after_tests") == version["source_digest"],
                 "Installed tests changed source identity")
 
-        run("backup_restore", str(installed_python), "-c", """
+        backup_output = run("backup_restore", str(installed_python), "-c", """
 import os
 import sys
+import json
 from pathlib import Path
 sys.path.insert(0, str(Path('tools/af05_migration').resolve()))
 from ahmig import backup
@@ -417,11 +418,41 @@ assert backup.verify(snapshot['snapshot_dir'], expected_manifest_sha256=snapshot
 probe.write_bytes(b'after')
 restored = backup.restore(snapshot['snapshot_dir'], root)
 assert restored['ok'] and restored['tree_matches_snapshot'] and probe.read_bytes() == b'before'
-print('Verified snapshot and restored isolated data bytes')
+epoch_dir = root / '.ahmig'
+auth_epoch = epoch_dir / 'authorization_epoch.json'
+data_epoch = epoch_dir / 'data_epoch.json'
+tombstone = json.loads((epoch_dir / 'ROLLBACK_STATE.json').read_text(encoding='utf-8-sig'))
+assert not auth_epoch.exists() and not data_epoch.exists()
+assert tombstone.get('state') == 'ROLLED_BACK'
+assert tombstone.get('authorization_epoch') == 'ABSENT' and tombstone.get('data_epoch') is None
+print(json.dumps({
+    'ok': True,
+    'snapshot_id': snapshot['snapshot_id'],
+    'snapshot_manifest_sha256': snapshot['manifest_sha256'],
+    'tree_matches_snapshot': restored['tree_matches_snapshot'],
+    'probe_restored': probe.read_bytes() == b'before',
+    'authorization_epoch': 'ABSENT',
+    'data_epoch': 'ABSENT',
+    'rollback_state': tombstone['state'],
+}, ensure_ascii=False))
 """)
-        require(digest(auth_epoch_file) == auth_epoch_sha
-                and digest(data_epoch_file) == data_epoch_sha,
-                "Backup restore or tests changed the data-root authorization identity")
+        backup_evidence = json.loads(backup_output.strip().splitlines()[-1])
+        require(backup_evidence.get("ok") is True
+                and backup_evidence.get("tree_matches_snapshot") is True
+                and backup_evidence.get("probe_restored") is True
+                and backup_evidence.get("authorization_epoch") == "ABSENT"
+                and backup_evidence.get("data_epoch") == "ABSENT"
+                and backup_evidence.get("rollback_state") == "ROLLED_BACK",
+                "Backup restore did not restore bytes or record the expected rollback tombstone")
+        checks["backup_restore"] = {
+            "outcome": "PASS",
+            "snapshot_id": backup_evidence["snapshot_id"],
+            "snapshot_manifest_sha256": backup_evidence["snapshot_manifest_sha256"],
+            "probe_restored": True,
+            "authorization_epoch": "ABSENT",
+            "data_epoch": "ABSENT",
+            "rollback_state": "ROLLED_BACK",
+        }
         meta = json.loads((data_dir / "data_root.meta.json").read_text(encoding="utf-8-sig"))
         require(meta.get("build_id") == version["build_id"],
                 "Data-root identity no longer matches this candidate")
@@ -436,6 +467,26 @@ print('Verified snapshot and restored isolated data bytes')
                 and restarted_task["task"].get("state") == expected_state
                 and (restarted_task.get("ledger") or {}).get("state") == expected_state,
                 "A new UI session did not read back the persisted task after restart")
+        tombstone = json.loads((data_dir / ".ahmig" / "ROLLBACK_STATE.json").read_text(encoding="utf-8-sig"))
+        require(not auth_epoch_file.exists() and not data_epoch_file.exists()
+                and tombstone.get("state") == "ROLLED_BACK"
+                and tombstone.get("authorization_epoch") == "ABSENT"
+                and tombstone.get("data_epoch") is None,
+                "Restart recreated AF05 epochs or lost the rollback tombstone")
+        rollback_status = json.loads(cmd("task_status_after_rollback", "agenthub-admin.cmd",
+                                         "task-status", task_id, "--json"))
+        rollback_executable = rollback_status.get("executable") or {}
+        require(rollback_executable.get("ok") is False,
+                "Task remained executable after rollback removed its authorization epoch")
+        if report["task_approval"] == "PASS":
+            require(rollback_executable.get("code") == "AUTHORIZATION_EPOCH_ROLLED_BACK",
+                    "Previously approved task did not fail closed after epoch rollback")
+        checks["rollback_fail_closed"] = {
+            "outcome": "PASS",
+            "task_execution_allowed": False,
+            "code": rollback_executable.get("code"),
+            "rollback_state": "ROLLED_BACK",
+        }
         if expected_state == "SUCCEEDED":
             persisted_result = restarted_panel.json("/api/taskcenter/result?" + urlencode(
                 {"source": source["id"], "task_id": task_id}))
@@ -447,7 +498,7 @@ print('Verified snapshot and restored isolated data bytes')
         require(source_digest("digest_after_restart") == version["source_digest"],
                 "Repeated startup changed the candidate source identity")
         checks["restart_and_persistence"] = {"outcome": "PASS", "task_state": expected_state,
-                                             "authorization_epoch_stable": True}
+                                             "authorization_epoch_reset_on_rollback": True}
         cmd("final_stop", "stop.cmd")
         started = False
         with socket.socket() as connection:

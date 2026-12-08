@@ -28,6 +28,7 @@ MAX_HOURS = 168
 MAX_PRIORITY = "P3"
 
 FILES_LIMIT = 40
+DEFAULT_MAX_MODEL_LAUNCHES = 0
 
 
 class DraftRefused(RuntimeError):
@@ -36,6 +37,23 @@ class DraftRefused(RuntimeError):
         self.code = code
         self.message = message
         self.detail = detail or {}
+
+
+def _default_constraints(spec: dict) -> list[str]:
+    """Describe the permissions implied by a workflow template."""
+    capabilities = {str(item).strip().lower() for item in
+                    (spec.get("required_capabilities") or [])}
+    lines = []
+    if "file_write" in capabilities:
+        lines.append("Only workflow-owned files and declared artifacts may be written")
+    else:
+        lines.append("Project inputs are read-only; no project files may be changed")
+    if capabilities.intersection({"run", "test_run"}):
+        lines.append("Run only declared workflow verification commands; project code may execute during verification")
+    else:
+        lines.append("No project code is executed")
+    lines.append("No model launches (max_model_launches=%d)" % DEFAULT_MAX_MODEL_LAUNCHES)
+    return lines
 
 
 def now() -> datetime:
@@ -259,11 +277,8 @@ def compose(config, *, source_id: str, template: str, project_id: str,
     if not inputs:
         raise DraftRefused("NO_INPUT_FILES", "工程没有可用于任务的 src/、tests/、docs/、README.md 或 VERSION 文件")
 
-    lines = []
-    if constraints:
-        lines.extend([str(x).strip() for x in constraints if str(x).strip()])
-    lines = lines or ["Read-only inputs; no project code is executed",
-                      "Zero model launches", "One deterministic pass, no retry"]
+    lines = [str(x).strip() for x in (constraints or []) if str(x).strip()]
+    lines = lines or _default_constraints(spec)
     lines.append("priority: %s" % (priority or "P2"))
     for dep in depends_on or []:
         lines.append("depends_on: %s" % dep)
@@ -281,7 +296,8 @@ def compose(config, *, source_id: str, template: str, project_id: str,
         "expected_artifacts": list(spec["outbox_artifacts"]),
         "required_capabilities": list(spec["required_capabilities"]),
         "preferred_worker": "local",
-        "budget": {"max_model_launches": 0, "max_runtime_seconds": runtime_seconds},
+        "budget": {"max_model_launches": DEFAULT_MAX_MODEL_LAUNCHES,
+                   "max_runtime_seconds": runtime_seconds},
         "expires_at": iso(now() + timedelta(hours=hours)),
         "idempotency_key": "taskcenter-%s-%s" % (task_id, uuid.uuid4().hex[:12]),
         "workflow": {

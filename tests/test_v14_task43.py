@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 
 import agenthub_data_root  # noqa: E402
 from pathlib import Path
@@ -58,6 +60,25 @@ class MemoryIsolationTests(unittest.TestCase):
         records = memory.recall(self.a, "", limit=100)["records"]
         texts = {r["text"] for r in records}
         self.assertEqual(len([t for t in texts if t.startswith("并行写入")]), 12)
+
+    def test_windows_exclusive_create_race_retries_if_lock_disappears(self):
+        lock = memory.memory_dir(self.a) / "records.lock"
+        real_open = os.open
+        calls = 0
+
+        def open_with_create_race(*args):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                raise PermissionError(13, "Permission denied", str(lock))
+            return real_open(*args)
+
+        with patch.object(memory.os, "open", side_effect=open_with_create_race):
+            with memory._locked(self.a):
+                self.assertTrue(lock.is_file())
+
+        self.assertEqual(calls, 2)
+        self.assertFalse(lock.exists())
 
     def test_batch_flush_from_main_line(self):
         hook = memory.hook_for(self.a)

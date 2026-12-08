@@ -107,6 +107,11 @@ class ClosureProjectionGrantsWritebackTests(unittest.TestCase):
         n02_pid = project_bridge.n02_id(pid)
         draft = drafts.compose(cfg, source_id=src_id, template="A_quick_fix",
                                project_id=n02_pid, goal="update main")
+        self.assertFalse(any("no project code is executed" in item.lower() for item in draft["constraints"]))
+        self.assertTrue(any("only workflow-owned files" in item.lower() for item in draft["constraints"]))
+        self.assertTrue(any("project code may execute during verification" in item.lower()
+                            for item in draft["constraints"]))
+        self.assertTrue(any("max_model_launches=0" in item for item in draft["constraints"]))
         check = drafts.validate(cfg, draft, src_id)
         self.assertTrue(check["ok"], check)
         written = drafts.write(cfg, draft, src_id)

@@ -298,9 +298,9 @@ function renderSecondary() {
       <div class="list">${running.map((t) => `<div class="list-item"><div class="li-main"><div class="li-title mono">${esc(t.step_id)} · ${esc(t.title)}</div><div class="li-sub">${esc(t.agent)} · ${esc(projectName(t.project))}</div></div><div class="li-end">${st(t.status)}</div></div>`).join("") || `<div class="empty">没有运行中的步骤</div>`}</div>
     </div>
     <div class="panel mt"><div class="panel-head"><h2>待审批</h2><span class="hint">${approvals.length}</span></div>
-      ${approvals.map((a) => `<div class="approval-card mt-s"><div class="spread"><span class="ac-id">${esc(a.id)}</span>${st("PENDING")}</div>
-        <div class="ac-title">${esc(a.client ? `预算 · ${a.client} ${a.amount} 次` : a.task_id || "")}</div>
-        <div class="ac-meta">${esc(projectName(a.project))} · 到期 ${esc(fmtTime(a.expires_at))}</div>
+      ${approvals.map((a) => `<div class="approval-card mt-s"><div class="spread"><span class="ac-id">${esc(a.id)}</span>${st(a.state || "PENDING")}</div>
+        <div class="ac-title">${esc(a.kind === "budget" ? `预算申请 · ${a.client} ${a.amount} 次` : a.task_id ? `任务审批 · ${a.task_id}` : "审批事项")}</div>
+        <div class="ac-meta">${esc(projectName(a.project))} · ${esc(a.task_id ? `草稿有效至（本地） ${fmtTime(a.expires_at)}${a.approval_expires_at ? ` · 批准有效至（本地） ${fmtTime(a.approval_expires_at)}` : ""}` : `到期（本地） ${fmtTime(a.expires_at)}`)}</div>
         <div class="ac-cmd">${esc(a.command || "")}\n确认短语：${esc(a.confirm_phrase || "")}</div>
         <div class="ac-foot"><button class="btn btn-sm" data-copy="${esc(encodeURIComponent(approvalCommand(a)))}">${icon("i-copy")}复制命令</button><span class="faint">不能在此批准</span></div>
       </div>`).join("") || `<div class="empty">没有待审批</div>`}

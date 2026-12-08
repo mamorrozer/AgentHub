@@ -211,12 +211,13 @@ def _approvals(tasks: list) -> list:
             continue
         pending = state not in ("PENDING", "APPROVED")
         out.append({
+            "kind": "task",
             "id": "%s#%s" % (task.get("task_id"), state or "RECEIVED"),
             "project": task.get("project_name") or task.get("project_id") or "",
-            "client": ((task.get("runtime") or {}).get("client") or "local"),
-            "amount": 0,
+            "requested_by": task.get("requested_by") or "owner",
             "requested_at": task.get("received_at") or "",
-            "expires_at": approval.get("expires_at") or "",
+            "expires_at": task.get("expires_at") or "",
+            "approval_expires_at": approval.get("expires_at") or "",
             "confirm_phrase": approval.get("phrase") or "（审批短语由本机 CLI 生成）",
             "command": approval.get("command") or (
                 "agenthub-admin.cmd task-run %s" % (task.get("task_id") or "")

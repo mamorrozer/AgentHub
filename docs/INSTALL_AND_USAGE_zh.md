@@ -68,7 +68,7 @@ doctor.cmd
 
 ### 已有数据根迁移
 
-仅在你确认要沿用这个数据根时执行。先停止正在运行的 AgentHub，并核对下面的 `DATA_ROOT` 与当前 `config\data_root.json` 或 `AGENTHUB_DATA_DIR` 指向完全一致。以下命令适用于随包 Windows 安装；本候选的构建标识为 `v042-20261208-final-acceptance-r9`。
+仅在你确认要沿用这个数据根时执行。先停止正在运行的 AgentHub，并核对下面的 `DATA_ROOT` 与当前 `config\data_root.json` 或 `AGENTHUB_DATA_DIR` 指向完全一致。以下命令适用于随包 Windows 安装；本候选的构建标识为 `v042-20261208-final-acceptance-r15`。
 
 ```bat
 :: 在 AgentHub 产品目录的 cmd 中运行
@@ -82,7 +82,7 @@ set "PYTHONPATH=%CD%\tools\af05_migration"
 先打开并检查两个 JSON 的 `ok`、目标版本、拒绝项、所需空间和快照目录。若预检未通过或快照位置/空间不合适，停止并保留原数据。确认服务已停止且计划可接受后，再运行：
 
 ```bat
-.venv\Scripts\python.exe -m ahmig.cli apply --data-root "%DATA_ROOT%" --app-root "%CD%" --assume-stopped --on-failure stop --target-build "v042-20261208-final-acceptance-r9" --json --out "%TEMP%\agenthub-af05-apply.json"
+.venv\Scripts\python.exe -m ahmig.cli apply --data-root "%DATA_ROOT%" --app-root "%CD%" --assume-stopped --on-failure stop --target-build "v042-20261208-final-acceptance-r15" --json --out "%TEMP%\agenthub-af05-apply.json"
 .venv\Scripts\python.exe -m ahmig.cli verify --data-root "%DATA_ROOT%" --app-root "%CD%" --json --out "%TEMP%\agenthub-af05-verify.json"
 wizard.cmd --client local --mode offline --data-root "%DATA_ROOT%" --force --yes
 ```

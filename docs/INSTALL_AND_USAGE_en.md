@@ -46,7 +46,7 @@ For a new empty data root, the wizard creates both AF05 epochs and verifies them
 
 ### Existing data root migration
 
-Use this only when you intend to keep the selected data root. Stop AgentHub first and confirm `DATA_ROOT` exactly matches `config\data_root.json` or `AGENTHUB_DATA_DIR`. These commands work from the bundled Windows install; this candidate build is `v042-20261208-final-acceptance-r9`.
+Use this only when you intend to keep the selected data root. Stop AgentHub first and confirm `DATA_ROOT` exactly matches `config\data_root.json` or `AGENTHUB_DATA_DIR`. These commands work from the bundled Windows install; this candidate build is `v042-20261208-final-acceptance-r15`.
 
 ```bat
 :: Run in cmd from the AgentHub product directory
@@ -60,7 +60,7 @@ set "PYTHONPATH=%CD%\tools\af05_migration"
 Open both JSON files and review `ok`, the target version, refusals, required space and snapshot directory. Stop if preflight fails or the snapshot location/space is unsuitable. Only after confirming the service is stopped and the plan is acceptable, run:
 
 ```bat
-.venv\Scripts\python.exe -m ahmig.cli apply --data-root "%DATA_ROOT%" --app-root "%CD%" --assume-stopped --on-failure stop --target-build "v042-20261208-final-acceptance-r9" --json --out "%TEMP%\agenthub-af05-apply.json"
+.venv\Scripts\python.exe -m ahmig.cli apply --data-root "%DATA_ROOT%" --app-root "%CD%" --assume-stopped --on-failure stop --target-build "v042-20261208-final-acceptance-r15" --json --out "%TEMP%\agenthub-af05-apply.json"
 .venv\Scripts\python.exe -m ahmig.cli verify --data-root "%DATA_ROOT%" --app-root "%CD%" --json --out "%TEMP%\agenthub-af05-verify.json"
 wizard.cmd --client local --mode offline --data-root "%DATA_ROOT%" --force --yes
 ```

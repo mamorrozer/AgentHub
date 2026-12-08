@@ -419,6 +419,7 @@ def build_ledger_task(source, row: dict, *, n04: dict | None, outbox: dict | Non
         "state_group": group,
         "running_orphan": orphan,
         "received_at": row.get("received_at"),
+        "expires_at": row.get("expires_at"),
         "updated_at": row.get("updated_at"),
         "finished_at": row.get("execution_finished_at"),
         "priority": plan.get("priority") or markers["priority"] or "P2",

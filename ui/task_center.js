@@ -168,7 +168,12 @@
 
   function shortTime(value) {
     if (!value) return "—";
-    return String(value).replace("T", " ").replace("Z", "").slice(0, 19);
+    const text = String(value);
+    const date = new Date(text);
+    if (Number.isNaN(date.getTime())) return text;
+    const pad = (part) => String(part).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ` +
+      `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
   }
 
   // ------------------------------------------------------------------ boot
@@ -426,7 +431,7 @@
       <dl class="kv">
         <dt>状态</dt><dd>${esc(approval.state || "—")}</dd>
         <dt>摘要</dt><dd class="num">${esc(approval.digest || "—")}</dd>
-        <dt>过期</dt><dd class="num">${esc(shortTime(approval.expires_at) || "—")}</dd>
+        <dt>过期（本地）</dt><dd class="num">${esc(shortTime(approval.expires_at) || "—")}</dd>
         <dt>批准人</dt><dd>${esc(approval.approved_by || "—")}</dd>
         <dt>预算</dt><dd class="num">${esc(JSON.stringify(card.budget || (t.runtime || {}).budget || {}))}</dd>
       </dl>
