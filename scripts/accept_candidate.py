@@ -66,6 +66,31 @@ def digest(path: Path) -> str:
         return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
+def _snapshot_identifier(snapshot: dict) -> str:
+    """Return the backup id without assuming it is duplicated in create() output."""
+    explicit = snapshot.get("snapshot_id")
+    if explicit is not None and str(explicit).strip():
+        return str(explicit).strip()
+    snapshot_dir = snapshot.get("snapshot_dir")
+    if snapshot_dir:
+        identifier = Path(snapshot_dir).name
+        if identifier:
+            return identifier
+    raise ValueError("Backup snapshot result has no usable snapshot identifier")
+
+
+def _declare_synthetic_project(project_root: Path) -> None:
+    """Declare that the isolated acceptance project may use virtual workers only."""
+    marker_path = project_root / "project.json"
+    marker = json.loads(marker_path.read_text(encoding="utf-8-sig"))
+    require(marker.get("schema") == "agenthub.n02.project/1",
+            "Synthetic acceptance project marker has an unexpected schema")
+    workflow = marker.setdefault("workflow", {})
+    require(isinstance(workflow, dict), "Synthetic project workflow declaration must be an object")
+    workflow["fake_workers_only"] = True
+    marker_path.write_text(json.dumps(marker, ensure_ascii=False, indent=2) + "\n",
+                           encoding="utf-8", newline="\n")
+
 def accept(archive: Path, work: Path, *, full_tests: bool, port: int | None,
            approval_window: int = 0) -> dict:
     work.mkdir(parents=True, exist_ok=False)
@@ -226,10 +251,13 @@ if __name__ == '__main__':
         require(imported.get("status") == "READY" and imported.get("ok") is True
                 and imported.get("task_ready") is True, "Import did not become task-ready")
         project_id = imported["project_id"]
+        project_alias = "s03-" + project_id.replace("_", "-").lower()
+        projected_marker = data_dir / "projects" / "_n02_views" / project_alias / "project.json"
+        _declare_synthetic_project(projected_marker.parent)
         checks["project_import"] = {"outcome": "PASS", "project_id": project_id}
 
         form = panel.json("/api/taskcenter/form")
-        alias = "s03-" + project_id.replace("_", "-").lower()
+        alias = project_alias
         source = next(s for s in form["sources"] if any(p["id"] == alias for p in s.get("projects", [])))
         composed = panel.task_action("draft-compose", source=source["id"], project_id=alias,
                                      goal="Fix the pricing discount order so discount is applied before tax, then run the regression tests", template="A_quick_fix")
@@ -427,7 +455,7 @@ assert tombstone.get('state') == 'ROLLED_BACK'
 assert tombstone.get('authorization_epoch') == 'ABSENT' and tombstone.get('data_epoch') is None
 print(json.dumps({
     'ok': True,
-    'snapshot_id': snapshot['snapshot_id'],
+    'snapshot_id': _snapshot_identifier(snapshot),
     'snapshot_manifest_sha256': snapshot['manifest_sha256'],
     'tree_matches_snapshot': restored['tree_matches_snapshot'],
     'probe_restored': probe.read_bytes() == b'before',
