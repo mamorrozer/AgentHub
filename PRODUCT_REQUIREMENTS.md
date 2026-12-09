@@ -1,5 +1,27 @@
 # AgentHub 0.4.2 产品需求与验收基线
 
+## final8 最终交付核验
+
+源码合成回归 PASS：492项，487通过、5项既有skip，0失败/错误；所有专项通过。独立安装、doctor、启停、备份恢复、隔离与持久性检查通过。**完整候选验收仍为 PARTIAL**：用户表示已审批，但本次对应账本为 RECEIVED、0审批、0执行；等待窗口结束后运行器已回滚并撤销纪元，不能证实final8完整执行/结果/历史/导出闭环。保留原始证据，不补写或迁移审批，不再要求用户输入命令。
+
+final7曾有真实TTY成功审批和一次合成Worker成功执行，独立回读通过；它不替代final8。真实Gemini/Codex Worker仍BLOCKED：缺可信生产宿主、独立身份/OS隔离和生产KeyProvider证据；不得仅删安全闸启用。许可证UNRESOLVED_PENDING_OWNER_DECISION，publishable=false。附加断连测试被策略拒绝，保持NOT_RUN，不绕过。
+
+final8 ZIP保持冻结，SHA-256为 `ec4304526607e2de5fa675b88cfaaead2bef4eca1d9f73e6b0a0fa2d12178c73`。本节是冻结后文档核验，不重建或替换ZIP；后文合成快照为对应测试阶段记录。当前完整结果见 CODEX_ACCEPTANCE_RESULTS.json（根目录文档使用docs/前缀）。原始验收位于runtime/accept-real-tty-final8/acceptance.json，后续核验位于runtime/final8-closeout/。
+
+## 当前工程收口状态
+
+final8 自动化：**PASS / SYNTHETIC**。单一摘要见 `docs/CODEX_ACCEPTANCE_RESULTS.json`（docs内使用同目录）；完整报告见 `docs/CODEX_ACCEPTANCE_AND_TEST_REPORT.md`。真实TTY/模型执行不计入合成PASS；候选安装原始结果以 runtime 独立验收目录为准。
+
+## 历史实现与操作说明
+
+## 当前供应商就绪边界（独立于 SYNTHETIC 测试 PASS）
+
+`config/model_resources.json` 共 5 个目录条目：Gemini `gemini-4-hydrogen-medium`、`gemini-4-neon-medium`、`gemini-4-neon-high`、`gemini-4-carbon-medium`；Codex `gpt-6.1-sol`。这些是目录声明：Auth=UNVERIFIED，quota/price=UNKNOWN，execution.verified=false，auto_executable=false，availability=UNKNOWN。默认 model router 禁用；Codex 保持 explicit-only，项目配置 enabled=false、subscription_status=unknown。
+
+此前仅一次独立 Gemini CLI smoke 使用 `gemini-4-hydrogen-low`；Codex CLI 0.172.0 已安装，login status 曾观察为 Logged in。这些观察不证明 AgentHub Worker E2E。较后的 Antigravity CLI 请求返回账户资格错误，禁止重试或绕过。
+
+已提供的固定版本证据：agy.exe 1.5.21；Authenticode Valid；签名者 Google LLC；SHA256 `937CB9AE141B4FF2E0488BBDFE348E5347288F5A16FFF3241B162B6D23A4C74E4`。两个顶层 config pin block 均已更新；嵌套历史真实请求中的 1.5.20 保持为历史证据。本次仅编辑文档，未改动 pin 或配置。
+
 本文件是 `<repo-root>` 的需求真值（PRD）。任何后续 AI 修改产品前先读本文件，再读 `HANDOVER.md` 与 `AGENTS.md`。
 
 ## 1. 产品定位
@@ -11,7 +33,7 @@
 | # | 能力 | 需求口径 | 实现位置 | 状态 |
 |---|---|---|---|---|
 | R1 | 多 AI 协作 | 同一项目内多个客户端（codex / local / 供应商适配器）可被登记、授权、调度；外部 Worker 无业主策略时拒绝 | `personal/`, `agenthub_workers/`, `engine/adapters/` | 已实现，L3/L4 真实链路 NOT_RUN |
-| R2 | 智能任务分配 | 任务按角色/能力/额度分配；额度跨进程只预留一次；不确定状态保留预留 | `personal/quota.py`, `engine/` | 已实现，跨进程用例受“未安装 codex”环境限制（见缺陷矩阵） |
+| R2 | 智能任务分配 | 任务按角色/能力/额度分配；额度跨进程只预留一次；不确定状态保留预留 | `personal/quota.py`, `engine/` | 已实现（SYNTHETIC 回归 PASS）；L3/L4 真实链路 NOT_RUN；Codex 项目配置禁用、订阅未知、explicit-only |
 | R3 | 自主工程开发 | 规划→执行→复核→修复循环，产出可追溯的 plan/execution 记录 | `engine/`, `src/n02/` | 已实现（合成项目实测） |
 | R4 | 持续执行 | 领导者租约、单写者、重启后状态存活 | `engine/leader*`, `src/n02/store.py` | 已实现 |
 | R5 | 上下文管理 | 项目上下文、会话索引、只读投影 | `agenthub_projects/`, `agenthub_task_center/` | 已实现 |
@@ -53,7 +75,7 @@
 - 真实 L3/L4 执行链与人工 TTY 审批（需人在场批准）。
 - 正式用户数据迁移、系统配置变更、读取真实凭据。
 - 公开发布（LICENSE 未定，`LICENSE UNRESOLVED`）。
-- Codex 客户端调用（本阶段指定 DeepSeek，且本机未安装 codex CLI）。
+- Codex CLI 已安装；0.172.0 的 login status 曾观察为 Logged in。AgentHub Codex 项目配置仍为 enabled=false、subscription_status=unknown；AgentHub 级执行 NOT_RUN，保持 explicit-only。CLI 登录观察不证明 AgentHub Worker E2E。
 
 ## 6. 版本与渠道
 

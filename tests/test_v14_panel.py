@@ -10,7 +10,9 @@
 from __future__ import annotations
 
 import json
+import http.cookiejar
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -53,6 +55,7 @@ class PanelHttpTest(unittest.TestCase):
         cls._old_mode = os.environ.get("AGENTHUB_DATA_ROOT_MODE")
         cls._old_test_root = os.environ.get("AGENTHUB_TEST_DATA_ROOT")
         cls._data_tmp = __import__("tempfile").TemporaryDirectory(prefix="agenthub-panel-test-")
+        cls.addClassCleanup(cls.tearDownClass)
         DATA_ROOT = Path(cls._data_tmp.name).resolve()
         import agenthub_data_root
         agenthub_data_root.reset_entries()
@@ -109,6 +112,8 @@ class PanelHttpTest(unittest.TestCase):
             shutil.rmtree(test_dir)
         port = _free_port()
         cls.base = "http://127.0.0.1:%d" % port
+        cls.opener = urllib.request.build_opener(
+            urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         py = ROOT / ".venv" / "Scripts" / "python.exe"
         if not py.is_file():
             py = Path(sys.executable)
@@ -122,6 +127,14 @@ class PanelHttpTest(unittest.TestCase):
         deadline = time.time() + 40
         while time.time() < deadline:
             try:
+                # Match a browser: visit the page to acquire its HttpOnly
+                # session cookie and the same-origin state token before APIs.
+                with cls.opener.open(cls.base + '/', timeout=5) as response:
+                    page = response.read().decode('utf-8')
+                match = re.search(r"'X-L05-Token':'([0-9a-f]+)'", page)
+                if not match:
+                    raise RuntimeError('panel page did not supply its state token')
+                cls.state_token = match.group(1)
                 cls.get("/api/projects")
                 return
             except Exception:
@@ -144,6 +157,14 @@ class PanelHttpTest(unittest.TestCase):
             os.environ.pop("AGENTHUB_DATA_DIR", None)
         else:
             os.environ["AGENTHUB_DATA_DIR"] = cls._old_data_dir
+        for key, value in (("AGENTHUB_DATA_ROOT_MODE", cls._old_mode),
+                           ("AGENTHUB_TEST_DATA_ROOT", cls._old_test_root)):
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+        import agenthub_data_root
+        agenthub_data_root.reset_entries()
 
     # ------------------------------------------------------------- helpers
     @classmethod
@@ -151,16 +172,19 @@ class PanelHttpTest(unittest.TestCase):
         url = cls.base + path
         if params:
             url += "?" + urllib.parse.urlencode(params)
-        with urllib.request.urlopen(url, timeout=30) as r:
+        with cls.opener.open(url, timeout=30) as r:
             return json.loads(r.read().decode("utf-8"))
 
     @classmethod
     def post(cls, path, payload):
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         req = urllib.request.Request(cls.base + path, data=data,
-                                     headers={"Content-Type": "application/json"},
+                                     headers={"Content-Type": "application/json",
+                                              "Origin": cls.base,
+                                              "Sec-Fetch-Site": "same-origin",
+                                              "X-L05-Token": cls.state_token},
                                      method="POST")
-        with urllib.request.urlopen(req, timeout=120) as r:
+        with cls.opener.open(req, timeout=120) as r:
             return json.loads(r.read().decode("utf-8"))
 
     def data(self, res, hint=""):

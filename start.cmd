@@ -144,9 +144,11 @@ if errorlevel 1 (
   exit /b 4
 )
 
+if errorlevel 1 exit /b 1
 echo [3/3] status
 "%ROOT%.venv\Scripts\python.exe" -B -X utf8 -m agenthub_onboarding --root "%ROOT:~0,-1%" status
 echo.
+if errorlevel 1 exit /b 1
 echo [OK] console: http://127.0.0.1:%EFFECTIVE_PORT%
 echo [NEXT] stop.cmd   /   doctor.cmd --explain   /   diagnose.cmd --copy
 exit /b 0

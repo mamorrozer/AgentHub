@@ -128,9 +128,7 @@ def same_path(left: str, right: str) -> bool:
 
 
 def within(root: str, target: str) -> bool:
-    root_n = os.path.normcase(os.path.abspath(root))
-    target_n = os.path.normcase(os.path.abspath(target))
-    return target_n == root_n or target_n.startswith(root_n + os.sep)
+    return Path(target).resolve().is_relative_to(Path(root).resolve())
 
 
 def now_utc() -> datetime:
@@ -207,12 +205,20 @@ def scope_file(content_root: Path, rel: str) -> dict:
         raise DraftError("PATH_EMPTY", "allowed_files entries must be non-empty strings")
     if len(rel) > 200:
         raise DraftError("PATH_TOO_LONG", "allowed_files entry exceeds 200 characters")
-    text = rel.strip().replace("\\", "/")
+    if rel != rel.strip():
+        raise DraftError("PATH_UNSAFE", "path has leading or trailing whitespace")
+    text = rel.replace("\\", "/")
     if text.startswith("/") or re.match(r"^[A-Za-z]:", text):
         raise DraftError("PATH_ABSOLUTE", "allowed_files must be relative: %r" % rel)
     parts = [p for p in text.split("/") if p not in ("", ".")]
     if not parts or ".." in parts:
         raise DraftError("PATH_TRAVERSAL", "allowed_files must not traverse parents: %r" % rel)
+    reserved = {"CON", "PRN", "AUX", "NUL", *{"COM%d" % i for i in range(1, 10)},
+                *{"LPT%d" % i for i in range(1, 10)}}
+    if any(":" in part or part.endswith((".", " "))
+           or part.split(".", 1)[0].upper() in reserved
+           or any(ord(ch) < 32 for ch in part) for part in parts):
+        raise DraftError("PATH_UNSAFE", "ambiguous Windows file name")
     normalised = "/".join(parts)
     if _sensitive(normalised):
         raise DraftError("PATH_SENSITIVE",

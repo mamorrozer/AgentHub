@@ -42,8 +42,8 @@
   },
   "antigravity-cli": {
     "executable": "<dev-root>/tools/agy/bin/agy.exe",
-    "executable_sha256": "60C16388D756F661F0286EEF2A1911BDA8D6E4ED82E810EEE528803B2FED709D",
-    "client_version": "1.5.20",
+    "executable_sha256": "937CB9AE141B4FF2E0488BBDFE348E534728F5A16FFF3241B162B6D23A4C74E4",
+    "client_version": "1.5.21",
     "status": "INSTALLED",
     "output_format": "stream-json",
     "mode": "accept-edits",
@@ -192,7 +192,7 @@
       "profile": "PERSONAL_LOCAL",
       "model": "gemini-4-neon-medium",
       "routing_profile": "complex_coding",
-      "client_version": "1.5.20",
+      "client_version": "1.5.21",
       "real_status": "AVAILABLE_ROUTING_PROFILE",
       "status_reason": "COMPLEX_CODING_PROFILE",
       "live_request_sent": false
@@ -205,7 +205,7 @@
       "profile": "PERSONAL_LOCAL",
       "model": "claude-sonnet-5-5-medium",
       "routing_profile": "independent_review",
-      "client_version": "1.5.20",
+      "client_version": "1.5.21",
       "real_status": "AVAILABLE_ROUTING_PROFILE",
       "status_reason": "INDEPENDENT_REVIEW_PROFILE",
       "live_request_sent": false
@@ -218,7 +218,7 @@
       "profile": "PERSONAL_LOCAL",
       "model": "gemini-4-hydrogen-high",
       "routing_profile": "testing_and_repair",
-      "client_version": "1.5.20",
+      "client_version": "1.5.21",
       "real_status": "AVAILABLE_ROUTING_PROFILE",
       "status_reason": "TESTING_AND_REPAIR_PROFILE",
       "live_request_sent": false

@@ -94,11 +94,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     approve = sub.add_parser("approve", help="本地审批一条待生效授权")
     approve.add_argument("ticket")
-    approve.add_argument("--approver", default="")
 
     revoke = sub.add_parser("revoke", help="撤销一条授权")
     revoke.add_argument("grant_id")
-    revoke.add_argument("--approver", default="")
     revoke.add_argument("--reason", default="local revoke")
 
     detail = sub.add_parser("show", help="项目详情与时间线")
@@ -167,11 +165,18 @@ def main(argv=None) -> int:
         if args.command == "import-apply":
             return _print(service.import_apply(args.token), args.json)
         if args.command == "approve":
-            approver = args.approver or getpass.getuser()
-            return _print(service.grant_approve(args.ticket, approver), args.json)
+            if not sys.stdin.isatty():
+                raise PermissionError("S03 approval requires a real local TTY")
+            phrase = "APPROVE " + args.ticket
+            if input("输入 %s 确认授权: " % phrase).strip() != phrase:
+                raise PermissionError("approval confirmation does not match")
+            from src.n02.approval import approver_identity
+            return _print(service.grant_approve(args.ticket, approver_identity()), args.json)
         if args.command == "revoke":
-            approver = args.approver or getpass.getuser()
-            return _print(service.grant_revoke(args.grant_id, approver, args.reason), args.json)
+            if not sys.stdin.isatty():
+                raise PermissionError("S03 revocation requires a real local TTY")
+            from src.n02.approval import approver_identity
+            return _print(service.grant_revoke(args.grant_id, approver_identity(), args.reason), args.json)
         if args.command == "show":
             return _print(service.project_detail(args.project_id), args.json)
         if args.command == "grants":

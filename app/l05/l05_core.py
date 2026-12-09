@@ -27,10 +27,8 @@ def now_iso() -> str:
 
 def current_user() -> str:
     """The real OS account running this process; never a request field."""
-    try:
-        return getpass.getuser()
-    except Exception:  # noqa: BLE001
-        return str(os.environ.get("USERNAME") or os.environ.get("USER") or "owner")
+    from src.n02.approval import approver_identity
+    return approver_identity().rsplit("@", 1)[0]
 
 
 @contextmanager

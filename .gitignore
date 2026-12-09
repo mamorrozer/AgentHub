@@ -1,4 +1,5 @@
 # AgentHub distributable source tree
+.agent_task_codex.txt
 .venv/
 venv/
 __pycache__/

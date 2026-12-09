@@ -37,8 +37,7 @@ DIGEST_EXCLUDE_DIRS = {
     # install reports SOURCE_MODIFIED right after install.cmd.
     ".af04_state", ".af04_backup", ".ahmig",
 }
-DIGEST_EXCLUDE_FILES = {MANIFEST_NAME, "INSTALL_MANIFEST.json", "MANIFEST.json",
-                        "SHA256SUMS", "SHA256SUMS.txt",
+DIGEST_EXCLUDE_FILES = {MANIFEST_NAME, "INSTALL_MANIFEST.json",
                         # V08: wizard/install receipts are user or installer
                         # state, not source. Counting them made a stock install
                         # report "files were modified" right after wizard.cmd.
@@ -50,6 +49,7 @@ DIGEST_EXCLUDE_FILES = {MANIFEST_NAME, "INSTALL_MANIFEST.json", "MANIFEST.json",
                         # the directory is already filtered by DIGEST_EXCLUDE_DIRS.
                         ".git"}
 DIGEST_EXCLUDE_REL = {
+    "MANIFEST.json", "SHA256SUMS", "SHA256SUMS.txt",
     "config.json", "config.local.json", "first_run.receipt.json",
     "workspace/runtime",
     "panel/state",

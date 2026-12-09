@@ -15,6 +15,7 @@ Policy:
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -52,10 +53,15 @@ def available_models(refresh: bool = False) -> dict[str, Any]:
     path = _agy_path()
     if not path:
         return {"status": "CLI_NOT_FOUND", "models": [], "source": "UNKNOWN"}
+    from .clients.registry import _configured_agy_pin
+    pin = _configured_agy_pin()
     try:
-        mtime = os.path.getmtime(path)
+        actual = hashlib.sha256(Path(path).read_bytes()).hexdigest()
     except OSError:
-        mtime = None
+        actual = ""
+    if len(pin) != 64 or actual != pin:
+        return {"status": "AGY_CLI_SHA_MISMATCH", "models": [], "source": "UNKNOWN"}
+    mtime = (path, actual)
     with _MODEL_LOCK:
         if not refresh and _MODEL_CACHE["models"] and _MODEL_CACHE["fingerprint"] == mtime:
             return {"status": "CACHED", "models": list(_MODEL_CACHE["models"]),
@@ -216,6 +222,9 @@ def recommend(step: dict[str, Any], goal: str = "",
         "price": "UNKNOWN",
         "note": "cost_tier 仅为预设等级，不是真实计费；真实 Token/额度不可得时保持 UNKNOWN",
     }
+    if str(result.get("agent") or "").lower() == "local":
+        result["model_router"] = {"decision": "BYPASS", "code": "DETERMINISTIC_LOCAL_TASK"}
+        return result
     try:
         from agenthub_model_router import integration as _model_router
     except ImportError:

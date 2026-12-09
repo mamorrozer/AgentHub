@@ -1,11 +1,25 @@
 # AGENTS.md — 交给下一个 AI 的工作规则
 
+## final8 最终交付核验
+
+源码合成回归 PASS：492项，487通过、5项既有skip，0失败/错误；所有专项通过。独立安装、doctor、启停、备份恢复、隔离与持久性检查通过。**完整候选验收仍为 PARTIAL**：用户表示已审批，但本次对应账本为 RECEIVED、0审批、0执行；等待窗口结束后运行器已回滚并撤销纪元，不能证实final8完整执行/结果/历史/导出闭环。保留原始证据，不补写或迁移审批，不再要求用户输入命令。
+
+final7曾有真实TTY成功审批和一次合成Worker成功执行，独立回读通过；它不替代final8。真实Gemini/Codex Worker仍BLOCKED：缺可信生产宿主、独立身份/OS隔离和生产KeyProvider证据；不得仅删安全闸启用。许可证UNRESOLVED_PENDING_OWNER_DECISION，publishable=false。附加断连测试被策略拒绝，保持NOT_RUN，不绕过。
+
+final8 ZIP保持冻结，SHA-256为 `ec4304526607e2de5fa675b88cfaaead2bef4eca1d9f73e6b0a0fa2d12178c73`。本节是冻结后文档核验，不重建或替换ZIP；后文合成快照为对应测试阶段记录。当前完整结果见 CODEX_ACCEPTANCE_RESULTS.json（根目录文档使用docs/前缀）。原始验收位于runtime/accept-real-tty-final8/acceptance.json，后续核验位于runtime/final8-closeout/。
+
+## 当前工程收口状态
+
+final8 自动化：**PASS / SYNTHETIC**。单一摘要见 `docs/CODEX_ACCEPTANCE_RESULTS.json`（docs内使用同目录）；完整报告见 `docs/CODEX_ACCEPTANCE_AND_TEST_REPORT.md`。真实TTY/模型执行不计入合成PASS；候选安装原始结果以 runtime 独立验收目录为准。
+
+## 历史实现与操作说明
+
 你接手的是 `<repo-root>`，一个已整合完成、可独立维护的单机工程平台。**先读完本文件，再读 `HANDOVER.md`、`PRODUCT_REQUIREMENTS.md`、`RESULT.json`，然后才动手。**
 
 ## 1. 三条硬约束
 
 1. **只读区**：`<lab-root>\v041_unified_candidate_C3\`、`v042_unified_candidate\`、任何 `*_FROZEN.json` 指向的冻结候选、`<lab-root>\post_release\` 下的历史证据、用户正式安装目录——一律只读，不写入、不覆盖、不“顺手修”。
-2. **不得真实外发**：不启用真实在线发送、不读取真实凭据、不调用真实供应商 API、不执行 GitHub 发布、不迁移真实用户数据、不改系统配置。
+2. **权限边界**：默认离线；本轮用户已授权必要工程修复、实际模型验证及指定功能分支 push。仍必须满足真实 TTY、供应商资格、配额与宿主执行授权；不读取/复制凭据，不迁移真实用户数据，不改用户认证/系统设置，不发布正式 Release。
 3. **真实与模拟必须分开写**：任何结论都要标注 `REAL` / `SYNTHETIC` / `NOT_RUN`。禁止把 NOT_RUN 写成 PASS，禁止把合成夹具结果说成真实链路结果。
 
 ## 2. 目录心智模型
@@ -46,7 +60,7 @@ $py = "<repo-root>\.venv\Scripts\python.exe"
 $env:PYTHONPATH = "<repo-root>"
 $env:AGENTHUB_DATA_DIR = "<lab-root>\_r3work\fullroot3"   # 必须是独立空根
 
-# 全量（约 2 分钟；362 项，已知 5F/0E 全为环境依赖，见 docs/DEFECT_CLOSURE_MATRIX.md）
+# 全量：Python 3.12 全量（数量以当前原始输出为准）
 & $py -m unittest discover -s tests -t .
 
 # 关键子集（应全绿）
@@ -101,3 +115,13 @@ AE03 协作 UI 套件在原包目录运行，并设 `AE03_TREE=<repo-root>`。
 ## 9. 提交规范
 
 小步提交，消息写清“做了什么 + 为什么”。提交前跑第 4 节关键子集。不要在提交里夹带 `.venv`、运行时数据根、`release/` 产物。
+
+## 10. Worktree-local reproducible acceptance
+
+Use Python **3.12.10** for this restricted worktree. From <repo-root>, the reproducible command is:
+
+```powershell
+& "<python312>" -B -X utf8 scripts/run_acceptance_tests.py --work runtime/<new-run>
+```
+
+Historical final3: 456 run / 451 pass / 5 skips. Current results are recorded in docs/CODEX_ACCEPTANCE_RESULTS.json. The runner uses separate disposable program/data roots, repository-local wheels and the existing local Playwright cache. Browser/MCP suite PASS is limited to this synthetic environment. Candidate installation with the complete project approval → run → status → result → export flow, real providers and real TTY approval remain **NOT_RUN**. Preserve historical logs. Current commit/push status belongs to the final delivery report; historical metadata permission errors are not current evidence.

@@ -57,7 +57,9 @@ jobs:
         shell: pwsh
         run: |
           $archive = Join-Path $env:RUNNER_TEMP 'AgentHub-windows-preview-candidate.zip'
-          python scripts/accept_candidate.py $archive --work "$env:RUNNER_TEMP/agenthub-acceptance" --full-tests
+          $browser = Get-ChildItem "$env:LOCALAPPDATA/ms-playwright/chromium-*/chrome-win*/chrome.exe" | Select-Object -First 1
+          if (-not $browser) { throw "Chromium executable missing" }
+          python scripts/accept_candidate.py $archive --work "$env:RUNNER_TEMP/agenthub-acceptance" --full-tests --ci-non-interactive --browser-exe $browser.FullName
 
       - name: Upload acceptance summary
         if: always()

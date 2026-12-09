@@ -283,7 +283,7 @@ def refresh_identity(stage: Path, version: str, build_id: str, channel: str) -> 
 def build(source: Path, stage: Path, version: str, *, edition: str,
           build_id: str, channel: str) -> dict:
     if stage.exists():
-        shutil.rmtree(stage)
+        raise SystemExit("REFUSE: stage already exists; choose a new stage to preserve evidence")
     shutil.copytree(source, stage, ignore=lambda s, n: ignored(s, n, source))
 
     clean_k07(stage / "tools" / "local_bridge" / "config" / "projects.json", version)
@@ -293,6 +293,11 @@ def build(source: Path, stage: Path, version: str, *, edition: str,
     if missing:
         raise SystemExit("REFUSE: missing required release files: " + ", ".join(missing))
 
+    vendor_manifest = stage / "tools/browser/NODE_MODULES_MANIFEST.json"
+    if vendor_manifest.is_file():
+        vendor_doc = load_json(vendor_manifest)
+        vendor_doc["file_count"] = sum(1 for p in (vendor_manifest.parent / "node_modules").rglob("*") if p.is_file())
+        vendor_manifest.write_text(json.dumps(vendor_doc, indent=2) + "\n", encoding="utf-8")
     refresh_bundles(stage)
     refresh_identity(stage, version, build_id, channel)
 
@@ -324,7 +329,8 @@ def build(source: Path, stage: Path, version: str, *, edition: str,
         "node": NODE_MIN,
         "playwright_core": PLAYWRIGHT_VERSION,
         "file_count": len(files),
-        "runtime_excluded": sorted(EXCLUDE_REL_DIRS),
+        "runtime_excluded": sorted(p for p in EXCLUDE_REL_DIRS if p != ".github"),
+        "repo_only_excluded": [".github"],
         "denied_paths": sorted(DENY_PATHS),
         "excluded_detail": [
             {"path": path, "category": DENY_REASONS[path][0], "reason": DENY_REASONS[path][1]}
@@ -357,7 +363,7 @@ def build(source: Path, stage: Path, version: str, *, edition: str,
 
 def make_zip(stage: Path, zip_path: Path) -> str:
     if zip_path.exists():
-        zip_path.unlink()
+        raise SystemExit("REFUSE: archive already exists; choose a new output path")
     # A release ZIP always owns one top-level folder named after the archive;
     # extracting it must never scatter files into the destination directory.
     prefix = zip_path.stem + "/"

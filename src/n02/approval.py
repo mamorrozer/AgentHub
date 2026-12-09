@@ -38,10 +38,18 @@ def _iso(moment: datetime) -> str:
 
 
 def approver_identity() -> str:
-    try:
-        user = getpass.getuser()
-    except Exception:  # pragma: no cover - exotic environments
-        user = "unknown"
+    import os
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+        size = wintypes.DWORD(257)
+        buf = ctypes.create_unicode_buffer(size.value)
+        if not ctypes.windll.advapi32.GetUserNameW(buf, ctypes.byref(size)):
+            raise OSError("cannot determine OS approval identity")
+        user = buf.value
+    else:
+        import pwd
+        user = pwd.getpwuid(os.getuid()).pw_name
     return "%s@%s" % (user, socket.gethostname())
 
 

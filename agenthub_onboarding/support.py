@@ -99,6 +99,7 @@ def candidates(root: Path) -> list[str]:
             seen.add(key)
             out.append(text)
     add(os.environ.get("AGENTHUB_PYTHON"))
+    add(getattr(sys, "_base_executable", sys.executable))
     local = os.environ.get("LOCALAPPDATA")
     if local:
         add(str(Path(local) / "Programs" / "Python" / "Python312" / "python.exe"))

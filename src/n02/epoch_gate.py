@@ -236,7 +236,7 @@ def status(target=None, *, conn=None, now=None) -> dict:
                 "root": None}
     marker_path = root / MARKER_REL
     journal = journal_state(root)
-    if journal.get("terminal") == "ROLLBACK_DONE":
+    if journal.get("terminal") == "ROLLBACK_DONE" or (root / ".ahmig/ROLLBACK_STATE.json").is_file():
         return {"ok": False, "code": E_ROLLED_BACK, "detail": _MESSAGES[E_ROLLED_BACK],
                 "root": str(root), "journal": journal}
     if not marker_path.is_file():

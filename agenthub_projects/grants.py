@@ -151,7 +151,9 @@ def _match_allow(rel: str, patterns: list[str]) -> bool:
         elif pattern.endswith("/"):
             if clean.startswith(pattern):
                 return True
-        elif fnmatch.fnmatchcase(clean, pattern):
+        elif (len(clean.split("/")) == len(pattern.split("/"))
+              and all(fnmatch.fnmatchcase(part, rule)
+                      for part, rule in zip(clean.split("/"), pattern.split("/")))):
             return True
         elif clean == pattern:
             return True
@@ -159,8 +161,11 @@ def _match_allow(rel: str, patterns: list[str]) -> bool:
 
 
 def _is_credential(rel: str) -> bool:
-    name = Path(rel).name.lower()
-    return any(fnmatch.fnmatch(name, pattern) for pattern in CREDENTIAL_NAMES)
+    parts = rel.replace("\\", "/").lower().split("/")
+    name = parts[-1]
+    return (any(part in {".git", ".ssh", ".gnupg"} for part in parts)
+            or name.startswith(".env.")
+            or any(fnmatch.fnmatch(name, pattern) for pattern in CREDENTIAL_NAMES))
 
 
 def preview(profile: dict, *, mode: str, write_allow: list[str] | None = None,
@@ -262,7 +267,7 @@ def preview(profile: dict, *, mode: str, write_allow: list[str] | None = None,
         "requires_local_approval": True,
         "approval": {
             "entrypoint": "local-cli",
-            "command": ("python -m agenthub_projects approve %s --approver <你的名字>"
+            "command": ("python -m agenthub_projects approve %s"
                         % ticket),
             "note": "HTTP API 与 UI 没有批准动作；只能在真实终端执行。",
         },
@@ -381,9 +386,9 @@ def check_write(grant: dict | None, rel_path: str) -> dict:
     workspace = grant.get("workspace")
     if not workspace or not Path(workspace).is_dir():
         raise S03Error("任务独占工作区不存在", "E_WORKSPACE_MISSING")
-    root = str(s03_root() / "workspaces")
-    key = str(Path(workspace).resolve())
-    if not key.lower().startswith(root.lower()):
+    root = (s03_root() / "workspaces").resolve()
+    key = Path(workspace).resolve()
+    if not key.is_relative_to(root):
         raise S03Error("工作区不在 AgentHub 独占目录内", "E_WORKSPACE_OUTSIDE")
     target = resolve_within(Path(workspace), rel)
     return {"ok": True, "rel": rel, "target": str(target),
@@ -458,3 +463,17 @@ def check_access(project_id: str, *, need: str = "read",
                         "reason": "路径不在 S03 可写授权范围内：%s" % rel, "grant": grant}
     return {"allowed": True, "ok": True, "code": "OK", "grant": grant,
             "grant_id": grant.get("grant_id"), "mode": grant.get("mode")}
+
+
+def _serialized(fn):
+    from functools import wraps
+    @wraps(fn)
+    def wrapped(*args, **kwargs):
+        from .util import writer_lock
+        with writer_lock():
+            return fn(*args, **kwargs)
+    return wrapped
+
+
+for _name in ("sweep", "preview", "approve", "revoke", "write_text"):
+    globals()[_name] = _serialized(globals()[_name])

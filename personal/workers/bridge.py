@@ -483,7 +483,7 @@ def _execute_via_verified_chain(request, validated, evidence_dir, result,
     # --- start ------------------------------------------------------------
     if guard:
         from .. import quota
-        lifecycle = quota.begin_launch(guard)
+        lifecycle = quota.begin_launch(guard["decision"])
         if not lifecycle.get("ok"):
             document["status"] = "BLOCKED"
             document["reason_code"] = lifecycle.get("code", "LIFECYCLE_RECORD_FAILED")
@@ -493,7 +493,7 @@ def _execute_via_verified_chain(request, validated, evidence_dir, result,
     except BrokerError as exc:
         if guard:
             from .. import quota
-            quota.uncertain(guard)
+            quota.uncertain(guard["decision"])
         document["status"] = "BLOCKED"
         document["reason_code"] = exc.code
         return _finish("BLOCKED", exc.code, detail=exc.detail)
@@ -501,7 +501,7 @@ def _execute_via_verified_chain(request, validated, evidence_dir, result,
     if not started_op.get("started"):
         if guard:
             from .. import quota
-            quota.resolve(guard, "not_started", evidence="TASK27 start returned started=false")
+            quota.resolve(guard["decision"], "not_started", evidence="TASK27 start returned started=false")
         document["status"] = "REJECTED"
         document["reason_code"] = started_op.get("reason_code") or "PROCESS_NOT_STARTED"
         return _finish("REJECTED", document["reason_code"],
@@ -510,9 +510,9 @@ def _execute_via_verified_chain(request, validated, evidence_dir, result,
     launch_id = started_op.get("launch_id")
     if guard:
         from .. import quota
-        marked = quota.confirm_started(guard)
+        marked = quota.confirm_started(guard["decision"])
         if not marked.get("ok"):
-            quota.uncertain(guard)
+            quota.uncertain(guard["decision"])
     launch_fact = started_op.get("launch_fact") or {}
     stdout_path = started_op.get("stdout_path")
     stderr_path = started_op.get("stderr_path")
@@ -762,29 +762,30 @@ def _execute_codex(request: dict) -> dict:
         return guard["blocked"]
     result = None
     started = time.monotonic()
-    if guard and "decision" in guard:
-        from personal import quota
-        lifecycle = quota.begin_launch(guard)
-        if not lifecycle.get("ok"):
-            return _blocked(request, lifecycle.get("code", "LIFECYCLE_RECORD_FAILED"),
-                            "could not persist launch intent")
     try:
+        if guard and "decision" in guard:
+            from personal import quota
+            lifecycle = quota.begin_launch(guard["decision"])
+            if not lifecycle.get("ok"):
+                result = _blocked(request, lifecycle.get("code", "LIFECYCLE_RECORD_FAILED"),
+                                  "could not persist launch intent")
+                return result
         from . import codex_bridge
         result = codex_bridge.run(request)
         if guard and "decision" in guard:
             from personal import quota
             if (result or {}).get("launch_started"):
-                quota.confirm_started(guard)
+                quota.confirm_started(guard["decision"])
                 if str((result or {}).get("status") or "").upper() == "UNCERTAIN":
-                    quota.uncertain(guard)
+                    quota.uncertain(guard["decision"])
             else:
-                quota.resolve(guard, "not_started", evidence="Codex adapter returned no launch_started fact")
+                quota.resolve(guard["decision"], "not_started", evidence="Codex adapter returned no launch_started fact")
         return result
     except Exception as exc:  # noqa: BLE001 - a bridge error is never success
         if guard and "decision" in guard:
             try:
                 from personal import quota
-                quota.uncertain(guard)
+                quota.uncertain(guard["decision"])
             except Exception:
                 pass
         result = {

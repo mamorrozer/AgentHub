@@ -75,6 +75,8 @@ export function createSiteServer() {
   const wsSockets = new Set();
 
   const server = http.createServer(async (req, res) => {
+    req.on('error', () => res.destroy());
+    res.on('error', () => req.destroy());
     const url = new URL(req.url, 'http://127.0.0.1');
     const send = (status, body, headers = {}) => {
       res.writeHead(status, { 'Cache-Control': 'no-store', ...headers });
@@ -164,7 +166,9 @@ export function createSiteServer() {
     }
   });
 
+  server.on('clientError', (_err, socket) => socket.destroy());
   server.on('upgrade', (req, socket) => {
+    socket.on('error', () => socket.destroy());
     if (!req.url.startsWith('/ws') || !req.headers['sec-websocket-key']) {
       socket.destroy();
       return;

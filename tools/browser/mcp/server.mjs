@@ -202,6 +202,7 @@ async function shutdown(signal) {
   process.exit(0);
 }
 
+rl.on('close', () => { queue.finally(() => shutdown('stdin closed')); });
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('uncaughtException', (err) => {

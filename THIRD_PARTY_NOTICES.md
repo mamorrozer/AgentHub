@@ -1,8 +1,8 @@
 # Third-party notices and licensing status
 
-Last updated: 2026-12-06 (AgentHub v0.4.2-preview, final product closure candidate)
+Last updated: 2026-12-09 (AgentHub v0.4.2-preview, final product closure candidate)
 
-The licence for AgentHub itself is **TBD**. Nothing here grants a right to redistribute
+The licence for AgentHub itself is **UNRESOLVED_PENDING_OWNER_DECISION** (publishable=false). Nothing here grants a right to redistribute
 AgentHub or its bundled components until the owner selects a licence and this file is updated.
 
 ## Python packages (bundled as wheels, installed offline)

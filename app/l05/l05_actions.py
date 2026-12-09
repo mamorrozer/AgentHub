@@ -136,7 +136,7 @@ def task_rerun(payload: dict) -> dict:
 def task_takeover(payload: dict) -> dict:
     project = str(payload.get("project") or "").strip()
     step = str(payload.get("step") or "").strip()
-    by = str(payload.get("by") or "").strip()
+    by = "l05-http-session"
     reason = str(payload.get("reason") or "").strip()
     if not (project and step and by and reason):
         raise ValueError("人工接管需要 project、step、by、reason")
@@ -177,7 +177,7 @@ def workspace_control(payload: dict) -> dict:
 
 def files_revoke(payload: dict) -> dict:
     project = str(payload.get("project") or "").strip()
-    by = str(payload.get("by") or "").strip()
+    by = "l05-http-session"
     reason = str(payload.get("reason") or "").strip()
     if str(payload.get("confirm") or "") != "REVOKE":
         raise ValueError("撤销授权需要 confirm=REVOKE")
@@ -189,7 +189,7 @@ def files_revoke(payload: dict) -> dict:
 
 def files_restore(payload: dict) -> dict:
     project = str(payload.get("project") or "").strip()
-    by = str(payload.get("by") or "").strip()
+    by = "l05-http-session"
     if str(payload.get("confirm") or "") != "RESTORE":
         raise ValueError("恢复授权需要 confirm=RESTORE")
     return l05_authz.restore(project, by)

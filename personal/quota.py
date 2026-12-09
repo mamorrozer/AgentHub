@@ -16,6 +16,7 @@ send path is added, it must call :func:`acquire` here.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sys
@@ -36,18 +37,18 @@ def data_root() -> Path:
     """Diagnostic surface: quota state lives inside the project under this root."""
     from agenthub_data_root import resolve
     return resolve("quota")
-_RESERVATION_STATE: dict[int, Any] = {}
+_RESERVATION_STATE: dict[tuple[str, int], Any] = {}
 
 # The catalog is only a guardrail against typo/unknown model names.  The first
 # entry of each online client is its safe default when the caller did not name a
 # model; ``client-default`` keeps adapters that legitimately use the CLI default
 # usable without inventing a model id.
 DEFAULT_CATALOG = {
-    "antigravity": ["gemini-4-hydrogen-medium", "gemini-4-neon-high",
+    "antigravity": ["gemini-4-hydrogen-medium", "gemini-4-neon-medium", "gemini-4-carbon-medium", "gemini-4-neon-high",
                     "claude-sonnet-5-5-medium", "client-default"],
-    "antigravity-cli": ["client-default"],
+    "antigravity-cli": ['gemini-4-hydrogen-medium', 'gemini-4-neon-medium', 'gemini-4-neon-high', 'gemini-4-carbon-medium', 'client-default'],
     "antigravity-cli-test": ["client-default"],
-    "codex": ["codex-local", "client-default"],
+    "codex": ["gpt-6.1-sol", "codex-local", "client-default"],
     "codex-deep": ["gpt-5", "gpt-5.1-codex", "client-default"],
     "deepseek": ["deepseek-chat", "deepseek-reasoner", "client-default"],
     "doubao": ["seed-lite-7b", "client-default"],
@@ -247,7 +248,13 @@ def acquire(*, entrypoint: str, project, client: str, model: str | None = None,
     decision = instance.decide(request).as_dict()
     reservation_id = decision.get("reservation_id")
     if reservation_id is not None:
-        _RESERVATION_STATE[int(reservation_id)] = instance.state
+        # SQLite reservation IDs are unique only within one project database.
+        # Carry an opaque database identity with the internal decision so two
+        # projects reserving ID 1 cannot settle each other's quota.
+        state_key = hashlib.sha256(str(project_dir).encode("utf-8")).hexdigest()
+        decision["quota_state_key"] = state_key
+        with _LOCK:
+            _RESERVATION_STATE[(state_key, int(reservation_id))] = instance.state
     return decision
 
 
@@ -259,7 +266,7 @@ def complete(decision: dict, *, usage: dict | None = None,
     reservation_id = decision.get("reservation_id")
     if reservation_id is None:
         return {"committed": False, "reason": "in_process_reservation"}
-    state = _RESERVATION_STATE.get(int(reservation_id))
+    _, state = _lifecycle_state(decision)
     if state is None:
         return {"committed": False, "reason": "state_unavailable"}
     return state.commit(reservation_id, usage=usage, session_id=session_id,
@@ -270,7 +277,11 @@ def _lifecycle_state(decision: dict):
     reservation_id = decision.get("reservation_id")
     if reservation_id is None:
         return None, None
-    return int(reservation_id), _RESERVATION_STATE.get(int(reservation_id))
+    state_key = decision.get("quota_state_key")
+    if not isinstance(state_key, str) or not state_key:
+        return int(reservation_id), None
+    with _LOCK:
+        return int(reservation_id), _RESERVATION_STATE.get((state_key, int(reservation_id)))
 
 
 def begin_launch(decision: dict) -> dict:
@@ -304,7 +315,7 @@ def abort(decision: dict, reason: str = "SEND_FAILED") -> dict:
     reservation_id = decision.get("reservation_id")
     if reservation_id is None:
         return {"released": False, "reason": "in_process_reservation"}
-    state = _RESERVATION_STATE.get(int(reservation_id))
+    _, state = _lifecycle_state(decision)
     if state is None:
         return {"released": False, "reason": "state_unavailable"}
     return state.release(reservation_id, reason)
@@ -323,7 +334,7 @@ def reconcile(decision: dict, *, project, launch_evidence: bool,
     reservation_id = decision.get("reservation_id")
     if reservation_id is None:
         return {"ok": False, "code": "NO_RESERVATION"}
-    state = _RESERVATION_STATE.get(int(reservation_id))
+    _, state = _lifecycle_state(decision)
     if state is None:
         state = gateway(project).state
     evidence = str(evidence or "").strip()

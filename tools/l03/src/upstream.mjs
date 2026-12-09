@@ -156,16 +156,31 @@ export class StdioMcpClient extends EventEmitter {
   }
 
   async close() {
-    this.closed = true;
     if (!this.child) return;
     const child = this.child;
-    try { child.stdin.end(); } catch { /* ignore */ }
-    try { child.kill(); } catch { /* ignore */ }
-    await new Promise((resolve) => {
-      const timer = setTimeout(resolve, 500);
-      child.once('exit', () => { clearTimeout(timer); resolve(); });
-      if (child.exitCode !== null) { clearTimeout(timer); resolve(); }
+    const exited = () => child.exitCode !== null || child.signalCode !== null;
+    const waitExit = (ms) => new Promise((resolve) => {
+      if (exited()) return resolve();
+      const done = () => { clearTimeout(timer); child.off('exit', done); resolve(); };
+      const timer = setTimeout(done, ms);
+      child.once('exit', done);
     });
+    if (!exited()) {
+      try { await this.request('shutdown', {}, 3000); } catch { /* bounded graceful attempt */ }
+      try { child.stdin.end(); } catch { /* ignore */ }
+      await waitExit(3000);
+    }
+    this.closed = true;
+    this._failAll('E_UPSTREAM_EXIT', `${this.name} closed`);
+    if (!exited()) {
+      if (process.platform === 'win32' && child.pid) {
+        await new Promise((resolve) => {
+          const killer = spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], {windowsHide:true, stdio:'ignore'});
+          killer.once('error', resolve); killer.once('exit', resolve);
+        });
+      } else { try { child.kill('SIGKILL'); } catch { /* ignore */ } }
+      await waitExit(3000);
+    }
     this.child = null;
   }
 }

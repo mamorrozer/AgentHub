@@ -6,16 +6,268 @@
   "channel": "preview",
   "license": "UNRESOLVED_PENDING_OWNER_DECISION",
   "publishable": false,
-  "build_id": "v042-20261208-product",
-  "deliverable_state": "CANDIDATE_SOURCE",
+  "build_id": "codex-final8-20261209",
+  "deliverable_state": "PREVIEW_CANDIDATE_PARTIAL",
   "tests": {
-    "runner": "scripts/accept_candidate.py",
-    "report": "acceptance.json",
-    "identity": "ZIP SHA-256 + build_id"
+    "schema": "agenthub.final-acceptance/1",
+    "run_id": "acceptance-python312-final8-20261209",
+    "evidence": "SYNTHETIC",
+    "outcome": "PASS",
+    "version": "0.4.2-preview-candidate",
+    "build_id": "codex-final8-20261209",
+    "publishable": false,
+    "license": "UNRESOLVED_PENDING_OWNER_DECISION",
+    "source_snapshot_sha256": "sha256:ae89717bba10da13893406b8997a3cabe5cce876a761a90634a10807c5f890cb",
+    "suites": {
+      "doctor": {
+        "outcome": "PASS",
+        "exit_code": 0,
+        "counts": {
+          "reported": false
+        },
+        "log_sha256": "ba05deb83632dd994e954857c280cb495718c6f513919336312bbeaf4ff89e17",
+        "raw_log": "doctor.log"
+      },
+      "focused": {
+        "outcome": "PASS",
+        "exit_code": 0,
+        "counts": {
+          "reported": true,
+          "run": 50,
+          "pass": 50,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "expected failures": 0,
+          "unexpected successes": 0
+        },
+        "log_sha256": "a512c3633699f3ac984d5751770489264a60bbec557e9efebc5b875340a5b915",
+        "raw_log": "focused.log"
+      },
+      "key_subset": {
+        "outcome": "PASS",
+        "exit_code": 0,
+        "counts": {
+          "reported": true,
+          "run": 38,
+          "pass": 38,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "expected failures": 0,
+          "unexpected successes": 0
+        },
+        "log_sha256": "f0a0381f704fd51347fd31a8bf5c2df95e8bc5e10d63ae9132311fad43d0436d",
+        "raw_log": "key_subset.log"
+      },
+      "full_unit": {
+        "outcome": "PASS",
+        "exit_code": 0,
+        "counts": {
+          "reported": true,
+          "run": 492,
+          "pass": 487,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 5,
+          "expected failures": 0,
+          "unexpected successes": 0
+        },
+        "log_sha256": "efc3d442c2b023c86def5b3f6625a693f53b4d941432fe763eda7417a004b330",
+        "raw_log": "full_unit.log"
+      },
+      "antigravity": {
+        "outcome": "PASS",
+        "exit_code": 0,
+        "counts": {
+          "reported": true,
+          "run": 19,
+          "pass": 19,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "expected failures": 0,
+          "unexpected successes": 0
+        },
+        "log_sha256": "e4b4e07acb393a6ac381f255ee92acb0e89627b5fb3ad5bdc472f838aba600b5",
+        "raw_log": "antigravity.log"
+      },
+      "af05_recovery": {
+        "outcome": "PASS",
+        "exit_code": 0,
+        "counts": {
+          "reported": true,
+          "run": 22,
+          "pass": 22,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "basis": "suite JSON summary"
+        },
+        "log_sha256": "4836327083c718b4f3b3e88b92a2c4c817dd0564a01d2aba1670198ab2d06e48",
+        "raw_log": "af05_recovery.log"
+      },
+      "af05_integration": {
+        "outcome": "PASS",
+        "exit_code": 0,
+        "counts": {
+          "reported": true,
+          "run": 10,
+          "pass": 10,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "basis": "suite JSON summary"
+        },
+        "log_sha256": "be5139d6428220857de82c67a77dd3ec27e8248c4b261a38bbe5c4531da8176f",
+        "raw_log": "af05_integration.log"
+      },
+      "af05_bypass": {
+        "outcome": "PASS",
+        "exit_code": 0,
+        "counts": {
+          "reported": true,
+          "run": 10,
+          "pass": 10,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "basis": "suite JSON summary"
+        },
+        "log_sha256": "718d9b9203c0ffbad65a017efb3a56fceba4ee63633b00d5897fda03661dffc2",
+        "raw_log": "af05_bypass.log"
+      },
+      "ui_time": {
+        "outcome": "PASS",
+        "exit_code": 0,
+        "counts": {
+          "reported": true,
+          "tests": 2,
+          "pass": 2,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        },
+        "log_sha256": "794719de8b97c474df4acefa6b8be5a18ef1040deb6a44da2154a49d6b29eef1",
+        "raw_log": "ui_time.log"
+      },
+      "browser_probe_contract": {
+        "outcome": "PASS",
+        "exit_code": 0,
+        "counts": {
+          "reported": true,
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        },
+        "log_sha256": "57c616aec081e225d6af185833aa5fea1807d0607973d804be38087e502a2963",
+        "raw_log": "browser_probe_contract.log"
+      },
+      "panel_browser": {
+        "outcome": "PASS",
+        "exit_code": 0,
+        "counts": {
+          "reported": true,
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        },
+        "log_sha256": "ed04574a006903d0ef10500f57adf2c146d7a76cd4173a7aafb560438213bc6d",
+        "raw_log": "panel_browser.log"
+      },
+      "local_bridge": {
+        "outcome": "PASS",
+        "exit_code": 0,
+        "counts": {
+          "reported": true,
+          "tests": 45,
+          "pass": 45,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        },
+        "log_sha256": "0cb89c8812215c2e6db497f9467e7e8e60159212030decbf0342c536c74937f9",
+        "raw_log": "local_bridge.log"
+      },
+      "unified_tools": {
+        "outcome": "PASS",
+        "exit_code": 0,
+        "counts": {
+          "reported": true,
+          "tests": 15,
+          "pass": 15,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        },
+        "log_sha256": "a63a370064f17f64107d29e714f241ffe8f3039573c689f95956ecaddd8aca3b",
+        "raw_log": "unified_tools.log"
+      },
+      "browser_adapter": {
+        "outcome": "PASS",
+        "exit_code": 0,
+        "counts": {
+          "reported": true,
+          "tests": 23,
+          "pass": 23,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        },
+        "log_sha256": "6971186d3db9394d2347331f576047545bc2c2460630efdf79ee9fc9c0e5d0f1",
+        "raw_log": "browser_adapter.log"
+      }
+    },
+    "candidate_install_approval_run_export": "NOT_RUN",
+    "real_tty_approval": "NOT_RUN",
+    "real_agenthub_providers": "BLOCKED",
+    "git_delivery": "Recorded by the commit containing this report",
+    "historical_real_tty": {
+      "build_id": "codex-final7-20261209",
+      "approval": "PASS",
+      "task_execution": "SUCCEEDED",
+      "independent_continuation": "PASS",
+      "original_harness": "FAIL_STALE_EVENT_ASSERTION",
+      "workers": "SYNTHETIC",
+      "approval_transferable": false
+    },
+    "independent_final8_closeout": {
+      "checked_at_utc": "2026-12-09T12:43:22.376860+00:00",
+      "candidate_build_id": "codex-final8-20261209",
+      "candidate_zip_sha256": "ec4304526607e2de5fa675b88cfaaead2bef4eca1d9f73e6b0a0fa2d12178c73",
+      "overall": "PARTIAL",
+      "automatic_checks": "PASS",
+      "independent_install": "PARTIAL",
+      "actual_console_port_released": true,
+      "task_approval": "NOT_RUN",
+      "task_execution": "NOT_RUN",
+      "task_state": "RECEIVED",
+      "approval_rows": 0,
+      "attempt_rows": 0,
+      "user_report": "User stated approval completed; current final8 acceptance ledger does not contain it",
+      "reason": "Approval window elapsed; original runner finished backup/restore and invalidated authorization epoch",
+      "raw_evidence": "runtime/accept-real-tty-final8/acceptance.json",
+      "current_ledger_evidence": "runtime/final-closure-20261209/final8-current-ledger.json",
+      "human_action_requested": false,
+      "provider_execution": "BLOCKED",
+      "publishable": false,
+      "scope": "Frozen final8 ZIP unchanged; closeout documentation updated after artifact freeze"
+    }
   },
   "known_issues": [
-    "项目许可待维护者决定。",
-    "审批及任务执行状态以候选包实际验收报告为准。",
-    "在线供应商、生产 Worker、真实设备与操作系统沙箱需要独立验收。"
+    "License UNRESOLVED_PENDING_OWNER_DECISION; publishable=false",
+    "Real Gemini/Codex Worker BLOCKED: production host identity, isolation and KeyProvider absent; no account bypass",
+    "S05 real graphical window NOT_RUN; power-loss durability and OS sandbox isolation unverified",
+    "final8 current ledger: RECEIVED, approvals=0, attempts=0 after timeout/rollback; full business acceptance remains PARTIAL despite user-reported approval; no approval fabricated or transferred."
   ]
 }

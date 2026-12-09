@@ -18,7 +18,10 @@ function arg(name, fallback) {
 const url = arg('url', 'http://127.0.0.1:8799/');
 const profile = arg('profile', 'ui-profile');
 const moduleRoot = arg('module-root', '');
-const pairToken = arg('pair-token', '');
+const pairToken = process.env.S05_PAIR_TOKEN || '';
+delete process.env.S05_PAIR_TOKEN;
+const serviceOrigin = new URL(url).origin;
+if (!['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname)) throw new Error('S05 requires loopback service');
 const x = Number(arg('x', '0'));
 const y = Number(arg('y', '0'));
 const width = Number(arg('width', '720'));
@@ -41,7 +44,6 @@ const launchOptions = {
     '--disable-features=Translate,MediaRouter',
     '--force-device-scale-factor=1',
   ],
-  extraHTTPHeaders: pairToken ? { 'X-S05-Pair': pairToken } : {},
 };
 
 async function launch() {
@@ -55,6 +57,12 @@ async function launch() {
 }
 
 const context = await launch();
+await context.route('**/*', async (route) => {
+  const headers = {...route.request().headers()};
+  delete headers['x-s05-pair'];
+  if (new URL(route.request().url()).origin === serviceOrigin && pairToken) headers['X-S05-Pair'] = pairToken;
+  await route.continue({headers});
+});
 const pages = context.pages();
 const page = pages[0] || (await context.newPage());
 await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000 });

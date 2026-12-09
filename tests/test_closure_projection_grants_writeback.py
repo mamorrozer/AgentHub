@@ -23,8 +23,7 @@ import agenthub_data_root  # noqa: E402
 
 class ClosureProjectionGrantsWritebackTests(unittest.TestCase):
     def setUp(self) -> None:
-        base_tmp = Path(ROOT.anchor) / "AgentHub_Closure_Test_Tmp"
-        base_tmp.mkdir(parents=True, exist_ok=True)
+        base_tmp = Path(tempfile.gettempdir())
         self.tmp = Path(tempfile.mkdtemp(prefix="ah_closure_proj_", dir=str(base_tmp)))
         self.data = self.tmp / "data"
         self.data.mkdir(parents=True, exist_ok=True)
@@ -48,12 +47,13 @@ class ClosureProjectionGrantsWritebackTests(unittest.TestCase):
         os.environ["AGENTHUB_N02_CONFIG"] = str(self.data / "config" / "n02.json")
         os.environ["AGENTHUB_APPROVAL_TEST"] = "1"
         os.environ.pop("AGENTHUB_DATA_DIR", None)
+        self.addCleanup(self._cleanup)
         agenthub_data_root.reset_entries()
 
         from scripts import v040_bootstrap
         v040_bootstrap.main(["--test", "--data-root", str(self.data)])
 
-    def tearDown(self) -> None:
+    def _cleanup(self) -> None:
         agenthub_data_root.reset_entries()
         for k, v in self._old_env.items():
             if v is None:
@@ -75,6 +75,16 @@ class ClosureProjectionGrantsWritebackTests(unittest.TestCase):
         from agenthub_task_center.drafts import _pick_inputs
         paths = ["inputs/contract.md", "files/sample.py", "README.txt", "src/main.py", "README.md"]
         self.assertEqual(_pick_inputs([{"path": path} for path in paths]), ["README.md", "src/main.py"])
+
+    def test_ordinary_import_workflow_flags_default_false(self) -> None:
+        pid = self._import_attach()
+        from agenthub_integration import project_bridge
+        vroot = project_bridge.view_root(pid)
+        marker = json.loads((vroot / "project.json").read_text(encoding="utf-8"))
+        workflow = marker["workflow"]
+        self.assertFalse(workflow["synthetic"], "ordinary imports must not default to synthetic")
+        self.assertFalse(workflow["fake_workers_only"],
+                         "ordinary imports must not default to fake-workers-only")
 
     def test_safe_projection_zero_write_get_drafts_grants_and_writeback(self) -> None:
         pid = self._import_attach()

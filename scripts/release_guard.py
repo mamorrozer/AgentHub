@@ -84,6 +84,9 @@ EXCLUDE_SUFFIXES = {".sqlite", ".sqlite3", ".db", ".pyc", ".log"}
 
 # Named files that are dev residue, internal process material or runtime output.
 DENY_PATHS = {
+    "antigravity/tests/TEST_RESULTS.json",
+    "client_integration/tests/TEST_RESULTS.json",
+    ".agent_task_codex.txt",
     # internal acceptance/delivery reports - excluded from the package, kept in
     # the repository so the historical evidence is not destroyed
     "docs/J05_FINAL_ACCEPTANCE_REPORT.md",
@@ -123,6 +126,12 @@ DENY_PREFIXES = {"docs/internal", "docs/archive"}
 # entry here, and guard() refuses to run otherwise, so a release manifest can
 # always explain every file it left out instead of just listing a bare set.
 DENY_REASONS = {
+    "antigravity/tests/TEST_RESULTS.json":
+        ("test_runtime", "generated test results contain machine-specific runtime facts"),
+    "client_integration/tests/TEST_RESULTS.json":
+        ("test_runtime", "generated test results contain machine-specific runtime facts"),
+    ".agent_task_codex.txt":
+        ("internal_process", "worktree implementation instructions are not product content"),
     "docs/J05_FINAL_ACCEPTANCE_REPORT.md":
         ("internal_report", "J05 acceptance report is development process material, not product docs"),
     "docs/UI_ACCEPTANCE_REPORT.md":

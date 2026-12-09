@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PY = ROOT / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 PY = str(PY) if Path(PY).is_file() else sys.executable
 IGNORE = shutil.ignore_patterns(".venv", "data", "projects", "node_modules", "__pycache__",
-                                "evidence", "*.pyc")
+                                "evidence", "runtime", ".git", "*.pyc")
 
 
 def copy_tree(dst: Path) -> Path:
@@ -138,7 +138,10 @@ class N01RuntimeTests(unittest.TestCase):
         sys.path.insert(0, str(ROOT))
         from agenthub_runtime import install_guard
         before = install_guard.audit(target)
-        report = install_guard.apply(ROOT, target)
+        # The test temp root may be inside this checkout. Use a sibling source
+        # tree so the product's nested-install refusal remains unchanged.
+        source = copy_tree(self.tmp / "source")
+        report = install_guard.apply(source, target)
         after = install_guard.audit(target)
 
         self.assertTrue(report["ok"], json.dumps(report, ensure_ascii=False)[:800])

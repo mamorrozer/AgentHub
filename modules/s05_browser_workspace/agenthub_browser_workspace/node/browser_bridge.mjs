@@ -72,9 +72,9 @@ const config = loadConfig({
   headless: bool(process.env.AGENTHUB_BROWSER_HEADLESS, false),
   networkPolicy: process.env.AGENTHUB_BROWSER_NETWORK_POLICY || 'local_only',
   allowLoopback: bool(process.env.AGENTHUB_BROWSER_ALLOW_LOOPBACK, true),
-  loopbackPorts: intList(process.env.AGENTHUB_BROWSER_LOOPBACK_PORTS),
+  ...(process.env.AGENTHUB_BROWSER_LOOPBACK_PORTS ? {loopbackPorts: intList(process.env.AGENTHUB_BROWSER_LOOPBACK_PORTS)} : {}),
   allowPrivateNetwork: bool(process.env.AGENTHUB_BROWSER_ALLOW_PRIVATE_NETWORK, false),
-  resolveGuard: bool(process.env.AGENTHUB_BROWSER_RESOLVE_GUARD, false),
+  resolveGuard: bool(process.env.AGENTHUB_BROWSER_RESOLVE_GUARD, true),
   allowedHosts: (process.env.AGENTHUB_BROWSER_ALLOWED_HOSTS || '').split(';').filter(Boolean),
   maxTasks: Number(process.env.AGENTHUB_BROWSER_MAX_TASKS || 2),
   opTimeoutMs: Number(process.env.AGENTHUB_BROWSER_OP_TIMEOUT_MS || 15000),
@@ -562,8 +562,7 @@ rl.on('line', (line) => {
   enqueue(message);
 });
 rl.on('close', () => {
-  log('stdin closed, shutting down');
-  process.exit(0);
+  queue.finally(async () => { await workspace.shutdown(); process.exit(0); });
 });
 
 process.on('uncaughtException', (err) => {

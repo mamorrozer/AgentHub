@@ -243,6 +243,9 @@ def _materialise_source(project_id: str, task_id: str, payload: dict) -> Path:
         path = Path(explicit)
         if not path.is_absolute():
             path = root / explicit
+        path = path.resolve()
+        if not path.is_relative_to(root.resolve()):
+            raise Refused("回传文件不在授权数据根内", "SOURCE_PATH_ESCAPE", 403)
         if not path.is_file():
             raise Refused("找不到回传文件：%s" % path, "SOURCE_NOT_FOUND", 404)
         return path

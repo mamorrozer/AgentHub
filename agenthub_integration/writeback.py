@@ -17,6 +17,7 @@ import getpass
 import hashlib
 import json
 import os
+import re
 import shutil
 import sqlite3
 import sys
@@ -107,8 +108,25 @@ def _resolve_candidate_dir(task_row: dict, source_dir: str | Path | None) -> Pat
                          "任务 %s 没有可回写的输出目录: %s" % (task_id, outbox))
 
 
+def _validate_task_id(task_id):
+    if not re.fullmatch(r"N02-[A-Z0-9][A-Z0-9-]{3,40}", str(task_id)):
+        raise WritebackError("TASK_ID_INVALID", "任务标识无效")
+
+
+def _serialized(fn):
+    from functools import wraps
+    @wraps(fn)
+    def wrapped(*args, **kwargs):
+        from agenthub_projects.util import writer_lock
+        with writer_lock():
+            return fn(*args, **kwargs)
+    return wrapped
+
+
+@_serialized
 def plan_writeback(task_id: str, *, files: list[str] | None = None,
                    source_dir: str | Path | None = None) -> dict:
+    _validate_task_id(task_id)
     task_row = _load_task_row(task_id)
     state = str(task_row.get("state") or "").upper()
     if state not in _COMPLETED_STATES:
@@ -193,7 +211,9 @@ def plan_writeback(task_id: str, *, files: list[str] | None = None,
     return {"ok": True, "plan_path": str(plan_path), "plan": plan_doc}
 
 
+@_serialized
 def apply_writeback(task_id: str, *, confirm_sha256: str, actor: str = "") -> dict:
+    _validate_task_id(task_id)
     console_kind = _console_guard()
     wb_dir = _writeback_dir()
     plan_path = wb_dir / "plans" / ("%s.json" % task_id)
@@ -203,7 +223,14 @@ def apply_writeback(task_id: str, *, confirm_sha256: str, actor: str = "") -> di
     if str(confirm_sha256 or "").strip() != str(plan.get("plan_sha256") or ""):
         raise WritebackError("PLAN_DIGEST_MISMATCH", "确认摘要与回写计划不一致")
 
+    core = {key: plan[key] for key in ("schema", "task_id", "s03_project_id", "grant_id", "target_root", "source_dir", "files")}
+    actual = _sha256_bytes(json.dumps(core, sort_keys=True, ensure_ascii=False).encode("utf-8"))
+    if actual != plan["plan_sha256"] or plan["task_id"] != task_id:
+        raise WritebackError("PLAN_DIGEST_MISMATCH", "计划内容摘要不符")
     s03_id = plan["s03_project_id"]
+    project = project_bridge.find_project(s03_id)
+    if not project or Path(project["path"]).resolve() != Path(plan["target_root"]).resolve():
+        raise WritebackError("TARGET_PATH_ESCAPE", "计划目标与登记工程不符")
     rels = [f["rel"] for f in plan["files"]]
     from agenthub_projects import grants
     access = grants.check_access(s03_id, need="write", rel_paths=rels)
@@ -212,6 +239,17 @@ def apply_writeback(task_id: str, *, confirm_sha256: str, actor: str = "") -> di
                              access.get("reason", "S03 写授权已失效"), detail=access)
 
     target_root = Path(plan["target_root"]).resolve()
+    source_root = Path(plan["source_dir"]).resolve()
+    # Read and bind all source bytes before changing any destination.
+    source_bytes = {}
+    for item in plan["files"]:
+        src = Path(item["src_path"]).resolve()
+        if not src.is_relative_to(source_root) or src != (source_root / item["rel"]).resolve():
+            raise WritebackError("SOURCE_PATH_ESCAPE", "源文件路径越界")
+        contents = src.read_bytes()
+        if _sha256_bytes(contents) != item["new_sha256"]:
+            raise WritebackError("SOURCE_DIGEST_MISMATCH", "源文件在规划后改变")
+        source_bytes[item["rel"]] = contents
     # Conflict check before mutating anything
     for item in plan["files"]:
         dst = (target_root / item["rel"]).resolve()
@@ -232,21 +270,15 @@ def apply_writeback(task_id: str, *, confirm_sha256: str, actor: str = "") -> di
     applied: list[dict[str, Any]] = []
     for item in plan["files"]:
         rel = item["rel"]
-        src = Path(item["src_path"]).resolve()
         dst = (target_root / rel).resolve()
-        existed = dst.is_file()
         backup_rel = ""
-        if existed:
+        if dst.is_file():
             bpath = backup_dir / rel
             bpath.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(dst, bpath)
             backup_rel = rel
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        tmp = dst.with_name(dst.name + ".wb.tmp")
-        shutil.copy2(src, tmp)
-        os.replace(str(tmp), str(dst))
         applied.append({"rel": rel, "action": item["action"], "backup_rel": backup_rel,
-                        "new_sha256": _sha256_file(dst)})
+                        "base_sha256": item["base_sha256"], "new_sha256": item["new_sha256"]})
 
     record = {
         "schema": SCHEMA_APPLY,
@@ -262,7 +294,49 @@ def apply_writeback(task_id: str, *, confirm_sha256: str, actor: str = "") -> di
         "applied": applied,
         "at": _now(),
     }
-    (backup_dir / "manifest.json").write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    from agenthub_projects.util import write_json
+    record["state"] = "PREPARED"
+    write_json(backup_dir / "manifest.json", record)
+    changed = []
+    try:
+        for item in applied:
+            dst = (target_root / item["rel"]).resolve()
+            if not dst.is_relative_to(target_root):
+                raise WritebackError("TARGET_PATH_ESCAPE", "目标路径越界")
+            current = _sha256_file(dst) if dst.is_file() else ""
+            if current != item["base_sha256"]:
+                raise WritebackError("WRITEBACK_CONFLICT", "目标文件在回写前改变")
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            tmp = dst.with_name(dst.name + "." + uuid.uuid4().hex + ".wb.tmp")
+            try:
+                tmp.write_bytes(source_bytes[item["rel"]])
+                os.replace(tmp, dst)
+                changed.append(item)
+            finally:
+                tmp.unlink(missing_ok=True)
+        record["state"] = "APPLIED"
+        write_json(backup_dir / "manifest.json", record)
+    except Exception as error:
+        recovery_errors = []
+        for item in reversed(changed):
+            try:
+                dst = (target_root / item["rel"]).resolve()
+                if not dst.is_relative_to(target_root):
+                    raise WritebackError("TARGET_PATH_ESCAPE", "恢复路径越界")
+                if item["backup_rel"]:
+                    shutil.copy2(backup_dir / item["backup_rel"], dst)
+                else:
+                    dst.unlink(missing_ok=True)
+            except Exception as recovery_error:
+                recovery_errors.append({"rel": item["rel"], "error": str(recovery_error)})
+        record["state"] = "RECOVERY_REQUIRED" if recovery_errors else "ROLLED_BACK_AFTER_ERROR"
+        record["recovery_errors"] = recovery_errors
+        record["apply_error"] = str(error)
+        write_json(backup_dir / "manifest.json", record)
+        if recovery_errors:
+            raise WritebackError("WRITEBACK_RECOVERY_REQUIRED", "部分文件恢复失败，需人工恢复",
+                                 {"apply_id": apply_id, "errors": recovery_errors}) from error
+        raise
     with (wb_dir / "audit.jsonl").open("a", encoding="utf-8", newline="\n") as fh:
         fh.write(json.dumps({"event": "apply", **record}, ensure_ascii=False) + "\n")
     try:
@@ -272,7 +346,10 @@ def apply_writeback(task_id: str, *, confirm_sha256: str, actor: str = "") -> di
     return {"ok": True, **record}
 
 
+@_serialized
 def rollback_writeback(apply_id: str) -> dict:
+    if not re.fullmatch(r"wb-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}", str(apply_id)):
+        raise WritebackError("APPLY_ID_INVALID", "回滚标识无效")
     _console_guard()
     wb_dir = _writeback_dir()
     backup_dir = wb_dir / "backups" / apply_id
@@ -281,6 +358,31 @@ def rollback_writeback(apply_id: str) -> dict:
         raise WritebackError("BACKUP_NOT_FOUND", "回滚备份不存在: %s" % apply_id)
     record = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
     target_root = Path(record["target_root"]).resolve()
+    project = project_bridge.find_project(record["s03_project_id"])
+    if not project or Path(project["path"]).resolve() != target_root:
+        raise WritebackError("TARGET_PATH_ESCAPE", "恢复目标与登记工程不符")
+    from agenthub_projects import grants
+    access = grants.check_access(record["s03_project_id"], need="write",
+                                 rel_paths=[item["rel"] for item in record["applied"]])
+    if not access.get("allowed"):
+        raise WritebackError(access.get("code", "S03_WRITE_DENIED"), "恢复授权已失效")
+    # Validate every backup and destination before changing the first byte.
+    backups = {}
+    for item in record["applied"]:
+        dst = (target_root / item["rel"]).resolve()
+        if not dst.is_relative_to(target_root):
+            raise WritebackError("TARGET_PATH_ESCAPE", "恢复路径越界")
+        if item.get("backup_rel"):
+            bpath = (backup_dir / item["backup_rel"]).resolve()
+            if not bpath.is_relative_to(backup_dir.resolve()):
+                raise WritebackError("BACKUP_PATH_ESCAPE", "备份路径越界")
+            contents = bpath.read_bytes()
+            if not item.get("base_sha256") or _sha256_bytes(contents) != item["base_sha256"]:
+                raise WritebackError("BACKUP_DIGEST_MISMATCH", "恢复备份摘要不符")
+            backups[item["rel"]] = contents
+        current = _sha256_file(dst) if dst.is_file() else ""
+        if current != item["new_sha256"]:
+            raise WritebackError("WRITEBACK_CONFLICT", "目标在回写后改变，拒绝恢复覆盖")
     restored = []
     removed = []
     for item in record["applied"]:
@@ -290,8 +392,15 @@ def rollback_writeback(apply_id: str) -> dict:
             raise WritebackError("TARGET_PATH_ESCAPE", "目标路径越界: %s" % rel)
         if item.get("backup_rel"):
             bpath = (backup_dir / item["backup_rel"]).resolve()
+            if not bpath.is_relative_to(backup_dir.resolve()):
+                raise WritebackError("BACKUP_PATH_ESCAPE", "备份路径越界")
             dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(bpath, dst)
+            tmp = dst.with_name(dst.name + "." + uuid.uuid4().hex + ".wb.tmp")
+            try:
+                tmp.write_bytes(backups[rel])
+                os.replace(tmp, dst)
+            finally:
+                tmp.unlink(missing_ok=True)
             restored.append(rel)
         elif dst.is_file():
             dst.unlink()

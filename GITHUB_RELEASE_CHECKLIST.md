@@ -1,3 +1,14 @@
+# Candidate delivery gate — v0.4.2-preview
+
+License: UNRESOLVED_PENDING_OWNER_DECISION; publishable=false. No formal Release is authorized. Only push codex/agenthub-final-acceptance-20261208 after verification and ancestor recheck.
+
+1. Preserve original evidence; run full acceptance and release guard.
+2. Build a new candidate ZIP, verify all manifest entries and SHA-256.
+3. Independently install, doctor, start, stop, check external data isolation and backup recovery.
+4. A real Windows TTY operator must approve the newly generated task. Record pending approval and model execution as NOT_RUN/BLOCKED until observed.
+
+<details><summary>Historical v0.4.0 checklist (not current authorization)</summary>
+
 # GitHub Release checklist — v0.4.0-preview
 
 ## Assets
@@ -21,3 +32,5 @@
 - Mark as a pre-release.
 - Attach the ZIP and its `.sha256` sidecar.
 - Use `RELEASE_NOTES_v0.4.0-preview.md` as the release description.
+
+</details>

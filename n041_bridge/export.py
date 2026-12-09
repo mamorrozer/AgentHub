@@ -102,6 +102,9 @@ def _copy_modified(workspace: Path, out_dir: Path, n04_result: dict) -> list:
         if not rel or item.get("deleted"):
             continue
         source = workspace / rel
+        if (Path(rel).is_absolute() or ":" in rel or ".." in Path(rel).parts
+                or not source.resolve().is_relative_to(workspace.resolve())):
+            raise ValueError("modified output path escapes workspace")
         if not source.is_file() or source.stat().st_size > MAX_FILE_BYTES:
             continue
         target = out_dir / "files" / rel
@@ -192,6 +195,9 @@ def export(config, store, task: dict, *, n04_result: dict, workspace: Path,
     evidence = []
     for rel in EVIDENCE_FILES:
         source = workspace / rel
+        if (Path(rel).is_absolute() or ":" in rel or ".." in Path(rel).parts
+                or not source.resolve().is_relative_to(workspace.resolve())):
+            raise ValueError("modified output path escapes workspace")
         if not source.is_file() or source.stat().st_size > MAX_FILE_BYTES:
             continue
         target = out_dir / "evidence" / rel
@@ -413,6 +419,7 @@ def failure(config, task: dict, code: str, reason: str,
             "plan_id": None, "artifacts": [], "result_rel_path":
             envelope["result"]["path"], "result_sha256": envelope["result"]["sha256"],
             "export_rel_path": path.relative_to(out_dir).as_posix(),
+            "result_bytes": md_path.stat().st_size, "export_sha256": _hash(path),
             "failure": envelope["failure"], "mode": "WORKFLOW"}
 
 
@@ -469,4 +476,5 @@ def authorization_failure(config, task: dict, decision: dict) -> dict:
             "plan_id": None, "artifacts": [], "result_rel_path":
             envelope["result"]["path"], "result_sha256": envelope["result"]["sha256"],
             "export_rel_path": path.relative_to(out_dir).as_posix(),
+            "result_bytes": md_path.stat().st_size, "export_sha256": _hash(path),
             "failure": envelope["failure"], "mode": "WORKFLOW"}

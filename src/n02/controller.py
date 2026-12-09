@@ -419,13 +419,14 @@ def execute(config: Config, store: TaskStore, task_id: str) -> dict:
     if task.get("mode") == "WORKFLOW":
         from .workflow import WorkflowBridgeError, execute_workflow
         try:
-            return execute_workflow(config, store, task_id)
+            return execute_workflow(config, store, task_id,
+                                    epoch_token=(check.get("authorization_epoch") or {}).get("marker_sha256"))
         except WorkflowBridgeError as exc:
             raise ControllerError(exc.code, exc.message)
 
     try:
         store.begin_execution(task_id, approval_digest=task["approval_digest"],
-                              epoch_token=(check.get("authorization_epoch") or {}).get("token"))
+                              epoch_token=(check.get("authorization_epoch") or {}).get("marker_sha256"))
     except Exception as exc:
         # Re-read through the same preflight so the caller sees the real reason
         # (expired approval, concurrent run, changed state).

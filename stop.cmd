@@ -57,8 +57,8 @@ for /f "delims=" %%v in ('call "%ROOT%scripts\ah_version.cmd"') do set "AH_VERSI
 if not defined AH_VERSION set "AH_VERSION=unknown"
 echo Stopping AgentHub %AH_VERSION% console (this root only) ...
 set "PORTARG="
-if defined AGENTHUB_PANEL_PORT set "PORTARG=--port %AGENTHUB_PANEL_PORT%"
-"%INFO_PY%" -B -X utf8 "%ROOT%scripts\l05_ctl.py" %PORTARG% stop
+if defined AGENTHUB_PANEL_PORT set "PORTARG=--port !AGENTHUB_PANEL_PORT!"
+"%INFO_PY%" -B -X utf8 "%ROOT%scripts\l05_ctl.py" !PORTARG! stop
 set "RC=!ERRORLEVEL!"
 echo.
 if "!RC!"=="0" (

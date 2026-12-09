@@ -151,9 +151,9 @@ def run(root, *, python: str | None = None, timeout_base: float = 300.0,
 
     # 4) deps
     wheels = root / "wheels"
-    if not list(wheels.glob("*.whl")):
-        _say("[4/%d] %s ... SKIP（wheels 缺失，未联网安装）" % (len(STEPS), STEP_LABELS["deps"]))
-        record("deps", "SKIP", detail="wheels missing", code="W_WHEELS_MISSING")
+    if not with_deps and not list(wheels.glob("*.whl")):
+        record("deps", "FAIL", detail="offline wheels missing", code="E_WHEELS_MISSING")
+        return _finish(root, steps, False, "E_WHEELS_MISSING", "Offline wheels missing", "Restore bundled wheels or explicitly use --with-deps")
     elif resume and "deps" in done:
         _say("[4/%d] %s ... SKIP（断点续装：已安装）" % (len(STEPS), STEP_LABELS["deps"]))
         record("deps", "SKIP", detail="resume")

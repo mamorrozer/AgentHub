@@ -1,3 +1,4 @@
+import { identityStat } from './safe-path.mjs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { err, intArg, boolArg, validateObject, shortHash, textContent, SERVER_NAME, SERVER_VERSION, MODERN_VERSION, LEGACY_VERSIONS, SUPPORTED_VERSIONS, META_VERSION, META_CLIENT, META_CAPABILITIES, DEFAULT_LIMITS, HARD_LIMITS } from './util.mjs';
@@ -53,7 +54,7 @@ function auditPath(project, alias, rel) {
 async function listDirectory(project, args) {
   validateObject(args, ['project', 'path'], ['root']);
   const info = await resolveTarget(project, args.path, { rootAlias: args.root, want: 'directory', filters: project.filters });
-  const before = await fsp.lstat(info.abs);
+  const before = await identityStat(info.abs);
   const entries = await fsp.readdir(info.abs, { withFileTypes: true });
   const rows = [];
   let skipped = 0;
@@ -70,7 +71,7 @@ async function listDirectory(project, args) {
       throw e;
     }
   }
-  assertSameDirectory(before, await fsp.lstat(info.abs));
+  assertSameDirectory(before, await identityStat(info.abs));
   return {
     value: { path: relDisplay(info.alias, info.rel), entries: rows, skipped, truncated: entries.length > rows.length + skipped },
     audit: { target: auditPath(project, info.alias, info.rel) }

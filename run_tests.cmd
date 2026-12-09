@@ -1,5 +1,6 @@
 @echo off
 setlocal
+chcp 65001 >nul
 set "ROOT=%~dp0"
 cd /d "%ROOT%"
 
@@ -24,7 +25,7 @@ if not defined PY (
 REM --- End portable Python resolution -------------------------------------
 
 REM Test logs and test state MUST run in isolated temp directories (never touch production data_root).
-set "LOG_ROOT=%TEMP%\agenthub_test_logs"
+set "LOG_ROOT=%TEMP%\agenthub_test_logs\run_%RANDOM%_%RANDOM%"
 set "STATE=%LOG_ROOT%\logs\tests"
 if not exist "%STATE%" mkdir "%STATE%"
 set "LOG=%STATE%\tests.log"

@@ -103,6 +103,7 @@ async function shutdown(signal) {
   try { await gateway.stop(); } catch { /* ignore */ }
   process.exit(0);
 }
+rl.on('close', () => { queue.finally(() => shutdown('stdin closed')); });
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.stdout.on('error', (err) => { if (err.code === 'EPIPE') process.exit(0); });

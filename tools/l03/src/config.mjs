@@ -2,6 +2,7 @@
 // environment variables may override commands, policy files and capabilities.
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 export const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -39,7 +40,9 @@ export function loadConfig(options = {}) {
     throw new Error(`AH_L03_CONFIG 无法读取: ${configPath} (${err.message})`);
   }
 
-  const home = path.resolve(options.home || process.env.AH_L03_HOME || resolveMaybeRelative(base, raw.home, path.join(PROJECT_ROOT, 'var')));
+  const defaultHome = path.join(process.env.AGENTHUB_DATA_DIR || path.join(os.tmpdir(), 'agenthub-data'), 'l03');
+  const configuredHome = raw.home && raw.home !== '../var' ? resolveMaybeRelative(base, raw.home, defaultHome) : defaultHome;
+  const home = path.resolve(options.home || process.env.AH_L03_HOME || configuredHome);
   const browserRaw = raw.browser || {};
   const browserRoot = path.resolve(
     options.browserHome ||
@@ -59,7 +62,7 @@ export function loadConfig(options = {}) {
     args: browserRaw.args || [path.join(browserRoot, 'mcp', 'server.mjs')],
     cwd: path.resolve(browserRaw.cwd || browserRoot),
     env: {
-      AGENTHUB_BROWSER_HOME: browserRoot,
+      AGENTHUB_BROWSER_HOME: path.join(home, 'browser'),
       AGENTHUB_BROWSER_HEADLESS: browserHeadless ? '1' : '0',
       AGENTHUB_BROWSER_NETWORK_POLICY: browserRaw.networkPolicy || 'local_only',
       AGENTHUB_BROWSER_RESOLVE_GUARD: browserRaw.resolveGuard === false ? '0' : '1',

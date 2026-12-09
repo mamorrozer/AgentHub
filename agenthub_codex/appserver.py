@@ -73,6 +73,9 @@ class StdioTransport:
         self.proc = None
         self._queue = queue.Queue()
         self._thread = None
+        self._stderr_thread = None
+        self._stderr_buffer = ""
+        self._stderr_lock = threading.Lock()
         if start:
             self.start()
 
@@ -84,6 +87,8 @@ class StdioTransport:
         )
         self._thread = threading.Thread(target=self._reader, daemon=True)
         self._thread.start()
+        self._stderr_thread = threading.Thread(target=self._stderr_reader, daemon=True)
+        self._stderr_thread.start()
         return self
 
     def _reader(self):
@@ -92,6 +97,14 @@ class StdioTransport:
                 self._queue.put(("line", line))
         finally:
             self._queue.put(("eof", None))
+
+    def _stderr_reader(self):
+        try:
+            for chunk in iter(lambda: self.proc.stderr.read(1024), ""):
+                with self._stderr_lock:
+                    self._stderr_buffer = (self._stderr_buffer + chunk)[-8192:]
+        except (OSError, ValueError):
+            pass
 
     def write(self, payload):
         if self.proc is None or self.proc.poll() is not None:
@@ -113,13 +126,8 @@ class StdioTransport:
         return value
 
     def stderr_tail(self, limit=400):
-        if self.proc is None or self.proc.stderr is None:
-            return ""
-        try:
-            data = self.proc.stderr.read()
-        except (OSError, ValueError):
-            return ""
-        return (data or "")[-limit:]
+        with self._stderr_lock:
+            return self._stderr_buffer[-limit:]
 
     def stop(self):
         if self.proc is None:
@@ -128,7 +136,17 @@ class StdioTransport:
             self.proc.stdin.close()
         except (OSError, ValueError):
             pass
-        return stop_process_tree(self.proc)
+        stopped = stop_process_tree(self.proc)
+        if stopped:
+            for thread in (self._thread, self._stderr_thread):
+                if thread is not None:
+                    thread.join(timeout=1)
+            for stream in (self.proc.stdout, self.proc.stderr):
+                try:
+                    stream.close()
+                except (OSError, ValueError, AttributeError):
+                    pass
+        return stopped
 
 
 class Session:

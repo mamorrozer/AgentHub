@@ -151,6 +151,8 @@ def build(config, collection: dict, *, task_id: str = "", source: str = "") -> d
 
 
 def write(config, collection: dict, *, task_id: str = "", source: str = "") -> dict:
+    if task_id and not __import__("re").fullmatch(r"N02-[A-Z0-9][A-Z0-9-]{3,40}", task_id):
+        raise ValueError("invalid task_id")
     doc = build(config, collection, task_id=task_id, source=source)
     paths.ensure_dir(config.reports_dir)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")

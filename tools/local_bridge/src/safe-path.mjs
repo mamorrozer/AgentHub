@@ -5,6 +5,25 @@ import { promisify } from 'node:util';
 import { err, isWindowsSpecial, driveAbsolute, relWithinCI } from './util.mjs';
 import { isSensitiveRel, isSensitiveSegment } from './filters.mjs';
 
+// Preserve Windows 64-bit file IDs exactly, while keeping public sizes and
+// timestamps JSON-compatible. Nanosecond fields retain change-detection precision.
+export function precisionStat(stat) {
+  const result = {...stat};
+  for (const key of Object.keys(result)) {
+    if (typeof result[key] === 'bigint') {
+      result[key] = ['dev', 'ino'].includes(key) || key.endsWith('Ns') ? String(result[key]) : Number(result[key]);
+    }
+  }
+  for (const name of ['atime', 'mtime', 'ctime', 'birthtime']) {
+    result[name + 'Ms'] = Number(stat[name + 'Ns'] / 1000000000n) * 1000 + Number(stat[name + 'Ns'] % 1000000000n) / 1e6;
+    result[name] = new Date(result[name + 'Ms']);
+  }
+  for (const method of ['isFile', 'isDirectory', 'isSymbolicLink']) result[method] = stat[method].bind(stat);
+  return result;
+}
+export async function identityStat(file) { return precisionStat(await fsp.lstat(file, {bigint:true})); }
+async function handleStat(handle) { return precisionStat(await handle.stat({bigint:true})); }
+
 const execFileAsync = promisify(execFile);
 const PROBE = process.env.AH_LB_REPARSE_PROBE === 'fsutil';
 const RESERVED = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?$/i;
@@ -42,7 +61,7 @@ export function validateRootString(value) {
 export async function validateRoot(value, alias, filters) {
   const input = validateRootString(value);
   let stat;
-  try { stat = await fsp.lstat(input); }
+  try { stat = await identityStat(input); }
   catch { throw err('E_POLICY', 'Each authorized root must already exist.'); }
   if (!stat.isDirectory() || stat.isSymbolicLink()) throw err('E_POLICY', 'Each authorized root must be an ordinary directory, not a link or junction.');
   const real = await fsp.realpath(input);
@@ -106,7 +125,7 @@ async function hasReparsePoint(target) {
 }
 
 function sameIdentity(a, b) {
-  return a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs && a.birthtimeMs === b.birthtimeMs && a.mode === b.mode;
+  return a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs && a.birthtimeMs === b.birthtimeMs && a.mode === b.mode && a.mtimeNs === b.mtimeNs && a.birthtimeNs === b.birthtimeNs;
 }
 
 export function assertSameFile(a, b) {
@@ -127,7 +146,7 @@ export function assertStable(before, after) {
 export async function inspectPath(project, root, abs, rel, want = 'any', filters) {
   if (rel.length === 0) {
     if (want === 'file') throw err('E_TYPE', 'A regular file is required.');
-    const stat = await fsp.lstat(root.path);
+    const stat = await identityStat(root.path);
     if (!stat.isDirectory() || stat.isSymbolicLink()) throw err('E_REPARSE', 'The authorized root is not an ordinary directory.');
     return { abs: root.path, rel: '', root, alias: root.alias, stat, real: root.realPath };
   }
@@ -138,7 +157,7 @@ export async function inspectPath(project, root, abs, rel, want = 'any', filters
   for (let i = 0; i < parts.length; i++) {
     current = path.join(current, parts[i]);
     let stat;
-    try { stat = await fsp.lstat(current); }
+    try { stat = await identityStat(current); }
     catch (e) { if (e.code === 'ENOENT') throw err('E_NOT_FOUND', 'Target does not exist.'); throw e; }
     if (stat.isSymbolicLink()) throw err('E_REPARSE', 'Symbolic links and junctions are denied.');
     if (await hasReparsePoint(current)) throw err('E_REPARSE', 'Reparse points are denied.');
@@ -157,7 +176,7 @@ export async function inspectPath(project, root, abs, rel, want = 'any', filters
   if (realRel === null) throw err('E_REPARSE_ESCAPE', 'Target resolves outside the authorized root.');
   if (realRel.toLowerCase() !== rel.toLowerCase()) throw err('E_REPARSE_ALIAS', 'Target resolves through a reparse alias.');
   if (isSensitiveRel(realRel, filters)) throw err('E_SENSITIVE', 'Resolved target is denied by the sensitive-path policy.');
-  const finalStat = await fsp.lstat(abs);
+  const finalStat = await identityStat(abs);
   if (finalStat.isSymbolicLink()) throw err('E_REPARSE', 'Symbolic links and junctions are denied.');
   if (!sameIdentity(firstStat, finalStat)) throw err('E_CHANGED', 'Target changed while its path was being validated.');
   return { abs, rel: realRel, root, alias: root.alias, stat: finalStat, real };
@@ -177,7 +196,7 @@ export async function readStable(info, maxBytes) {
   if (info.stat.size > maxBytes) throw err('E_TOO_LARGE', 'File exceeds the configured read size limit.');
   const handle = await fsp.open(info.abs, 'r');
   try {
-    const before = await handle.stat();
+    const before = await handleStat(handle);
     assertSameFile(info.stat, before);
     if (before.size > maxBytes) throw err('E_TOO_LARGE', 'File exceeds the configured read size limit.');
     const buffer = Buffer.allocUnsafe(Math.min(maxBytes, before.size + 1));
@@ -191,9 +210,9 @@ export async function readStable(info, maxBytes) {
       if (total > maxBytes) throw err('E_TOO_LARGE', 'File exceeds the configured read size limit.');
     }
     const data = buffer.subarray(0, total);
-    const after = await handle.stat();
+    const after = await handleStat(handle);
     assertSameFile(before, after);
-    const current = await fsp.lstat(info.abs);
+    const current = await identityStat(info.abs);
     assertSameFile(after, current);
     return { data, stat: after };
   } finally { await handle.close(); }
@@ -204,7 +223,7 @@ export async function hashStable(info, maxBytes) {
   const crypto = await import('node:crypto');
   const handle = await fsp.open(info.abs, 'r');
   try {
-    const before = await handle.stat();
+    const before = await handleStat(handle);
     assertSameFile(info.stat, before);
     const hash = crypto.createHash('sha256');
     const buffer = Buffer.allocUnsafe(64 * 1024);
@@ -216,9 +235,9 @@ export async function hashStable(info, maxBytes) {
       if (total > maxBytes) throw err('E_TOO_LARGE', 'File exceeds the configured hash size limit.');
       hash.update(buffer.subarray(0, bytesRead));
     }
-    const after = await handle.stat();
+    const after = await handleStat(handle);
     assertSameFile(before, after);
-    const current = await fsp.lstat(info.abs);
+    const current = await identityStat(info.abs);
     assertSameFile(after, current);
     return { sha256: hash.digest('hex'), size: total, stat: after };
   } finally { await handle.close(); }
@@ -246,7 +265,7 @@ export function decodeText(buf) {
 export async function walkBounded({ project, root, startAbs, startRel, depth, maxEntries, maxMs, filters, visit }) {
   const deadline = Date.now() + maxMs;
   const stats = { entries: 0, skippedSensitive: 0, skippedReparse: 0, skippedHardlink: 0, skippedOther: 0, truncated: false };
-  const startStat = await fsp.lstat(startAbs);
+  const startStat = await identityStat(startAbs);
   if (!startStat.isDirectory() || startStat.isSymbolicLink()) throw err('E_REPARSE', 'Search root is not an ordinary directory.');
   const realStart = await fsp.realpath(startAbs);
   const realRel = relWithinCI(root.realPath, realStart);
@@ -254,7 +273,7 @@ export async function walkBounded({ project, root, startAbs, startRel, depth, ma
 
   async function walk(dir, rel, level) {
     if (Date.now() > deadline) throw err('E_TIMEOUT', 'Operation exceeded its time limit.');
-    const before = await fsp.lstat(dir);
+    const before = await identityStat(dir);
     if (!before.isDirectory() || before.isSymbolicLink()) throw err('E_REPARSE', 'A searched directory is not ordinary.');
     const entries = await fsp.readdir(dir, { withFileTypes: true });
     for (const entry of entries) {
@@ -264,7 +283,7 @@ export async function walkBounded({ project, root, startAbs, startRel, depth, ma
       const abs = path.join(dir, entry.name);
       const childRel = rel ? path.join(rel, entry.name) : entry.name;
       let stat;
-      try { stat = await fsp.lstat(abs); } catch { stats.skippedOther++; continue; }
+      try { stat = await identityStat(abs); } catch { stats.skippedOther++; continue; }
       if (stat.isSymbolicLink()) { stats.skippedReparse++; continue; }
       if (await hasReparsePoint(abs)) { stats.skippedReparse++; continue; }
       if (stat.isFile() && stat.nlink > 1) { stats.skippedHardlink++; continue; }
@@ -280,7 +299,7 @@ export async function walkBounded({ project, root, startAbs, startRel, depth, ma
         if (await walk(abs, childRel, level + 1) === false) return false;
       }
     }
-    assertSameDirectory(before, await fsp.lstat(dir));
+    assertSameDirectory(before, await identityStat(dir));
     return true;
   }
   await walk(startAbs, startRel, 1);

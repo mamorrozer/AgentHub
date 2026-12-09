@@ -35,6 +35,7 @@ import argparse
 import json
 import os
 import re
+import stat
 import sys
 from pathlib import Path
 
@@ -76,9 +77,10 @@ UNEXPECTED_BINARY_DIRS = {".venv", "venv", ".deps"}
 BINARY_SUFFIXES = {".exe", ".dll", ".pyd", ".so", ".dylib", ".node", ".msi", ".zip", ".7z"}
 
 
-def iter_text_files(root: Path):
+def iter_text_files(root: Path, *, skip_root_dirs=()):
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in SKIP_DIR_NAMES]
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIR_NAMES
+                      and not (Path(dirpath) == root and d in skip_root_dirs)]
         for name in filenames:
             path = Path(dirpath) / name
             if path.suffix.lower() in TEXT_SUFFIXES:
@@ -158,7 +160,11 @@ def scan_tree(root: Path, *, mode: str = "tree", deny_paths=(), deny_prefixes=()
     findings: list[dict] = []
     scanned = 0
 
-    for path in iter_text_files(root):
+    # Worktree-local acceptance keeps disposable apps, data and deliberately
+    # broken link fixtures here. The release already excludes root runtime/.
+    # Package scans must still inspect it if it was accidentally shipped.
+    skip_root_dirs = {"runtime"} if mode == "tree" else set()
+    for path in iter_text_files(root, skip_root_dirs=skip_root_dirs):
         scanned += 1
         rel_path = rel(root, path)
         scope = scope_of(path)
@@ -207,7 +213,16 @@ def scan_tree(root: Path, *, mode: str = "tree", deny_paths=(), deny_prefixes=()
             "detail": "%d binary files must not be published" % len(binaries),
         })
 
-    for cfg in root.rglob("pyvenv.cfg"):
+    if mode == "tree":
+        configs = (cfg for entry in root.iterdir()
+                   if entry.name not in skip_root_dirs and not entry.is_symlink()
+                   and not (getattr(entry.lstat(), "st_file_attributes", 0)
+                            & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
+                   and entry.is_dir()
+                   for cfg in entry.rglob("pyvenv.cfg"))
+    else:
+        configs = root.rglob("pyvenv.cfg")
+    for cfg in configs:
         if ".venv" not in cfg.parts:
             continue
         try:
@@ -234,6 +249,7 @@ def scan_tree(root: Path, *, mode: str = "tree", deny_paths=(), deny_prefixes=()
         "schema": "agenthub.portability/2",
         "root": str(root),
         "mode": mode,
+        "skipped_runtime_root": mode == "tree" and (root / "runtime").is_dir(),
         "python": sys.version.split()[0],
         "files_scanned": scanned,
         "findings_total": len(findings),

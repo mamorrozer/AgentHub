@@ -131,6 +131,10 @@ class CodexExecAdapter(ArtifactSyncMixin, CliWorkerAdapter):
 
     # ----------------------------------------------------------------- argv
     def build_argv(self, task, work_dir, session_id):
+        prompt = str(task["prompt"])
+        if len(prompt) > 4096 or "\x00" in prompt:
+            raise CodexRequestError("prompt must be at most 4096 characters without NUL")
+        task = dict(task, prompt=prompt.replace("\r", " ").replace("\n", " "))
         executable = self.config["executable"]
         prefix = [str(part) for part in (self.config.get("argv_prefix") or [])]
         sandbox = str(self.config.get("sandbox") or "workspace-write")
@@ -158,7 +162,7 @@ class CodexExecAdapter(ArtifactSyncMixin, CliWorkerAdapter):
             if model:
                 argv += ["-m", str(model)]
             argv += effort_args
-            argv += [str(session_id), task["prompt"]]
+            argv += ["--", str(session_id), task["prompt"]]
             return argv
 
         argv = [executable] + prefix + ["exec", "--json", "--skip-git-repo-check",
@@ -169,6 +173,7 @@ class CodexExecAdapter(ArtifactSyncMixin, CliWorkerAdapter):
         if model:
             argv[-1:-1] = ["-m", str(model)]
         argv[-1:-1] = effort_args
+        argv.insert(len(argv) - 1, "--")
         return argv
 
     # ---------------------------------------------------------------- parse

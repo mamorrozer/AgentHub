@@ -1,6 +1,6 @@
 {
   "schema": "agenthub.antigravity.model-routing/1",
-  "discovery_source": "agy.exe models (v1.5.20, 2026-12-01)",
+  "discovery_source": "agy.exe models (v1.5.21, 2026-12-09)",
   "paid_overage_enabled": false,
   "allow_paid_overages": false,
   "telemetry_rules": {

@@ -333,6 +333,8 @@ def _trim_scan(scan: dict) -> dict:
 
 
 def _pending_path(token: str) -> Path:
+    if not re.fullmatch(r"imp_[0-9a-f]{16}", str(token)):
+        raise S03Error("导入票据格式无效", "E_TOKEN_INVALID")
     return s03_root() / "pending_imports" / ("%s.json" % token)
 
 
@@ -953,10 +955,11 @@ def exit_project(project_id: str, *, revoke: bool = True) -> dict:
                 except S03Error:
                     pass
             for grant in validation["pending"]:
-                grant["status"] = "revoked"
-                grant["revoked_at"] = now_iso()
-                grant["revoke_reason"] = "safe exit"
-                grants._save(grants._doc())
+                document = grants._doc()
+                for pending in document["grants"]:
+                    if pending.get("grant_id") == grant["grant_id"]:
+                        pending.update(status="revoked", revoked_at=now_iso(), revoke_reason="safe exit")
+                grants._save(document)
         registry_result = {"changed": False}
         if target.is_dir():
             registry_result = registry.unregister(target, reason="s03_safe_exit")

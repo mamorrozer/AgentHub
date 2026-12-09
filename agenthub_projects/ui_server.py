@@ -27,6 +27,14 @@ ASSETS = {
 }
 
 
+
+def _security(handler):
+    from app.l05.l05_security import Security
+    if not hasattr(handler.server, "agenthub_security"):
+        # HTTPServer invokes handlers only after construction completes.
+        handler.server.agenthub_security = Security(handler.server.server_port)
+    return handler.server.agenthub_security
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "AgentHubS03/0.3.0"
 
@@ -41,6 +49,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("cache-control", "no-store")
         self.send_header("x-content-type-options", "nosniff")
         self.send_header("referrer-policy", "no-referrer")
+        if getattr(self, "_new_session", None):
+            self.send_header("Set-Cookie", _security(self).cookie_header(self._new_session))
         self.end_headers()
         self.wfile.write(body)
 
@@ -50,6 +60,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):  # noqa: N802
         parsed = urlparse(self.path)
+        security = _security(self)
+        allowed, code = security.get_ok(self, parsed.path.startswith("/api/"))
+        if not allowed:
+            self._json(403, {"ok": False, "code": code})
+            return
         if parsed.path in ASSETS:
             name, content_type = ASSETS[parsed.path]
             path = UI_DIR / name
@@ -58,7 +73,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             body = path.read_bytes()
             if name.endswith(".html"):
-                body = body.replace(b"__L05_STATE_TOKEN__", b"")
+                self._new_session, token = security.new_session()
+                body = body.replace(b"__L05_STATE_TOKEN__", token.encode("ascii"))
             self._send(200, body, content_type)
             return
         result = api.handle_get(parsed.path, {key: values[-1] for key, values in
@@ -71,6 +87,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):  # noqa: N802
         parsed = urlparse(self.path)
+        allowed, code = _security(self).post_ok(self)
+        if not allowed:
+            self._json(403, {"ok": False, "code": code})
+            return
         length = int(self.headers.get("content-length") or 0)
         if length > 4_000_000:
             self._json(413, {"ok": False, "code": "E_TOO_LARGE", "error": "body too large"})
@@ -100,7 +120,10 @@ def main(argv=None) -> int:
     if args.host not in ("127.0.0.1", "localhost", "::1"):
         print("[ERROR] S03 UI 只允许 loopback 绑定", file=sys.stderr)
         return 2
+    ThreadingHTTPServer.allow_reuse_address = False
     server = ThreadingHTTPServer((args.host, args.port), Handler)
+    from app.l05.l05_security import Security
+    server.agenthub_security = Security(server.server_port)
     print("S03 projects workbench: http://%s:%d/" % (args.host, args.port))
     print("data root: %s" % (os.environ.get("AGENTHUB_DATA_DIR") or os.environ.get("AGENTHUB_S03_DATA") or "runtime default"))
     try:

@@ -20,6 +20,7 @@ export class BrowserWorkspace {
     this.config = ensureDirectories(config);
     this.tasks = new Map();
     this.archived = new Map(); // taskId -> evidenceDir, after browser_close
+    this.browserStarts = new Map();
     this.browsers = new Map(); // key: headless|headed
     this.shuttingDown = false;
     this.proxy = new PolicyProxy(this.config, {
@@ -46,6 +47,14 @@ export class BrowserWorkspace {
     const existing = this.browsers.get(key);
     if (existing && existing.isConnected()) return existing;
     if (existing) this.browsers.delete(key);
+    if (this.browserStarts.has(key)) return this.browserStarts.get(key);
+    const starting = this.launchBrowser(headless, key);
+    this.browserStarts.set(key, starting);
+    try { return await starting; }
+    finally { this.browserStarts.delete(key); }
+  }
+
+  async launchBrowser(headless, key) {
     let browser;
     try {
       const proxyPort = await this.ensureProxy();
@@ -115,6 +124,7 @@ export class BrowserWorkspace {
         snapshot
       });
     } catch (err) {
+      try { await task.stop('open_failed'); } catch { /* preserve launch error */ }
       this.tasks.delete(taskId);
       throw err;
     }
@@ -155,6 +165,7 @@ export class BrowserWorkspace {
   }
 
   async closeAll() {
+    await Promise.allSettled(this.browserStarts.values());
     const results = [];
     for (const [taskId, task] of this.tasks) {
       try {

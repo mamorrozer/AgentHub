@@ -19,7 +19,7 @@ class WorkflowBridgeError(RuntimeError):
         self.message = message
 
 
-def execute_workflow(config: Config, store: TaskStore, task_id: str) -> dict:
+def execute_workflow(config: Config, store: TaskStore, task_id: str, *, epoch_token=None) -> dict:
     if not getattr(config, "workflow_enabled", False):
         raise WorkflowBridgeError("WORKFLOW_DISABLED",
                                   "workflow bridge is disabled in n02.json")
@@ -28,7 +28,7 @@ def execute_workflow(config: Config, store: TaskStore, task_id: str) -> dict:
     except Exception as exc:  # noqa: BLE001
         raise WorkflowBridgeError("WORKFLOW_BRIDGE_UNAVAILABLE", str(exc))
     try:
-        return adapter.run(config, store, task_id)
+        return adapter.run(config, store, task_id, epoch_token=epoch_token)
     except Exception as exc:  # noqa: BLE001
         code = getattr(exc, "code", None) or "WORKFLOW_BRIDGE_ERROR"
         message = getattr(exc, "message", None) or str(exc)

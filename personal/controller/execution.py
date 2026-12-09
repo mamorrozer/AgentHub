@@ -142,6 +142,9 @@ def map_worker_result(record: dict[str, Any]) -> dict[str, Any]:
         "model_observed": source.get("model_id") or "UNKNOWN",
         "usage": source.get("usage") if source.get("usage") is not None else "UNKNOWN",
         "evidence_ref": source.get("evidence_ref"),
+        "launch_started": source.get("launch_started") is True,
+        "session_id": source.get("session_id"),
+        "model_id": source.get("model_id") or "UNKNOWN",
         "launch_fact": source.get("launch_fact"),
         "outcome_fact": source.get("outcome_fact"),
     }

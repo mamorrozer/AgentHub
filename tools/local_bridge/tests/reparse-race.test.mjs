@@ -18,13 +18,13 @@ test('identity checks reject size, mtime, inode, mode, and type drift', async t 
   const w = await makeWorkspace(); t.after(() => fsp.rm(w.base, { recursive: true, force: true }));
   const base = await fsp.stat(path.join(w.project, 'src.js'));
   assert.doesNotThrow(() => assertSameFile(base, statLike(base)));
-  for (const patch of [{ size: base.size + 1 }, { mtimeMs: base.mtimeMs + 1 }, { ino: base.ino + 1 }, { mode: base.mode ^ 1 }, { nlink: 2 }]) {
+  for (const patch of [{ size: base.size + 1 }, { mtimeMs: base.mtimeMs + 1 }, { ino: base.ino + Math.max(1, Math.abs(base.ino) * Number.EPSILON) }, { mode: base.mode ^ 1 }, { nlink: 2 }]) {
     assert.throws(() => assertSameFile(base, statLike(base, patch)), e => e.code === 'E_CHANGED' || e.code === 'E_HARDLINK', JSON.stringify(patch));
   }
   assert.throws(() => assertSameFile(base, statLike(base, { file: false })), e => e.code === 'E_CHANGED');
   const dir = await fsp.stat(w.project);
   assert.doesNotThrow(() => assertSameDirectory(dir, statLike(dir, { dir: true })));
-  assert.throws(() => assertSameDirectory(dir, statLike(dir, { dir: true, ino: dir.ino + 1 })), e => e.code === 'E_CHANGED');
+  assert.throws(() => assertSameDirectory(dir, statLike(dir, { dir: true, ino: dir.ino + Math.max(1, Math.abs(dir.ino) * Number.EPSILON) })), e => e.code === 'E_CHANGED');
 });
 
 test('fsutil reparse probe rejects a junction and still allows ordinary files', async t => {

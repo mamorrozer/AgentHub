@@ -29,27 +29,60 @@ def _envelope(**fields) -> dict:
     return base
 
 
+_LOCK_HANDLES = {}
+
+
 def _lock(root: Path, *, pid_note: str = "") -> dict:
+    import threading
+    key = (str(root.resolve()), threading.get_ident())
+    if key in _LOCK_HANDLES:
+        _LOCK_HANDLES[key][1] += 1
+        return {"state": "HELD", "pid": os.getpid()}
     path = root / LOCK_REL
-    existing = fsutil.read_json(path) if path.is_file() else None
-    if isinstance(existing, dict) and existing.get("state") == "HELD":
-        holder = int(existing.get("pid") or 0)
-        if holder and holder != os.getpid() and preflight.pid_alive(holder):
-            raise Refusal("E_LOCK_HELD", "迁移锁被其他进程持有", existing)
+    gate = path.with_suffix(".gate")
+    gate.parent.mkdir(parents=True, exist_ok=True)
+    handle = gate.open("a+b")
+    try:
+        if os.name == "nt":
+            import msvcrt
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as exc:
+        handle.close()
+        raise Refusal("E_LOCK_HELD", "迁移锁被其他执行器持有", {}) from exc
+    _LOCK_HANDLES[key] = [handle, 1]
     doc = {"state": "HELD", "pid": os.getpid(), "at": fsutil.now_iso(),
            "host": platform.node(), "note": pid_note}
-    fsutil.atomic_write_json(path, doc)
+    try:
+        fsutil.atomic_write_json(path, doc)
+    except BaseException:
+        _LOCK_HANDLES.pop(key, None)
+        handle.close()
+        raise
     return doc
 
 
 def _unlock(root: Path) -> None:
-    path = root / LOCK_REL
-    if path.is_file():
+    import threading
+    key = (str(root.resolve()), threading.get_ident())
+    held = _LOCK_HANDLES.get(key)
+    if not held:
+        return
+    held[1] -= 1
+    if held[1]:
+        return
+    try:
+        path = root / LOCK_REL
         doc = fsutil.read_json(path) or {}
-        if int(doc.get("pid", 0) or 0) == os.getpid():
-            doc["state"] = "RELEASED"
-            doc["released_at"] = fsutil.now_iso()
-            fsutil.atomic_write_json(path, doc)
+        doc["state"] = "RELEASED"
+        doc["released_at"] = fsutil.now_iso()
+        fsutil.atomic_write_json(path, doc)
+    finally:
+        held[0].close()
+        _LOCK_HANDLES.pop(key, None)
 
 
 def _migration_id(root: Path, target: str) -> str:
@@ -356,7 +389,8 @@ def _rollback(request: dict, root: Path, target: str, started: float, *,
         jr.append("ROLLBACK_BEGIN", detail={"snapshot_dir": str(snapshot_dir),
                                             "reason": reason})
         created = jr.created_files()
-        result = backup.restore(snapshot_dir, root, created=created, reset_epoch=True)
+        result = backup.restore(snapshot_dir, root, created=created, reset_epoch=True,
+                                expected_manifest_sha256=expected_sha, expected_tree_digest=expected_tree)
         inv = detect.inventory(root)
         jr.append("ROLLBACK_DONE", detail={"ok": result["ok"],
                                            "tree": result["tree_digest_after"],

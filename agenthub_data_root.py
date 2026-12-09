@@ -295,9 +295,21 @@ def _test_root(root_app: Path) -> Path:
         raise DataRootRefusal("TEST_DATA_ROOT_UNSET",
                               "测试模式必须显式绑定 AGENTHUB_TEST_DATA_ROOT")
     root = _absolute(value, "TEST_DATA_ROOT_RELATIVE")
-    production = _env("AGENTHUB_DATA_DIR")
-    if production and is_inside(Path(production).resolve(), root):
-        raise DataRootRefusal("TEST_DATA_ROOT_SHARED", "测试数据根不能位于生产数据根之内")
+    if is_inside(root_app, root):
+        raise DataRootRefusal("DATA_ROOT_INSIDE_APP", "测试数据根不能位于程序目录内部")
+    cfg = _read_config(root_app) or {}
+    for production in (_env("AGENTHUB_DATA_DIR"), cfg.get("data_root")):
+        if production:
+            prod = _absolute(str(production), "DATA_ROOT_RELATIVE")
+            if is_inside(prod, root) or is_inside(root, prod):
+                raise DataRootRefusal("TEST_DATA_ROOT_SHARED", "测试与生产数据根不能重叠")
+    meta = root / META_NAME
+    if (root / ".ahmig/authorization_epoch.json").exists():
+        raise DataRootRefusal("TEST_DATA_ROOT_SHARED", "测试根包含生产审批纪元")
+    if meta.is_file():
+        document = json.loads(meta.read_text(encoding="utf-8-sig"))
+        if document.get("mode") != "test":
+            raise DataRootRefusal("TEST_DATA_ROOT_SHARED", "测试根包含非测试数据标记")
     return root
 
 

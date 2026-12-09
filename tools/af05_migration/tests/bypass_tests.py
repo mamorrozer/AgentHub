@@ -36,7 +36,7 @@ sys.path.insert(0, str(HERE))
 
 from product_integration import (  # noqa: E402
     CASES as _R2_CASES, LEGACY_TASK, PROJECT_ID, _legacy_state, _submit_new,
-    _upgrade, _install_socket_guard, _NET, prepare,
+    _upgrade, _install_socket_guard, _NET, prepare, isolated_product,
 )
 
 TOOL = HERE.parent.parent
@@ -347,6 +347,7 @@ def main() -> int:
         return 0 if result["ok"] else 1
     work = Path(args.work or tempfile.mkdtemp(prefix="af05-r3-bypass-"))
     work.mkdir(parents=True, exist_ok=True)
+    product = isolated_product(product, work)
     rows = []
     for name in CASES:
         case_work = work / name

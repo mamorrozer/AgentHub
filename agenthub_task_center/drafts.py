@@ -134,8 +134,8 @@ def _check_s03_grant(project_id: str) -> None:
                                    access.get("reason", "S03 项目授权已撤销或无效"))
     except DraftRefused:
         raise
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as exc:  # noqa: BLE001
+        raise DraftRefused("S03_GRANT_CHECK_FAILED", str(exc)) from exc
 
 
 def _ensure_s03_view(project_id: str) -> None:

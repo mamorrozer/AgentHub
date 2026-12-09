@@ -9,6 +9,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import dns from 'node:dns/promises';
+import net from 'node:net';
 import { WorkspaceError, ErrorCode } from './errors.mjs';
 
 const DEFAULT_BLOCKED_HOST_PATTERNS = [
@@ -39,19 +40,30 @@ function hostMatches(host, pattern) {
   }
 }
 
+function normalizeHost(host) {
+  return String(host || '').toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+}
+
 export function isLoopbackHost(host) {
-  return LOOPBACK_HOSTS.has(String(host || '').toLowerCase());
+  const normalized = normalizeHost(host);
+  return LOOPBACK_HOSTS.has(normalized) || normalized.endsWith('.localhost');
 }
 
 export function isPrivateHost(host) {
-  const normalized = String(host || '').toLowerCase();
+  const normalized = normalizeHost(host);
   if (isLoopbackHost(normalized)) return true;
-  return PRIVATE_V4.some((re) => re.test(normalized)) || PRIVATE_V6.some((re) => re.test(normalized));
+  if (net.isIP(normalized) === 6) {
+    // WHATWG canonicalization handles compressed, dotted and expanded forms.
+    const canonical = new URL(`http://[${normalized}]/`).hostname.slice(1,-1);
+    if (canonical === '::' || canonical === '::1' || canonical.startsWith('::ffff:')) return true;
+    return PRIVATE_V6.some((re) => re.test(canonical));
+  }
+  return PRIVATE_V4.some((re) => re.test(normalized));
 }
 
 function hostPortAllowed(host, port, config) {
   const list = config.loopbackPorts || [];
-  if (list.length === 0) return { allowed: true };
+  if (list.length === 0) return { allowed: false, reason: 'no loopback ports allowlisted' };
   if (!port) return { allowed: false, reason: 'loopback port not specified' };
   const n = Number.parseInt(port, 10);
   return list.includes(n)
@@ -60,7 +72,7 @@ function hostPortAllowed(host, port, config) {
 }
 
 export function hostPolicy(host, config, options = {}) {
-  const normalized = String(host || '').toLowerCase();
+  const normalized = normalizeHost(host);
   if (!normalized) return { allowed: false, reason: 'empty host' };
 
   const allowedExplicit = (config.allowedHosts || []).some((h) => normalized === h.toLowerCase() || normalized.endsWith('.' + h.toLowerCase()));
@@ -109,8 +121,11 @@ export function assertUrlAllowed(rawUrl, config) {
     throw new WorkspaceError(ErrorCode.POLICY_BLOCKED, 'URL 中包含账号凭据，已拒绝访问');
   }
   if (parsed.protocol === 'file:') {
-    const filePath = path.resolve(decodeURIComponent(parsed.pathname.replace(/^\/([A-Za-z]:)/, '$1')));
-    if (!isInsideRoots([config.home, ...config.uploadRoots, config.downloadRoot], filePath)) {
+    if (parsed.hostname) throw new WorkspaceError(ErrorCode.POLICY_BLOCKED, 'Remote file URLs are denied');
+    let filePath;
+    try { filePath = path.resolve(decodeURIComponent(parsed.pathname.replace(/^\/([A-Za-z]:)/, '$1'))); }
+    catch { throw new WorkspaceError(ErrorCode.INVALID_INPUT, 'Invalid file URL encoding'); }
+    if (!isInsideRoots(config.fileRoots || [], filePath)) {
       throw new WorkspaceError(ErrorCode.POLICY_BLOCKED, 'file:// 仅允许访问工作区授权目录', {
         details: { filePath }
       });
@@ -191,7 +206,8 @@ export function isInsideRoots(roots, candidate) {
     }
     realCandidate = realParent ? path.join(realParent, path.relative(parent, abs)) : abs;
   }
-  return realRoots.some((root) => realCandidate === root || realCandidate.startsWith(root + path.sep));
+  const fold = (value) => process.platform === 'win32' ? value.toLowerCase() : value;
+  return realRoots.some((root) => fold(realCandidate) === fold(root) || fold(realCandidate).startsWith(fold(root + path.sep)));
 }
 
 export function assertPathInside(roots, candidate, label, options = {}) {

@@ -69,7 +69,7 @@ export function loadConfig(overrides = {}) {
   };
 
   if (!['sensitive_blocklist', 'local_only', 'allow_all'].includes(config.networkPolicy)) {
-    config.networkPolicy = 'sensitive_blocklist';
+    config.networkPolicy = 'local_only';
   }
   return config;
 }

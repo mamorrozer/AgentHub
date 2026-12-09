@@ -97,7 +97,7 @@ _HELP_SUMMARY = {
     ),
     "antigravity": (
         "Antigravity 44.9.1 ConversationService remains an optional fallback; "
-        "TASK38 native agy.exe v1.5.20 lives at tools/agy/bin/agy.exe "
+        "Current native agy.exe v1.5.21 lives at tools/agy/bin/agy.exe "
         "(SHA-256 pinned) and is the primary "
         "non-interactive interface. No ANTIGRAVITY_* env is required for agy."
     ),
@@ -182,7 +182,7 @@ def _antigravity_state() -> dict:
     except Exception:
         exe, actual_sha = None, ""
     pin = _configured_agy_pin()
-    pin_ok = bool(actual_sha) and (not pin or actual_sha == pin)
+    pin_ok = bool(actual_sha) and len(pin) == 64 and actual_sha == pin
     status = "AGY_CLI_READY" if exe and pin_ok else ("AGY_CLI_SHA_MISMATCH" if exe else "AGY_CLI_NOT_INSTALLED")
     return {
         "status": status,

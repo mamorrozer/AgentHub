@@ -51,7 +51,7 @@ KNOWN_MODELS: dict[str, ModelSpec] = {
     "flash_lite": ModelSpec("flash_lite", "tier", "Flash Lite Tier", account_tier_dependent=False, cost_tier="economy"),
     "flash": ModelSpec("flash", "tier", "Flash Tier (Default)", account_tier_dependent=False, cost_tier="economy"),
     "pro": ModelSpec("pro", "tier", "Pro Tier", account_tier_dependent=False, cost_tier="standard"),
-    # Real `agy models` discovered Gemini slugs (v1.5.20)
+    # Real `agy models` discovered Gemini slugs (v1.5.21, 2026-12-09; local discovery only)
     "gemini-4-hydrogen-low": ModelSpec("gemini-4-hydrogen-low", "gemini", "Gemini 4 Hydrogen (Low)", supports_effort=True, cost_tier="economy"),
     "gemini-4-hydrogen-medium": ModelSpec("gemini-4-hydrogen-medium", "gemini", "Gemini 4 Hydrogen (Medium)", supports_effort=True, cost_tier="economy"),
     "gemini-4-hydrogen-high": ModelSpec("gemini-4-hydrogen-high", "gemini", "Gemini 4 Hydrogen (High)", supports_effort=True, cost_tier="economy"),
@@ -71,7 +71,7 @@ KNOWN_MODELS: dict[str, ModelSpec] = {
     "gemini-pro-orchestrator-argon": ModelSpec("gemini-pro-orchestrator-argon", "gemini", "Orchestrator (Argon)", cost_tier="orchestrator"),
     "gemini-3.8-flash-high": ModelSpec("gemini-3.8-flash-high", "gemini", "Gemini 3.8 Flash (High)", supports_effort=True, cost_tier="economy"),
     "gemini-4-argon": ModelSpec("gemini-4-argon", "gemini", "Gemini 4 Argon", cost_tier="standard"),
-    # Real `agy models` discovered Claude slugs (v1.5.20)
+    # Real `agy models` discovered Claude slugs (v1.5.21, 2026-12-09; local discovery only)
     "claude-sonnet-5-5-low": ModelSpec("claude-sonnet-5-5-low", "claude", "Claude Sonnet 5.5 (Low)", supports_effort=True, cost_tier="standard"),
     "claude-sonnet-5-5-medium": ModelSpec("claude-sonnet-5-5-medium", "claude", "Claude Sonnet 5.5 (Medium)", supports_effort=True, cost_tier="standard"),
     "claude-sonnet-5-5-high": ModelSpec("claude-sonnet-5-5-high", "claude", "Claude Sonnet 5.5 (High)", supports_effort=True, cost_tier="premium"),

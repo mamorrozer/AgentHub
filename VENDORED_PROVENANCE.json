@@ -6,104 +6,121 @@
     {
       "file": "__init__.py",
       "source_sha256": "c853f55303caf1ea4f978260dbae9d9fb5a802cd3ccd2b59f1c6e591a7c76cd4",
-      "vendored_sha256": "c853f55303caf1ea4f978260dbae9d9fb5a802cd3ccd2b59f1c6e591a7c76cd4",
-      "identical": true
+      "vendored_sha256": "e5d08f240491353ff1fce605cafc3f8f958c48bf9461b5ec1a12b95fbc9a5894",
+      "identical": false,
+      "local_change": "Product integration modifications; original source_sha256 retained for traceability"
     },
     {
       "file": "__main__.py",
       "source_sha256": "95b4a706b4bcb5066a591d9561caef99fa967d111a800d029a8c4bb424ab277d",
-      "vendored_sha256": "95b4a706b4bcb5066a591d9561caef99fa967d111a800d029a8c4bb424ab277d",
-      "identical": true
+      "vendored_sha256": "fe6414c413cab4f1c234573242f5b692088bb1148ca78c80d2558f5bf9c9cf5d",
+      "identical": false,
+      "local_change": "Product integration modifications; original source_sha256 retained for traceability"
     },
     {
       "file": "adapter.py",
       "source_sha256": "79f34928352c11ea52beff93853cb9737cb8071915b07bf26344a7f3aff003bf",
-      "vendored_sha256": "79f34928352c11ea52beff93853cb9737cb8071915b07bf26344a7f3aff003bf",
-      "identical": true
+      "vendored_sha256": "919536ae3f5d168f04a7150b67beda4d9a3ecbe6ba9972b27962588d9b60e12f",
+      "identical": false,
+      "local_change": "Product integration modifications; original source_sha256 retained for traceability"
     },
     {
       "file": "baseline.py",
       "source_sha256": "872fa14e9aaa8d152116aabe4fc47fa8ef75f99b7e4a2ddb867f38f4838efd56",
-      "vendored_sha256": "872fa14e9aaa8d152116aabe4fc47fa8ef75f99b7e4a2ddb867f38f4838efd56",
-      "identical": true
+      "vendored_sha256": "9c804501748e1bd82232778ce8095094b06f23788fe8be20858e657d9051b223",
+      "identical": false,
+      "local_change": "Product integration modifications; original source_sha256 retained for traceability"
     },
     {
       "file": "benchmark.py",
       "source_sha256": "d178d4c1d29c86f82f926f6d1aa6f6a08b4e75dc973dfe449c09adb4b6feb328",
-      "vendored_sha256": "d178d4c1d29c86f82f926f6d1aa6f6a08b4e75dc973dfe449c09adb4b6feb328",
-      "identical": true
+      "vendored_sha256": "a266e4c4808071dd996437573993846d6f6e8e25c2080eaea64d13bbd7ee0339",
+      "identical": false,
+      "local_change": "Product integration modifications; original source_sha256 retained for traceability"
     },
     {
       "file": "checks.py",
       "source_sha256": "599e992c206a7cd0e09cc6f92cbd22c55cbb5c2246e4c7bd7bb8cd9000119a97",
-      "vendored_sha256": "599e992c206a7cd0e09cc6f92cbd22c55cbb5c2246e4c7bd7bb8cd9000119a97",
-      "identical": true
+      "vendored_sha256": "b3d4fd9f3564ebfc2deb0424832657387c4b53991973a6461589b06cbece6072",
+      "identical": false,
+      "local_change": "Product integration modifications; original source_sha256 retained for traceability"
     },
     {
       "file": "cli.py",
       "source_sha256": "5ec32f8717764cde7953c761fa0a67a6b8f0a9ca2e120e2ec986602e679fd71c",
-      "vendored_sha256": "5ec32f8717764cde7953c761fa0a67a6b8f0a9ca2e120e2ec986602e679fd71c",
-      "identical": true
+      "vendored_sha256": "3d4b5b25c76836664009873193933e211f8f1007940aa83036d89edf302890f4",
+      "identical": false,
+      "local_change": "Product integration modifications; original source_sha256 retained for traceability"
     },
     {
       "file": "demo.py",
       "source_sha256": "c22092e7315f60b450f13cad28d68995a4fb7725793e84360969981e2ba331b1",
-      "vendored_sha256": "c22092e7315f60b450f13cad28d68995a4fb7725793e84360969981e2ba331b1",
-      "identical": true
+      "vendored_sha256": "3604e0b294e054d0deedfcb42794e91dfc02c0b7a867440b942aad58e25fba98",
+      "identical": false,
+      "local_change": "Product integration modifications; original source_sha256 retained for traceability"
     },
     {
       "file": "manifest.py",
       "source_sha256": "7c6c6f286f90cc7176f24d0c854c1ef45a4f456c022eb1214f46b747ae2c3381",
-      "vendored_sha256": "7c6c6f286f90cc7176f24d0c854c1ef45a4f456c022eb1214f46b747ae2c3381",
-      "identical": true
+      "vendored_sha256": "78f2a99570f29da796675a236cce209b94b4022c6aae84c4f69cfdb18d9e91cf",
+      "identical": false,
+      "local_change": "Product integration modifications; original source_sha256 retained for traceability"
     },
     {
       "file": "pack.py",
       "source_sha256": "e6641ea9df1b86a4f292ce1a4920592365e1a23425d39bb231dc808294924f28",
-      "vendored_sha256": "e6641ea9df1b86a4f292ce1a4920592365e1a23425d39bb231dc808294924f28",
-      "identical": true
+      "vendored_sha256": "fecd4366d7788e5752ddf792239bf2081721a463c66c98d37cd9759f4f4d76e1",
+      "identical": false,
+      "local_change": "Product integration modifications; original source_sha256 retained for traceability"
     },
     {
       "file": "prompt.py",
       "source_sha256": "278b4aaf5f161987a9585abb7ad38535c882930ffa0f7660549190c59f319b53",
-      "vendored_sha256": "278b4aaf5f161987a9585abb7ad38535c882930ffa0f7660549190c59f319b53",
-      "identical": true
+      "vendored_sha256": "3fab3f3cc67616fd9dfd75f688967af2cc719c914e3e2a523579ea2affc32f3a",
+      "identical": false,
+      "local_change": "Product integration modifications; original source_sha256 retained for traceability"
     },
     {
       "file": "results.py",
       "source_sha256": "92d6641309f93250309aae4dbf149b75ee0216c0d1b49ac45c293a89e3b9d8a6",
-      "vendored_sha256": "92d6641309f93250309aae4dbf149b75ee0216c0d1b49ac45c293a89e3b9d8a6",
-      "identical": true
+      "vendored_sha256": "74ba3fe4c11701361f3c961d6058dc7abcaa63438276c789e5cbc2e72fc62075",
+      "identical": false,
+      "local_change": "Product integration modifications; original source_sha256 retained for traceability"
     },
     {
       "file": "reuse.py",
       "source_sha256": "354d1ffee17e986ae1dec3f174c8f81f0c4b21a2528b2197fa196e03d3b07088",
-      "vendored_sha256": "354d1ffee17e986ae1dec3f174c8f81f0c4b21a2528b2197fa196e03d3b07088",
-      "identical": true
+      "vendored_sha256": "f51c973c70726460053a456e1d7037a376a6824d6f298981f9be7f7bf78437c2",
+      "identical": false,
+      "local_change": "Product integration modifications; original source_sha256 retained for traceability"
     },
     {
       "file": "snapshot.py",
       "source_sha256": "29b85ca44c6fd0e1c9d1c6c89c68e7597fc1fda8dd44801c0ffb5a6c91364ca4",
-      "vendored_sha256": "29b85ca44c6fd0e1c9d1c6c89c68e7597fc1fda8dd44801c0ffb5a6c91364ca4",
-      "identical": true
+      "vendored_sha256": "e82c0ecf41b2f40f0d82389d6c205dd8a97e92214de3c3de9b9579fc5ab754c7",
+      "identical": false,
+      "local_change": "Product integration modifications; original source_sha256 retained for traceability"
     },
     {
       "file": "store.py",
       "source_sha256": "2987bb9b7e1600426be907f5ac5bf6da99b7a91492fee574e9e52a7fcc50efbd",
-      "vendored_sha256": "2987bb9b7e1600426be907f5ac5bf6da99b7a91492fee574e9e52a7fcc50efbd",
-      "identical": true
+      "vendored_sha256": "1c549fd5754e52cf43aced85d67bcdff68922969cb99b483fc7b1809dfd49811",
+      "identical": false,
+      "local_change": "Product integration modifications; original source_sha256 retained for traceability"
     },
     {
       "file": "suggest.py",
       "source_sha256": "a94154385c6c4070414e017b09808584d46e43bf04eb55b9f9451320512d7e01",
-      "vendored_sha256": "a94154385c6c4070414e017b09808584d46e43bf04eb55b9f9451320512d7e01",
-      "identical": true
+      "vendored_sha256": "35441a123ac3d3908f465c3d32e3db24324defbdeb2ea761bb503f01d93815b6",
+      "identical": false,
+      "local_change": "Product integration modifications; original source_sha256 retained for traceability"
     },
     {
       "file": "util.py",
       "source_sha256": "50bb9eb283be77f3247a7f6edd2f853eed064e2778fe491733f4ed96f36560f9",
-      "vendored_sha256": "50bb9eb283be77f3247a7f6edd2f853eed064e2778fe491733f4ed96f36560f9",
-      "identical": true
+      "vendored_sha256": "6cfa0f2ae56c08e8f5240b1628bd902ee6ba1469dc4bdac56d449277dee82016",
+      "identical": false,
+      "local_change": "Product integration modifications; original source_sha256 retained for traceability"
     }
   ],
   "identical_count": 17,

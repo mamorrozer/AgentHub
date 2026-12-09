@@ -267,7 +267,7 @@ def _mirror_copy(root: Path, tree: Path, skip_dirs=None, manifest: dict | None =
                 copied = _copy_quiesced(
                     src, lambda p: tree / os.path.relpath(str(p), str(root)))
                 for name in copied:
-                    handled.add(os.path.relpath(str(root / name), str(root)).replace("\\", "/"))
+                    handled.add((Path(rel).parent / name).as_posix())
                 databases.append({"rel": rel, "copied": sorted(copied)})
                 continue
         dst = tree / rel
@@ -306,6 +306,12 @@ def load(snapshot_dir: str | Path) -> dict:
     if not isinstance(doc, dict) or doc.get("schema") != SCHEMA:
         raise Refusal("E_BACKUP_INCOMPLETE", "快照清单结构不符", {"path": str(path)},
                       stage="rollback")
+    for row in doc.get("files", []):
+        rel = str(row.get("rel") or "")
+        if (not rel or "\\" in rel or ":" in rel or Path(rel).is_absolute()
+                or ".." in Path(rel).parts
+                or not (Path(snapshot_dir) / TREE_DIR / rel).resolve().is_relative_to((Path(snapshot_dir) / TREE_DIR).resolve())):
+            raise Refusal("E_BACKUP_TAMPERED", "快照路径无效", {"rel": rel}, stage="rollback")
     return doc
 
 
@@ -477,14 +483,16 @@ def byte_level_proof(root: Path, manifest: dict) -> dict:
 
 
 def restore(snapshot_dir: str | Path, root: str | Path, *, created: list | None = None,
-            keep_audit: bool = True, reset_epoch: bool = True) -> dict:
+            keep_audit: bool = True, reset_epoch: bool = True,
+            expected_manifest_sha256=None, expected_tree_digest=None) -> dict:
     """Put the snapshot bytes back; remove only files migration recorded as created.
 
     ``reset_epoch`` (default) also removes the audit markers that assert the
     target epoch, so a rolled-back root is fail-closed rather than "migrated".
     """
     snapshot_dir, root = Path(snapshot_dir), Path(root).resolve()
-    verification = verify_or_refuse(snapshot_dir)
+    verification = verify_or_refuse(snapshot_dir,
+        expected_manifest_sha256=expected_manifest_sha256, expected_tree_digest=expected_tree_digest)
     manifest = load(snapshot_dir)
     if fsutil.norm_key(manifest["root"]) != fsutil.norm_key(root):
         raise Refusal("E_ROLLBACK_REFUSED", "快照属于另一个数据根",
@@ -492,6 +500,9 @@ def restore(snapshot_dir: str | Path, root: str | Path, *, created: list | None 
                       stage="rollback")
     tree = snapshot_dir / TREE_DIR
     listed = {row["rel"] for row in manifest["files"]}
+    for rel in listed:
+        if not (root / rel).resolve().is_relative_to(root):
+            raise Refusal("E_ROLLBACK_REFUSED", "恢复目标路径越界", {"rel": rel}, stage="rollback")
 
     # 1. Drop every sidecar that the snapshot will supply (or that the migrated
     #    build left behind): a restored main DB must never replay foreign pages.
@@ -537,6 +548,8 @@ def restore(snapshot_dir: str | Path, root: str | Path, *, created: list | None 
     for entry in created or []:
         rel = entry.get("rel") if isinstance(entry, dict) else str(entry)
         path = root / rel
+        if not path.resolve().is_relative_to(root):
+            raise Refusal("E_ROLLBACK_REFUSED", "恢复路径越界", {"rel": rel}, stage="rollback")
         if not path.is_file():
             continue
         digest = fsutil.sha256_file(path) if path.is_file() else None

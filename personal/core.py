@@ -153,7 +153,7 @@ def _antigravity_context() -> dict:
         model = str((clients.get("antigravity-cli") or {}).get("model") or "gemini-4-hydrogen-medium")
     except Exception:
         pin, model = "", "gemini-4-hydrogen-medium"
-    pin_ok = bool(agy) and (not pin or actual_sha == pin)
+    pin_ok = bool(agy) and len(pin) == 64 and actual_sha == pin
     if agy and pin_ok:
         return {
             "context_ok": True,
@@ -632,7 +632,7 @@ def _run_antigravity_step(project: Path, request: dict) -> dict:
                     "output": message, "artifacts": []}
         if mode == "cli":
             entry["executable"] = context.get("executable")
-            entry["executable_sha256"] = (context.get("executable_sha256") or "").upper()
+            # Preserve the owner-configured pin; discovery is not authority.
         state_root = Path(project).resolve() / STATE_NAME / "antigravity"
         from client_integration.broker_bridge import Task27HostBrokerBridge  # type: ignore
         broker = Task27HostBrokerBridge(
@@ -677,15 +677,29 @@ def _run_antigravity_step(project: Path, request: dict) -> dict:
                     cancelled = False
                     poll_box: dict = {}
 
+                    poll_deadline = time.monotonic() + max(1, int(request.get("timeout_seconds") or 300))
+                    poll_count = 0
+
                     def _poll_once():
+                        nonlocal poll_count
                         try:
-                            poll_box["envelope"] = adapter.poll(task)
+                            while time.monotonic() < poll_deadline:
+                                envelope = adapter.poll(task)
+                                poll_count += 1
+                                poll_box["envelope"] = envelope
+                                if str(envelope.get("status") or "").upper() not in {"NEW", "STARTED", "RUNNING", "PREPARED"}:
+                                    return
+                                time.sleep(0.05)
                         except Exception as exc:  # surfaced below, never hidden
                             poll_box["error"] = exc
 
                     poll_thread = threading.Thread(target=_poll_once, daemon=True)
                     poll_thread.start()
                     while poll_thread.is_alive():
+                        if time.monotonic() >= poll_deadline:
+                            record(adapter.cancel(task))
+                            poll_box["envelope"] = {"status": "UNCERTAIN", "reason_code": "TIMEOUT"}
+                            break
                         if _stop_requested(project):
                             append_event(project, {"kind": "ANTIGRAVITY_STOP_WATCH_HIT",
                                                    "step_id": request["step_id"]})
@@ -725,17 +739,7 @@ def _run_antigravity_step(project: Path, request: dict) -> dict:
                             task, actor="agenthub-task39",
                             note="terminal state unresolved; reconcile without replay"))
                     run_result["final_status"] = terminal.get("status")
-                    run_result["poll_count"] = 1
-                    if terminal is None:
-                        terminal = record(adapter.reconcile(
-                            task, actor="agenthub-task39",
-                            note="poll window elapsed; reconcile without replay"))
-                    if str(terminal.get("status") or "").upper() in {
-                            "UNCERTAIN", "UNKNOWN", "RUNNING", "PREPARED"}:
-                        terminal = record(adapter.reconcile(
-                            task, actor="agenthub-task39",
-                            note="terminal state unresolved; reconcile without replay"))
-                    run_result["final_status"] = terminal.get("status")
+                    run_result["poll_count"] = poll_count
                     collected = record(adapter.collect_artifacts(task))
                     if collected.get("status") == "RESULT_READY" and run_result["final_status"] != "RESULT_READY":
                         run_result["final_status"] = "RESULT_READY"
@@ -1523,7 +1527,7 @@ def _apply_result(project: Path, step: dict, result: dict, reserved: bool) -> No
         for item in result.get("artifacts", []):
             rel = item.get("path", "")
             path = (project / rel).resolve()
-            if path.is_file() and str(path).startswith(str(project.resolve())):
+            if path.is_file() and path.is_relative_to(project.resolve()):
                 artifacts.append({"path": rel, "sha256": item.get("sha256") or sha256_file(path),
                                   "bytes": path.stat().st_size})
             else:

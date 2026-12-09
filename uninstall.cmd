@@ -16,14 +16,14 @@ echo.
 
 set "CONFIRM1="
 set /p "CONFIRM1=Step 1/2 - type REMOVE to continue: "
-if /i not "%CONFIRM1%"=="REMOVE" (
+if /i not "!CONFIRM1!"=="REMOVE" (
   echo [ABORT] Nothing was deleted.
   exit /b 0
 )
 
 set "CONFIRM2="
 set /p "CONFIRM2=Step 2/2 - type YES to confirm: "
-if /i not "%CONFIRM2%"=="YES" (
+if /i not "!CONFIRM2!"=="YES" (
   echo [ABORT] Nothing was deleted.
   exit /b 0
 )

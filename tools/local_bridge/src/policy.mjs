@@ -249,9 +249,7 @@ export class PolicyStore {
 
   async snapshot() {
     const snap = await loadPolicySnapshot({ configPath: this.configPath, auditPath: this.auditPath, indexDir: this.indexDir });
-    if (this.cache.has(snap.revision)) return this.cache.get(snap.revision);
-    this.cache.set(snap.revision, snap);
-    while (this.cache.size > 4) this.cache.delete(this.cache.keys().next().value);
+    // Root identity and symlink state can change without a config revision.
     return snap;
   }
 

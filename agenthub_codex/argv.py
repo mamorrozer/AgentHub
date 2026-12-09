@@ -166,6 +166,9 @@ def build_exec_argv(config, prompt, work_dir, *, session_id=None,
                             "sandbox %r is not allowed" % sandbox)
     if not isinstance(prompt, str) or not prompt.strip():
         raise LaunchRefused("CODEX_PROMPT_EMPTY", "prompt must be non-empty text")
+    if len(prompt) > 4096 or "\x00" in prompt:
+        raise LaunchRefused("CODEX_PROMPT_INVALID", "prompt must be at most 4096 characters without control separators")
+    prompt = prompt.replace("\r", " ").replace("\n", " ")
     cwd = _check_cwd(work_dir, state_root)
 
     schema_path = None
@@ -183,9 +186,9 @@ def build_exec_argv(config, prompt, work_dir, *, session_id=None,
     if session_id:
         if not isinstance(session_id, str) or not session_id.strip():
             raise LaunchRefused("CODEX_SESSION_ID_INVALID", "resume needs a thread id")
-        argv = [executable] + prefix + ["exec", "resume"] + options + [session_id, prompt]
+        argv = [executable] + prefix + ["exec", "resume"] + options + ["--", session_id, prompt]
     else:
-        argv = [executable] + prefix + ["exec"] + options + [prompt]
+        argv = [executable] + prefix + ["exec"] + options + ["--", prompt]
 
     _assert_no_forbidden_flags(argv)
     recursion.assert_isolated(argv)

@@ -829,7 +829,7 @@ def run(request: dict[str, Any]) -> dict[str, Any]:
                             run_root=run_root, host_instance_id=host_instance_id,
                             broker_root=broker_root, broker_state=broker_state,
                             timeout_seconds=int(request.get("timeout_seconds") or 300),
-                            bridge=broker)
+                            bridge=broker, cfg=cfg)
 
     raw_artifacts = (record.get("artifacts") or {}).get("artifacts") or []
     state_doc = _read_json(run_root / "state.json")
@@ -883,7 +883,7 @@ def _write_attempt(worker_home: Path, attempt: int, record: dict[str, Any]) -> N
 def _drive_adapter(adapter, task, *, project: Path, run_id: str, step_id: str,
                    attempt: int, run_root: Path, host_instance_id: str,
                    broker_root: Path, broker_state: Path,
-                   timeout_seconds: int, bridge=None) -> dict[str, Any]:
+                   timeout_seconds: int, bridge=None, cfg=None) -> dict[str, Any]:
     """prepare -> start -> poll, with a durable active index at start."""
     record: dict[str, Any] = {
         "schema": "agenthub.external-workers.run-evidence/1",
@@ -894,6 +894,7 @@ def _drive_adapter(adapter, task, *, project: Path, run_id: str, step_id: str,
         "usage": None, "artifacts": None, "run_root": str(run_root),
         "operation_status": {},
     }
+    cfg = cfg or getattr(adapter, "config", {})
     started = time.monotonic()
     try:
         prepared = adapter.prepare(task)
@@ -927,6 +928,10 @@ def _drive_adapter(adapter, task, *, project: Path, run_id: str, step_id: str,
             envelope = adapter.poll(task)
             record["operation_status"]["poll"] = envelope.get("status")
             record["session_id"] = envelope.get("session_id") or record["session_id"]
+        if str(envelope.get("status")) in {"NEW", "PREPARED", "RUNNING"}:
+            adapter.cancel(task)
+            envelope = {"status": "UNCERTAIN", "reason_code": "TIMEOUT",
+                        "reason_detail": "deadline elapsed; cancellation requested, reconcile required"}
         record["exec_seconds"] = round(time.monotonic() - exec_started, 2)
         record["status"] = envelope.get("status")
         record["reason_code"] = envelope.get("reason_code")
@@ -959,7 +964,7 @@ def _drive_adapter(adapter, task, *, project: Path, run_id: str, step_id: str,
             record["reason_detail"] = marker.get("reason_detail")
         record["total_seconds"] = round(time.monotonic() - started, 2)
         if record.get("status") in {"RESULT_READY", "FAILED", "REJECTED",
-                                   "CANCELLED", "TIMEOUT", "UNCERTAIN"}:
+                                   "CANCELLED", "TIMEOUT", "UNCERTAIN", "ERROR", "BLOCKED"}:
             _update_active(run_id, status=str(record.get("status")),
                            finished_at=datetime.now(timezone.utc).isoformat(timespec="seconds"))
         with _ACTIVE_LOCK:

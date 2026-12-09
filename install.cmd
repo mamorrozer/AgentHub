@@ -48,17 +48,12 @@ set "PYTHONPATH=%ROOT%;%ROOT%src"
 
 if "%CHECKONLY%"=="1" (
   "%BASEPY%" -B -X utf8 -m agenthub_onboarding --root "%ROOT:~0,-1%" preflight --python "%BASEPY%"
-  exit /b %ERRORLEVEL%
+  exit /b !ERRORLEVEL!
 )
 
 echo AgentHub install (AF04)  root=%ROOT%
 echo base interpreter: %BASEPY%
-if defined PYPATH (
-  rem --python was given: pass only the interpreter (its path may contain spaces).
-  "%BASEPY%" -B -X utf8 -m agenthub_onboarding --root "%ROOT:~0,-1%" install --python "%PYPATH%"
-) else (
-  "%BASEPY%" -B -X utf8 -m agenthub_onboarding --root "%ROOT:~0,-1%" install %*
-)
+"%BASEPY%" -B -X utf8 -m agenthub_onboarding --root "%ROOT:~0,-1%" install --python "%BASEPY%" %*
 set "RC=!ERRORLEVEL!"
 if not "!RC!"=="0" (
   echo.

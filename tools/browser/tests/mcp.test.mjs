@@ -19,6 +19,7 @@ before(async () => {
   client = new McpClient({
     AGENTHUB_BROWSER_HOME: home,
     AGENTHUB_BROWSER_NETWORK_POLICY: 'local_only',
+    AGENTHUB_BROWSER_LOOPBACK_PORTS: String(new URL(base).port),
     AGENTHUB_BROWSER_HEADLESS: '1'
   });
   const init = await client.initialize();
@@ -27,9 +28,18 @@ before(async () => {
 });
 
 after(async () => {
-  if (client) await client.close();
-  if (site) await site.close();
-  if (home) fs.rmSync(home, { recursive: true, force: true });
+  try {
+    if (client) await client.close();
+  } finally {
+    try {
+      if (site) {
+        site.server.closeAllConnections();
+        await site.close();
+      }
+    } finally {
+      if (home) fs.rmSync(home, { recursive: true, force: true });
+    }
+  }
 });
 
 test('MCP: handshake, tool list, open/dom/type/screenshot/policy/close', async (t) => {

@@ -756,7 +756,7 @@ def open_store(db_path: Path) -> TaskStore:
 def atomic_write_text(path: Path, text: str) -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix(path.suffix + ".tmp")
+    temp = path.with_name(path.name + "." + __import__("uuid").uuid4().hex + ".tmp")
     with open(temp, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(text)
     os.replace(temp, path)

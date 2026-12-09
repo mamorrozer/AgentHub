@@ -79,7 +79,10 @@ class NativeSessionRunner:
         return payload, auth_decision, recursion_decision
 
     def _env_for_child(self):
-        return recursion.child_env(self._env, "codex")
+        from agenthub_workers.commands import _SAFE_ENV_KEYS
+        allowed = set(_SAFE_ENV_KEYS) | {recursion.DEPTH_ENV, recursion.ANCESTRY_ENV}
+        env = {key: value for key, value in self._env.items() if key in allowed}
+        return recursion.child_env(env, "codex")
 
     # ------------------------------------------------------------------- run
     def run(self, task, *, backend=None, probe=None):

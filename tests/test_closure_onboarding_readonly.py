@@ -23,8 +23,7 @@ import agenthub_data_root  # noqa: E402
 
 class ClosureOnboardingReadOnlyTests(unittest.TestCase):
     def setUp(self) -> None:
-        base_tmp = Path(ROOT.anchor) / "AgentHub_Closure_Test_Tmp"
-        base_tmp.mkdir(parents=True, exist_ok=True)
+        base_tmp = Path(tempfile.gettempdir())
         self.tmp = Path(tempfile.mkdtemp(prefix="ah_closure_ro_", dir=str(base_tmp)))
         self.data = self.tmp / "data"
         self.data.mkdir(parents=True, exist_ok=True)
@@ -44,9 +43,10 @@ class ClosureOnboardingReadOnlyTests(unittest.TestCase):
         os.environ.pop("L05_DATA_DIR", None)
         os.environ.pop("AGENTHUB_S03_DATA", None)
         os.environ.pop("AGENTHUB_CONTEXT_HOME", None)
+        self.addCleanup(self._cleanup)
         agenthub_data_root.reset_entries()
 
-    def tearDown(self) -> None:
+    def _cleanup(self) -> None:
         agenthub_data_root.reset_entries()
         for k, v in self._old_env.items():
             if v is None:

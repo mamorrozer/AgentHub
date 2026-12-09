@@ -388,6 +388,14 @@ _CONTENT_TYPES = {
 }
 
 
+
+def _security(handler):
+    from app.l05.l05_security import Security
+    if not hasattr(handler.server, "agenthub_security"):
+        # HTTPServer invokes handlers only after construction completes.
+        handler.server.agenthub_security = Security(handler.server.server_port)
+    return handler.server.agenthub_security
+
 class PanelHandler(BaseHTTPRequestHandler):
     server_version = "AgentHubPanel/1.0"
 
@@ -399,6 +407,8 @@ class PanelHandler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store" if not cache else "public, max-age=60")
         for key, value in (headers or {}).items():
             self.send_header(str(key), str(value))
+        if getattr(self, "_new_session", None):
+            self.send_header("Set-Cookie", _security(self).cookie_header(self._new_session))
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
@@ -424,12 +434,26 @@ class PanelHandler(BaseHTTPRequestHandler):
         except OSError as exc:
             self._send_json({"ok": False, "error": "读取失败: %s" % exc}, 500)
             return
+        if target.endswith(".html") and getattr(self, "_state_token", None):
+            # Add CSRF only to this origin's fetch calls; never forward to external URLs.
+            script = ("<script>const ahFetch=window.fetch.bind(window);window.fetch=(u,o={})=>{"
+                      "if(new URL(u,location.href).origin===location.origin){"
+                      "o={...o,headers:{...o.headers,'X-L05-Token':'%s'}};}"
+                      "return ahFetch(u,o);};</script>" % self._state_token)
+            body = body.replace(b"<head>", b"<head>" + script.encode("utf-8"), 1)
         ctype = _CONTENT_TYPES.get(os.path.splitext(target)[1].lower(), "application/octet-stream")
         self._send_bytes(body, ctype)
 
     # ---------- GET ----------
     def do_GET(self):
         parsed = urlparse(self.path)
+        security = _security(self)
+        allowed, code = security.get_ok(self, parsed.path.startswith("/api/"))
+        if not allowed:
+            self._send_json({"ok": False, "code": code}, 403)
+            return
+        if parsed.path in ("/", "/index.html"):
+            self._new_session, self._state_token = security.new_session()
         path, qs = parsed.path, parse_qs(parsed.query, keep_blank_values=True)
         project = _norm_project(qs.get("project", [None])[0])
         step = (qs.get("step", [""])[0] or "").strip()
@@ -632,6 +656,10 @@ class PanelHandler(BaseHTTPRequestHandler):
 
     # ---------- POST ----------
     def do_POST(self):
+        allowed, code = _security(self).post_ok(self)
+        if not allowed:
+            self._send_json({"ok": False, "code": code}, 403)
+            return
         parsed = urlparse(self.path)
         if parsed.path not in ("/api/action", "/api/tasks", "/api/workflows",
                                "/api/projects", "/api/templates", "/api/plan",
@@ -663,7 +691,7 @@ class PanelHandler(BaseHTTPRequestHandler):
         if parsed.path == "/api/settings":
             target = project or SESSION["project"]
             if action == "grant":
-                self._send_json(_panel_result(lambda: _grant_view(payload, target)))
+                self._send_json({"ok": False, "code": "MANUAL_CLI_REQUIRED"}, 410)
                 return
             if action in ("", "refresh"):
                 self._send_json(_panel_result(lambda: _settings_view(target)))
@@ -925,7 +953,10 @@ def main(first=None, second=None):
         port = args.port
 
     _ensure_first_run()
+    ThreadingHTTPServer.allow_reuse_address = False
     httpd = ThreadingHTTPServer((HOST, port), PanelHandler)
+    from app.l05.l05_security import Security
+    httpd.agenthub_security = Security(httpd.server_port)
     print("AgentHub 面板已启动: http://%s:%d" % (HOST, port))
     print("工作区: %s" % WORKSPACE)
     print("默认项目: %s" % (SESSION["project"] or "（未设置，请填写项目路径）"))

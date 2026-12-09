@@ -2,7 +2,7 @@
   "schema": "agenthub.antigravity.clients/2",
   "profile": "PERSONAL_LOCAL",
   "paid_overage_enabled": false,
-  "note": "Antigravity Native Worker configuration for AgentHub V1.2. Uses standalone agy.exe v1.5.20 (installed in <dev-root>\\tools\\agy\\bin\\agy.exe without altering global PATH) as primary CLI worker, and keeps Antigravity 2.0 ConversationService as verified fallback. Codex and paid overages are strictly disabled.",
+  "note": "Antigravity Native Worker configuration for AgentHub V1.2. Uses standalone agy.exe v1.5.21 (installed in <dev-root>\\tools\\agy\\bin\\agy.exe without altering global PATH) as primary CLI worker, and keeps Antigravity 2.0 ConversationService as verified fallback. Codex and paid overages are strictly disabled.",
   "antigravity": {
     "argv_prefix": [],
     "model": "gemini-4-hydrogen-medium",
@@ -15,8 +15,8 @@
   },
   "antigravity-cli": {
     "executable": "<dev-root>/tools/agy/bin/agy.exe",
-    "executable_sha256": "60C16388D756F661F0286EEF2A1911BDA8D6E4ED82E810EEE528803B2FED709D",
-    "client_version": "1.5.20",
+    "executable_sha256": "937CB9AE141B4FF2E0488BBDFE348E534728F5A16FFF3241B162B6D23A4C74E4",
+    "client_version": "1.5.21",
     "status": "INSTALLED",
     "output_format": "stream-json",
     "mode": "accept-edits",

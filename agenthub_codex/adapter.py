@@ -160,6 +160,8 @@ class CodexDeepAdapter(CliWorkerAdapter):
 
     # ----------------------------------------------------------------- parse
     def parse_stdout(self, stdout_text, stderr_text, exit_code, task):
+        if exit_code not in (None, 0):
+            return result_mod._error("PROCESS_EXITED_NONZERO", "client process did not succeed")
         try:
             events = decode_jsonl_text(stdout_text or "")
         except StreamProtocolError as exc:
@@ -170,6 +172,18 @@ class CodexDeepAdapter(CliWorkerAdapter):
                 effort=self.config.get("reasoning_effort"),
                 schema=self.config.get("output_schema"),
             )
+        if parsed.get("ok"):
+            expected = [entry for entry in task.get("expected_artifacts") or []
+                        if Path(str(entry.get("path", ""))).name not in ADAPTER_OWNED_ARTIFACTS]
+            try:
+                summary = artifacts.publish(self._run_root(task), expected)
+            except (OSError, KeyError, ValueError) as exc:
+                summary = {"ok": False, "reason_code": "ARTIFACT_PUBLISH_FAILED",
+                           "detail": str(exc)[:200], "published": []}
+            self._publish_summary = summary
+            if not summary.get("ok"):
+                parsed.update(ok=False, reason_code=summary.get("reason_code") or "ARTIFACT_PUBLISH_FAILED",
+                              detail=summary.get("detail"))
         self._write_client_report(task, parsed)
         if parsed.get("ok") and self._sessions is not None:
             try:
@@ -186,28 +200,9 @@ class CodexDeepAdapter(CliWorkerAdapter):
 
     # ------------------------------------------------------- atomic artifacts
     def _ingest_terminal(self, state, response):
-        try:
-            document = state.get()
-            expected = [entry for entry in
-                        (document.get("request") or {}).get("expected_artifacts") or []
-                        if Path(str(entry.get("path", ""))).name not in ADAPTER_OWNED_ARTIFACTS]
-            summary = artifacts.publish(self._run_root(self._task_from_state(document)),
-                                        expected)
-            state.update(artifact_publish=summary)
-            self._publish_summary = summary
-        except (OSError, KeyError, ValueError) as exc:
-            summary = {"ok": False, "reason_code": "ARTIFACT_PUBLISH_FAILED",
-                       "detail": str(exc)[:200], "published": []}
-            state.update(artifact_publish=summary)
+        self._publish_summary = None
         envelope = super()._ingest_terminal(state, response)
-        if summary and not summary.get("ok") and envelope["status"] not in ("REJECTED", "FAILED"):
-            # A publish refusal must not be reported as a ready result.
-            state.transition("REJECTED", summary.get("reason_code") or "ARTIFACT_PUBLISH_FAILED",
-                             detail=summary.get("detail"),
-                             replay_allowed=False, next_attempt_required=True,
-                             artifact_publish=summary)
-            envelope = self._envelope_for_state("poll", state)
-        envelope["data"]["artifact_publish"] = summary
+        envelope["data"]["artifact_publish"] = self._publish_summary
         return envelope
 
     def _write_client_report(self, task, parsed):

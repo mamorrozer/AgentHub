@@ -59,7 +59,7 @@ def _lock_path():
     return l05_paths.state_dir() / "approvals.lock"
 
 
-def create_request(project: str, client: str, amount: int, requested_by: str,
+def _create_request_locked(project: str, client: str, amount: int, requested_by: str,
                    role: str = "execute") -> dict:
     if l05_probe._project_bounds(project) is None:
         raise ValueError("项目不在 L05 授权数据区")
@@ -95,6 +95,12 @@ def create_request(project: str, client: str, amount: int, requested_by: str,
         "approval_code": None,
         "note": ("尚未写入账本。请在真实控制台运行 "
                  "agenthub-admin.cmd budget-approve %s 并输入确认短语。" % request_id)}
+
+
+def create_request(project: str, client: str, amount: int, requested_by: str,
+                   role: str = "execute") -> dict:
+    with l05_core.process_lock(_lock_path()):
+        return _create_request_locked(project, client, amount, requested_by, role)
 
 
 def list_requests() -> dict:
@@ -147,6 +153,8 @@ def _console_kind() -> str:
     if os.environ.get("AGENTHUB_APPROVAL_TEST") == "1" \
             and os.environ.get("AGENTHUB_DATA_ROOT_MODE") == "test" \
             and os.environ.get("AGENTHUB_TEST_DATA_ROOT"):
+        from agenthub_data_root import _test_root, app_root
+        _test_root(app_root())
         return "TEST_HARNESS"
     if not sys.stdin.isatty():
         raise PermissionError("预算审批必须从真实控制台运行 agenthub-admin.cmd；"

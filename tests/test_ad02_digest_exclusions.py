@@ -38,6 +38,10 @@ from agenthub_runtime import version as V
 # 摘要必须覆盖的“真源码”样本
 PROTECTED = (
     "agenthub_runtime/version.py",
+    "token_saver/config.json",
+    "tools/l03/fixtures/project/src/config.json",
+    "tools/browser/SHA256SUMS.txt",
+    "tools/l03/MANIFEST.json",
     "config/authority_policy.json",
     "config/quota_policy.json",
     "config/worker_policy.json",

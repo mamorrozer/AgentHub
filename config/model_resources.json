@@ -1,0 +1,281 @@
+{
+  "schema": "agenthub.model_router.catalog/1",
+  "version": "1.0.0",
+  "services": [
+    {
+      "channel_id": "antigravity-cli",
+      "model_id": "gemini-4-hydrogen-medium",
+      "client_id": "antigravity-cli",
+      "execution_agent": "antigravity",
+      "channel_kind": "CLI",
+      "display_name": "gemini-4-hydrogen-medium",
+      "capabilities": [
+        "text",
+        "code",
+        "review"
+      ],
+      "auth": {
+        "state": "UNVERIFIED"
+      },
+      "quota": {
+        "source": "UNKNOWN",
+        "sharing": "UNKNOWN",
+        "remaining": null,
+        "unit": "UNKNOWN"
+      },
+      "price": {
+        "model": "UNKNOWN",
+        "verified": false
+      },
+      "execution": {
+        "verified": false,
+        "auto_executable": false,
+        "scope": "NOT_RUN",
+        "evidence": []
+      },
+      "availability": "UNKNOWN",
+      "provenance": {
+        "grade": "REAL",
+        "scope": "LOCAL_DISCOVERY_ONLY",
+        "observed_on": "2026-12-09",
+        "evidence": [
+          {
+            "scope": "LOCAL_CLI_DISCOVERY_ONLY",
+            "observation": "agy.exe 1.5.21; Authenticode Valid; signer Google LLC",
+            "sha256": "937CB9AE141B4FF2E0488BBDFE348E534728F5A16FFF3241B162B6D23A4C74E4"
+          },
+          {
+            "scope": "LOCAL_MODEL_DISCOVERY_ONLY",
+            "observation": "agy models discovered gemini-4-hydrogen-medium"
+          },
+          {
+            "scope": "STANDALONE_SMOKE_OTHER_MODEL_ONLY",
+            "observation": "Prior standalone smoke used gemini-4-hydrogen-low only; this catalog model and AgentHub Worker E2E NOT_RUN"
+          }
+        ],
+        "notes": [
+          "Owner-supplied local observations; not re-probed by this offline change"
+        ]
+      }
+    },
+    {
+      "channel_id": "antigravity-cli",
+      "model_id": "gemini-4-neon-medium",
+      "client_id": "antigravity-cli",
+      "execution_agent": "antigravity",
+      "channel_kind": "CLI",
+      "display_name": "gemini-4-neon-medium",
+      "capabilities": [
+        "text",
+        "code",
+        "review"
+      ],
+      "auth": {
+        "state": "UNVERIFIED"
+      },
+      "quota": {
+        "source": "UNKNOWN",
+        "sharing": "UNKNOWN",
+        "remaining": null,
+        "unit": "UNKNOWN"
+      },
+      "price": {
+        "model": "UNKNOWN",
+        "verified": false
+      },
+      "execution": {
+        "verified": false,
+        "auto_executable": false,
+        "scope": "NOT_RUN",
+        "evidence": []
+      },
+      "availability": "UNKNOWN",
+      "provenance": {
+        "grade": "REAL",
+        "scope": "LOCAL_DISCOVERY_ONLY",
+        "observed_on": "2026-12-09",
+        "evidence": [
+          {
+            "scope": "LOCAL_CLI_DISCOVERY_ONLY",
+            "observation": "agy.exe 1.5.21; Authenticode Valid; signer Google LLC",
+            "sha256": "937CB9AE141B4FF2E0488BBDFE348E534728F5A16FFF3241B162B6D23A4C74E4"
+          },
+          {
+            "scope": "LOCAL_MODEL_DISCOVERY_ONLY",
+            "observation": "agy models discovered gemini-4-neon-medium"
+          },
+          {
+            "scope": "STANDALONE_SMOKE_OTHER_MODEL_ONLY",
+            "observation": "Prior standalone smoke used gemini-4-hydrogen-low only; this catalog model and AgentHub Worker E2E NOT_RUN"
+          }
+        ],
+        "notes": [
+          "Owner-supplied local observations; not re-probed by this offline change"
+        ]
+      }
+    },
+    {
+      "channel_id": "antigravity-cli",
+      "model_id": "gemini-4-neon-high",
+      "client_id": "antigravity-cli",
+      "execution_agent": "antigravity",
+      "channel_kind": "CLI",
+      "display_name": "gemini-4-neon-high",
+      "capabilities": [
+        "text",
+        "code",
+        "review"
+      ],
+      "auth": {
+        "state": "UNVERIFIED"
+      },
+      "quota": {
+        "source": "UNKNOWN",
+        "sharing": "UNKNOWN",
+        "remaining": null,
+        "unit": "UNKNOWN"
+      },
+      "price": {
+        "model": "UNKNOWN",
+        "verified": false
+      },
+      "execution": {
+        "verified": false,
+        "auto_executable": false,
+        "scope": "NOT_RUN",
+        "evidence": []
+      },
+      "availability": "UNKNOWN",
+      "provenance": {
+        "grade": "REAL",
+        "scope": "LOCAL_DISCOVERY_ONLY",
+        "observed_on": "2026-12-09",
+        "evidence": [
+          {
+            "scope": "LOCAL_CLI_DISCOVERY_ONLY",
+            "observation": "agy.exe 1.5.21; Authenticode Valid; signer Google LLC",
+            "sha256": "937CB9AE141B4FF2E0488BBDFE348E534728F5A16FFF3241B162B6D23A4C74E4"
+          },
+          {
+            "scope": "LOCAL_MODEL_DISCOVERY_ONLY",
+            "observation": "agy models discovered gemini-4-neon-high"
+          },
+          {
+            "scope": "STANDALONE_SMOKE_OTHER_MODEL_ONLY",
+            "observation": "Prior standalone smoke used gemini-4-hydrogen-low only; this catalog model and AgentHub Worker E2E NOT_RUN"
+          }
+        ],
+        "notes": [
+          "Owner-supplied local observations; not re-probed by this offline change"
+        ]
+      }
+    },
+    {
+      "channel_id": "antigravity-cli",
+      "model_id": "gemini-4-carbon-medium",
+      "client_id": "antigravity-cli",
+      "execution_agent": "antigravity",
+      "channel_kind": "CLI",
+      "display_name": "gemini-4-carbon-medium",
+      "capabilities": [
+        "text",
+        "code",
+        "review"
+      ],
+      "auth": {
+        "state": "UNVERIFIED"
+      },
+      "quota": {
+        "source": "UNKNOWN",
+        "sharing": "UNKNOWN",
+        "remaining": null,
+        "unit": "UNKNOWN"
+      },
+      "price": {
+        "model": "UNKNOWN",
+        "verified": false
+      },
+      "execution": {
+        "verified": false,
+        "auto_executable": false,
+        "scope": "NOT_RUN",
+        "evidence": []
+      },
+      "availability": "UNKNOWN",
+      "provenance": {
+        "grade": "REAL",
+        "scope": "LOCAL_DISCOVERY_ONLY",
+        "observed_on": "2026-12-09",
+        "evidence": [
+          {
+            "scope": "LOCAL_CLI_DISCOVERY_ONLY",
+            "observation": "agy.exe 1.5.21; Authenticode Valid; signer Google LLC",
+            "sha256": "937CB9AE141B4FF2E0488BBDFE348E534728F5A16FFF3241B162B6D23A4C74E4"
+          },
+          {
+            "scope": "LOCAL_MODEL_DISCOVERY_ONLY",
+            "observation": "agy models discovered gemini-4-carbon-medium"
+          },
+          {
+            "scope": "STANDALONE_SMOKE_OTHER_MODEL_ONLY",
+            "observation": "Prior standalone smoke used gemini-4-hydrogen-low only; this catalog model and AgentHub Worker E2E NOT_RUN"
+          }
+        ],
+        "notes": [
+          "Owner-supplied local observations; not re-probed by this offline change"
+        ]
+      }
+    },
+    {
+      "channel_id": "codex-cli",
+      "model_id": "gpt-6.1-sol",
+      "client_id": "codex",
+      "execution_agent": "codex",
+      "channel_kind": "CLI",
+      "display_name": "gpt-6.1-sol",
+      "capabilities": [
+        "text",
+        "code",
+        "review"
+      ],
+      "auth": {
+        "state": "UNVERIFIED"
+      },
+      "quota": {
+        "source": "UNKNOWN",
+        "sharing": "UNKNOWN",
+        "remaining": null,
+        "unit": "UNKNOWN"
+      },
+      "price": {
+        "model": "UNKNOWN",
+        "verified": false
+      },
+      "execution": {
+        "verified": false,
+        "auto_executable": false,
+        "scope": "NOT_RUN",
+        "evidence": []
+      },
+      "availability": "UNKNOWN",
+      "provenance": {
+        "grade": "REAL",
+        "scope": "LOCAL_DISCOVERY_ONLY",
+        "observed_on": "2026-12-09",
+        "evidence": [
+          {
+            "scope": "LOCAL_CLI_DISCOVERY_ONLY",
+            "observation": "Codex CLI 0.172.0"
+          },
+          {
+            "scope": "LOCAL_LOGIN_STATUS_ONLY",
+            "observation": "codex login status=Logged in; catalog auth UNVERIFIED; AgentHub Worker E2E NOT_RUN"
+          }
+        ],
+        "notes": [
+          "Owner-supplied local observations; not re-probed by this offline change"
+        ]
+      }
+    }
+  ]
+}

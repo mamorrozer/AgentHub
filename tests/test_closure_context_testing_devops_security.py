@@ -25,8 +25,7 @@ import agenthub_data_root  # noqa: E402
 
 class ClosureContextTestingDevopsSecurityTests(unittest.TestCase):
     def setUp(self) -> None:
-        base_tmp = Path(ROOT.anchor) / "AgentHub_Closure_Test_Tmp"
-        base_tmp.mkdir(parents=True, exist_ok=True)
+        base_tmp = Path(tempfile.gettempdir())
         self.tmp = Path(tempfile.mkdtemp(prefix="ah_closure_ctd_", dir=str(base_tmp)))
         self.data = self.tmp / "data"
         self.data.mkdir(parents=True, exist_ok=True)
@@ -44,12 +43,13 @@ class ClosureContextTestingDevopsSecurityTests(unittest.TestCase):
         os.environ["AGENTHUB_N02_CONFIG"] = str(self.data / "config" / "n02.json")
         os.environ["L05_DATA_DIR"] = str(self.data)
         os.environ.pop("AGENTHUB_DATA_DIR", None)
+        self.addCleanup(self._cleanup)
         agenthub_data_root.reset_entries()
 
         from scripts import v040_bootstrap
         v040_bootstrap.main(["--test", "--data-root", str(self.data)])
 
-    def tearDown(self) -> None:
+    def _cleanup(self) -> None:
         agenthub_data_root.reset_entries()
         for k, v in self._old_env.items():
             if v is None:

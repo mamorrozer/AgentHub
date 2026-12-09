@@ -74,14 +74,14 @@ def launch(config, service_url: str, pair_token: str, monitor: Dict[str, Any],
         "--url", service_url,
         "--profile", profile,
         "--module-root", k06,
-        "--pair-token", pair_token,
         "--x", str(rect["x"]), "--y", str(rect["y"]),
         "--width", str(rect["width"]), "--height", str(rect["height"]),
     ]
     if os.environ.get("S05_ALLOW_EDGE_FALLBACK") == "1":
         args += ["--allow-edge-fallback", "1"]
     log_handle = open(log_path, "a", encoding="utf-8", errors="replace")
-    proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=log_handle,
+    child_env = dict(os.environ, S05_PAIR_TOKEN=pair_token)
+    proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=log_handle, env=child_env,
                             cwd=os.path.dirname(SCRIPT), creationflags=CREATE_NO_WINDOW)
     deadline = time.time() + 40
     opened = None

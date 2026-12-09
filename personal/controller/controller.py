@@ -409,7 +409,7 @@ def preflight_online_steps(project: Path, state: dict) -> dict:
             "rule": "在线能力不具备执行资格时在启动前标记 BLOCKED，不启动供应商"}
 
 
-def dispatch_batch(project, *, wait: bool = False, step_ids: list[str] | None = None,
+def _dispatch_batch_locked(project, *, wait: bool = False, step_ids: list[str] | None = None,
                    timeout: int = 900) -> dict:
     """Start the DAG (all ready steps, parallel per config). Background by default."""
     p = _proj(project)
@@ -471,6 +471,18 @@ def dispatch_batch(project, *, wait: bool = False, step_ids: list[str] | None = 
     if wait:
         out["wait"] = wait_for(p, timeout=timeout)
     return out
+
+
+def dispatch_batch(project, *, wait: bool = False, step_ids: list[str] | None = None,
+                   timeout: int = 900) -> dict:
+    # Publish the child PID before another process can start the same project.
+    from personal.state_lock import state_lock
+    p = _proj(project)
+    with state_lock(p):
+        result = _dispatch_batch_locked(p, wait=False, step_ids=step_ids, timeout=timeout)
+    if wait and result.get("run"):
+        result["wait"] = wait_for(p, timeout=timeout)
+    return result
 
 
 def wait_for(project, *, timeout: int = 600, poll: float = 1.0) -> dict:

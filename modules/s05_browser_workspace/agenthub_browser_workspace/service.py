@@ -422,11 +422,10 @@ class _Handler(BaseHTTPRequestHandler):
         self._bytes(body, "text/html; charset=utf-8")
 
     def _static(self, name: str) -> None:
-        safe = os.path.normpath(name).replace("\\", "/")
-        if safe.startswith("../") or "/../" in safe:
+        path = relative_safe(self.service.ui_dir, name)
+        if not path:
             self._deny(400, "E_PATH")
             return
-        path = os.path.join(self.service.ui_dir, safe)
         if not os.path.isfile(path):
             self._deny(404, "E_NOT_FOUND")
             return

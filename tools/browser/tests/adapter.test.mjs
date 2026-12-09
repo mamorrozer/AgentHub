@@ -21,6 +21,7 @@ before(async () => {
   ws = new BrowserWorkspace(loadConfig({
     home,
     networkPolicy: 'local_only',
+    loopbackPorts: [Number(new URL(base).port)],
     headless: true,
     opTimeoutMs: 8000,
     maxTasks: 6
@@ -29,9 +30,18 @@ before(async () => {
 });
 
 after(async () => {
-  if (ws) await ws.shutdown();
-  if (site) await site.close();
-  if (home) fs.rmSync(home, { recursive: true, force: true });
+  try {
+    if (ws) await ws.shutdown();
+  } finally {
+    try {
+      if (site) {
+        site.server.closeAllConnections();
+        await site.close();
+      }
+    } finally {
+      if (home) fs.rmSync(home, { recursive: true, force: true });
+    }
+  }
 });
 
 async function withTask(options, fn) {
@@ -257,13 +267,16 @@ test('scroll: wheel and scrollIntoView', async () => {
 });
 
 test('policy: host blocklist, local-only mode, path traversal and filename sanitize', async () => {
-  const blockConfig = loadConfig({ home, networkPolicy: 'sensitive_blocklist' });
+  const port = Number(new URL(base).port);
+  const blockConfig = loadConfig({ home, networkPolicy: 'sensitive_blocklist', loopbackPorts: [port] });
   assert.equal(hostPolicy('www.alipay.com', blockConfig).allowed, false);
   assert.equal(hostPolicy('bank.example.com', blockConfig).allowed, false);
   assert.equal(hostPolicy('example.com', blockConfig).allowed, true);
-  assert.equal(hostPolicy('127.0.0.1', blockConfig).allowed, true);
+  assert.equal(hostPolicy('127.0.0.1', blockConfig, { port }).allowed, true);
+  assert.equal(hostPolicy('127.0.0.1', blockConfig).allowed, false);
+  assert.equal(hostPolicy('127.0.0.1', blockConfig, { port: port === 65535 ? 65534 : port + 1 }).allowed, false);
 
-  const localConfig = loadConfig({ home, networkPolicy: 'local_only' });
+  const localConfig = loadConfig({ home, networkPolicy: 'local_only', loopbackPorts: [Number(new URL(base).port)] });
   assert.equal(hostPolicy('example.com', localConfig).allowed, false);
   assert.throws(() => assertUrlAllowed('https://example.com/', localConfig), (e) => e.code === 'POLICY_BLOCKED');
   assert.equal(assertUrlAllowed(base + '/index.html', localConfig).allowed, true);

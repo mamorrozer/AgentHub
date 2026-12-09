@@ -145,9 +145,9 @@ def _record_failure(config, store, task_id: str, code: str, reason: str,
         pass
 
 
-def run(config, store, task_id: str) -> dict:
+def run(config, store, task_id: str, *, epoch_token=None) -> dict:
     try:
-        return _run(config, store, task_id)
+        return _run(config, store, task_id, epoch_token=epoch_token)
     except AdapterError as exc:
         _record_failure(config, store, task_id, exc.code, exc.message)
         raise
@@ -157,10 +157,11 @@ def run(config, store, task_id: str) -> dict:
         raise AdapterError("ADAPTER_ERROR", "%s: %s" % (type(exc).__name__, exc)) from exc
 
 
-def _run(config, store, task_id: str) -> dict:
+def _run(config, store, task_id: str, *, epoch_token=None) -> dict:
     runtime.bootstrap()
     task = store.task(task_id)
     checked = guard.validate(task, project_root=config.project_root(task["project_id"]))
+    store.begin_execution(task_id, approval_digest=task["approval_digest"], epoch_token=epoch_token)
     prepared = prepare(config, task)
     _log(config, task_id, "workflow-plan.json", {
         "task_key": task["task_key"],
@@ -173,7 +174,6 @@ def _run(config, store, task_id: str) -> dict:
 
     decision = _authorize(config, task)
     _log(config, task_id, "workflow-authorization.json", decision)
-    store.begin_execution(task_id, approval_digest=task["approval_digest"])
     if not decision.get("allowed"):
         store.attach_plan(task_id, plan_id="W04-DENIED",
                           plan_sha256=task.get("policy_digest") or "",

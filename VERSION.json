@@ -1,8 +1,8 @@
 {
   "baseline_id": "v0.3.0-dev",
-  "baseline_label": "AgentHub-v0.4.2-Local-Preview-final-acceptance-r15",
-  "build_id": "v042-20261208-final-acceptance-r15",
-  "built_at": "2026-12-08T09:24:21.651577+00:00",
+  "baseline_label": "v0.3.0-dev 收口：P01 集成树 + P02 客户端修复 + P03 使用层",
+  "build_id": "codex-final8-20261209",
+  "built_at": "2026-12-09T12:43:23.728483+00:00",
   "channel": "preview",
   "compatibility": {
     "peer_rule": "release 渠道要求 build_id 完全一致；dev/preview 允许同版本不同构建并给出 WARN",
@@ -14,7 +14,7 @@
   },
   "components": {
     "controller": {
-      "digest": "sha256:cbff3f8ec9d67197fdde00b55b7a30eed3b8402a4edfd390df4c63405dbc8ed1",
+      "digest": "sha256:6645b9c773157080dff6ecef694b811788230e0f78dc17a2ec2289e0546157f1",
       "entry": "personal/controller/mcp_server.py",
       "files": 12,
       "kind": "python",
@@ -74,9 +74,9 @@
       "version_source": "workspace/l02_bridge/__init__.py:__version__"
     },
     "l03": {
-      "digest": "sha256:196fc348d6de67ebf9f113395715a9c43c8819a73b7daefcbd0ab438356436b0",
+      "digest": "sha256:533decbd669bfe64336a1c96cea1d5c5b7b0c39a20af3c9156e0ae85b80161dc",
       "entry": "tools/l03/package.json",
-      "files": 56,
+      "files": 58,
       "kind": "node",
       "module": null,
       "path": "tools/l03",
@@ -98,7 +98,7 @@
       "version_source": null
     },
     "l05": {
-      "digest": "sha256:dbd9a60ef1bd5144463fa82d77a8b215a0b7ae6969e580193807e903c13b0826",
+      "digest": "sha256:5c79a24e4877a11f79aa83a26a0f0e9529ab378e72c6974a7758cc139cf8e016",
       "entry": "app/server/l05_server.py",
       "files": 11,
       "kind": "python",
@@ -110,7 +110,7 @@
       "version_source": "app/l05/l05_views.py:APP_VERSION"
     },
     "n02": {
-      "digest": "sha256:a7653d15d2c3d8bab092c19d00a57b81bb6fb19e0761ac720e6d1aa917d8a581",
+      "digest": "sha256:ec1d24b6306e4c8b1c6948b0928e44ea42acbaecec41920180fe6d16cbd386f9",
       "entry": "src/n02/cli.py",
       "files": 12,
       "kind": "python",
@@ -146,7 +146,7 @@
       "version_source": "n04_workflows/__init__.py:__version__"
     },
     "n04b": {
-      "digest": "sha256:be48d46a25bcfe504b4efb47ca2e03819ad716f903bf52cf3a4b0268ab28c3cd",
+      "digest": "sha256:cfb38e8b6993f80d738ad595450ee6539cb3e1abe3100b5c5eb2d6debc1b01b2",
       "entry": "n041_bridge/adapter.py",
       "files": 9,
       "kind": "python",
@@ -170,7 +170,7 @@
       "version_source": "agenthub_cost/__init__.py:__version__"
     },
     "panel": {
-      "digest": "sha256:58d230054bcc5befe2681dff8d6628da07f8b49ce021166581221dacbef0b788",
+      "digest": "sha256:3a2ea0abb01b9e0c16c21c9b37d43e9fc000fbf907d4a77cae0d8f14a4321dbd",
       "entry": "personal/panel/server.py",
       "files": 11,
       "kind": "python",
@@ -182,7 +182,7 @@
       "version_source": "personal/panel/server.py:APP_VERSION"
     },
     "runtime": {
-      "digest": "sha256:38860583d168ecbce796f103b0bedfce438cb63ca0b5a9c9a13a3a34ee5e6cfd",
+      "digest": "sha256:2489f1ca6d8323fae57476348bd8900a4e3e1231ecedf3d4551386f9f61a3ad5",
       "entry": "agenthub_runtime/doctor.py",
       "files": 11,
       "kind": "python",
@@ -220,8 +220,8 @@
   "python_requires": ">=3.12,<3.13",
   "python_tested": "3.12.10",
   "schema": "agenthub.release/1",
-  "source_digest": "sha256:438088618aae5571bcaef55a4079219a09229e0f47223bbda1819163d96dd066",
-  "source_file_count": 1410,
+  "source_digest": "sha256:c34e220ba169d4be62d36de916c9ad465553e4e6ee33c476f2e4cb16fd11577d",
+  "source_file_count": 1438,
   "source_origin": "AgentHub_v0.3.0-dev",
-  "version": "0.4.2-preview-candidate"
+  "version": "0.4.2-preview"
 }

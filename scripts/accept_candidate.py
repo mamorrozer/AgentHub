@@ -19,6 +19,37 @@ from urllib.request import HTTPCookieProcessor, Request, build_opener
 from verify_candidate import require, verify
 
 
+def _validate_execution_history(snapshot: dict, task_id: str, approval_digest: str,
+                                version: dict) -> None:
+    tasks, attempts = snapshot.get('tasks') or [], snapshot.get('attempts') or []
+    require(len(tasks) == 1 and tasks[0].get('task_id') == task_id
+            and tasks[0].get('state') == 'SUCCEEDED' and len(attempts) == 1,
+            'Execution history must contain one successful task and one attempt')
+    attempt = attempts[0]
+    require(attempt.get('task_id') == task_id and attempt.get('outcome') == 'SUCCEEDED'
+            and attempt.get('approval_digest') == approval_digest
+            and attempt.get('build_id') == version['build_id']
+            and attempt.get('source_digest') == version['source_digest'],
+            'Execution history does not match approval and candidate identity')
+    events = [event for event in snapshot.get('events') or []
+              if event.get('task_id') == task_id
+              and event.get('attempt_id') == attempt.get('attempt_id')]
+    lifecycles = {event.get('lifecycle') for event in events}
+    require(bool(attempt.get('attempt_id'))
+            and {'EXECUTION_STARTED', 'RESULT_PUBLISHED'}.issubset(lifecycles),
+            'Execution history is missing result publication for this task attempt')
+
+
+def _validate_persisted_result(task_document: dict, result: dict, task_id: str,
+                               expected_sha256: str) -> None:
+    require(result.get('verified') is True and len(expected_sha256 or '') == 64
+            and result.get('sha256') == expected_sha256
+            and 'RESULT_PUBLISHED' in {
+                event.get('lifecycle') for event in (task_document.get('ledger') or {}).get('events', [])
+                if event.get('task_id') == task_id},
+            'Restarted UI did not retain the verified result and execution history')
+
+
 class Panel:
     def __init__(self, port: int):
         self.base = f"http://127.0.0.1:{port}"
@@ -80,26 +111,68 @@ def _snapshot_identifier(snapshot: dict) -> str:
 
 
 def _declare_synthetic_project(project_root: Path) -> None:
-    """Declare that the isolated acceptance project may use virtual workers only."""
+    """Declare the isolated acceptance project as synthetic and virtual-workers-only.
+
+    The N04 bridge guard refuses any workflow that generates a ``virtual``
+    (fake) worker unless the registered project marker explicitly declares both
+    ``synthetic`` and ``fake_workers_only``.  The acceptance smoke project is
+    such a fixture, so it must be declared honestly rather than relying on the
+    ordinary-import default (both flags false).
+    """
     marker_path = project_root / "project.json"
     marker = json.loads(marker_path.read_text(encoding="utf-8-sig"))
     require(marker.get("schema") == "agenthub.n02.project/1",
             "Synthetic acceptance project marker has an unexpected schema")
     workflow = marker.setdefault("workflow", {})
     require(isinstance(workflow, dict), "Synthetic project workflow declaration must be an object")
+    workflow["synthetic"] = True
     workflow["fake_workers_only"] = True
     marker_path.write_text(json.dumps(marker, ensure_ascii=False, indent=2) + "\n",
                            encoding="utf-8", newline="\n")
 
+def _backup_restore_probe(root: Path) -> dict:
+    """Exercise AF05 in the installed interpreter, including rollback evidence."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "af05_migration"))
+    from ahmig import backup
+    probe = root / 'acceptance-recovery.txt'
+    probe.write_bytes(b'before')
+    snapshot = backup.create(root, root.parent / 'snapshots', method='mirror')
+    require(backup.verify(snapshot['snapshot_dir'], expected_manifest_sha256=snapshot['manifest_sha256'])['ok'],
+            "Backup snapshot verification failed")
+    probe.write_bytes(b'after')
+    restored = backup.restore(snapshot['snapshot_dir'], root)
+    require(restored['ok'] and restored['tree_matches_snapshot'] and probe.read_bytes() == b'before',
+            "Backup restore did not restore the original bytes")
+    epoch_dir = root / '.ahmig'
+    auth_epoch = epoch_dir / 'authorization_epoch.json'
+    data_epoch = epoch_dir / 'data_epoch.json'
+    tombstone = json.loads((epoch_dir / 'ROLLBACK_STATE.json').read_text(encoding='utf-8-sig'))
+    require(not auth_epoch.exists() and not data_epoch.exists()
+            and tombstone.get('state') == 'ROLLED_BACK'
+            and tombstone.get('authorization_epoch') == 'ABSENT' and tombstone.get('data_epoch') is None,
+            "Backup restore did not invalidate the authorization epoch")
+    return {
+        'ok': True,
+        'snapshot_id': _snapshot_identifier(snapshot),
+        'snapshot_manifest_sha256': snapshot['manifest_sha256'],
+        'tree_matches_snapshot': restored['tree_matches_snapshot'],
+        'probe_restored': probe.read_bytes() == b'before',
+        'authorization_epoch': 'ABSENT',
+        'data_epoch': 'ABSENT',
+        'rollback_state': tombstone['state'],
+    }
+
+
 def accept(archive: Path, work: Path, *, full_tests: bool, port: int | None,
-           approval_window: int = 0) -> dict:
+           approval_window: int = 0, browser_exe: Path | None = None) -> dict:
     work.mkdir(parents=True, exist_ok=False)
     empty_stdin = work / "empty-stdin.bin"
     empty_stdin.write_bytes(b"")
     data_dir = work / "验收 数据"
     temp_dir = work / "temp"
     temp_dir.mkdir()
-    report = {"checks": {}, "task_approval": "NOT_RUN", "task_execution": "NOT_RUN"}
+    report = {"checks": {}, "task_approval": "NOT_RUN", "task_execution": "NOT_RUN",
+              "project_workflow_evidence": "SYNTHETIC", "real_providers": "NOT_RUN"}
     checks = report["checks"]
     inherited_python = {"PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP", "VIRTUAL_ENV"}
     env = {key: value for key, value in os.environ.items()
@@ -216,9 +289,14 @@ def accept(archive: Path, work: Path, *, full_tests: bool, port: int | None,
         require(second_session.json("/api/l05/health").get("ok") is True,
                 "A second independent console session could not read the service")
         checks["independent_api_sessions"] = {"outcome": "PASS", "sessions": 2}
-        checks["browser_multitab_ui"] = {
-            "outcome": "UNVERIFIED",
-            "reason": "HTTP sessions do not exercise a rendered browser or JavaScript multi-tab behavior"}
+        browser_args = ["--browser-exe", str(browser_exe)] if browser_exe else []
+        browser = json.loads(run("browser_multitab", "node", "scripts/check_candidate_browser.cjs",
+                                 "--port", str(port), "--build-id", version["build_id"], *browser_args))
+        require(browser.get("outcome") == "PASS" and browser.get("evidence") == "REAL"
+                and browser.get("tabs") == 2 and len(browser.get("rendered_views", [])) == 8
+                and browser.get("build_id") == version["build_id"] and browser.get("source") == "live",
+                "Installed browser evidence did not match the candidate")
+        checks["browser_multitab_ui"] = browser
 
         project = work / "示例 工程"
         project.mkdir()
@@ -340,16 +418,7 @@ if __name__ == '__main__':
                             "Local task result did not confirm success")
                     cmd("task_export", "agenthub-admin.cmd", "task-export", task_id, "--json")
                     after = ledger_snapshot("ledger_after_execution", task_id)
-                    final_task = after["tasks"][0]
-                    attempts = after["attempts"]
-                    lifecycles = {event.get("lifecycle") for event in after["events"]}
-                    require(final_task.get("state") == "SUCCEEDED" and len(attempts) == 1
-                            and attempts[0].get("outcome") == "SUCCEEDED"
-                            and attempts[0].get("approval_digest") == approval_row["approval_digest"]
-                            and attempts[0].get("build_id") == version["build_id"]
-                            and attempts[0].get("source_digest") == version["source_digest"]
-                            and {"EXECUTION_STARTED", "EXECUTION_FINISHED"}.issubset(lifecycles),
-                            "Execution history does not match approval and candidate identity")
+                    _validate_execution_history(after, task_id, approval_row["approval_digest"], version)
                     ui_done = panel.json(task_url)
                     ui_result = panel.json("/api/taskcenter/result?" + urlencode(
                         {"source": source["id"], "task_id": task_id}))
@@ -358,11 +427,16 @@ if __name__ == '__main__':
                             and ui_result.get("verified") is True
                             and ui_result.get("sha256") == result["sha256"],
                             "UI result differs from the ledger")
-                    pricing = (project / "src" / "pricing.py").read_text(encoding="utf-8")
-                    pricing_tests = (project / "tests" / "test_pricing.py").read_text(encoding="utf-8")
+                    # The workflow runs in an isolated N04 task workspace and
+                    # exports its modified files to the outbox; it never mutates
+                    # the imported source project.  Verify the declared files in
+                    # the exported bundle, not in the source tree.
+                    delivered = data_dir / "n02" / "outbox" / "results" / task_id / "files"
+                    pricing = (delivered / "src" / "pricing.py").read_text(encoding="utf-8")
+                    pricing_tests = (delivered / "tests" / "test_pricing.py").read_text(encoding="utf-8")
                     require("base = subtotal(items) - float(discount)" in pricing
                             and "test_total_with_discount" in pricing_tests,
-                            "Approved quick-fix did not write its declared files")
+                            "Approved quick-fix did not export its declared files")
                     checks["business_flow"] = {"outcome": "PASS", "task_id": task_id,
                                                "state": "SUCCEEDED", "attempts": 1,
                                                "result_sha256": result["sha256"]}
@@ -431,39 +505,11 @@ if __name__ == '__main__':
         require(source_digest("digest_after_tests") == version["source_digest"],
                 "Installed tests changed source identity")
 
-        backup_output = run("backup_restore", str(installed_python), "-c", """
-import os
-import sys
-import json
-from pathlib import Path
-sys.path.insert(0, str(Path('tools/af05_migration').resolve()))
-from ahmig import backup
-root = Path(os.environ['AGENTHUB_DATA_DIR'])
-probe = root / 'acceptance-recovery.txt'
-probe.write_bytes(b'before')
-snapshot = backup.create(root, root.parent / 'snapshots', method='mirror')
-assert backup.verify(snapshot['snapshot_dir'], expected_manifest_sha256=snapshot['manifest_sha256'])['ok']
-probe.write_bytes(b'after')
-restored = backup.restore(snapshot['snapshot_dir'], root)
-assert restored['ok'] and restored['tree_matches_snapshot'] and probe.read_bytes() == b'before'
-epoch_dir = root / '.ahmig'
-auth_epoch = epoch_dir / 'authorization_epoch.json'
-data_epoch = epoch_dir / 'data_epoch.json'
-tombstone = json.loads((epoch_dir / 'ROLLBACK_STATE.json').read_text(encoding='utf-8-sig'))
-assert not auth_epoch.exists() and not data_epoch.exists()
-assert tombstone.get('state') == 'ROLLED_BACK'
-assert tombstone.get('authorization_epoch') == 'ABSENT' and tombstone.get('data_epoch') is None
-print(json.dumps({
-    'ok': True,
-    'snapshot_id': _snapshot_identifier(snapshot),
-    'snapshot_manifest_sha256': snapshot['manifest_sha256'],
-    'tree_matches_snapshot': restored['tree_matches_snapshot'],
-    'probe_restored': probe.read_bytes() == b'before',
-    'authorization_epoch': 'ABSENT',
-    'data_epoch': 'ABSENT',
-    'rollback_state': tombstone['state'],
-}, ensure_ascii=False))
-""")
+        backup_output = run("backup_restore", str(installed_python), "-c",
+                            "import json,os,sys; from pathlib import Path; "
+                            "sys.path.insert(0, str(Path('scripts').resolve())); "
+                            "from accept_candidate import _backup_restore_probe; "
+                            "print(json.dumps(_backup_restore_probe(Path(os.environ['AGENTHUB_DATA_DIR'])), ensure_ascii=False))")
         backup_evidence = json.loads(backup_output.strip().splitlines()[-1])
         require(backup_evidence.get("ok") is True
                 and backup_evidence.get("tree_matches_snapshot") is True
@@ -518,11 +564,8 @@ print(json.dumps({
         if expected_state == "SUCCEEDED":
             persisted_result = restarted_panel.json("/api/taskcenter/result?" + urlencode(
                 {"source": source["id"], "task_id": task_id}))
-            require(persisted_result.get("verified") is True
-                    and persisted_result.get("sha256") == checks["business_flow"]["result_sha256"]
-                    and "EXECUTION_FINISHED" in {
-                        event.get("lifecycle") for event in (restarted_task.get("ledger") or {}).get("events", [])},
-                    "Restarted UI did not retain the verified result and execution history")
+            _validate_persisted_result(restarted_task, persisted_result, task_id,
+                                       checks["business_flow"]["result_sha256"])
         require(source_digest("digest_after_restart") == version["source_digest"],
                 "Repeated startup changed the candidate source identity")
         checks["restart_and_persistence"] = {"outcome": "PASS", "task_state": expected_state,
@@ -557,13 +600,23 @@ def main() -> None:
     parser.add_argument("--work", required=True, type=Path)
     parser.add_argument("--full-tests", action="store_true")
     parser.add_argument("--port", type=int)
+    parser.add_argument("--browser-exe", type=Path,
+                        help="Browser executable for the live two-tab check (defaults to installed Edge)")
     parser.add_argument("--approval-window", type=int, default=0,
                         help="Seconds to wait for an operator to approve the sample task in a separate local terminal")
+    parser.add_argument("--ci-non-interactive", action="store_true",
+                        help="Accept automated subset only; emits PARTIAL_NO_TTY, never PASS")
     args = parser.parse_args()
+    if args.ci_non_interactive and args.approval_window:
+        parser.error("CI subset cannot wait for human approval")
     result = accept(args.archive.resolve(), args.work.resolve(), full_tests=args.full_tests,
-                    port=args.port, approval_window=args.approval_window)
+                    port=args.port, approval_window=args.approval_window,
+                    browser_exe=args.browser_exe.resolve() if args.browser_exe else None)
+    if args.ci_non_interactive and result["outcome"] == "PARTIAL":
+        result["outcome"] = "PARTIAL_NO_TTY"
+        (args.work / "acceptance.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(result, ensure_ascii=False))
-    if result["outcome"] != "PASS":
+    if result["outcome"] != "PASS" and not (args.ci_non_interactive and result["outcome"] == "PARTIAL_NO_TTY"):
         raise SystemExit(2)
 
 

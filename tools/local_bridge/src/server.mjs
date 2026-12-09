@@ -70,8 +70,11 @@ export async function startHttpServer(options) {
   const ctx = makeContext({ ...options, transport: 'http' });
   let active = 0;
   const sessions = new Map();
+  const sessionTtlMs = options.sessionTtlMs ?? 30 * 60 * 1000;
   const server = http.createServer(async (req, res) => {
     active++;
+    const now = Date.now();
+    for (const [sid, session] of sessions) if (now - session.lastUsed >= sessionTtlMs) sessions.delete(sid);
     try {
       if (active > 12) { res.writeHead(429).end(); return; }
       if (req.url !== '/mcp') { res.writeHead(404).end(); return; }
@@ -111,6 +114,7 @@ export async function startHttpServer(options) {
         const sid = req.headers['mcp-session-id'];
         const session = typeof sid === 'string' ? sessions.get(sid) : undefined;
         if (!session) { res.writeHead(404).end(); return; }
+        session.lastUsed = now;
         if (headerVersion && headerVersion !== session.version) { res.writeHead(400).end(); return; }
       }
       const result = await dispatch(request, ctx);
@@ -119,7 +123,7 @@ export async function startHttpServer(options) {
       const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
       if (!modern && request.method === 'initialize' && !result.error) {
         const sid = crypto.randomBytes(24).toString('hex');
-        sessions.set(sid, { version: bodyVersion, createdAt: Date.now() });
+        sessions.set(sid, { version: bodyVersion, createdAt: now, lastUsed: now });
         headers['Mcp-Session-Id'] = sid;
       }
       res.writeHead(200, headers).end(json);

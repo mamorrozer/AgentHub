@@ -190,8 +190,11 @@ def prepare(root: Path, product: Path, python: Path, *, with_ledger: bool = True
     cfg_path = root.parent / (root.name + ".n02.json")
     ledger_rel = "n02/var/n02.db"
     _json(cfg_path, config_doc(root, product, python, ledger_rel))
-    os.environ["AGENTHUB_DATA_ROOT_MODE"] = "test"
-    os.environ["AGENTHUB_TEST_DATA_ROOT"] = str(root)
+    # Synthetic migration fixtures exercise the managed-root production gate.
+    # They must never ask the TTY test harness to adopt a migrated epoch.
+    os.environ.pop("AGENTHUB_DATA_ROOT_MODE", None)
+    os.environ.pop("AGENTHUB_TEST_DATA_ROOT", None)
+    os.environ["AGENTHUB_DATA_DIR"] = str(root.resolve())
     os.environ["AGENTHUB_N02_CONFIG"] = str(cfg_path)
     os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
     for entry in (str(product), str(TOOL)):
@@ -430,8 +433,8 @@ def case_epoch_rolled_back(ctx) -> dict:
     db = root / "n02" / "var" / "n02.db"
     before = _legacy_state(db)
     up = _upgrade(root, ctx["product"])
-    rb = upgrade({"mode": "rollback", "data_root": str(root)})
     cfg = n02config.load(Path(cfg_path))
+    rb = upgrade({"mode": "rollback", "data_root": str(root)})
     store = store_mod.open_store(cfg.ledger)
     try:
         gate = approval.check_executable(cfg, store, LEGACY_TASK)
@@ -563,6 +566,50 @@ RUNNERS = {
 
 
 # ------------------------------------------------------------------------- main
+def isolated_product(product: Path, work: Path) -> Path:
+    """Keep the installed declaration and production data entirely untouched.
+
+    Migration cases deliberately exercise managed-root gates, so they need a
+    program copy without the installation's unrelated data-root declaration.
+    The original resolver and epoch checks still run against actual files.
+    """
+    product = product.resolve()
+    declaration = product / 'config/data_root.json'
+    if not declaration.is_file():
+        return product
+    snapshot = work.resolve() / 'program-snapshot'
+    if snapshot.exists():
+        raise RuntimeError('AF05 program snapshot already exists; choose a new --work')
+    if snapshot.is_relative_to(product):
+        raise RuntimeError('AF05 installed-product work must be outside its program tree')
+
+    omitted_dirs = {'.git', '.venv', '__pycache__', 'runtime', 'node_modules',
+                    'wheels', '.af04_state', '.af04_backup', '.codex', '.agents',
+                    'private', 'secrets', 'credentials', '.ssh', '.gnupg',
+                    'projects', 'workspace', 'evidence', 'runs', 'workers',
+                    '.context_store'}
+    omitted_names = {'.env', 'auth.json', 'tokens.json', 'credentials.json',
+                     'secrets.json', 'first_run.receipt.json'}
+    root_configs = {'config.json', 'config.local.json', 'runtime.conf.json'}
+    def ignore(folder, names):
+        parent = Path(folder)
+        ignored = set()
+        for name in names:
+            path = parent / name
+            if (name.lower() in omitted_dirs or name.lower() in omitted_names
+                    or name.lower().startswith('.env.') or path.is_symlink()
+                    or path.is_junction()
+                    or path.suffix.lower() in {'.pem', '.key', '.pfx', '.p12', '.kdbx'}
+                    or (parent == product and (name.lower() in root_configs
+                        or name.lower() in {'data', 'logs', 'temp', 'state', 'backups', 'var'}))
+                    or (parent == product / 'config' and name == 'data_root.json')):
+                ignored.add(name)
+        return ignored
+    shutil.copytree(product, snapshot, ignore=ignore)
+    print('AF05 isolated program snapshot: %s' % snapshot)
+    return snapshot
+
+
 def run_case(name: str, product: Path, work: Path) -> dict:
     _install_socket_guard()
     for entry in (str(product), str(TOOL)):
@@ -600,6 +647,7 @@ def main() -> int:
 
     work = Path(args.work or tempfile.mkdtemp(prefix="af05-r2-product-"))
     work.mkdir(parents=True, exist_ok=True)
+    product = isolated_product(product, work)
     rows = []
     for name in CASES:
         case_work = work / name

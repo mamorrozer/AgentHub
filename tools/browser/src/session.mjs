@@ -196,6 +196,7 @@ export class BrowserTask {
       });
       return this.snapshot();
     } catch (err) {
+      try { await this.stop('start_failed'); } catch { /* preserve launch error */ }
       this.state = 'failed';
       const we = new WorkspaceError(ErrorCode.BROWSER_LAUNCH, `浏览器会话启动失败: ${err.message}`, {
         details: { taskId: this.taskId }
@@ -715,7 +716,7 @@ export class BrowserTask {
         const candidate = path.isAbsolute(options.saveAs)
           ? options.saveAs
           : path.join(this.config.downloadRoot, this.taskId, options.saveAs);
-        savePath = assertPathInside([this.config.downloadRoot], candidate, '下载目标路径', { mustExist: false });
+        savePath = assertPathInside([path.join(this.config.downloadRoot, this.taskId)], candidate, '下载目标路径', { mustExist: false });
       }
       const downloadPromise = new Promise((resolve, reject) => {
         this._downloadWaiter = { resolve, reject };

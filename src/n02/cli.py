@@ -209,6 +209,8 @@ def cmd_approve(args, cfg) -> int:
 
 
 def cmd_reject(args, cfg) -> int:
+    if not sys.stdin.isatty():
+        raise PermissionError("task rejection requires a real local TTY")
     store = open_store(cfg.ledger)
     try:
         result = approval.reject(cfg, store, args.task_id, reason=args.reason)
@@ -241,13 +243,14 @@ def cmd_run(args, cfg) -> int:
         return EXIT_REFUSED
     finally:
         store.close()
-    print("status=%s  controller=%s  plan=%s" % (bundle["status"], bundle["controller_status"],
-                                                 bundle["plan_id"]))
-    print("artifacts=%d  result=%s" % (len(bundle["artifacts"]), bundle.get("result_rel_path")))
-    for item in bundle["artifacts"]:
-        print("  %-18s %s  %s" % (item["step_id"], item["sha256"][:16], item["name"]))
     if args.json:
         _print({k: v for k, v in bundle.items() if k != "steps"}, True)
+    else:
+        print("status=%s  controller=%s  plan=%s" % (bundle["status"], bundle["controller_status"],
+                                                     bundle["plan_id"]))
+        print("artifacts=%d  result=%s" % (len(bundle["artifacts"]), bundle.get("result_rel_path")))
+        for item in bundle["artifacts"]:
+            print("  %-18s %s  %s" % (item["step_id"], item["sha256"][:16], item["name"]))
     return EXIT_OK if bundle["status"] == "SUCCEEDED" else EXIT_REFUSED
 
 

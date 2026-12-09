@@ -54,7 +54,6 @@ REQUIRED_FILES = [
     "THIRD_PARTY_NOTICES.md",
     "docs/INSTALL_AND_USAGE_zh.md",
     "docs/INSTALL_AND_USAGE_en.md",
-    ".github/workflows/offline.yml",
 ]
 # 哪些内部报告/开发残留不进包由 scripts/release_guard.py 的 DENY_PATHS 统一裁决，
 # 这里不再复制第二份清单，避免两处策略漂移。
@@ -120,8 +119,15 @@ def check_structure(rep: Report) -> None:
     present = [d for d in FORBIDDEN_DIRS if (ROOT / d).exists()]
     rep.add("无内嵌依赖副本", not present, "present: " + ", ".join(present))
 
-    stray_modules = [str(p.relative_to(ROOT)).replace("\\", "/") for p in ROOT.rglob("node_modules")
-                     if p.is_dir() and str(p.relative_to(ROOT)).replace("\\", "/") not in ALLOWED_NODE_MODULES]
+    stray_modules = []
+    for base, dirs, _ in os.walk(ROOT):
+        if Path(base) == ROOT:
+            dirs[:] = [d for d in dirs if d not in {"runtime", ".git", ".venv"}]
+        if "node_modules" in dirs:
+            relative = (Path(base) / "node_modules").relative_to(ROOT).as_posix()
+            if relative not in ALLOWED_NODE_MODULES:
+                stray_modules.append(relative)
+            dirs.remove("node_modules")
     rep.add("node_modules 仅在固定浏览器 bundle 内", not stray_modules,
             "present: " + ", ".join(stray_modules[:5]))
 

@@ -1,5 +1,27 @@
 # AgentHub v0.4.2-preview 最终产品收口交接文档
 
+## final8 最终交付核验
+
+源码合成回归 PASS：492项，487通过、5项既有skip，0失败/错误；所有专项通过。独立安装、doctor、启停、备份恢复、隔离与持久性检查通过。**完整候选验收仍为 PARTIAL**：用户表示已审批，但本次对应账本为 RECEIVED、0审批、0执行；等待窗口结束后运行器已回滚并撤销纪元，不能证实final8完整执行/结果/历史/导出闭环。保留原始证据，不补写或迁移审批，不再要求用户输入命令。
+
+final7曾有真实TTY成功审批和一次合成Worker成功执行，独立回读通过；它不替代final8。真实Gemini/Codex Worker仍BLOCKED：缺可信生产宿主、独立身份/OS隔离和生产KeyProvider证据；不得仅删安全闸启用。许可证UNRESOLVED_PENDING_OWNER_DECISION，publishable=false。附加断连测试被策略拒绝，保持NOT_RUN，不绕过。
+
+final8 ZIP保持冻结，SHA-256为 `ec4304526607e2de5fa675b88cfaaead2bef4eca1d9f73e6b0a0fa2d12178c73`。本节是冻结后文档核验，不重建或替换ZIP；后文合成快照为对应测试阶段记录。当前完整结果见 CODEX_ACCEPTANCE_RESULTS.json（根目录文档使用docs/前缀）。原始验收位于runtime/accept-real-tty-final8/acceptance.json，后续核验位于runtime/final8-closeout/。
+
+## 当前工程收口状态
+
+final8 自动化：**PASS / SYNTHETIC**。单一摘要见 `docs/CODEX_ACCEPTANCE_RESULTS.json`（docs内使用同目录）；完整报告见 `docs/CODEX_ACCEPTANCE_AND_TEST_REPORT.md`。真实TTY/模型执行不计入合成PASS；候选安装原始结果以 runtime 独立验收目录为准。
+
+## 历史实现与操作说明
+
+## 历史供应商观察（不是本轮真实执行验证）
+
+`config/model_resources.json` 共 5 个目录条目：Gemini `gemini-4-hydrogen-medium`、`gemini-4-neon-medium`、`gemini-4-neon-high`、`gemini-4-carbon-medium`；Codex `gpt-6.1-sol`。这些是目录声明：Auth=UNVERIFIED，quota/price=UNKNOWN，execution.verified=false，auto_executable=false，availability=UNKNOWN。默认 model router 禁用；Codex 保持 explicit-only，项目配置 enabled=false、subscription_status=unknown。
+
+此前仅一次独立 Gemini CLI smoke 使用 `gemini-4-hydrogen-low`；Codex CLI 0.172.0 已安装，login status 曾观察为 Logged in。这些观察不证明 AgentHub Worker E2E。较后的 Antigravity CLI 请求返回账户资格错误，禁止重试或绕过。
+
+已提供的固定版本证据：agy.exe 1.5.21；Authenticode Valid；签名者 Google LLC；SHA256 `937CB9AE141B4FF2E0488BBDFE348E5347288F5A16FFF3241B162B6D23A4C74E4`。两个顶层 config pin block 均已更新；嵌套历史真实请求中的 1.5.20 保持为历史证据。此句属于历史文档编辑记录；本轮工程修复已更新 pin 校验和 Worker 实现，仍未执行真实模型任务。
+
 ## 1. 交付概述
 
 本工程（`<repo-root>`）已完成从局部集成原型到可安装、可运行、可维护个人 AI 工程协作平台的最终产品收口：
@@ -36,3 +58,8 @@
 ## 5. 待业主决策事项
 
 - **正式许可证**：`LICENSE` / `NOTICE` 仍保持 `UNRESOLVED_PENDING_OWNER_DECISION`；确认正式开源协议并补齐后方可使用 `--edition official` 公开发布。
+
+
+## 本轮候选复现
+
+先运行 scripts/run_acceptance_tests.py（--work必须新目录），再用 scripts/build_release.py --edition candidate --version 0.4.2-preview-candidate --build-id codex-final8-20261209 --channel preview --stage runtime/<new-stage> --zip runtime/<existing-output-dir>/<new-name>.zip。然后 verify_candidate.py 校验同一ZIP，accept_candidate.py --full-tests --ci-non-interactive 验证自动化安装子集；该模式只能输出PARTIAL_NO_TTY。完整人工闭环在另一个新目录对同一ZIP运行 --approval-window 1800，由用户在真实Windows TTY批准新任务。实际独立安装及Git交付状态见最终交付报告和原始acceptance.json。禁止覆盖任何旧ZIP或证据目录。
