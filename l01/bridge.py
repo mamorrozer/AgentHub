@@ -205,17 +205,19 @@ def execute_step(request: dict) -> dict:
     if not model:
         return _public_result(task, status="BLOCKED", reason="MODEL_REQUIRED",
                               detail="an explicit model id is required")
-    # v0.4.0-preview hard gate (X05 port): online provider execution is stopped
-    # at the real send entry, not by a UI button or a config toggle.  The
-    # adapter is never constructed here, so no provider CLI is spawned and no
-    # budget is consumed.  Local tasks do not route through l01 at all, and the
-    # offline test_only path is preserved.  Enabling online execution requires a
-    # code change, deliberately.
+    trust_context = None
     if not test_only:
-        return _public_result(
-            task, status="BLOCKED", reason="ONLINE_EXECUTION_DISABLED",
-            detail="v0.4.0-preview ships with every online worker closed; "
-                   "no provider is contacted and no budget is consumed")
+        if config.get("real_mode") is not True:
+            return _public_result(
+                task, status="BLOCKED", reason="ONLINE_EXECUTION_DISABLED",
+                detail="real_mode is not enabled in worker profile")
+        from agenthub_workers.host_trust import verify_host_trust
+        trust_context = verify_host_trust(provider=key)
+        if not trust_context.get("ok"):
+            return _public_result(
+                task, status="BLOCKED",
+                reason=str(trust_context.get("code") or "HOST_TRUST_NOT_PROVISIONED"),
+                detail=str(trust_context.get("detail") or "host trust verification failed"))
     if not test_only and key in {"workbuddy", "opencode"}:
         cap = (capabilities.load().get("clients") or {}).get(key) or {}
         return _public_result(task, status="BLOCKED",
@@ -255,7 +257,15 @@ def execute_step(request: dict) -> dict:
         project / ".agenthub_personal" / "state" / "workers"))
     state_root.mkdir(parents=True, exist_ok=True)
     broker_root = project / ".agenthub_personal" / "state" / "broker"
-    broker = PersonalLocalHostBroker(broker_root)
+    if not test_only and trust_context is not None:
+        from client_integration.broker_bridge import Task27HostBrokerBridge
+        broker = Task27HostBrokerBridge(
+            root=broker_root / str(task.get("attempt_id") or "attempt"),
+            state_root=state_root,
+            trust_context=trust_context,
+        )
+    else:
+        broker = PersonalLocalHostBroker(broker_root)
     config["project"] = str(project)
     config["test_only"] = test_only
     if key == "codex":
@@ -404,9 +414,13 @@ def execute_step(request: dict) -> dict:
     result["usage_written"] = str(run_root / "usage.unified.json")
     atomic_write_json(run_root / "usage.unified.json", usage)
     result["execution_verified"] = False
-    result["real_model_request"] = bool(not test_only)
-    result["execution_verified_scope"] = "REAL_WORKER_PENDING_ACCEPTANCE" if not test_only \
-        else "OFFLINE_FAKE_ONLY"
+    verified_launch = bool(not test_only and result.get("launch_started")
+                           and (started.get("data") or {}).get("launch", {}).get("host_fact_verified"))
+    result["real_model_request"] = verified_launch
+    result["execution_verified_scope"] = (
+        "REAL_WORKER_HOST_VERIFIED" if verified_launch
+        else ("REAL_WORKER_PENDING_ACCEPTANCE" if not test_only else "OFFLINE_FAKE_ONLY")
+    )
     result["evidence_dir"] = str(_evidence_dir(project, task))
     atomic_write_json(run_root / "l01_result.json", result)
     atomic_write_json(_evidence_dir(project, task) / "result.json", result)

@@ -116,19 +116,42 @@ class HostLaunchBrokerPort:
             "detail": response.get("detail"),
             "broker": self.name,
             "test_only": self.test_only,
+            "supports_real_mode": getattr(self.broker, "supports_real_mode", False) is True,
+            "trust_profile": response.get("trust_profile"),
+            "execution_mode": response.get("execution_mode"),
+            "isolation_claim": response.get("isolation_claim"),
+            "key_provider_kind": response.get("key_provider_kind"),
+            "host_key_id": response.get("host_key_id"),
             "host_fact_verification": response.get("host_fact_verification"),
         }
 
-    def prepare(self, request):
-        # v0.4.0-preview ships only the synthetic client path.  A mutable
-        # adapter config (including ``test_only=true``) cannot authorize a real
-        # Host broker or turn this boundary into an online send path.
-        if self.test_only is not True or request.get("test_only") is not True \
-                or request.get("real_mode") is True:
+    def _require_real_mode_admitted(self) -> None:
+        if getattr(self.broker, "supports_real_mode", False) is not True:
             raise BrokerError(
                 "REAL_SEND_DISABLED_PREVIEW",
-                "v0.4.0-preview permits launch preparation only through a test-only broker",
+                "real mode requires a Host broker backed by verified Host Trust",
             )
+        doc = self.doctor()
+        if doc.get("status") != "READY" or doc.get("host_fact_verification") != "VERIFIED":
+            raise BrokerError(
+                "HOST_TRUST_NOT_PROVISIONED",
+                doc.get("detail") or "Host broker is not ready with verified launch facts",
+            )
+        if doc.get("trust_profile") not in {"LOCAL_TRUSTED_OWNER", "PRODUCTION_MULTI_PRINCIPAL"}:
+            raise BrokerError(
+                "HOST_TRUST_NOT_PROVISIONED",
+                f"untrusted broker profile {doc.get('trust_profile')!r}",
+            )
+        if doc.get("key_provider_kind") in (None, "", "ephemeral_memory"):
+            raise BrokerError(
+                "HOST_TRUST_NOT_PROVISIONED",
+                "real mode refuses ephemeral in-memory broker keys",
+            )
+
+    def prepare(self, request):
+        if self.test_only is not True or request.get("test_only") is not True \
+                or request.get("real_mode") is True:
+            self._require_real_mode_admitted()
         if request.get("schema") != LAUNCH_REQUEST_SCHEMA:
             raise BrokerError("LAUNCH_BROKER_REFUSED", "wrong launch request schema")
         response = self._report("prepare", self._call("prepare", request))
@@ -144,10 +167,7 @@ class HostLaunchBrokerPort:
 
     def start(self, prepared):
         if self.test_only is not True:
-            raise BrokerError(
-                "REAL_SEND_DISABLED_PREVIEW",
-                "v0.4.0-preview blocks starts through a non-test Host broker",
-            )
+            self._require_real_mode_admitted()
         response = self._report("start", self._call("start", prepared))
         state = str(response.get("state") or response.get("status") or "").upper()
         started = bool(response.get("started")) or state in {"STARTED", "RUNNING"}

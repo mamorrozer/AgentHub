@@ -28,6 +28,10 @@ from agenthub_workers.stdio import (
 
 from .routing import build_model_telemetry
 
+_ELIGIBILITY_PATTERNS = re.compile(
+    r"(?i)(not eligible|account eligibility|ineligible|entitlement|"
+    r"region not supported|access denied for this account|account not authorized)"
+)
 _QUOTA_PATTERNS = re.compile(
     r"(?i)(quota|rate[\s_-]*limit|resource[\s_-]*exhausted|too many requests|"
     r"usage limit|limit reached|credits? exhausted|insufficient credits|\b429\b)"
@@ -70,6 +74,8 @@ def classify_cli_error(
     norm_status = str(status or "").strip().upper()
     if norm_status in {"CANCELED", "CANCELLED", "INTERRUPTED"}:
         return "CANCELLED", combined or f"CLI reported status={norm_status}"
+    if _ELIGIBILITY_PATTERNS.search(combined):
+        return "ACCOUNT_ELIGIBILITY_DENIED", combined or "Antigravity account eligibility denied (non-retryable)"
     if _QUOTA_PATTERNS.search(combined):
         return "QUOTA_EXHAUSTED", combined or "Antigravity quota or rate limit exceeded"
     if _AUTH_PATTERNS.search(combined):

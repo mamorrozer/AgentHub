@@ -96,27 +96,45 @@ def _first_existing(candidates):
 
 def codex_executable():
     candidates = [os.environ.get("AGENTHUB_CODEX_EXE")]
+    try:
+        from agenthub_workers.provider_config import get_provider_override
+        local_cfg = get_provider_override("codex")
+        if local_cfg.get("executable"):
+            candidates.append(str(local_cfg["executable"]))
+    except Exception:
+        pass
     local = os.environ.get("LOCALAPPDATA", "")
     appdata = os.environ.get("APPDATA", "")
     # npm's global prefix differs per machine and per install method. Ask npm
-    # once, then fall back to the per-user locations; never hard-code a drive.
+    # once, then fall back to the per-user locations or codex.CMD parent dir.
     npm_prefix = ""
-    try:
-        proc = subprocess.run(["npm", "config", "get", "prefix"], capture_output=True,
-                              text=True, timeout=8, shell=False)
-        if proc.returncode == 0:
-            npm_prefix = proc.stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        npm_prefix = ""
+    npm_cmd = shutil.which("npm.cmd") or shutil.which("npm")
+    if npm_cmd:
+        try:
+            proc = subprocess.run([npm_cmd, "config", "get", "prefix"], capture_output=True,
+                                  text=True, timeout=8, shell=False, creationflags=_no_window())
+            if proc.returncode == 0:
+                npm_prefix = proc.stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            npm_prefix = ""
+    which_codex = shutil.which("codex.exe") or shutil.which("codex")
+    which_parent = str(Path(which_codex).resolve().parent) if which_codex else ""
     for prefix in (npm_prefix,
+                   which_parent,
                    os.path.join(local, "npm-global") if local else "",
                    os.path.join(appdata, "npm") if appdata else ""):
         if not prefix:
             continue
+        # Nested vendor layout inside @openai/codex
         candidates.append(os.path.join(
             prefix, "node_modules", "@openai", "codex", "node_modules", "@openai",
             "codex-win32-x64", "vendor", "x86_64-pc-windows-msvc", "bin", "codex.exe"))
-    candidates.append(shutil.which("codex.exe") or shutil.which("codex"))
+        # Hoisted vendor layout at <prefix>/node_modules/@openai/codex-win32-x64
+        candidates.append(os.path.join(
+            prefix, "node_modules", "@openai", "codex-win32-x64", "vendor",
+            "x86_64-pc-windows-msvc", "bin", "codex.exe"))
+    candidates.append(shutil.which("codex.exe"))
+    candidates.append(which_codex)
     return _first_existing(candidates)
 
 
@@ -211,6 +229,8 @@ def parse_codex_auth_status(exit_code, output):
             method, billing = "api_key", "api"
         elif "logged in" in text and "chatgpt" in text:
             method, billing = "chatgpt_oauth", "chatgpt_account"
+        elif "logged in" in text:
+            method, billing = "logged_in_unclassified", "UNKNOWN"
     status = "LOGGED_IN" if method != "UNKNOWN" else ("NOT_LOGGED_IN" if exit_code != 0 else "UNKNOWN")
     return {"auth_status": status, "auth_method": method, "provider": "openai",
             "billing_source": billing, "subscription_status": "UNKNOWN",

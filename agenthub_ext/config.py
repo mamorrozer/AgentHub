@@ -168,7 +168,7 @@ def adapter_config(document: dict, project: str, client: str, discovery: dict,
         "subscription_status": cfg.get("subscription_status") or "unknown",
     }
     for key in ("sandbox", "approval_policy", "effort", "tools", "allowed_tools",
-                "permission_mode", "reasoning_effort", "env_allowlist"):
+                "permission_mode", "reasoning_effort", "env_allowlist", "auth_mode"):
         if key in cfg and cfg[key] is not None:
             result[key] = cfg[key]
     env_extra = {}
