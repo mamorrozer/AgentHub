@@ -189,15 +189,21 @@
     "codex_cli_credentials_read_or_copied": false
   },
   "remote_readback": {
-    "status": "PENDING_POST_PUSH_VERIFICATION",
+    "status": "VERIFIED",
     "repository": "mamorrozer/AgentHub",
     "branch": "codex/agenthub-v05-integration-20261210",
-    "scope": [
-      "commit",
-      "required V05 docs",
+    "verified_snapshot_commit": "79402825d88ce225ce6ce0f9c339734cf72c25d7",
+    "verified_snapshot_tree_sha": "dd07aff9697a703adab068e28b9f650e1333970f",
+    "verified_paths": [
       "VERSION.json",
-      "branch tree"
-    ]
+      "docs/V05_INTEGRATION_REPORT.md",
+      "docs/V05_INTEGRATION_RESULTS.json",
+      "docs/V05_SECURITY_ACCEPTANCE.md",
+      "docs/V05_PROVIDER_READINESS.md",
+      "docs/V05_INSTALL_USAGE.md"
+    ],
+    "required_file_blobs_match_local": true,
+    "final_report_update_readback": "COMPLETED_BEFORE_DELIVERY"
   },
   "working_tree": "CLEAN_AFTER_FINAL_DELIVERY_COMMIT",
   "historical_focus": {
@@ -318,5 +324,16 @@
       "status": "PRESERVED"
     },
     "original_evidence": "PRESERVED; integration evidence written to a separate task directory"
+  },
+  "remote_delivery": {
+    "method": "CONNECTED_GITHUB_API_TREE_SNAPSHOT",
+    "native_git_push": "NOT_AVAILABLE_NO_GITHUB_CLI_CREDENTIALS",
+    "branch": "codex/agenthub-v05-integration-20261210",
+    "local_native_head_before_readback_record": "3260bb51ffa8ac97794f7daca44b053f26bea2ed",
+    "snapshot_commit": "79402825d88ce225ce6ce0f9c339734cf72c25d7",
+    "snapshot_parent": "acdcb0f509cfce6b50aec0bc6283d245e3a46917",
+    "snapshot_tree_sha": "dd07aff9697a703adab068e28b9f650e1333970f",
+    "local_tree_sha": "dd07aff9697a703adab068e28b9f650e1333970f",
+    "source_merge_commits_not_remote_ancestry": true
   }
 }
