@@ -23,6 +23,7 @@ _CORE_MARKERS = (("agenthub_workers", "base.py"), ("personal", "authorization.py
 _K01_MARKERS = (("k01", "adapter.py"),)
 _K02_MARKERS = (("agenthub_codex", "adapter.py"),)
 _K03_MARKERS = (("k03_common", "axes.py"),)
+_AGY_MARKERS = (("antigravity_worker", "adapter.py"),)
 
 _installed: dict[str, Path] = {}
 
@@ -111,6 +112,10 @@ def install(core=None, *, k01=True, k02=True, k03=True) -> dict[str, str]:
             out["k03"] = str(value)
         except RootError as exc:
             out["k03_error"] = str(exc)
+    agy_src = root / "antigravity" / "src"
+    if _valid(agy_src, _AGY_MARKERS):
+        _add(agy_src)
+        out["antigravity"] = str(agy_src)
     _installed.clear()
     _installed.update(out)
     return out

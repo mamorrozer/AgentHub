@@ -52,14 +52,16 @@ def build(*, discovery, acp=None, cu=None, perf_summary=None, config_doc=None,
     records = []
 
     codex = clients.get("codex") or {}
+    auth_status = (codex.get("auth") or {}).get("status")
     codex_available = (codex.get("installed")
-                       and (codex.get("auth") or {}).get("status") == "LOGGED_IN"
+                       and auth_status == "LOGGED_IN"
                        and gate["eligible"])
     codex_blockers = []
     if not codex.get("installed"):
         codex_blockers.append("CODEX_CLI_NOT_INSTALLED")
-    elif (codex.get("auth") or {}).get("status") != "LOGGED_IN":
-        codex_blockers.append("CODEX_NOT_LOGGED_IN")
+    elif auth_status != "LOGGED_IN":
+        codex_blockers.append("CODEX_AUTH_UNVERIFIED" if auth_status in (None, "UNVERIFIED")
+                              else "CODEX_NOT_LOGGED_IN")
     codex_blockers += gate["reasons"]
     records.append({
         "client_id": "codex",

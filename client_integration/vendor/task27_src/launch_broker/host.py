@@ -316,6 +316,7 @@ class HostBroker:
             pid=control.pid,
             process_start_time_utc=control.observation.process_start_time_utc,
             execution_mode=mode, isolation_claim=claim,
+            test_only=(mode != "LOCAL_TRUSTED_OWNER"),
             detail={"backend_id": control.observation.backend_id,
                     "job_flags": control.observation.job_limit_flags,
                     "job_active_limit": control.observation.job_active_process_limit,
@@ -389,6 +390,7 @@ class HostBroker:
             fact_sha256=projections.hex_sha256,
             a6_fact_sha256=projections.b64_sha256,
             execution_mode=mode, isolation_claim=claim,
+            test_only=(mode != "LOCAL_TRUSTED_OWNER"),
             detail={"reason": reason, "detail": detail,
                     "artifact_path": paths["artifact_path"]}).as_dict()
 
@@ -397,6 +399,13 @@ class HostBroker:
             return "PROCESS_LIFECYCLE_ONLY_NOT_A_SANDBOX"
         if mode == "TEST_ONLY_LOW_PRIVILEGE":
             return "PRINCIPAL_SEPARATION_ONLY_NOT_A_SANDBOX"
+        if mode == "LOCAL_TRUSTED_OWNER":
+            bid = getattr(self.backend, "backend_id", "")
+            if bid == "windows-restricted-token":
+                return "LOCAL_OWNER_RESTRICTED_TOKEN_NOT_A_SANDBOX"
+            if bid == "posix-process-group":
+                return "LOCAL_OWNER_PROCESS_GROUP_NOT_A_SANDBOX"
+            return "LOCAL_OWNER_JOB_LIFECYCLE_NOT_A_SANDBOX"
         return "SECURITY_SANDBOX_VERIFIED"
 
     def _unknown(self, intent: dict, grant: dict, launch_id: str,
@@ -523,7 +532,7 @@ class HostBroker:
             "cwd": launch_body["cwd"], "executor_identity": launch_body["executor_identity"],
             "executor_sid": launch_body["executor_sid"],
             "issuer": launch_body["issuer"], "audience": launch_body["audience"],
-            "mode": "TEST_ONLY",
+            "mode": launch_body.get("mode") or "TEST_ONLY",
         }
 
     # -------------------------------------------------------------- reattach

@@ -158,5 +158,5 @@ class ProcessBackend(ABC):
             network_boundary="NOT_VERIFIED",
             network_evidence_sha256=None,
             evidence_source="OS_MEASURED",
-            test_only=True,
+            test_only=(mode != "LOCAL_TRUSTED_OWNER"),
         )

@@ -17,6 +17,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import secrets
+import sys
+
+from .security_tier import ExecutionTier, parse_execution_tier, tier_contract
 
 LAUNCH_REQUEST_SCHEMA = "agenthub.launch-request/1"
 LAUNCH_RESPONSE_SCHEMA = "agenthub.launch-response/1"
@@ -47,8 +51,19 @@ def _canonical_hash(value):
 def build_launch_request(
     task, *, adapter_id, argv, cwd, env, timeout_seconds,
     prompt_sha256, input_manifest_sha256, budget, session_id=None,
-    real_mode=False,
+    real_mode=None, execution_tier=None,
 ):
+    if execution_tier is None:
+        execution_tier = (ExecutionTier.REAL_LOW_PRIVILEGE.value if real_mode is True
+                          else ExecutionTier.TEST_ONLY.value)
+    try:
+        contract = tier_contract(execution_tier)
+    except ValueError as exc:
+        raise BrokerError("EXECUTION_TIER_INVALID", str(exc)) from exc
+    if (real_mode is not None
+            and bool(real_mode) != (contract["execution_tier"] != ExecutionTier.TEST_ONLY.value)):
+        raise BrokerError("EXECUTION_TIER_MISMATCH",
+                          "real_mode and explicit execution_tier disagree")
     payload = {
         "schema": LAUNCH_REQUEST_SCHEMA,
         "adapter_id": adapter_id,
@@ -67,9 +82,12 @@ def build_launch_request(
         "prompt_sha256": prompt_sha256,
         "input_manifest_sha256": input_manifest_sha256,
         "budget": budget,
-        "test_only": not real_mode,
+        "execution_tier": contract["execution_tier"],
+        "execution_mode": contract["execution_mode"],
+        "production_eligible": contract["production_eligible"],
+        "test_only": contract["test_only"],
         "require_host_fact": True,
-        "real_mode": bool(real_mode),
+        "real_mode": contract["execution_tier"] != ExecutionTier.TEST_ONLY.value,
     }
     payload["request_sha256"] = _canonical_hash({k: v for k, v in payload.items()
                                                  if k != "request_sha256"})
@@ -77,7 +95,7 @@ def build_launch_request(
 
 
 class HostLaunchBrokerPort:
-    def __init__(self, broker):
+    def __init__(self, broker, *, trust_catalogue=None, deployment=None):
         if broker is None:
             raise BrokerError("LAUNCH_BROKER_UNAVAILABLE", "no broker injected")
         if getattr(broker, "is_host_broker", False) is not True:
@@ -86,6 +104,14 @@ class HostLaunchBrokerPort:
         self.broker = broker
         self.test_only = bool(getattr(broker, "test_only", False))
         self.name = type(broker).__name__
+        self.trust_catalogue = trust_catalogue
+        self.deployment = deployment
+        if not hasattr(broker, "_agenthub_prepared_requests"):
+            broker._agenthub_prepared_requests = {}
+        if not hasattr(broker, "_agenthub_owner_tty_confirmed"):
+            broker._agenthub_owner_tty_confirmed = set()
+        self._prepared_requests = broker._agenthub_prepared_requests
+        self._owner_tty_confirmed = broker._agenthub_owner_tty_confirmed
 
     def _call(self, operation, *args):
         for name in _METHOD_ALIASES[operation]:
@@ -101,6 +127,154 @@ class HostLaunchBrokerPort:
         response.setdefault("schema", LAUNCH_RESPONSE_SCHEMA)
         return response
 
+    def production_ready_report(self):
+        if self.test_only:
+            return {
+                "ready": False,
+                "code": "TEST_ONLY_BROKER_REFUSED",
+                "detail": "test-only broker cannot authorize production execution",
+                "blockers": ["TEST_ONLY_BROKER_REFUSED"],
+                "proof": None,
+            }
+        nonce = secrets.token_urlsafe(32)
+        try:
+            from l01.host_broker import verify_production_broker_ready
+        except Exception as exc:  # pragma: no cover - defensive fail-closed
+            return {
+                "ready": False,
+                "code": "PRODUCTION_HOST_DOCTOR_FAILED",
+                "detail": f"production READY verifier unavailable: {exc}",
+                "blockers": ["PRODUCTION_HOST_DOCTOR_FAILED"],
+                "proof": None,
+            }
+        return verify_production_broker_ready(
+            self.broker,
+            trust_catalogue=self.trust_catalogue,
+            deployment=self.deployment,
+            expected_nonce=nonce,
+        )
+
+    def _local_owner_report(self):
+        try:
+            doc = self._report("doctor", self._call("doctor"))
+        except Exception as exc:  # fail closed on all doctor failures
+            return {"ready": False, "code": "LOCAL_OWNER_HOST_DOCTOR_FAILED",
+                    "detail": str(exc)[:200], "blockers": ["LOCAL_OWNER_HOST_DOCTOR_FAILED"]}
+        claim = str(doc.get("isolation_claim") or "")
+        valid = (
+            getattr(self.broker, "supports_real_mode", False) is True
+            and getattr(self.broker, "test_only", True) is False
+            and doc.get("status") == "READY"
+            and doc.get("trust_profile") == ExecutionTier.LOCAL_TRUSTED_OWNER.value
+            and doc.get("execution_mode") == ExecutionTier.LOCAL_TRUSTED_OWNER.value
+            and doc.get("test_only") is False
+            and doc.get("protocol_test_only") is False
+            and doc.get("host_fact_verification") == "VERIFIED"
+            and doc.get("key_provider_kind") not in (None, "", "ephemeral_memory")
+            and claim.startswith("LOCAL_OWNER_")
+            and claim.endswith("_NOT_A_SANDBOX")
+        )
+        if not valid:
+            return {"ready": False, "code": "LOCAL_OWNER_TRUST_NOT_READY",
+                    "detail": doc.get("detail") or "LOCAL_TRUSTED_OWNER trust is not verified",
+                    "blockers": ["LOCAL_OWNER_TRUST_NOT_READY"], "doctor": doc}
+        return {"ready": True, "code": "OK", "detail": doc.get("detail"),
+                "blockers": [], "proof": {
+                    "trust_profile": doc["trust_profile"],
+                    "execution_mode": doc["execution_mode"],
+                    "isolation_claim": claim,
+                    "host_fact_verification": "VERIFIED",
+                    "production_eligible": False,
+                }, "doctor": doc}
+
+    @staticmethod
+    def _request_tier(request):
+        value = request.get("execution_tier")
+        if value is None and request.get("test_only") is True and request.get("real_mode") is not True:
+            value = ExecutionTier.TEST_ONLY.value
+        try:
+            return parse_execution_tier(value)
+        except ValueError as exc:
+            raise BrokerError("EXECUTION_TIER_INVALID", str(exc)) from exc
+
+    @staticmethod
+    def _check_request_hash(request, *, required):
+        claimed = request.get("request_sha256")
+        body = {key: value for key, value in request.items() if key != "request_sha256"}
+        actual = _canonical_hash(body)
+        if required and (not isinstance(claimed, str) or claimed.lower() != actual.lower()):
+            raise BrokerError("LAUNCH_REQUEST_HASH_INVALID",
+                              "launch request hash is missing or does not match the request")
+        if claimed is not None and claimed != actual:
+            raise BrokerError("LAUNCH_REQUEST_HASH_INVALID",
+                              "launch request hash does not match the request")
+        return actual
+
+    def _admit(self, request):
+        requested_real = (isinstance(request, dict)
+                          and (request.get("real_mode") is True
+                               or request.get("test_only") is False))
+        if requested_real and self.test_only:
+            raise BrokerError("TEST_ONLY_BROKER_REFUSED",
+                              "TEST_ONLY broker cannot authorize any real provider execution")
+        declared_tier = request.get("execution_tier") if isinstance(request, dict) else None
+        if (requested_real and declared_tier in (None, "", "REAL_LOW_PRIVILEGE")
+                and getattr(self.broker, "supports_real_mode", False) is not True):
+            raise BrokerError("REAL_SEND_DISABLED_PREVIEW",
+                              "this Host Broker does not support real-mode launches")
+        tier = self._request_tier(request)
+        contract = tier_contract(tier)
+        if (request.get("test_only") is not contract["test_only"]
+                or request.get("real_mode") is not (tier is not ExecutionTier.TEST_ONLY)
+                or request.get("production_eligible") is not contract["production_eligible"]
+                or request.get("execution_mode") != contract["execution_mode"]):
+            raise BrokerError("EXECUTION_TIER_MISMATCH",
+                              "launch flags do not match the explicit execution tier")
+        self._check_request_hash(request, required=tier is not ExecutionTier.TEST_ONLY)
+        if tier is ExecutionTier.TEST_ONLY:
+            if not self.test_only:
+                raise BrokerError("TEST_ONLY_BROKER_REQUIRED",
+                                  "TEST_ONLY requests require a synthetic TEST_ONLY broker")
+            return {"tier": tier, "report": {"ready": True, "proof": None}}
+        if self.test_only:
+            raise BrokerError("TEST_ONLY_BROKER_REFUSED",
+                              "TEST_ONLY broker cannot authorize any real provider execution")
+        if request.get("require_host_fact") is not True:
+            raise BrokerError("HOST_FACT_REQUIRED", "real execution requires a verified launch fact")
+        if tier is ExecutionTier.LOCAL_TRUSTED_OWNER:
+            report = self._local_owner_report()
+            if not report.get("ready"):
+                raise BrokerError(report.get("code") or "LOCAL_OWNER_TRUST_NOT_READY",
+                                  report.get("detail"))
+            self._confirm_local_owner_tty(request)
+            return {"tier": tier, "report": report}
+        report = self.production_ready_report()
+        if not report.get("ready"):
+            raise BrokerError(report.get("code") or "PRODUCTION_HOST_NOT_READY",
+                              report.get("detail"))
+        return {"tier": tier, "report": report}
+
+    def _confirm_local_owner_tty(self, request):
+        digest = request.get("request_sha256")
+        if digest in self._owner_tty_confirmed:
+            return
+        if not sys.stdin.isatty():
+            raise BrokerError("TTY_REQUIRED",
+                              "LOCAL_TRUSTED_OWNER requires a real interactive TTY")
+        challenge = "RUN %s %s" % (
+            str(request.get("adapter_id") or request.get("client_id") or "PROVIDER").upper(),
+            str(request.get("attempt_id") or ""),
+        )
+        try:
+            answer = input("LOCAL_TRUSTED_OWNER will run one provider attempt. Type '%s': " % challenge)
+        except (EOFError, OSError) as exc:
+            raise BrokerError("TTY_CONFIRMATION_REQUIRED",
+                              "owner confirmation could not be read from TTY") from exc
+        if answer.strip() != challenge:
+            raise BrokerError("TTY_CONFIRMATION_REQUIRED",
+                              "owner TTY confirmation did not match the attempt")
+        self._owner_tty_confirmed.add(digest)
+
     def doctor(self):
         try:
             response = self._report("doctor", self._call("doctor"))
@@ -109,28 +283,47 @@ class HostLaunchBrokerPort:
                 "status": "BLOCKED", "reason_code": "LAUNCH_BROKER_UNAVAILABLE",
                 "detail": str(exc), "broker": self.name,
                 "test_only": self.test_only,
+                "production_ready": False,
+                "production_blockers": ["LAUNCH_BROKER_UNAVAILABLE"],
             }
+        local_report = self._local_owner_report() if not self.test_only else {"ready": False}
+        ready_report = self.production_ready_report()
         return {
             "status": response.get("status", "BLOCKED"),
             "reason_code": response.get("reason_code", "OK"),
             "detail": response.get("detail"),
             "broker": self.name,
             "test_only": self.test_only,
+            "supports_real_mode": getattr(self.broker, "supports_real_mode", False) is True,
+            "trust_profile": response.get("trust_profile"),
+            "execution_mode": response.get("execution_mode"),
+            "isolation_claim": response.get("isolation_claim"),
+            "key_provider_kind": response.get("key_provider_kind"),
+            "host_key_id": response.get("host_key_id"),
             "host_fact_verification": response.get("host_fact_verification"),
+            "protocol_test_only": response.get("protocol_test_only"),
+            "production_ready": bool(ready_report.get("ready")),
+            "production_blockers": list(ready_report.get("blockers") or []),
+            "production_ready_code": ready_report.get("code"),
+            "local_owner_ready": bool(local_report.get("ready")),
+            "execution_tier": (ExecutionTier.LOCAL_TRUSTED_OWNER.value
+                               if local_report.get("ready") else
+                               (ExecutionTier.TEST_ONLY.value if self.test_only else None)),
+            "production_eligible": False,
         }
 
     def prepare(self, request):
-        # v0.4.0-preview ships only the synthetic client path.  A mutable
-        # adapter config (including ``test_only=true``) cannot authorize a real
-        # Host broker or turn this boundary into an online send path.
-        if self.test_only is not True or request.get("test_only") is not True \
-                or request.get("real_mode") is True:
-            raise BrokerError(
-                "REAL_SEND_DISABLED_PREVIEW",
-                "v0.4.0-preview permits launch preparation only through a test-only broker",
-            )
+        if not isinstance(request, dict):
+            raise BrokerError("LAUNCH_BROKER_REFUSED", "launch request must be an object")
+        declared_tier = request.get("execution_tier")
+        if ((request.get("real_mode") is True or request.get("test_only") is False)
+                and declared_tier in (None, "", "REAL_LOW_PRIVILEGE")
+                and getattr(self.broker, "supports_real_mode", False) is not True):
+            raise BrokerError("REAL_SEND_DISABLED_PREVIEW",
+                              "this Host Broker does not support real-mode launches")
         if request.get("schema") != LAUNCH_REQUEST_SCHEMA:
             raise BrokerError("LAUNCH_BROKER_REFUSED", "wrong launch request schema")
+        admitted = self._admit(request)
         response = self._report("prepare", self._call("prepare", request))
         state = str(response.get("state") or response.get("status") or "").upper()
         if state not in {"PREPARED", "READY"}:
@@ -140,14 +333,23 @@ class HostLaunchBrokerPort:
             raise BrokerError("LAUNCH_BROKER_REFUSED", "prepare omitted prepared_id")
         if not (response.get("host_authorized") is True or response.get("grant")):
             raise BrokerError("LAUNCH_BROKER_REFUSED", "prepare did not carry host authorization")
+        if admitted["tier"] is not ExecutionTier.TEST_ONLY:
+            grant = response.get("grant") or {}
+            if grant.get("request_sha256") != request.get("request_sha256"):
+                raise BrokerError("LAUNCH_REQUEST_HASH_UNBOUND",
+                                  "Host grant does not bind the canonical launch request hash")
+        prepared_id = response.get("prepared_id") or response.get("launch_id")
+        self._prepared_requests[str(prepared_id)] = dict(request)
         return response
 
     def start(self, prepared):
-        if self.test_only is not True:
-            raise BrokerError(
-                "REAL_SEND_DISABLED_PREVIEW",
-                "v0.4.0-preview blocks starts through a non-test Host broker",
-            )
+        prepared_id = str((prepared or {}).get("prepared_id") or (prepared or {}).get("launch_id") or "")
+        original_request = self._prepared_requests.get(prepared_id)
+        if original_request is None and not self.test_only:
+            raise BrokerError("PREPARED_REQUEST_UNKNOWN",
+                              "real launch start requires the original prepared request")
+        if original_request is not None:
+            self._admit(original_request)
         response = self._report("start", self._call("start", prepared))
         state = str(response.get("state") or response.get("status") or "").upper()
         started = bool(response.get("started")) or state in {"STARTED", "RUNNING"}
@@ -158,15 +360,21 @@ class HostLaunchBrokerPort:
                 "detail": response.get("detail"),
                 "response": response,
             }
-        verified = response.get("host_fact_verified") is True
-        if not verified and callable(getattr(self.broker, "verify_launch_fact", None)):
+        verified = False
+        verify_fn = getattr(self.broker, "verify_launch_fact", None)
+        if callable(verify_fn):
             try:
                 verified = self.broker.verify_launch_fact(response)
             except Exception:
                 verified = False
-        if not verified and not self.test_only:
+        tier = (self._request_tier(original_request)
+                if original_request is not None else ExecutionTier.TEST_ONLY)
+        if tier is not ExecutionTier.TEST_ONLY:
+            if response.get("request_sha256") != original_request.get("request_sha256"):
+                verified = False
+        if not verified and tier is not ExecutionTier.TEST_ONLY:
             raise BrokerError("HOST_FACT_UNVERIFIED",
-                              "broker start lacks a verified host launch fact")
+                              "launch fact did not verify against pinned keys, grant, request, attempt, run and launch IDs")
         return {
             "started": True, "state": "STARTED",
             "launch_id": response.get("launch_id") or response.get("handle_id"),
@@ -176,6 +384,8 @@ class HostLaunchBrokerPort:
             "launch_fact": response.get("launch_fact"),
             "host_fact_verified": verified,
             "test_only": self.test_only,
+            "execution_tier": tier.value,
+            "production_eligible": tier_contract(tier)["production_eligible"],
             "response": response,
         }
 

@@ -1,8 +1,8 @@
 {
-  "baseline_id": "67f6fe11315812b96a676fc81032583ec70ae683",
-  "baseline_label": "v0.5 core usability from final8",
-  "build_id": "v05-core-20261210-r1",
-  "built_at": "2026-12-10T02:43:37.414804+00:00",
+  "baseline_id": "acdcb0f509cfce6b50aec0bc6283d245e3a46917",
+  "baseline_label": "v0.5 R1 three-branch integration base",
+  "build_id": "v05-integration-20261210",
+  "built_at": "2026-12-10T09:25:38.721892+00:00",
   "channel": "preview",
   "compatibility": {
     "peer_rule": "release 渠道要求 build_id 完全一致；dev/preview 允许同版本不同构建并给出 WARN",
@@ -14,7 +14,7 @@
   },
   "components": {
     "controller": {
-      "digest": "sha256:c8948b51eb47ca61525dd32bd2055ecc89c8a75946e147cbc23052920b0aaff2",
+      "digest": "sha256:538d2e5a56a12e2fbb8a7d7056db0ae4b16e18f657918827b1443c1a6baf1d5a",
       "entry": "personal/controller/mcp_server.py",
       "files": 12,
       "kind": "python",
@@ -50,9 +50,9 @@
       "version_source": null
     },
     "l01": {
-      "digest": "sha256:17ad29a8de4d9ed6ab9e72c4de6bbc9477e66c4e194cbe326773d14c7c52d402",
+      "digest": "sha256:d25d281022b27e1cbe24d118ecf6cc5baa12876140c9fed1c5237cb08bd7e932",
       "entry": "l01/bootstrap.py",
-      "files": 15,
+      "files": 18,
       "kind": "python",
       "module": "l01",
       "path": "l01",
@@ -182,7 +182,7 @@
       "version_source": "personal/panel/server.py:APP_VERSION"
     },
     "runtime": {
-      "digest": "sha256:453fb85c808fef293336039dbb25a2f3868d2755f41a8795f0696eb5f175255f",
+      "digest": "sha256:8253eb975ddc1e0f6c220007ba9323040a51d94a5781ba87a19243759a3c18b5",
       "entry": "agenthub_runtime/doctor.py",
       "files": 11,
       "kind": "python",
@@ -220,8 +220,8 @@
   "python_requires": ">=3.12,<3.13",
   "python_tested": "3.12.10",
   "schema": "agenthub.release/1",
-  "source_digest": "sha256:9ce76cd1ea3c5a84855732cc9f29544f2384f5a5aff6e4bccc1f9ac810ca9d6f",
-  "source_file_count": 1451,
+  "source_digest": "sha256:1c729b088352ceef676540d7f8257c60bfd4058836a9e4a12ce6d9b1fcda9376",
+  "source_file_count": 1493,
   "source_origin": "AgentHub_v0.3.0-dev",
   "version": "0.5.0-preview"
 }

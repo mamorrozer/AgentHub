@@ -1,0 +1,84 @@
+{
+  "schema": "agenthub.provider-integration-results/1",
+  "baseline_commit": "acdcb0f509cfce6b50aec0bc6283d245e3a46917",
+  "branch": "codex/agenthub-v05-provider-integration",
+  "production_e2e_verdict": "BLOCKED",
+  "real_model_requests_executed": 0,
+  "real_tty_approval_executed": false,
+  "synthetic_tests_verdict": "PASS",
+  "real_discovery_verdict": "REAL_DISCOVERY_ONLY",
+  "discovery_summary": {
+    "model_requests": 0,
+    "antigravity": {
+      "version": "1.5.27",
+      "executable_sha256": "d9ed57ca40f41b2df6b063c47691c0bad0957f95b1cd8c633be6e463e90f6cd4",
+      "authenticode_status": "Valid",
+      "authenticode_signer": "CN=Google LLC, O=Google LLC, L=Mountain View, S=California, C=US",
+      "discovered_models_count": 20,
+      "bundled_pin_sha256": "937cb9ae141b4ff2e0488bbdfe348e534728f5a16fff3241b162b6d23a4c74e4",
+      "pin_drift_detected": true
+    },
+    "codex": {
+      "version": "0.172.0",
+      "executable_sha256": "c54db6755e710c39703f7c37512f9e35ed41042d8080558d2b84b8d2694323c3",
+      "auth_status": "LOGGED_IN",
+      "auth_method": "chatgpt_oauth",
+      "subscription_status": "UNKNOWN",
+      "login_proves_model_availability": false
+    }
+  },
+  "suites": {
+    "provider_integration_tests": {
+      "outcome": "PASS",
+      "evidence_grade": "SYNTHETIC_TEST_ONLY",
+      "run": 9,
+      "pass": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "log": "provider_integration_tests.log",
+      "sha256": "d8ef2115ac41fba6d7cf73ebb5dd7f345dcc069e8b93478f5a6bb016185a5743"
+    },
+    "focused_existing_tests": {
+      "outcome": "PASS",
+      "evidence_grade": "SYNTHETIC_TEST_ONLY",
+      "run": 59,
+      "pass": 59,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "log": "focused_existing_tests.log",
+      "sha256": "2e04480c0e19502a3ede223dc6ccb3c53b84ce70fff6ee9a3807497b0c017c2a"
+    },
+    "antigravity_tests": {
+      "outcome": "PASS",
+      "evidence_grade": "SYNTHETIC_TEST_ONLY",
+      "run": 19,
+      "pass": 19,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "log": "antigravity_tests.log",
+      "sha256": "b11b4fa778c4a5f3d6ec648ec7cf97a44661a971fbc93f81c7b752357b8c7ed8"
+    },
+    "full_unit_tests": {
+      "outcome": "PARTIAL_ENV_MISSING",
+      "run": 550,
+      "pass": 534,
+      "failures": 8,
+      "errors": 3,
+      "skipped": 5,
+      "env_only_failures_note": "Failures/errors in fresh worktree are missing .venv, tools/browser/node_modules, and TEMP path checks; 0 provider-integration regressions.",
+      "log": "full_unit_tests.log",
+      "sha256": "9861a3b7da388e96c257a055f456ee8ebbc07e4139a880d8dcc18d4bfb5c5b4f"
+    },
+    "offline_hygiene": {
+      "outcome": "PARTIAL_VENDOR_MISSING",
+      "portability_blocking_total": 0,
+      "release_guard_blocking_total": 1,
+      "blocking_reason": "tools/browser/node_modules absent in git worktree",
+      "log": "offline_hygiene.log",
+      "sha256": "8e1d4eef40bf467ae77ab3d371c1d63270d643645105a38d5446c82fe1f3d116"
+    }
+  }
+}

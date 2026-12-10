@@ -276,7 +276,7 @@ class PosixProcessBackend(ProcessBackend):
         }
 
     def resolve_executor(self, mode: str, account: str | None = None) -> dict:
-        if mode == MODE_TEST_ONLY_SAME_USER:
+        if mode in (MODE_TEST_ONLY_SAME_USER, "LOCAL_TRUSTED_OWNER"):
             host = self.measure_host_identity()
             return {**host, "principal_source": "MEASURED_PROC_STATUS",
                     "account_exists": True}
@@ -391,7 +391,7 @@ class PosixProcessBackend(ProcessBackend):
             job_kill_on_close=False, backend_id=self.backend_id,
             observation_source="OS_PROC", execution_mode=context.execution_mode,
             isolation_claim=context.isolation_claim, evidence_grade="OS_MEASURED",
-            test_only=True, started=True, not_started_reason="",
+            test_only=(context.execution_mode != "LOCAL_TRUSTED_OWNER"), started=True, not_started_reason="",
             host_instance_id=context.host_instance_id,
         )
         return PosixSpawnControl(

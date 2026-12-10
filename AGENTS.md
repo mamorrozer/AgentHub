@@ -1,5 +1,18 @@
 # AGENTS.md — 交给下一个 AI 的工作规则
 
+## Production Host development branch (2026-12-10)
+
+Base `acdcb0f509cfce6b50aec0bc6283d245e3a46917`; branch
+`codex/agenthub-v05-production-host`. See `docs/PRODUCTION_HOST_TEST_REPORT.md`,
+`docs/PRODUCTION_HOST_ARCHITECTURE.md` and `docs/PRODUCTION_HOST_DEPLOYMENT.md`.
+This is an independent source delivery, not an R1 installer update. Keep Gemini
+Provider Adapters, preview real-mode gates, main and every frozen ZIP unchanged.
+Production remains BLOCKED: no authenticated dispatch, live isolation canary
+qualification or verified independent deployment. Do not infer READY from CNG,
+Job, token measurements or passing tests. No automatic account/ACL/registry/
+firewall/auth/service configuration. Native tests use only synthetic data and
+our randomly named disposable CNG keys; never enumerate user keys.
+
 ## v0.5 core usability branch
 
 Current delivery checkpoint: `docs/V05_DELIVERY_STATUS.md`. Packaged source-freeze results and post-freeze delivery documentation are kept distinct.

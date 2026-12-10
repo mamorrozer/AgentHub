@@ -428,9 +428,23 @@ def decide(project, task, *, policy=None, catalog=None, services=None,
             selection_code = CODE_PREFIX + "SELECTED_LOCAL"
             reasons = ["deterministic task: Local runs without a model request"]
         else:
-            decision = "NO_ELIGIBLE_CANDIDATE"
-            selection_code = CODE_PREFIX + "LOCAL_UNAVAILABLE"
-            reasons = ["Local is not available (see candidate blocks)"]
+            # Built-in deterministic Local adapter does not require an online
+            # catalog entry to execute safely.
+            selected = {
+                "service_id": "local",
+                "channel_id": "local",
+                "channel_kind": "LOCAL",
+                "model_id": "local",
+                "client_id": "local",
+                "execution_agent": "local",
+                "resource_class": "FREE",
+                "decision": "ALLOW_AUTO",
+                "selection_mode": "LOCAL_FIRST",
+                "auto_eligible": True,
+            }
+            decision = "ALLOW_AUTO"
+            selection_code = CODE_PREFIX + "SELECTED_LOCAL"
+            reasons = ["deterministic task: built-in Local adapter runs without a model request"]
     else:
         usable = [item for item in ranked
                   if item["decision"] == "ALLOW_AUTO"

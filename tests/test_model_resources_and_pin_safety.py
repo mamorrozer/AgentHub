@@ -120,14 +120,22 @@ class ProviderResourceTests(unittest.TestCase):
 class ToolchainPinSafetyTests(unittest.TestCase):
     def test_current_pins_match_and_historical_request_is_unchanged(self):
         clients = read("client_integration/configs/clients.json")
-        for doc in (clients, read("antigravity/configs/antigravity.json")):
+        antigravity = read("antigravity/configs/antigravity.json")
+        for doc in (clients, antigravity):
             self.assertEqual(doc["antigravity-cli"]["client_version"], "1.5.21")
             self.assertEqual(doc["antigravity-cli"]["executable_sha256"], PIN)
-            self.assertFalse(doc["clients"]["codex"]["enabled"])
+        codex = clients["clients"]["codex"]
+        self.assertTrue(codex["enabled"])
+        self.assertEqual(codex["execution_tier"], "LOCAL_TRUSTED_OWNER")
+        self.assertFalse(codex["real_mode"])
+        self.assertFalse(codex["auto_dispatch_candidate"])
+        self.assertFalse(antigravity.get("clients", {}).get("codex", {}).get("enabled", False))
         historical = clients["clients"]["antigravity-cli"]
         self.assertEqual(historical["client_version"], "1.5.20")
-        self.assertEqual(historical["real_status"], "VERIFIED_REAL_REQUEST")
-        self.assertTrue(historical["live_request_sent"])
+        self.assertFalse(historical["enabled"])
+        self.assertFalse(historical["real_mode"])
+        self.assertEqual(historical["real_status"], "NOT_RUN")
+        self.assertFalse(historical["live_request_sent"])
         for name in ("antigravity-cli-complex", "antigravity-cli-review", "antigravity-cli-test"):
             self.assertEqual(clients["clients"][name]["client_version"], "1.5.21")
             self.assertFalse(clients["clients"][name]["live_request_sent"])

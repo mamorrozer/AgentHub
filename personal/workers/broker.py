@@ -54,14 +54,15 @@ TREE_SETTLE_INTERVAL_SECONDS = 0.2
 TERMINAL_OUTCOMES = frozenset({"SUCCEEDED", "FAILED", "TIMEOUT", "CANCELLED",
                                "OUTPUT_LIMIT_EXCEEDED"})
 
-# Fields signed by agenthub_workers.broker_port.build_launch_request. Extra
-# fields (e.g. expected_artifacts) are allowed in the extended spec but are not
-# part of that original request digest.
+# Fields signed by agenthub_workers.broker_port.build_launch_request. Keep the
+# execution tier and its derived flags in the digest so a TEST_ONLY or local
+# owner request cannot be promoted by changing an unhashed field.
 REQUEST_FIELDS = (
     "schema", "adapter_id", "client_id", "task_id", "leader_task_id", "plan_id",
     "step_id", "run_id", "attempt_id", "session_id", "argv", "cwd", "env",
     "timeout_seconds", "prompt_sha256", "input_manifest_sha256", "budget",
-    "test_only", "require_host_fact", "real_mode",
+    "execution_tier", "execution_mode", "production_eligible", "test_only",
+    "require_host_fact", "real_mode",
 )
 
 _IS_WINDOWS = os.name == "nt"
@@ -325,6 +326,16 @@ class PersonalLocalHostBroker:
             raise ValueError("launch request must be an object")
         if request.get("schema") != LAUNCH_REQUEST_SCHEMA:
             raise ValueError("wrong launch request schema")
+        optional_request_fields = {"expected_artifacts", "artifact_root"}
+        allowed_request_fields = set(REQUEST_FIELDS) | optional_request_fields | {"request_sha256"}
+        if not set(REQUEST_FIELDS).issubset(request) or not set(request).issubset(allowed_request_fields):
+            raise ValueError("launch request fields do not match the personal-local contract")
+        if (request.get("execution_tier") != "TEST_ONLY"
+                or request.get("execution_mode") != "TEST_ONLY"
+                or request.get("production_eligible") is not False
+                or request.get("test_only") is not True
+                or request.get("real_mode") is not False):
+            raise ValueError("EXECUTION_TIER_MISMATCH")
         argv = request.get("argv")
         cwd = request.get("cwd")
         timeout = request.get("timeout_seconds")
@@ -344,7 +355,7 @@ class PersonalLocalHostBroker:
             if _SENSITIVE_ENV.search(key):
                 raise ValueError("credential-shaped environment key refused: %s" % key)
         if request.get("request_sha256") != sha256_obj({
-                k: request[k] for k in REQUEST_FIELDS if k in request}):
+                k: v for k, v in request.items() if k != "request_sha256"}):
             raise ValueError("request_sha256 does not bind the launch request")
 
         launch_id = "AHPL-" + os.urandom(8).hex()

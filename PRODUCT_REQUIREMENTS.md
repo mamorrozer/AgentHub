@@ -1,5 +1,15 @@
 # AgentHub v0.5 产品可用性需求与历史基线
 
+## Production Host supplemental requirements
+
+Require OS-protected production keys, measured independent Host/Executor SIDs,
+real file and network isolation, signed actual Host Launch Facts, complete
+process lifecycle and recoverable audit evidence before production admission.
+Implementation/tests of primitives are distinct from deployment qualification.
+See `docs/PRODUCTION_HOST_DEPLOYMENT.md` and `docs/PRODUCTION_HOST_TEST_REPORT.md`.
+Current production status is BLOCKED; historical requirements below are not
+rewritten or used as current production evidence.
+
 ## v0.5 core usability branch
 
 Current delivery checkpoint: `docs/V05_DELIVERY_STATUS.md`. Packaged source-freeze results and post-freeze delivery documentation are kept distinct.

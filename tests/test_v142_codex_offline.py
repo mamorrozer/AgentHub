@@ -53,15 +53,29 @@ class CodexOfflineTests(unittest.TestCase):
             capability = codex_bridge._load_capability(False, 'codex')
         self.assertFalse(capability['entry']['verified']['execute'])
 
-    def test_api_key_probe_does_not_claim_subscription(self):
-        from types import SimpleNamespace
+    def test_auth_state_stays_unverified_without_invoking_cli(self):
         with patch.object(Path, 'is_file', return_value=True), patch.object(
-            codex_bridge.subprocess, 'run', return_value=SimpleNamespace(
-                returncode=0, stdout='API key configured', stderr='')):
-            result = codex_bridge._probe_login('fake-codex')
-        self.assertEqual(result['auth_method'], 'api_key')
-        self.assertEqual(result['subscription_status'], 'UNKNOWN')
-        self.assertEqual(result['billing_source'], 'api')
+            codex_bridge.subprocess, 'run') as run:
+            result = codex_bridge._auth_state_unverified('fake-codex')
+        run.assert_not_called()
+        self.assertEqual(result['auth_status'], 'UNVERIFIED')
+        self.assertEqual(result['reason'], 'CLI_AUTH_NOT_INSPECTED')
+
+    def test_discovery_does_not_probe_codex_authentication(self):
+        with patch.object(discovery, 'codex_executable', return_value='fake-codex'), \
+             patch.object(discovery, 'sha256_file', return_value='a' * 64), \
+             patch.object(discovery, 'run', side_effect=[
+                 {'command': ['fake-codex', '--version'], 'stdout': 'codex 1.2.3',
+                  'stderr': '', 'exit_code': 0, 'duration_seconds': 0.01},
+                 {'command': ['fake-codex', 'exec', '--help'], 'stdout': 'codex exec --help',
+                  'stderr': '', 'exit_code': 0, 'duration_seconds': 0.01},
+             ]) as run:
+            result = discovery.discover_codex()
+        commands = [call.args[0] for call in run.call_args_list]
+        self.assertEqual(commands, [['fake-codex', '--version'],
+                                    ['fake-codex', 'exec', '--help']])
+        self.assertEqual(result['auth']['status'], 'UNVERIFIED')
+        self.assertNotIn('login', result['probes'])
 
     def test_controller_preserves_selected_model_and_effort(self):
         from personal import core

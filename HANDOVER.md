@@ -1,5 +1,14 @@
 # AgentHub v0.5 核心产品交付与交接
 
+## Separate production Host source checkpoint
+
+The branch `codex/agenthub-v05-production-host` starts at v0.5 R1 commit
+`acdcb0f509cfce6b50aec0bc6283d245e3a46917`. New CNG key, Grant/replay,
+Windows token/AppContainer preparation and SCM entrypoint code is documented in
+`docs/PRODUCTION_HOST_ARCHITECTURE.md`. Current verification and all missing
+production acceptance criteria are in `docs/PRODUCTION_HOST_TEST_REPORT.md`.
+Production is still BLOCKED; R1 and all historical evidence below are unchanged.
+
 ## v0.5 core usability branch
 
 Current delivery checkpoint: `docs/V05_DELIVERY_STATUS.md`. Packaged source-freeze results and post-freeze delivery documentation are kept distinct.

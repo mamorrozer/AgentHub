@@ -1,5 +1,10 @@
 # AgentHub v0.4.2 测试证据
 
+For the separate v0.5 production Host source branch, use
+[PRODUCTION_HOST_TEST_REPORT.md](PRODUCTION_HOST_TEST_REPORT.md) and
+`PRODUCTION_HOST_RESULTS.json`. Historical synthetic PASS below does not prove
+independent identity, production Host facts or file/network isolation.
+
 ## final8 最终交付核验
 
 源码合成回归 PASS：492项，487通过、5项既有skip，0失败/错误；所有专项通过。独立安装、doctor、启停、备份恢复、隔离与持久性检查通过。**完整候选验收仍为 PARTIAL**：用户表示已审批，但本次对应账本为 RECEIVED、0审批、0执行；等待窗口结束后运行器已回滚并撤销纪元，不能证实final8完整执行/结果/历史/导出闭环。保留原始证据，不补写或迁移审批，不再要求用户输入命令。

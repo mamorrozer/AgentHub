@@ -167,7 +167,10 @@ def scan_tree(root: Path, *, mode: str = "tree", deny_paths=(), deny_prefixes=()
     for path in iter_text_files(root, skip_root_dirs=skip_root_dirs):
         scanned += 1
         rel_path = rel(root, path)
-        scope = scope_of(path)
+        # Classify files within the scanned tree.  Using the absolute path
+        # lets an ancestor directory named "evidence" incorrectly turn every
+        # temporary runtime fixture into documentation.
+        scope = scope_of(Path(rel_path))
         excluded = excluded_path(rel_path)
         try:
             text = path.read_text(encoding="utf-8", errors="replace")

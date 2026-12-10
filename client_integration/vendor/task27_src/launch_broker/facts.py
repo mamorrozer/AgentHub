@@ -17,8 +17,10 @@ from .binding import Binding
 from .canonical import iso_sec, parse_utc_sec, sha256_hex
 from .errors import (BrokerError, FACT_BINDING_MISMATCH, SCHEMA_INVALID,
                      TEST_ONLY_ESCALATION, FORGED_OBSERVATION)
-from .isolation import (CLAIM_PRINCIPAL_ONLY, CLAIM_PROCESS_LIFECYCLE_ONLY,
-                        CLAIM_SECURITY_SANDBOX, MODE_REAL_LOW_PRIVILEGE,
+from .isolation import (CLAIM_LOCAL_OWNER_LIFECYCLE, CLAIM_LOCAL_OWNER_POSIX,
+                        CLAIM_LOCAL_OWNER_RESTRICTED, CLAIM_PRINCIPAL_ONLY,
+                        CLAIM_PROCESS_LIFECYCLE_ONLY, CLAIM_SECURITY_SANDBOX,
+                        MODE_LOCAL_TRUSTED_OWNER, MODE_REAL_LOW_PRIVILEGE,
                         MODE_TEST_ONLY_LOW_PRIVILEGE, MODE_TEST_ONLY_SAME_USER)
 
 SEAL = object()
@@ -37,9 +39,12 @@ ALLOWED_SOURCES = frozenset({"OS_HANDLE", "OS_PROC", "OS_PRESTART"})
 ALLOWED_EVIDENCE_GRADES = frozenset({"OS_MEASURED", "OS_PRESTART_CHECK"})
 ALLOWED_CLAIMS = frozenset({
     CLAIM_PROCESS_LIFECYCLE_ONLY, CLAIM_PRINCIPAL_ONLY, CLAIM_SECURITY_SANDBOX,
+    CLAIM_LOCAL_OWNER_LIFECYCLE, CLAIM_LOCAL_OWNER_RESTRICTED,
+    CLAIM_LOCAL_OWNER_POSIX,
 })
 ALLOWED_MODES = frozenset({
-    MODE_TEST_ONLY_SAME_USER, MODE_TEST_ONLY_LOW_PRIVILEGE, MODE_REAL_LOW_PRIVILEGE,
+    MODE_TEST_ONLY_SAME_USER, MODE_TEST_ONLY_LOW_PRIVILEGE,
+    MODE_LOCAL_TRUSTED_OWNER, MODE_REAL_LOW_PRIVILEGE,
 })
 
 
@@ -87,7 +92,11 @@ class ProcessObservation:
             raise BrokerError(SCHEMA_INVALID, "unknown isolation claim")
         if self.evidence_grade not in ALLOWED_EVIDENCE_GRADES:
             raise BrokerError(FORGED_OBSERVATION, "unknown evidence grade")
-        if self.test_only is not True:
+        if self.execution_mode == MODE_LOCAL_TRUSTED_OWNER:
+            if self.test_only is not False:
+                raise BrokerError(TEST_ONLY_ESCALATION,
+                                  "LOCAL_TRUSTED_OWNER observation must set test_only=False")
+        elif self.test_only is not True:
             raise BrokerError(TEST_ONLY_ESCALATION,
                               "this build only produces TEST_ONLY observations")
         if not isinstance(self.pid, int) or isinstance(self.pid, bool):
@@ -159,7 +168,7 @@ def build_not_started_observation(*, seal: object, launch_id: str, grant: dict,
         execution_mode=execution_mode,
         isolation_claim=isolation_claim,
         evidence_grade="OS_PRESTART_CHECK",
-        test_only=True,
+        test_only=(execution_mode != MODE_LOCAL_TRUSTED_OWNER),
         started=False,
         not_started_reason=reason,
         host_instance_id=host_instance_id,
@@ -242,8 +251,10 @@ def build_launch_fact_body(*, grant: dict, binding: Binding,
         "state_version": state_version,
         "issued_at": issued,
         "not_after": _plus_seconds(issued, FACT_TTL_SECONDS),
-        "mode": "TEST_ONLY",
-        "test_only": True,
+        "mode": (MODE_LOCAL_TRUSTED_OWNER
+                 if observation.execution_mode == MODE_LOCAL_TRUSTED_OWNER
+                 else "TEST_ONLY"),
+        "test_only": (observation.execution_mode != MODE_LOCAL_TRUSTED_OWNER),
     }
     return body
 
@@ -307,8 +318,8 @@ def build_outcome_fact_body(*, launch_body: dict, grant: dict,
         "state_version": state_version,
         "issued_at": issued,
         "not_after": _plus_seconds(issued, FACT_TTL_SECONDS),
-        "mode": "TEST_ONLY",
-        "test_only": True,
+        "mode": launch_body.get("mode") or "TEST_ONLY",
+        "test_only": bool(launch_body.get("test_only", True)),
     }
 
 

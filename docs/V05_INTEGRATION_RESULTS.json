@@ -1,0 +1,322 @@
+{
+  "schema": "agenthub.v05-integration-results/1",
+  "branch": "codex/agenthub-v05-integration-20261210",
+  "base_commit": "acdcb0f509cfce6b50aec0bc6283d245e3a46917",
+  "source_commits": {
+    "production_host_a": "f1870cdc0e67b83b290bde7aa9fa6af8b03dbc8f",
+    "provider_integration_b": "def266497e1b5bc6e5acb010165d039c8a96fa66",
+    "real_providers_c": "408e54bdcfbc128a436005fb9a7cf115986d8e38",
+    "c_merge_base": "67f6fe11315812b96a676fc81032583ec70ae683"
+  },
+  "merge_commits": {
+    "production_host_a": "62361af4ade634a9349be38793cd2d8633a765ba",
+    "provider_integration_b": "8115af95a6986a4d0ff6fe7d9c32a8f771fb072c",
+    "real_providers_c": "f30fdd9e30696fb1b159495019db57427784f2ac"
+  },
+  "tests": {
+    "production_host": {
+      "status": "PASS",
+      "exit_code": 0,
+      "tests": 60,
+      "duration_seconds": 0.83,
+      "log": "../../evidence/agenthub-v05-integration-20261210/final/production-host-final.log",
+      "sha256": "f54eeea1e503a18e237b5d1f37a43752ae43938af313271a9f20ff7543bf9bc1",
+      "scope": "tests/test_production_*.py; keys, protocol, services, Windows primitives"
+    },
+    "provider_integration": {
+      "status": "PASS",
+      "exit_code": 0,
+      "tests": 9,
+      "duration_seconds": 5.728,
+      "log": "../../evidence/agenthub-v05-integration-20261210/final/provider-integration-final.log",
+      "sha256": "81a4e21db18827f2aa366e5d17b7644b6c84fdb511ef34db06b3e210c1e824da"
+    },
+    "real_provider_methods": {
+      "status": "PASS",
+      "exit_code": 0,
+      "tests": 7,
+      "duration_seconds": 29.387,
+      "log": "../../evidence/agenthub-v05-integration-20261210/final/real-provider-final.log",
+      "sha256": "1c0a4f93ae8d62adf44b255ef82a9029d61104a54e079d448650b474e4482295",
+      "evidence": "SYNTHETIC_CLIENTS_ONLY",
+      "live_calls": 0
+    },
+    "antigravity_19": {
+      "status": "PASS",
+      "exit_code": 0,
+      "tests": 19,
+      "duration_seconds": 1.05,
+      "log": "../../evidence/agenthub-v05-integration-20261210/candidate-bundle-03/installed-acceptance/runs/411d3d9f1146456c80c1970c635281dc/installed_tests.log",
+      "sha256": "621aa363f8d9928b242a478b3041e413c4e2f7bc3a5749df925afae719bbb421",
+      "scope": "candidate installed venv"
+    },
+    "python_full": {
+      "status": "PASS",
+      "exit_code": 0,
+      "tests": 627,
+      "passed": 622,
+      "skipped": 5,
+      "failures": 0,
+      "errors": 0,
+      "duration_seconds": 144.816,
+      "python": "3.12.10",
+      "environment": "candidate installed venv with pinned wheels",
+      "log": "../../evidence/agenthub-v05-integration-20261210/candidate-bundle-03/installed-acceptance/temp/agenthub_test_logs/run_32739_12381/logs/tests/tests.log",
+      "sha256": "82a126a78cbf87ba78377d8022a20dab42c8fe1993ee04e4d21da2c913916e69"
+    },
+    "browser_mcp": {
+      "status": "PASS",
+      "exit_code": 0,
+      "tests": 17,
+      "duration_seconds": 11.686,
+      "log": "../../evidence/agenthub-v05-integration-20261210/final/browser-mcp-final.log",
+      "sha256": "ad6fa60ee84937675e3adc82c9fa6007c361fef236b21859aaa601206955bae5"
+    },
+    "local_bridge": {
+      "status": "PASS",
+      "exit_code": 0,
+      "tests": 45,
+      "duration_seconds": 1.197,
+      "log": "../../evidence/agenthub-v05-integration-20261210/final/local-bridge-final.log",
+      "sha256": "b65ed15570da9cd6799ce566570478bce64c0b0f5aa6c7da91eb69e73b1e8fdd"
+    },
+    "unified_tools": {
+      "status": "PASS",
+      "exit_code": 0,
+      "tests": 15,
+      "duration_seconds": 8.827,
+      "log": "../../evidence/agenthub-v05-integration-20261210/final/unified-tools-final.log",
+      "sha256": "73a456c6ec1f92ae327b67a1bbbe73812d238058330b55aaf8de00773c216d7c"
+    },
+    "offline_hygiene": {
+      "status": "PASS",
+      "exit_code": 0,
+      "tests": 19,
+      "log": "../../evidence/agenthub-v05-integration-20261210/candidate-bundle-03/offline-hygiene.log",
+      "sha256": "6f4328bd2fa20cf11ccabd3813965be176a469a713e7920dd3f95207dc0a1cd5",
+      "json": "../../evidence/agenthub-v05-integration-20261210/candidate-bundle-03/offline-hygiene.json",
+      "json_sha256": "21e01e87e4de6bc0346775c9b9ccb124af348716fc26569de8f82b33f233c8d0",
+      "python": "3.12.10",
+      "embedded_python_run": 627,
+      "embedded_python_passed": 622,
+      "embedded_python_skipped": 5,
+      "antigravity_run": 19,
+      "fixed_browser_bundle": "PRESENT",
+      "vendor_missing": false
+    },
+    "candidate_install_start_stop": {
+      "status": "PARTIAL_NO_TTY",
+      "exit_code": 0,
+      "archive_sha256": "7be7ff446f2098f24e0e67edb4f5d9002c343f340c4f916100189522e6ca67d7",
+      "acceptance_log": "../../evidence/agenthub-v05-integration-20261210/candidate-bundle-03/accept.log",
+      "acceptance_log_sha256": "6c0f529e36717db46e8ca865d0b18e23ee74e3f1382f373bed2525f968cd1fe1",
+      "acceptance_json": "../../evidence/agenthub-v05-integration-20261210/candidate-bundle-03/installed-acceptance/acceptance.json",
+      "acceptance_json_sha256": "37d42e28f80bec8ab5cb877cd362ede1cd4ff33eacf8311561a78529f74201b6",
+      "checks": {
+        "install": "PASS",
+        "wizard": "PASS",
+        "installed_tests": "PASS",
+        "runtime_doctor": "PASS",
+        "start": "PASS",
+        "start_again": "PASS",
+        "browser_multitab": "PASS",
+        "browser_multitab_ui": "PASS",
+        "stop": "PASS",
+        "restart_after_restore": "PASS",
+        "final_stop": "PASS",
+        "backup_restore": "PASS",
+        "approval_without_tty": "PASS"
+      },
+      "task_approval": "NOT_RUN",
+      "task_execution": "NOT_RUN",
+      "real_providers": "NOT_RUN",
+      "tty_gate": "PASS_EXPECTED_REFUSAL_WITHOUT_TTY"
+    },
+    "security_and_registry": {
+      "status": "PASS",
+      "exit_code": 0,
+      "tests": 21,
+      "duration_seconds": 0.135,
+      "log": "../../evidence/agenthub-v05-integration-20261210/final/security-tiers-final.log",
+      "sha256": "ec48c3ae8ad9323f2ce3f02aa300db241648673d2c15596489487a717011cf16",
+      "scope": "execution tiers, Codex credential boundary, provider registry"
+    },
+    "n01_runtime": {
+      "status": "PASS",
+      "exit_code": 0,
+      "tests": 8,
+      "log": "../../evidence/agenthub-v05-integration-20261210/final/n01-runtime-final-r2.log",
+      "sha256": "bdf7047a3abd20eca450e114cd0bd73648b66ff267372af80cdaa739ce537092",
+      "python": "3.12.10",
+      "data_root": "EXTERNAL_TEMPORARY_DATA_ROOT"
+    },
+    "portability_and_offline_runner": {
+      "status": "PASS",
+      "exit_code": 0,
+      "tests": 9,
+      "log": "../../evidence/agenthub-v05-integration-20261210/final/offline-runner-green.log",
+      "sha256": "315220b62608b35c18adc3ed20267216fa6e97b357eaad9d51a7f0a15a7995d6",
+      "red_log": "../../evidence/agenthub-v05-integration-20261210/final/offline-runner-red.log",
+      "red_sha256": "dd8519e2ea40f3bdfa6a92913121690c59a700fb164b0a3d122f6e2370b6ffa4"
+    }
+  },
+  "providers": {
+    "gemini": {
+      "status": "NOT_RUN",
+      "max_launches": 1,
+      "retry": "FORBIDDEN",
+      "budget_approval": "PENDING_SEPARATE_OWNER_APPROVAL",
+      "reported_model": "UNKNOWN",
+      "usage": "UNKNOWN",
+      "artifact_sha256": "NOT_RUN",
+      "live_call_made": false
+    },
+    "codex": {
+      "status": "NOT_RUN",
+      "max_launches": 1,
+      "retry": "FORBIDDEN",
+      "budget_approval": "PENDING_SEPARATE_OWNER_APPROVAL",
+      "reported_model": "UNKNOWN",
+      "usage": "UNKNOWN",
+      "artifact_sha256": "NOT_RUN",
+      "live_call_made": false
+    }
+  },
+  "security": {
+    "local_trusted_owner": "MOCK_PASS",
+    "real_low_privilege": "BLOCKED",
+    "license": "UNRESOLVED",
+    "codex_cli_credentials_read_or_copied": false
+  },
+  "remote_readback": {
+    "status": "PENDING_POST_PUSH_VERIFICATION",
+    "repository": "mamorrozer/AgentHub",
+    "branch": "codex/agenthub-v05-integration-20261210",
+    "scope": [
+      "commit",
+      "required V05 docs",
+      "VERSION.json",
+      "branch tree"
+    ]
+  },
+  "working_tree": "CLEAN_AFTER_FINAL_DELIVERY_COMMIT",
+  "historical_focus": {
+    "provider_branch_reported_full_test_findings": {
+      "reported_failures": 8,
+      "reported_errors": 3,
+      "integrated_full_python_status": "PASS",
+      "integrated_tests": 627,
+      "integrated_failures": 0,
+      "integrated_errors": 0,
+      "integrated_passed": 622,
+      "integrated_skipped": 5
+    },
+    "offline_vendor_missing": {
+      "final_status": "PASS_NO_VENDOR_MISSING",
+      "fixed_browser_bundle": "PRESENT",
+      "offline_items_passed": 19,
+      "offline_items_failed": 0
+    },
+    "initial_failed_logs_preserved": [
+      "../../evidence/agenthub-v05-integration-20261210/final/offline-hygiene-final.log",
+      "../../evidence/agenthub-v05-integration-20261210/final/offline.log"
+    ]
+  },
+  "candidate_artifact": {
+    "edition": "candidate",
+    "version": "0.5.0-preview-candidate",
+    "build_id": "v05-integration-20261210",
+    "manifest_files": 1610,
+    "checksums": 1611,
+    "archive": "../../evidence/agenthub-v05-integration-20261210/candidate-bundle-03/AgentHub_v0.5.0-preview-candidate.zip",
+    "archive_sha256": "7be7ff446f2098f24e0e67edb4f5d9002c343f340c4f916100189522e6ca67d7",
+    "source_digest": "sha256:80a068b83e139b3fc32c3ebf20113273d51b62783e709d7940f9929b174e14a0",
+    "build_log": "../../evidence/agenthub-v05-integration-20261210/candidate-bundle-03/build.log",
+    "build_log_sha256": "f17fa9aa447ce66461b852e3dac7d6be3f2f56534bee60c2a85c1793322a2352",
+    "verify_log": "../../evidence/agenthub-v05-integration-20261210/candidate-bundle-03/verify.log",
+    "verify_log_sha256": "3bfb6c8a3b34a9f0c37981ea580d7913c2bb5d75a01f8d568c2bfc6c49f092fb",
+    "license": "UNRESOLVED"
+  },
+  "source_worktrees": {
+    "production_host_A": "UNCHANGED_AT_SOURCE_COMMIT",
+    "provider_integration_B": "UNCHANGED_AT_SOURCE_COMMIT",
+    "real_providers_C": "UNCHANGED_AT_SOURCE_COMMIT",
+    "original_r1_worktree": "PRESERVED_DIRTY_FILE",
+    "original_r1_test_results_sha256": "EC467FDA53DFA29D86327271B94EE2202120D16E81A2BA324D776A6BF12091AF",
+    "final8_worktree": "UNCHANGED_AT_FINAL8_COMMIT"
+  },
+  "diagnostic_attempts": [
+    {
+      "name": "candidate_build_bundle_01",
+      "status": "REFUSED",
+      "exit_code": 1,
+      "reason": "MACHINE_PATH in result JSON temporary data-root field; replaced with environment-neutral marker",
+      "log": {
+        "path": "../../evidence/agenthub-v05-integration-20261210/candidate-bundle-01/build.log",
+        "sha256": "60aa5c10eb8be1655b8053b51c99d1eb38504d7d769c4b02c8e414fd783b88a4"
+      }
+    },
+    {
+      "name": "candidate_install_bundle_02",
+      "status": "FAIL",
+      "exit_code": 1,
+      "reason": "portability scan classified a runtime fixture from the absolute ancestor evidence path; fixed to classify paths relative to scan root",
+      "archive_sha256": "2ff8db882fd0a6cefa0afc547ae361def233f211c1d9484d0260c439e146bd84",
+      "acceptance_json": {
+        "path": "../../evidence/agenthub-v05-integration-20261210/candidate-bundle-02/installed-acceptance/acceptance.json",
+        "sha256": "13a73865756c0a498ce0b7719b4dbdf1990a139cae339e91b56604bfcaf3ccc0"
+      }
+    },
+    {
+      "name": "offline_source_runs_r3_r5",
+      "status": "NOT_COUNTED",
+      "reason": "global interpreter lacked pinned cryptography and default TEMP resolved under protected user path; stale manifest during early post-edit run. Final installed-venv run passed.",
+      "logs": [
+        {
+          "path": "../../evidence/agenthub-v05-integration-20261210/final/offline-hygiene-final-r3.log",
+          "sha256": "a33b46a7cfed7a1077626326f1b54f071491fcb34817956968cb1ab45560faf5"
+        },
+        {
+          "path": "../../evidence/agenthub-v05-integration-20261210/final/offline-hygiene-final-r4.log",
+          "sha256": "c961b400cdbfe05d26be44b6863665b7f2f42d3c6acc432179387f8ecab8a5a9"
+        },
+        {
+          "path": "../../evidence/agenthub-v05-integration-20261210/final/offline-hygiene-final-r5.log",
+          "sha256": "f7593d19afceb125cdfd8638cd3586ee5a9dadf3ded75c76cc8f4091ab991628"
+        },
+        {
+          "path": "../../evidence/agenthub-v05-integration-20261210/final/full-python-offline-env-diagnostic.log",
+          "sha256": "e7b93679b4011117628c8578a1287f91ae5ddb316b8a87f54d3ba0872e43d853"
+        }
+      ]
+    }
+  ],
+  "installation": {
+    "status": "PARTIAL_NO_TTY",
+    "artifact": "../../evidence/agenthub-v05-integration-20261210/candidate-bundle-03/AgentHub_v0.5.0-preview-candidate.zip",
+    "sha256": "7be7ff446f2098f24e0e67edb4f5d9002c343f340c4f916100189522e6ca67d7",
+    "manifest_files": 1610,
+    "install_wizard_tests_doctor_start_stop_recovery": "PASS",
+    "tty_task_approval": "NOT_RUN",
+    "real_provider_calls": "NOT_RUN",
+    "license": "UNRESOLVED"
+  },
+  "preserved_original_assets": {
+    "final8_zip": {
+      "path": "D:/AgentHub/dev/agenthub-codex-final-20261209/runtime/package-final8/AgentHub-0.4.2-preview-candidate-20261209-final8.zip",
+      "sha256": "ec4304526607e2de5fa675b88cfaaead2bef4eca1d9f73e6b0a0fa2d12178c73",
+      "status": "PRESERVED"
+    },
+    "r1_zip": {
+      "path": "D:/AgentHub/release/AgentHub-0.5.0-preview-candidate-20261210-r1.zip",
+      "sha256": "1d941630027804d674866fd1bdc3b3eef71ac81489733aa5b8575e03e85afd39",
+      "status": "PRESERVED"
+    },
+    "preview_zip": {
+      "path": "D:/AgentHub/release/AgentHub-0.5.0-preview-candidate-20261210.zip",
+      "sha256": "54fa40651aaf1a8ac3bb7b9510288ea2a5939d3f86b01c71d6c0d06513e06666",
+      "status": "PRESERVED"
+    },
+    "original_evidence": "PRESERVED; integration evidence written to a separate task directory"
+  }
+}

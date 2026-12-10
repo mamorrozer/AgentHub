@@ -42,6 +42,8 @@ DOMAINS = {
 }
 
 MODE_TEST_ONLY = "TEST_ONLY"
+MODE_LOCAL_TRUSTED_OWNER = "LOCAL_TRUSTED_OWNER"
+ALLOWED_KEY_MODES = frozenset({MODE_TEST_ONLY, MODE_LOCAL_TRUSTED_OWNER})
 ALGORITHM = "Ed25519"
 
 B64URL_ALPHABET = frozenset(
@@ -94,17 +96,17 @@ class PublicKey:
     @classmethod
     def from_hex(cls, raw_hex: str, *, mode: str = MODE_TEST_ONLY) -> "PublicKey":
         _require_provider()
-        if mode != MODE_TEST_ONLY:
-            raise BrokerError(KEY_MODE_INVALID, "only TEST_ONLY keys are valid in this build")
+        if mode not in ALLOWED_KEY_MODES:
+            raise BrokerError(KEY_MODE_INVALID, f"unsupported key mode {mode!r}")
         raw = bytes.fromhex(raw_hex)
         if len(raw) != 32:
             raise BrokerError(KEY_MODE_INVALID, "Ed25519 public key must be 32 bytes")
         key_id = public_fingerprint(raw)
-        return cls(raw, key_id, MODE_TEST_ONLY, ALGORITHM)
+        return cls(raw, key_id, mode, ALGORITHM)
 
     @classmethod
-    def from_b64(cls, text: str) -> "PublicKey":
-        return cls.from_hex(b64url_decode_strict(text).hex())
+    def from_b64(cls, text: str, *, mode: str = MODE_TEST_ONLY) -> "PublicKey":
+        return cls.from_hex(b64url_decode_strict(text).hex(), mode=mode)
 
     def to_dict(self) -> dict:
         return {
@@ -147,26 +149,30 @@ class SigningKey:
     algorithm: str = ALGORITHM
 
     @classmethod
-    def generate(cls) -> "SigningKey":
+    def generate(cls, *, mode: str = MODE_TEST_ONLY) -> "SigningKey":
         _require_provider()
+        if mode not in ALLOWED_KEY_MODES:
+            raise BrokerError(KEY_MODE_INVALID, f"unsupported key mode {mode!r}")
         private = Ed25519PrivateKey.generate()
         raw = private.private_bytes(serialization.Encoding.Raw,
                                    serialization.PrivateFormat.Raw,
                                    serialization.NoEncryption())
         pub = private.public_key().public_bytes(serialization.Encoding.Raw,
                                                serialization.PublicFormat.Raw)
-        return cls(raw, public_fingerprint(pub), MODE_TEST_ONLY, ALGORITHM)
+        return cls(raw, public_fingerprint(pub), mode, ALGORITHM)
 
     @classmethod
-    def from_hex(cls, text: str) -> "SigningKey":
+    def from_hex(cls, text: str, *, mode: str = MODE_TEST_ONLY) -> "SigningKey":
         _require_provider()
+        if mode not in ALLOWED_KEY_MODES:
+            raise BrokerError(KEY_MODE_INVALID, f"unsupported key mode {mode!r}")
         raw = bytes.fromhex(text.strip())
         if len(raw) != 32:
             raise BrokerError(KEY_MODE_INVALID, "Ed25519 private key must be 32 bytes")
         private = Ed25519PrivateKey.from_private_bytes(raw)
         pub = private.public_key().public_bytes(serialization.Encoding.Raw,
                                                 serialization.PublicFormat.Raw)
-        return cls(raw, public_fingerprint(pub), MODE_TEST_ONLY, ALGORITHM)
+        return cls(raw, public_fingerprint(pub), mode, ALGORITHM)
 
     @property
     def public_key(self) -> PublicKey:
@@ -198,8 +204,8 @@ class SigningKey:
 
 def sign_hex(body: dict, domain: str, key: SigningKey,
              signature_field: str) -> dict:
-    if key.mode != MODE_TEST_ONLY:
-        raise BrokerError(KEY_MODE_INVALID, "only TEST_ONLY keys are valid in this build")
+    if key.mode not in ALLOWED_KEY_MODES:
+        raise BrokerError(KEY_MODE_INVALID, f"unsupported key mode {key.mode!r}")
     if signature_field in body:
         body = {k: v for k, v in body.items() if k != signature_field}
     signed = dict(body)
@@ -209,8 +215,8 @@ def sign_hex(body: dict, domain: str, key: SigningKey,
 
 def sign_b64(body: dict, domain: str, key: SigningKey,
              signature_field: str) -> dict:
-    if key.mode != MODE_TEST_ONLY:
-        raise BrokerError(KEY_MODE_INVALID, "only TEST_ONLY keys are valid in this build")
+    if key.mode not in ALLOWED_KEY_MODES:
+        raise BrokerError(KEY_MODE_INVALID, f"unsupported key mode {key.mode!r}")
     if signature_field in body:
         body = {k: v for k, v in body.items() if k != signature_field}
     signed = dict(body)
@@ -241,6 +247,22 @@ def verify_b64(signed: dict, domain: str, public: PublicKey,
     if not public.verify_b64(signing_bytes(body, domain), signed[signature_field]):
         raise BrokerError(code, "Ed25519 signature verification failed")
     return body
+
+
+def require_declared_mode(body: dict) -> str:
+    mode = body.get("mode")
+    if mode not in ALLOWED_KEY_MODES:
+        raise BrokerError(KEY_MODE_INVALID, f"unknown mode {mode!r}")
+    test_only = body.get("test_only")
+    if mode == MODE_TEST_ONLY:
+        if test_only is not True:
+            raise BrokerError(TEST_ONLY_ESCALATION,
+                              "TEST_ONLY artifact must carry test_only=true")
+    else:
+        if test_only is not False:
+            raise BrokerError(TEST_ONLY_ESCALATION,
+                              f"{mode} artifact must carry test_only=false")
+    return mode
 
 
 def require_test_only_mode(body: dict) -> None:

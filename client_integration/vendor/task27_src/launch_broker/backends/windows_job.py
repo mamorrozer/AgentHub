@@ -170,7 +170,7 @@ class WindowsJobBackend(ProcessBackend):
 
     def resolve_executor(self, mode: str, account: str | None = None) -> dict:
         host = winapi.measure_current_process()
-        if mode == MODE_TEST_ONLY_SAME_USER:
+        if mode in (MODE_TEST_ONLY_SAME_USER, "LOCAL_TRUSTED_OWNER"):
             return {**host, "principal_source": "MEASURED_CURRENT_TOKEN",
                     "account_exists": True}
         probe = winapi.probe_account(account or "")
@@ -264,7 +264,7 @@ class WindowsJobBackend(ProcessBackend):
                 execution_mode=context.execution_mode,
                 isolation_claim=context.isolation_claim,
                 evidence_grade="OS_MEASURED",
-                test_only=True,
+                test_only=(context.execution_mode != "LOCAL_TRUSTED_OWNER"),
                 started=True,
                 not_started_reason="",
                 host_instance_id=context.host_instance_id,

@@ -78,6 +78,11 @@ SPECS = {
         family="opencode", transport="cooldown",
         adapter_module="l01.adapters", adapter_class="K03WorkerAdapter",
     ),
+    "antigravity": ClientSpec(
+        key="antigravity", adapter_id="antigravity-cli-adapter", client_id="antigravity-cli",
+        family="antigravity", transport="stdio-stream-json",
+        adapter_module="antigravity_worker.adapter", adapter_class="AntigravityCliWorkerAdapter",
+    ),
 }
 
 ALIASES = {
@@ -94,6 +99,10 @@ ALIASES = {
     "workbuddy-intl-headless": "workbuddy-intl",
     "opencode": "opencode",
     "opencode-k03": "opencode",
+    "antigravity": "antigravity",
+    "antigravity-cli": "antigravity",
+    "gemini": "antigravity",
+    "gemini-cli": "antigravity",
 }
 
 
@@ -113,6 +122,8 @@ def canonical(client_id: str) -> str:
         return "workbuddy"
     if text.startswith("opencode"):
         return "opencode"
+    if text.startswith("antigravity") or text.startswith("gemini"):
+        return "antigravity"
     raise ClientUnavailable("UNKNOWN_CLIENT", "%r is not an L01 worker" % client_id)
 
 
@@ -186,6 +197,8 @@ def create_adapter(client_id: str, config: dict, broker, state_root):
     if spec_value.client_id == "workbuddy-intl":
         return cls(config, broker, state_root, client_id=spec_value.client_id,
                    adapter_id=spec_value.adapter_id)
+    if spec_value.client_id == "antigravity-cli":
+        return cls(config, broker, state_root, client_id=spec_value.client_id)
     return cls(config, broker, state_root)
 
 

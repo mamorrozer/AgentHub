@@ -23,11 +23,15 @@ from .errors import BrokerError, SCHEMA_INVALID, TEST_ONLY_ESCALATION
 
 MODE_TEST_ONLY_SAME_USER = "TEST_ONLY_SAME_USER"
 MODE_TEST_ONLY_LOW_PRIVILEGE = "TEST_ONLY_LOW_PRIVILEGE"
+MODE_LOCAL_TRUSTED_OWNER = "LOCAL_TRUSTED_OWNER"
 MODE_REAL_LOW_PRIVILEGE = "REAL_LOW_PRIVILEGE"
 
 CLAIM_PROCESS_LIFECYCLE_ONLY = "PROCESS_LIFECYCLE_ONLY_NOT_A_SANDBOX"
 CLAIM_PRINCIPAL_ONLY = "PRINCIPAL_SEPARATION_ONLY_NOT_A_SANDBOX"
 CLAIM_SECURITY_SANDBOX = "SECURITY_SANDBOX_VERIFIED"
+CLAIM_LOCAL_OWNER_LIFECYCLE = "LOCAL_OWNER_JOB_LIFECYCLE_NOT_A_SANDBOX"
+CLAIM_LOCAL_OWNER_RESTRICTED = "LOCAL_OWNER_RESTRICTED_TOKEN_NOT_A_SANDBOX"
+CLAIM_LOCAL_OWNER_POSIX = "LOCAL_OWNER_PROCESS_GROUP_NOT_A_SANDBOX"
 
 # Stable refusal codes.
 REAL_MODE_REFUSED = "REAL_WORKER_MODE_REFUSED"
@@ -144,6 +148,34 @@ class IsolationPolicy:
             return IsolationDecision(True, MODE_TEST_ONLY_LOW_PRIVILEGE,
                                      CLAIM_PRINCIPAL_ONLY, "OK",
                                      "SID separation measured; boundary unverified")
+
+        if mode == MODE_LOCAL_TRUSTED_OWNER:
+            if evidence.host_sid != evidence.executor_sid:
+                return _refuse(mode, NO_PRINCIPAL_SEPARATION,
+                               "local trusted owner mode requires equal measured SIDs")
+            if evidence.platform == "windows" and evidence.job_lifecycle_supported is not True:
+                return _refuse(mode, JOB_OBJECT_IS_NOT_A_SANDBOX,
+                               "Job Object lifecycle control is unavailable")
+            if evidence.platform == "linux" and not (
+                    evidence.cgroup_lifecycle_supported is True
+                    or evidence.process_tree_supported is True):
+                return _refuse(mode, JOB_OBJECT_IS_NOT_A_SANDBOX,
+                               "Linux lifecycle control (cgroup/process tree) is unavailable")
+            if evidence.test_only is not False:
+                return _refuse(mode, TEST_ONLY_KEY_MODE,
+                               "TEST_ONLY keys cannot authorize LOCAL_TRUSTED_OWNER")
+            if evidence.platform == "windows":
+                claim = (
+                    CLAIM_LOCAL_OWNER_RESTRICTED
+                    if (evidence.token_restricted_sid_count or 0) > 0
+                    or evidence.integrity_level in ("LOW", "UNTRUSTED")
+                    else CLAIM_LOCAL_OWNER_LIFECYCLE
+                )
+            else:
+                claim = CLAIM_LOCAL_OWNER_POSIX
+            return IsolationDecision(True, MODE_LOCAL_TRUSTED_OWNER,
+                                     claim, "OK",
+                                     "owner-acknowledged local process lifecycle control (not a sandbox)")
 
         if mode != MODE_REAL_LOW_PRIVILEGE:
             return _refuse(mode, SCHEMA_INVALID, f"unknown execution mode {mode!r}")

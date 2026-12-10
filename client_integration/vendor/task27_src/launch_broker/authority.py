@@ -8,6 +8,7 @@ signature projections before changing an attempt or a budget.
 from __future__ import annotations
 
 import os
+import re
 import uuid
 from dataclasses import dataclass
 
@@ -74,17 +75,24 @@ class AuthorityLifecycle:
 
     # --------------------------------------------------------------- grant
     def prepare_launch(self, attempt_id: str, *, binding: Binding,
-                       execution_mode: str = "TEST_ONLY_SAME_USER") -> dict:
+                       execution_mode: str = "TEST_ONLY_SAME_USER",
+                       request_sha256: str | None = None) -> dict:
         attempt = self.store.reserve_budget(attempt_id)
         try:
             if self.ledger is not None:
                 self.ledger.acquire(attempt["run_id"])
+            if request_sha256 is not None and not re.fullmatch(r"[0-9a-f]{64}", request_sha256):
+                raise BrokerError("LAUNCH_REQUEST_HASH_INVALID",
+                                  "request_sha256 must be a lowercase SHA-256 digest")
             body = build_grant(
                 plan_id=attempt["plan_id"], step_id=attempt["step_id"],
                 run_id=attempt["run_id"], attempt_id=attempt["attempt_id"],
                 binding=binding, authority_key=self.authority_public,
                 issuer=self.issuer, audience=self.audience,
-                execution_mode=execution_mode)
+                execution_mode=execution_mode,
+                # The signed grant id commits to the adapter's canonical
+                # request digest without changing the frozen wire schema.
+                grant_id=("GRANT-" + request_sha256) if request_sha256 else None)
             envelope = sign_grant(body, self.authority_key)
             self.store.record_grant(body=body, signed=envelope.signed,
                                     body_sha256=envelope.body_sha256,

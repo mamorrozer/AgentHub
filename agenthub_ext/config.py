@@ -157,8 +157,10 @@ def adapter_config(document: dict, project: str, client: str, discovery: dict,
         "project_id": cfg.get("project_id"),
         "enabled": cfg.get("enabled") is True,
         "profile": "PERSONAL_LOCAL",
-        "real_mode": True,
-        "real_preflight_approved": True,
+        "test_only": cfg.get("test_only") is True,
+        "real_mode": cfg.get("real_mode") is True,
+        "execution_tier": cfg.get("execution_tier"),
+        "real_preflight_approved": cfg.get("real_preflight_approved") is True,
         "executable": entry["executable"],
         "executable_sha256": entry.get("sha256"),
         "argv_prefix": list(entry.get("argv_prefix") or []),
@@ -168,7 +170,7 @@ def adapter_config(document: dict, project: str, client: str, discovery: dict,
         "subscription_status": cfg.get("subscription_status") or "unknown",
     }
     for key in ("sandbox", "approval_policy", "effort", "tools", "allowed_tools",
-                "permission_mode", "reasoning_effort", "env_allowlist"):
+                "permission_mode", "reasoning_effort", "env_allowlist", "auth_mode"):
         if key in cfg and cfg[key] is not None:
             result[key] = cfg[key]
     env_extra = {}
