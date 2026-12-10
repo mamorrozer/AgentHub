@@ -1,5 +1,18 @@
 {
   "schema": "agenthub.result/1",
+  "production_host_source_delivery": {
+    "baseline_commit": "acdcb0f509cfce6b50aec0bc6283d245e3a46917",
+    "branch": "codex/agenthub-v05-production-host",
+    "state": "IMPLEMENTATION_PARTIAL_PRODUCTION_BLOCKED",
+    "tests": {"targeted_run": 60, "pass": 60, "failures": 0, "errors": 0, "skipped": 0,
+      "report": "docs/PRODUCTION_HOST_RESULTS.json", "evidence": "MIXED_REAL_PRIMITIVES_AND_SYNTHETIC"},
+    "known_issues": ["AUTHENTICATED_DISPATCH_NOT_IMPLEMENTED", "ISOLATION_CANARIES_NOT_QUALIFIED",
+      "INDEPENDENT_SERVICE_AND_EXECUTOR_NOT_DEPLOYED", "PRODUCTION_LAUNCH_FACT_NOT_RUN",
+      "PRODUCTION_LIFECYCLE_INTEGRATION_INCOMPLETE"],
+    "r1_installer_modified": false,
+    "provider_adapters_modified": false,
+    "publishable": false
+  },
   "product": "AgentHub",
   "version": "0.5.0-preview",
   "candidate_version": "0.5.0-preview-candidate",
