@@ -55,3 +55,14 @@
 - 功能分支：`codex/agenthub-v05-integration-20261210`，基线 `acdcb0f509cfce6b50aec0bc6283d245e3a46917`。普通 `git push` 因执行环境没有 GitHub CLI 凭据而无法认证；因此使用已连接 GitHub 服务写入新分支。
 - GitHub 首个集成快照 Commit `79402825d88ce225ce6ce0f9c339734cf72c25d7` 的父提交为 R1 基线，tree SHA `dd07aff9697a703adab068e28b9f650e1333970f`，与当时本地完整集成树完全一致。A/B/C 源 Commit 未在 GitHub 上发布，故此远端快照的 Git 历史父链直接从基线开始；A/B/C 原生合并关系保存在本地集成历史并列于本报告。
 - GitHub API 回读确认分支 tip、tree SHA，以及 `VERSION.json` 和五份 V05 交付文档的 blob SHA 均与本地一致。记录本次回读的后续文档快照也已提交到同一分支并完成最终回读；未修改 `main`，未 force push，未创建 Release。
+
+## `candidate-bundle-04` 候选包与人工验收前置状态
+
+- 候选 ZIP：`../../evidence/agenthub-v05-integration-20261210/candidate-bundle-04/AgentHub_v0.5.0-preview-candidate.zip`（`version=0.5.0-preview-candidate`、`build_id=v05-integration-20261210-r3`、清单 `1610` 个文件、`1611` 条校验和、SHA-256 `367b44d3a4ebcb6dddc711ac54be5e9a2c9926f7378d766bcd6137622d519db9`）。
+- 自动化安装验收（`../../evidence/agenthub-v05-integration-20261210/candidate-bundle-04/installed-acceptance/acceptance.json`）：install、wizard、installed_tests、runtime_doctor、start/start_again、两标签只读浏览器 UI（5 页 8 视图）、stop、可丢弃副本 backup/restore（`AUTHORIZATION_EPOCH_ROLLED_BACK` fail-closed）、重启持久性与 final_stop 全部 `PASS`，整体标记 `PARTIAL_NO_TTY`（`task_approval=NOT_RUN`、`task_execution=NOT_RUN`、`real_providers=NOT_RUN`）。
+- 真人 TTY 验收会话（`../../evidence/agenthub-v05-integration-20261210/candidate-bundle-04/human-acceptance/acceptance.json`）：状态为 `WAITING_APPROVAL`，任务 `N02-TC-20261210-124028-FIX0` 处于 `RECEIVED`（`0` 审批、`0` 次执行），待本人在真实 Windows 控制台运行 `approve-task.cmd` 并逐字确认后自动恢复执行。
+
+## `feat/v05-production-host-closure-20261210` 后续软件收口
+
+- **Provider Pin 同步**：经用户授权，将内置 `agy.exe` Pin 从 `1.5.21` 同步至本地已验签（`CN=Google LLC`）的 `1.5.27`（SHA-256 `D9ED57CA40F41B2DF6B063C47691C0BAD0957F95B1CD8C633BE6E463E90F6CD4`），保持严格 fail-closed 校验不变并保留历史 `1.5.20` 记录。
+- **Production Host 软件闭环**：在 `agenthub_host` 补齐认证调度协议与 Windows Named Pipe 传输（`dispatch.py`）、文件/网络隔离 canary 资格校验框架（`canaries.py`）、allowlist 输出管道与带 `canary_proof` 的两阶段恢复（`windows.py`）、完整 `READY` 证明/两阶段 `prepare`→`start`→`poll`/`cancel`/`reconcile`/`cleanup` 生命周期与签名 `launch-fact`/`outcome-fact`（`broker.py` / `protocol.py` / `service.py`）。未实际部署独立身份、AppContainer profile、SCM 服务与实测 canary 前，`REAL_LOW_PRIVILEGE` 仍保持 fail-closed `BLOCKED`。

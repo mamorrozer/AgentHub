@@ -1,5 +1,8 @@
 # Production Host 实现与验收报告
 
+> **后续软件收口（分支 `feat/v05-production-host-closure-20261210`）**：
+> 已在 `agenthub_host` 补齐认证调度协议与 Windows Named Pipe 传输（`dispatch.py`）、文件/网络隔离 canary 资格框架（`canaries.py`）、allowlist 输出管道与带 `canary_proof` 的两阶段恢复（`windows.py`）、以及完整 `READY` 证明/两阶段生命周期与签名 `launch-fact` / `outcome-fact`（`broker.py` / `protocol.py` / `service.py`），并新增 `tests/test_production_dispatch.py` 与 `tests/test_production_canaries_and_lifecycle.py` 验证。**OS 级独立账户、AppContainer profile、SCM 服务部署与真实隔离 canary 仍为 `NOT_RUN` / `BLOCKED`**，默认 `ProductionHostBroker()` 与 `python -B -m agenthub_host doctor` 仍 fail-closed 返回 `BLOCKED`。
+
 结论：**源代码基础设施已新增；生产执行仍为 BLOCKED，不满足全部七项验收标准。**
 本轮不是 R1 安装包升级，没有启动真实 Provider Worker，也没有把尚未部署或
 尚未实现的隔离链路写成 PASS。

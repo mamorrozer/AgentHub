@@ -335,5 +335,31 @@
     "snapshot_tree_sha": "dd07aff9697a703adab068e28b9f650e1333970f",
     "local_tree_sha": "dd07aff9697a703adab068e28b9f650e1333970f",
     "source_merge_commits_not_remote_ancestry": true
+  },
+  "candidate_bundle_04": {
+    "edition": "candidate",
+    "version": "0.5.0-preview-candidate",
+    "build_id": "v05-integration-20261210-r3",
+    "manifest_files": 1610,
+    "checksums": 1611,
+    "archive": "../../evidence/agenthub-v05-integration-20261210/candidate-bundle-04/AgentHub_v0.5.0-preview-candidate.zip",
+    "archive_sha256": "367b44d3a4ebcb6dddc711ac54be5e9a2c9926f7378d766bcd6137622d519db9",
+    "build_log": "../../evidence/agenthub-v05-integration-20261210/candidate-bundle-04/build.log",
+    "build_log_sha256": "5ed5392f2f11fed2140b84c7e5e10fcc99a0acfcb166859152b165d4fdd1022e",
+    "verify_log": "../../evidence/agenthub-v05-integration-20261210/candidate-bundle-04/verify.log",
+    "verify_log_sha256": "6618ddefb060c3c489bd2b5a2f6fa2f53f6007d8c0b5363fe8568f3c870ecd96",
+    "accept_log": "../../evidence/agenthub-v05-integration-20261210/candidate-bundle-04/accept.log",
+    "accept_log_sha256": "b10784dfc2441a1768cd5f89aeb1251efabbf1fd9ecc407c3f87b6d192efa923",
+    "installed_acceptance_json": "../../evidence/agenthub-v05-integration-20261210/candidate-bundle-04/installed-acceptance/acceptance.json",
+    "installed_acceptance_sha256": "206e66bd98a834786ace43f131882aa3ae649e92a0aaebef5cbc73fd7a0ef11e",
+    "installed_outcome": "PARTIAL_NO_TTY",
+    "human_acceptance_json": "../../evidence/agenthub-v05-integration-20261210/candidate-bundle-04/human-acceptance/acceptance.json",
+    "human_acceptance_sha256": "35016279b346f71b69c8a5b916e24a38e1a3df469b9355",
+    "human_outcome": "WAITING_APPROVAL",
+    "task_id": "N02-TC-20261210-124028-FIX0",
+    "observed_task_state": "RECEIVED",
+    "task_approval": "NOT_RUN",
+    "task_execution": "NOT_RUN",
+    "real_providers": "NOT_RUN"
   }
 }
