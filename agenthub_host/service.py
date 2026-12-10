@@ -87,6 +87,7 @@ class ConfiguredRuntime:
         self.args, self.read_only = args, read_only
         self.key = None
         self.broker = None
+        self.dispatch_server = None
 
     def startup(self):
         args = self.args
@@ -112,16 +113,62 @@ class ConfiguredRuntime:
         journal = _ReadOnlyJournal(args.journal) if self.read_only else ReplayJournal(args.journal)
         if not journal.audit()["valid"]:
             raise ServiceStartupError("HOST_JOURNAL_INTEGRITY_FAILED")
-        self.broker = ProductionHostBroker(deployment=deployment, host_key=self.key,
-                                           authority_catalogue=catalogue, journal=journal)
+
+        dispatch_pipe = getattr(args, "dispatch_pipe", None)
+        authority_sid = getattr(args, "authority_sid", None)
+        host_trust_path = getattr(args, "host_trust", None)
+        host_trust_sha = getattr(args, "host_trust_sha256", None)
+        canary_proof_path = getattr(args, "canary_proof", None)
+        canary_proof_sha = getattr(args, "canary_proof_sha256", None)
+
+        host_catalogue = None
+        if host_trust_path:
+            host_records = load_pinned_json(host_trust_path, host_trust_sha)
+            if (type(host_records) is not list or not host_records
+                    or any(type(r) is not dict or r.get("purpose") != "host" for r in host_records)):
+                raise ServiceStartupError("PINNED_HOST_CATALOGUE_REQUIRED")
+            host_catalogue = TrustCatalogue(host_records)
+        canary_proof = None
+        if canary_proof_path:
+            canary_proof = load_pinned_json(canary_proof_path, canary_proof_sha)
+
+        self.broker = ProductionHostBroker(
+            deployment=deployment,
+            host_key=self.key,
+            authority_catalogue=catalogue,
+            host_catalogue=host_catalogue,
+            canary_proof_provider=(lambda: canary_proof) if canary_proof is not None else None,
+            dispatch_ready=bool(dispatch_pipe and authority_sid),
+            journal=journal,
+        )
         recovered = [] if self.read_only else journal.recover(self.broker.service_instance)
         report = self.broker.doctor()
-        # A lifecycle entrypoint is not a dispatch transport. Do not silently
-        # remove this blocker when another broker layer gains a READY branch.
-        report["status"] = "BLOCKED"
-        report["supports_real_mode"] = False
-        report["blockers"] = list(dict.fromkeys(report.get("blockers", []) +
-                                                ["SERVICE_AUTHENTICATED_DISPATCH_NOT_IMPLEMENTED"]))
+
+        if not dispatch_pipe:
+            # A lifecycle entrypoint is not a dispatch transport. Do not silently
+            # remove this blocker when another broker layer gains a READY branch.
+            report["status"] = "BLOCKED"
+            report["supports_real_mode"] = False
+            report["blockers"] = list(dict.fromkeys(report.get("blockers", []) +
+                                                    ["SERVICE_AUTHENTICATED_DISPATCH_NOT_IMPLEMENTED"]))
+        elif not self.read_only:
+            if not authority_sid or not re.fullmatch(r"S-1-\d+(?:-\d+)+", authority_sid):
+                raise ServiceStartupError("PINNED_AUTHORITY_SID_REQUIRED")
+            from .dispatch import AuthenticatedDispatchServer, WindowsNamedPipeServer
+            dispatch_handler = AuthenticatedDispatchServer(
+                self.broker,
+                deployment=deployment,
+                host_key=self.key,
+                authority_catalogue=catalogue,
+                expected_authority_sid=authority_sid,
+            )
+            self.dispatch_server = WindowsNamedPipeServer(
+                dispatch_pipe,
+                dispatch_handler,
+                host_sid=deployment.host_sid,
+                authority_sid=authority_sid,
+            )
+
         report["service_entrypoint"] = "NATIVE_SCM_IMPLEMENTED_DEPLOYMENT_NOT_VERIFIED"
         report["journal_recovery"] = {"mode": "READ_ONLY" if self.read_only else "JOURNAL_ONLY",
                                       "unknown_launch_ids": recovered,
@@ -129,10 +176,19 @@ class ConfiguredRuntime:
                                       "automatic_retry_permitted": False}
         return report
 
+    def start_dispatch(self):
+        if self.dispatch_server is not None:
+            self.dispatch_server.start()
+
     def close(self):
-        if self.key is not None:
-            self.key.close()
-            self.key = None
+        try:
+            if self.dispatch_server is not None:
+                self.dispatch_server.stop()
+                self.dispatch_server = None
+        finally:
+            if self.key is not None:
+                self.key.close()
+                self.key = None
 
 
 class ServiceController:
@@ -179,6 +235,8 @@ class ServiceController:
                     or report.get("supports_real_mode") is not True
                     or report.get("test_only") is not False):
                 raise ServiceStartupError("PRODUCTION_STARTUP_BLOCKED")
+            if hasattr(runtime, "start_dispatch"):
+                runtime.start_dispatch()
             with self._lock:
                 if not self.stop_event.is_set():
                     self._status(RUNNING)
@@ -298,6 +356,12 @@ def main(argv=None):
     parser.add_argument("--authority-trust", required=True)
     parser.add_argument("--authority-trust-sha256", required=True)
     parser.add_argument("--journal", required=True)
+    parser.add_argument("--dispatch-pipe", default=None)
+    parser.add_argument("--authority-sid", default=None)
+    parser.add_argument("--host-trust", default=None)
+    parser.add_argument("--host-trust-sha256", default=None)
+    parser.add_argument("--canary-proof", default=None)
+    parser.add_argument("--canary-proof-sha256", default=None)
     args = parser.parse_args(argv)
     try:
         if args.operation == "run":

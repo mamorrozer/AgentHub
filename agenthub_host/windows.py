@@ -376,6 +376,16 @@ def _launch_api():
     kernel.DeleteProcThreadAttributeList.restype = None
     kernel.GetHandleInformation.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
     kernel.GetHandleInformation.restype = wintypes.BOOL
+    kernel.SetHandleInformation.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.DWORD]
+    kernel.SetHandleInformation.restype = wintypes.BOOL
+    kernel.CreatePipe.argtypes = [ctypes.POINTER(wintypes.HANDLE), ctypes.POINTER(wintypes.HANDLE),
+        ctypes.c_void_p, wintypes.DWORD]
+    kernel.CreatePipe.restype = wintypes.BOOL
+    kernel.PeekNamedPipe.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD), ctypes.POINTER(wintypes.DWORD), ctypes.POINTER(wintypes.DWORD)]
+    kernel.PeekNamedPipe.restype = wintypes.BOOL
+    kernel.ResumeThread.argtypes = [wintypes.HANDLE]
+    kernel.ResumeThread.restype = wintypes.DWORD
     kernel.DuplicateHandle.argtypes = [wintypes.HANDLE, wintypes.HANDLE,
         wintypes.HANDLE, ctypes.POINTER(wintypes.HANDLE), wintypes.DWORD,
         wintypes.BOOL, wintypes.DWORD]
@@ -414,32 +424,65 @@ class _SECURITY_CAPABILITIES(ctypes.Structure):
                 ("Reserved", wintypes.DWORD)]
 
 
+class _PIPE_SECURITY_ATTRIBUTES(ctypes.Structure):
+    _fields_ = [("nLength", wintypes.DWORD),
+                ("lpSecurityDescriptor", ctypes.c_void_p),
+                ("bInheritHandle", wintypes.BOOL)]
+
+
+def _create_output_pipes():
+    """Create host-owned stdout/stderr pipes; only write ends are inheritable."""
+    native = _launch_api()
+    sa = _PIPE_SECURITY_ATTRIBUTES(ctypes.sizeof(_PIPE_SECURITY_ATTRIBUTES), None, True)
+    handles = []
+    try:
+        for _ in range(2):
+            read_h, write_h = native.HANDLE(), native.HANDLE()
+            if not native.kernel32.CreatePipe(ctypes.byref(read_h), ctypes.byref(write_h), ctypes.byref(sa), 0):
+                raise _error("CreatePipe")
+            handles.extend([read_h, write_h])
+            if not native.kernel32.SetHandleInformation(read_h, 1, 0):
+                raise _error("SetHandleInformation(pipe read)")
+        return handles[0], handles[1], handles[2], handles[3]
+    except BaseException:
+        for h in handles:
+            if h:
+                native.kernel32.CloseHandle(h)
+        raise
+
+
 class _StartupAttributes:
     """Native allocation lifetime extends through CreateProcessAsUserW.
 
-    Zero capability SIDs and an empty inherited-handle allowlist. JOB_LIST binds
+    Zero capability SIDs and an explicit inherited-handle allowlist (empty by
+    default, or only host-owned stdout/stderr write ends). JOB_LIST binds
     the process atomically at creation, including the parent-crash window before
     a later AssignProcessToJobObject call could have run (Windows 10+ required).
     """
-    def __init__(self, appcontainer_sid, job):
+    def __init__(self, appcontainer_sid, job, *, inherited_handles=()):
         self.native = _launch_api()
         self.pointer = None
         self.sid = None
         self.security = None
         self.jobs = (wintypes.HANDLE * 1)(job)
+        self.inherited = (wintypes.HANDLE * len(inherited_handles))(*inherited_handles) if inherited_handles else None
         self.sid = self.native.string_to_sid(appcontainer_sid)
+        attr_count = 3 if self.inherited is not None else 2
         try:
             size = ctypes.c_size_t()
-            self.native.kernel32.InitializeProcThreadAttributeList(None, 2, 0, ctypes.byref(size))
+            self.native.kernel32.InitializeProcThreadAttributeList(None, attr_count, 0, ctypes.byref(size))
             if ctypes.get_last_error() != 122 or not size.value:
                 raise _error("InitializeProcThreadAttributeList size")
             self.buffer = ctypes.create_string_buffer(size.value)
             if not self.native.kernel32.InitializeProcThreadAttributeList(
-                    self.buffer, 2, 0, ctypes.byref(size)):
+                    self.buffer, attr_count, 0, ctypes.byref(size)):
                 raise _error("InitializeProcThreadAttributeList")
             self.pointer = ctypes.cast(self.buffer, ctypes.c_void_p)
             self.security = _SECURITY_CAPABILITIES(self.sid, None, 0, 0)
-            for attribute, value in ((0x20009, self.security), (0x2000D, self.jobs)):
+            updates = [(0x20009, self.security), (0x2000D, self.jobs)]
+            if self.inherited is not None:
+                updates.append((0x20002, self.inherited))
+            for attribute, value in updates:
                 if not self.native.kernel32.UpdateProcThreadAttribute(
                         self.pointer, 0, attribute, ctypes.byref(value),
                         ctypes.sizeof(value), None, None):
@@ -483,12 +526,16 @@ def _measure_process_handle(process, expected_pid=None):
 
 class _SuspendedControl:
     """Own process/thread/Job/pinned-image handles; never accepts caller identity claims."""
-    def __init__(self, process_info, job, observation, *, launch_id, pinned=None):
+    def __init__(self, process_info, job, observation, *, launch_id, pinned=None,
+                 stdout_read=None, stderr_read=None, output_max_bytes=262144):
         self._native = _native()
         self._process = process_info.hProcess
         self._thread = process_info.hThread
         self._job = job
         self._pinned = pinned
+        self._stdout_read = stdout_read
+        self._stderr_read = stderr_read
+        self._output_max_bytes = int(output_max_bytes)
         self.pid = int(process_info.dwProcessId)
         self.launch_id = launch_id
         self._observation = copy.deepcopy(observation)
@@ -500,25 +547,54 @@ class _SuspendedControl:
         self._state = "SUSPENDED"
         self._closed = False
         self._last_poll = None
+        self._collected_output = None
 
     @property
     def observation(self):
         return copy.deepcopy(self._observation)
 
-    def resume(self, *, fact_envelope=None, catalogue=None, journal=None, now=None):
-        """Verify durable signed permit before the independent isolation gate.
+    def _assert_isolation_invariants(self):
+        obs = self._observation
+        if (obs.get("appcontainer") is not True
+                or obs.get("capabilities") != []
+                or not obs.get("appcontainer_sid")
+                or not obs.get("profile_name")
+                or not obs.get("host_sid")
+                or obs.get("sid") == obs.get("host_sid")):
+            raise WindowsHostBlocked("SUSPENDED_CHILD_ISOLATION_MISMATCH")
 
-        No canary qualifier is implemented yet. This does not resume arbitrary
-        workers; missing live filesystem/network evidence cannot be replaced by
-        configuration or by possession of the Host signing key.
-        """
+    def _do_resume(self):
+        prev = self._native.kernel32.ResumeThread(self._thread)
+        if prev == 0xFFFFFFFF:
+            raise WindowsHostBlocked("RESUME_THREAD_FAILED")
+        measured = _measure_process_handle(self._process, self.pid)
+        if (str(measured.get("creation_ticks")) != self._observation.get("creation_ticks")
+                or measured.get("sid") != self._observation.get("sid")
+                or measured.get("appcontainer") is not True):
+            raise WindowsHostBlocked("SUSPENDED_CHILD_ISOLATION_MISMATCH")
+        self._state = "RUNNING"
+        self._observation["process_state"] = "RUNNING"
+        self._observation["started"] = True
+        return self.observation
+
+    def resume_canary_probe(self):
+        """Internal canary-only resume gated on AppContainer isolation invariants."""
+        with self._lock:
+            if self._closed or self._state != "SUSPENDED":
+                raise WindowsHostBlocked("PROCESS_NOT_SUSPENDED")
+            self._assert_isolation_invariants()
+            return self._do_resume()
+
+    def resume(self, *, fact_envelope=None, catalogue=None, journal=None, now=None,
+               canary_proof=None, host_instance=None):
+        """Verify durable signed permit and signed canary qualification before resuming."""
         with self._lock:
             if self._closed or self._state != "SUSPENDED":
                 raise WindowsHostBlocked("PROCESS_NOT_SUSPENDED")
             if fact_envelope is None or catalogue is None or journal is None:
                 raise WindowsHostBlocked("RESUME_PERMIT_REQUIRED")
             from .keys import KeyPurpose, verify_envelope
-            from .protocol import digest
+            from .protocol import SecurityError, digest, verify_canary_qualification
             from .state import ReplayJournal
             if not isinstance(journal, ReplayJournal):
                 raise WindowsHostBlocked("DURABLE_JOURNAL_REQUIRED")
@@ -538,7 +614,78 @@ class _SuspendedControl:
                     or row["request_sha256"] != payload["request_sha256"]
                     or row["grant_id"] != payload["grant_id"]):
                 raise WindowsHostBlocked("RESUME_PERMIT_NOT_DURABLE")
-            raise WindowsHostBlocked("ISOLATION_CANARIES_NOT_QUALIFIED")
+            if canary_proof is None:
+                raise WindowsHostBlocked("ISOLATION_CANARIES_NOT_QUALIFIED")
+            self._assert_isolation_invariants()
+            resolved_host_instance = host_instance
+            if resolved_host_instance is None and isinstance(canary_proof, dict):
+                resolved_host_instance = (canary_proof.get("payload") or {}).get("host_instance")
+            if not isinstance(resolved_host_instance, str) or not resolved_host_instance:
+                raise WindowsHostBlocked("ISOLATION_CANARIES_NOT_QUALIFIED")
+            check_now = int(time.time()) if now is None else now
+            try:
+                verify_canary_qualification(
+                    canary_proof,
+                    catalogue,
+                    host_instance=resolved_host_instance,
+                    host_sid=self._observation["host_sid"],
+                    executor_sid=self._observation["sid"],
+                    appcontainer_sid=self._observation["appcontainer_sid"],
+                    profile_name=self._observation["profile_name"],
+                    policy_sha256=payload["policy_sha256"],
+                    now=check_now,
+                )
+            except (SecurityError, Exception) as exc:
+                raise WindowsHostBlocked("ISOLATION_CANARIES_NOT_QUALIFIED", {"detail": str(exc)}) from exc
+            return self._do_resume()
+
+    def _drain_pipe(self, handle, limit):
+        if not handle:
+            return b"", False
+        native = _launch_api()
+        out = bytearray()
+        truncated = False
+        while True:
+            avail = wintypes.DWORD()
+            if not native.kernel32.PeekNamedPipe(handle, None, 0, None, ctypes.byref(avail), None):
+                break
+            if avail.value == 0:
+                break
+            to_read = min(int(avail.value), 65536)
+            buf = ctypes.create_string_buffer(to_read)
+            read_n = wintypes.DWORD()
+            if not native.kernel32.ReadFile(handle, buf, to_read, ctypes.byref(read_n), None) or read_n.value == 0:
+                break
+            chunk = buf.raw[:read_n.value]
+            if len(out) < limit:
+                take = min(len(chunk), limit - len(out))
+                out.extend(chunk[:take])
+                if take < len(chunk):
+                    truncated = True
+            else:
+                truncated = True
+        return bytes(out), truncated
+
+    def collect_output(self, max_bytes=None):
+        """Non-blocking bounded read of allowlisted stdout/stderr pipes."""
+        with self._lock:
+            if self._collected_output is not None:
+                return copy.deepcopy(self._collected_output)
+            limit = self._output_max_bytes if max_bytes is None else int(max_bytes)
+            stdout_raw, out_trunc = self._drain_pipe(self._stdout_read, limit)
+            stderr_raw, err_trunc = self._drain_pipe(self._stderr_read, limit)
+            result = {
+                "stdout_bytes": len(stdout_raw),
+                "stderr_bytes": len(stderr_raw),
+                "stdout_sha256": hashlib.sha256(stdout_raw).hexdigest(),
+                "stderr_sha256": hashlib.sha256(stderr_raw).hexdigest(),
+                "stdout_preview": stdout_raw.decode("utf-8", errors="replace"),
+                "stderr_preview": stderr_raw.decode("utf-8", errors="replace"),
+                "truncated": bool(out_trunc or err_trunc),
+            }
+            if self._closed or (self._last_poll and self._last_poll.get("process_exited")):
+                self._collected_output = result
+            return copy.deepcopy(result)
 
     def poll(self):
         with self._lock:
@@ -590,7 +737,7 @@ class _SuspendedControl:
                 # KILL_ON_JOB_CLOSE remains an independent cleanup mechanism.
                 # Each close is attempted even if another fails. Retain failed
                 # handles so a later close retries only resources still owned.
-                for name in ("_job", "_thread", "_process", "_pinned"):
+                for name in ("_job", "_thread", "_process", "_pinned", "_stdout_read", "_stderr_read"):
                     handle = getattr(self, name)
                     if not handle:
                         continue
@@ -602,7 +749,7 @@ class _SuspendedControl:
                     else:
                         setattr(self, name, None)
                 self._closed = not any(getattr(self, name) for name in
-                    ("_job", "_thread", "_process", "_pinned"))
+                    ("_job", "_thread", "_process", "_pinned", "_stdout_read", "_stderr_read"))
             if cancellation_error is not None or close_errors:
                 raise WindowsHostBlocked("HANDLE_CLEANUP_FAILED", {
                     "cancellation_error": str(cancellation_error) if cancellation_error else None,
@@ -619,9 +766,10 @@ class WindowsIsolationBackend:
     """Two-phase native AppContainer preparation; live canary qualification remains required."""
     backend_id = "windows-appcontainer"
 
-    def preflight(self, *, profile_name=None, token_handle=None, capabilities=()) -> dict:
+    def preflight(self, *, profile_name=None, token_handle=None, capabilities=(),
+                  canary_proof=None, host_catalogue=None, deployment=None, now=None) -> dict:
         host = measure_current_process()
-        blockers = ["ISOLATION_CANARIES_NOT_QUALIFIED"]
+        blockers = []
         executor = None
         if not profile_name:
             blockers.append("PREPROVISIONED_PROFILE_REQUIRED")
@@ -635,11 +783,48 @@ class WindowsIsolationBackend:
                 blockers.append("EXECUTOR_PRIMARY_TOKEN_REQUIRED")
         if capabilities:
             blockers.append("CAPABILITIES_NOT_SUPPORTED")
-        return {"status": "BLOCKED", "code": blockers[0], "blockers": blockers,
-                "launch_supported": False, "suspended_preparation_implemented": True,
+
+        canary_verified = False
+        app_sid = None
+        if not blockers and canary_proof is not None and host_catalogue is not None and deployment is not None:
+            try:
+                from .protocol import verify_canary_qualification
+                app_sid = derive_appcontainer_sid(profile_name)
+                check_now = int(time.time()) if now is None else now
+                verify_canary_qualification(
+                    canary_proof,
+                    host_catalogue,
+                    host_instance=deployment.host_instance,
+                    host_sid=host["sid"],
+                    executor_sid=executor["sid"],
+                    appcontainer_sid=app_sid,
+                    profile_name=profile_name,
+                    policy_sha256=deployment.policy_sha256,
+                    now=check_now,
+                )
+                canary_verified = True
+            except Exception:
+                canary_verified = False
+
+        if not canary_verified:
+            blockers.insert(0, "ISOLATION_CANARIES_NOT_QUALIFIED")
+            return {"status": "BLOCKED", "code": blockers[0], "blockers": blockers,
+                    "launch_supported": False, "suspended_preparation_implemented": True,
+                    "host": host, "executor": executor,
+                    "executor_sid": executor["sid"] if executor else None,
+                    "appcontainer_sid": app_sid,
+                    "file_canary_verified": False, "network_canary_verified": False,
+                    "profile_name": profile_name, "profile_provisioning_status": "NOT_VERIFIED",
+                    "filesystem_boundary": "NOT_VERIFIED", "network_boundary": "NOT_VERIFIED"}
+
+        return {"status": "READY", "code": "OK", "blockers": [],
+                "launch_supported": True, "suspended_preparation_implemented": True,
                 "host": host, "executor": executor,
-                "profile_name": profile_name, "profile_provisioning_status": "NOT_VERIFIED",
-                "filesystem_boundary": "NOT_VERIFIED", "network_boundary": "NOT_VERIFIED"}
+                "executor_sid": executor["sid"],
+                "appcontainer_sid": app_sid,
+                "file_canary_verified": True, "network_canary_verified": True,
+                "profile_name": profile_name, "profile_provisioning_status": "VERIFIED_BY_CANARY",
+                "filesystem_boundary": "VERIFIED_CANARY", "network_boundary": "VERIFIED_CANARY"}
 
     def launch(self, *args, **kwargs):
         raise WindowsHostBlocked("TWO_PHASE_LAUNCH_REQUIRED")
@@ -647,7 +832,8 @@ class WindowsIsolationBackend:
     def prepare_suspended(self, argv, *, cwd, env, launch_id, profile_name=None,
                           token_handle=None, expected_executor_sid=None,
                           expected_executable_sha256=None, expected_appcontainer_sid=None,
-                          capabilities=(), inherited_handles=()):
+                          capabilities=(), inherited_handles=(),
+                          capture_output=False, output_max_bytes=262144):
         """Create native suspended AppContainer under an already supplied dedicated token.
 
         No profile, credentials or privileges are created/configured. The caller
@@ -689,6 +875,7 @@ class WindowsIsolationBackend:
         token = native.HANDLE()
         process_info = native.PROCESS_INFORMATION()
         job = pinned = None
+        stdout_r = stdout_w = stderr_r = stderr_w = None
         control = None
         try:
             current = native.kernel32.GetCurrentProcess()
@@ -716,12 +903,21 @@ class WindowsIsolationBackend:
                 raise _error("GetHandleInformation(job)")
             if handle_flags.value & 1:
                 raise WindowsHostBlocked("JOB_HANDLE_INHERITABLE")
+            allow_handles = ()
+            if capture_output:
+                stdout_r, stdout_w, stderr_r, stderr_w = _create_output_pipes()
+                allow_handles = (stdout_w, stderr_w)
             class STARTUPINFOEXW(ctypes.Structure):
                 _fields_ = [("StartupInfo", native.STARTUPINFOW),
                             ("lpAttributeList", ctypes.c_void_p)]
-            with _StartupAttributes(app_sid, job) as attributes:
+            with _StartupAttributes(app_sid, job, inherited_handles=allow_handles) as attributes:
                 startup = STARTUPINFOEXW()
                 startup.StartupInfo.cb = ctypes.sizeof(startup)
+                if capture_output:
+                    startup.StartupInfo.dwFlags = 0x00000100  # STARTF_USESTDHANDLES
+                    startup.StartupInfo.hStdOutput = stdout_w
+                    startup.StartupInfo.hStdError = stderr_w
+                    startup.StartupInfo.hStdInput = 0
                 startup.lpAttributeList = attributes.pointer
                 command = ctypes.create_unicode_buffer(subprocess.list2cmdline(argv))
                 if len(command) >= 32767:
@@ -730,10 +926,14 @@ class WindowsIsolationBackend:
                     f"{key}={value}" for key, value in sorted(env.items(), key=lambda x: x[0].upper())) + "\0\0")
                 creation_flags = native.CREATE_SUSPENDED | native.CREATE_UNICODE_ENVIRONMENT | native.CREATE_NO_WINDOW | 0x80000
                 if not native.advapi32.CreateProcessAsUserW(token, argv[0], command,
-                        None, None, False, creation_flags, environment, cwd,
+                        None, None, bool(capture_output), creation_flags, environment, cwd,
                         ctypes.cast(ctypes.byref(startup), ctypes.POINTER(native.STARTUPINFOW)),
-                        ctypes.byref(process_info)):
+                        ctypes.cast(ctypes.byref(process_info), ctypes.c_void_p) if False else ctypes.byref(process_info)):
                     raise _error("CreateProcessAsUserW(AppContainer)")
+            for write_h in (stdout_w, stderr_w):
+                if write_h:
+                    native.kernel32.CloseHandle(write_h)
+            stdout_w = stderr_w = None
             inside = wintypes.BOOL()
             if not native.kernel32.IsProcessInJob(process_info.hProcess, job, ctypes.byref(inside)):
                 raise _error("IsProcessInJob")
@@ -750,15 +950,20 @@ class WindowsIsolationBackend:
             child.update(launch_id=launch_id, host_sid=host["sid"], profile_name=profile_name,
                          executable_sha256=expected_executable_sha256,
                          job_limit_flags=flags, job_assigned=True, job_kill_on_close=True,
-                         inherited_handles=[], process_state="SUSPENDED", started=False,
+                         inherited_handles=list(allow_handles), process_state="SUSPENDED", started=False,
                          filesystem_boundary="NOT_VERIFIED", network_boundary="NOT_VERIFIED",
                          profile_provisioning_status="NOT_VERIFIED")
-            control = _SuspendedControl(process_info, job, child, launch_id=launch_id, pinned=pinned)
+            control = _SuspendedControl(process_info, job, child, launch_id=launch_id, pinned=pinned,
+                                        stdout_read=stdout_r, stderr_read=stderr_r,
+                                        output_max_bytes=output_max_bytes)
             return control
         finally:
             prior_error = sys.exc_info()[1]
             if token:
                 native.kernel32.CloseHandle(token)
+            for write_h in (stdout_w, stderr_w):
+                if write_h:
+                    native.kernel32.CloseHandle(write_h)
             if control is None:
                 cleanup_errors = []
                 try:
@@ -777,7 +982,7 @@ class WindowsIsolationBackend:
                         except OSError as exc:
                             cleanup_errors.append(str(exc))
                 finally:
-                    for handle in (process_info.hThread, process_info.hProcess, job, pinned):
+                    for handle in (process_info.hThread, process_info.hProcess, job, pinned, stdout_r, stderr_r):
                         if handle and not native.kernel32.CloseHandle(handle):
                             cleanup_errors.append(str(_error("CloseHandle(failed prepare)")))
                 if cleanup_errors:
