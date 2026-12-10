@@ -152,16 +152,24 @@ def normalize_deepseek(stdout: str, stderr: str = "") -> dict:
         if line.strip():
             events.append(_event("stderr", client="deepseek", text=line[:400]))
     return {"events": events, "usage": normalize_usage("deepseek", usage_raw),
-            "session_id": session_id, "terminal": terminal}
+            "session_id": session_id, "reported_model": None, "terminal": terminal}
 
 
 def normalize_codex(stdout: str, stderr: str = "") -> dict:
     events = []
     usage_raw = {}
     session_id = None
+    reported_model = None
     terminal = None
     for item in _lines(stdout):
         kind = str(item.get("type") or "")
+        for candidate in (
+            item.get("model"),
+            (item.get("item") or {}).get("model") if isinstance(item.get("item"), dict) else None,
+            (item.get("turn") or {}).get("model") if isinstance(item.get("turn"), dict) else None,
+        ):
+            if isinstance(candidate, str) and candidate.strip():
+                reported_model = candidate.strip()
         if kind == "thread.started":
             session_id = item.get("thread_id")
             events.append(_event("session.started", client="codex", session_id=session_id))
@@ -191,7 +199,88 @@ def normalize_codex(stdout: str, stderr: str = "") -> dict:
         if line.strip():
             events.append(_event("stderr", client="codex", text=line[:400]))
     return {"events": events, "usage": normalize_usage("codex", usage_raw),
-            "session_id": session_id, "terminal": terminal}
+            "session_id": session_id, "reported_model": reported_model, "terminal": terminal}
+
+
+def normalize_antigravity(stdout: str, stderr: str = "") -> dict:
+    events = []
+    usage_raw = {}
+    session_id = None
+    reported_model = None
+    terminal = None
+    for item in _lines(stdout):
+        etype = str(item.get("event") or item.get("type") or "")
+        payload = item.get(etype) if isinstance(item.get(etype), dict) else item
+        sid = (
+            item.get("conversation_id")
+            or item.get("conversationId")
+            or payload.get("conversation_id")
+            or payload.get("conversationId")
+            or item.get("session_id")
+            or payload.get("session_id")
+        )
+        if sid:
+            session_id = str(sid)
+        mid = (
+            item.get("model")
+            or item.get("model_id")
+            or payload.get("model")
+            or payload.get("model_id")
+            or payload.get("modelId")
+        )
+        if isinstance(mid, str) and mid.strip():
+            reported_model = mid.strip()
+        if isinstance(payload.get("usage"), dict):
+            usage_raw = dict(payload["usage"])
+        elif isinstance(item.get("usage"), dict):
+            usage_raw = dict(item["usage"])
+        if etype == "init":
+            events.append(_event("session.started", client="antigravity-cli",
+                                 session_id=session_id, model=reported_model))
+        elif etype == "step_update":
+            step_type = str(payload.get("step_type") or "")
+            step_state = str(payload.get("state") or "")
+            if step_type == "tool" and step_state == "DONE":
+                tinfo = payload.get("tool_info") if isinstance(payload.get("tool_info"), dict) else {}
+                events.append(_event("tool.call", client="antigravity-cli",
+                                     session_id=session_id,
+                                     tool=payload.get("tool_name") or tinfo.get("name")))
+            delta = payload.get("text_delta")
+            if isinstance(delta, str) and delta:
+                events.append(_event("message", client="antigravity-cli",
+                                     session_id=session_id, text=delta[:2000]))
+        elif etype in {"tool_call", "tool_use", "tool"}:
+            events.append(_event("tool.call", client="antigravity-cli",
+                                 session_id=session_id,
+                                 tool=payload.get("name") or payload.get("tool_name") or payload.get("tool")))
+        elif etype in {"text", "text_delta", "message"}:
+            text = payload.get("text") or payload.get("delta") or payload.get("content")
+            if isinstance(text, str) and text:
+                events.append(_event("message", client="antigravity-cli",
+                                     session_id=session_id, text=text[:2000]))
+        elif etype == "error" or item.get("is_error") is True or payload.get("is_error") is True:
+            detail = payload.get("message") or payload.get("error") or item.get("message") or item.get("error")
+            terminal = {"is_error": True, "subtype": "error", "detail": detail}
+            events.append(_event("error", client="antigravity-cli",
+                                 session_id=session_id, detail=detail))
+        elif etype in {"result", "done", "step_finish", "complete"}:
+            status_upper = str(payload.get("status") or item.get("status") or "").strip().upper()
+            is_err = status_upper in {"ERROR", "FAILED", "CANCELED", "CANCELLED", "INTERRUPTED", "INVALID"}
+            terminal = {
+                "is_error": is_err,
+                "subtype": status_upper.lower() or "result",
+                "text": payload.get("response") or payload.get("result") or payload.get("text"),
+                "detail": payload.get("error") or item.get("error"),
+            }
+            events.append(_event("turn.completed", client="antigravity-cli",
+                                 session_id=session_id, is_error=is_err))
+    if terminal is None:
+        events.append(_event("error", client="antigravity-cli", detail="NO_TERMINAL_RESULT"))
+    for line in (stderr or "").splitlines():
+        if line.strip():
+            events.append(_event("stderr", client="antigravity-cli", text=line[:400]))
+    return {"events": events, "usage": normalize_usage("antigravity-cli", usage_raw),
+            "session_id": session_id, "reported_model": reported_model, "terminal": terminal}
 
 
 def normalize_k03(client: str, stdout: str, stderr: str = "") -> dict:
@@ -231,7 +320,7 @@ def normalize_k03(client: str, stdout: str, stderr: str = "") -> dict:
         if line.strip():
             events.append(_event("stderr", client=client, text=line[:400]))
     return {"events": events, "usage": normalize_usage(client, usage_raw),
-            "session_id": session_id, "terminal": terminal}
+            "session_id": session_id, "reported_model": None, "terminal": terminal}
 
 
 def normalize(client: str, stdout: str, stderr: str = "") -> dict:
@@ -239,6 +328,8 @@ def normalize(client: str, stdout: str, stderr: str = "") -> dict:
         return normalize_deepseek(stdout, stderr)
     if client.startswith("codex"):
         return normalize_codex(stdout, stderr)
+    if client.startswith("antigravity") or client.startswith("gemini"):
+        return normalize_antigravity(stdout, stderr)
     return normalize_k03(client, stdout, stderr)
 
 

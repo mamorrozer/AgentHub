@@ -49,7 +49,7 @@ DEFAULT_CATALOG = {
     "antigravity-cli": ['gemini-4-hydrogen-medium', 'gemini-4-neon-medium', 'gemini-4-neon-high', 'gemini-4-carbon-medium', 'client-default'],
     "antigravity-cli-test": ["client-default"],
     "codex": ["gpt-6.1-sol", "codex-local", "client-default"],
-    "codex-deep": ["gpt-5", "gpt-5.1-codex", "client-default"],
+    "codex-deep": ["gpt-6.1-sol", "gpt-5", "gpt-5.1-codex", "client-default"],
     "deepseek": ["deepseek-chat", "deepseek-reasoner", "client-default"],
     "doubao": ["seed-lite-7b", "client-default"],
     "workbuddy": ["client-default"],

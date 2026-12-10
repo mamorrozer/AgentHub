@@ -134,6 +134,14 @@ class AntigravityCliWorkerAdapter(CliWorkerAdapter):
                 task["session_id"] = argv[idx + 1]
         return task
 
+    def doctor(self) -> dict[str, Any]:
+        envelope = super().doctor()
+        data = envelope.setdefault("data", {})
+        data["requested_model"] = self.model_id
+        data["client_version"] = self.client_version
+        data["executable_sha256_pinned"] = bool(self.config.get("executable_sha256"))
+        return envelope
+
     def _preflight(self) -> dict[str, Any]:
         try:
             self.model_info = self._resolve_task_model()
@@ -274,8 +282,8 @@ class AntigravityCliWorkerAdapter(CliWorkerAdapter):
         exit_code = response.get("exit_code")
         stdout_path = self._stdout_path(document, response)
         stderr_path = self._stderr_path(document, response)
-        stdout_text = read_text(stdout_path)
-        stderr_text = read_text(stderr_path)
+        stdout_text = read_text(stdout_path) if stdout_path else ""
+        stderr_text = read_text(stderr_path) if stderr_path else ""
         state.update(
             stdout_path=str(stdout_path) if stdout_path else None,
             stderr_path=str(stderr_path) if stderr_path else None,
@@ -303,9 +311,15 @@ class AntigravityCliWorkerAdapter(CliWorkerAdapter):
                 "exit_code": exit_code,
                 "requested_model": tel["requested_model"],
                 "reported_model": tel["reported_model"],
+                "usage": parsed.get("usage"),
                 "paid_overage_enabled": False,
                 "detail": detail,
             }
+            if isinstance(report, dict):
+                report.setdefault("requested_model", tel["requested_model"])
+                report.setdefault("reported_model", tel["reported_model"])
+                if parsed.get("usage") is not None and "usage" not in report:
+                    report["usage"] = parsed.get("usage")
             if reason_code in {"QUOTA_EXHAUSTED", "UNAUTHENTICATED"}:
                 state.transition(
                     "BLOCKED",

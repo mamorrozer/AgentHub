@@ -106,10 +106,12 @@ def _parse_models_stdout(stdout_text: str) -> list[dict[str, str]]:
     items: list[dict[str, str]] = []
     for raw_line in (stdout_text or "").splitlines():
         line = raw_line.strip()
-        if not line:
+        if not line or line.lower().startswith("fetching "):
             continue
         parts = line.split("\t", 1)
         slug = parts[0].strip()
+        if not slug or " " in slug:
+            continue
         display = parts[1].strip() if len(parts) > 1 else slug
         family = "claude" if slug.startswith("claude") else ("gemini" if slug.startswith("gemini") else "other")
         items.append({"model_id": slug, "display_name": display, "family": family})
