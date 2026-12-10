@@ -89,6 +89,7 @@ DENY_PATHS = {
     ".agent_task_codex.txt",
     # internal acceptance/delivery reports - excluded from the package, kept in
     # the repository so the historical evidence is not destroyed
+    "docs/V05_INTEGRATION_RESULTS.json",
     "docs/J05_FINAL_ACCEPTANCE_REPORT.md",
     "docs/UI_ACCEPTANCE_REPORT.md",
     "docs/INSTALL_EXPERIENCE_REPORT.md",
@@ -132,6 +133,8 @@ DENY_REASONS = {
         ("test_runtime", "generated test results contain machine-specific runtime facts"),
     ".agent_task_codex.txt":
         ("internal_process", "worktree implementation instructions are not product content"),
+    "docs/V05_INTEGRATION_RESULTS.json":
+        ("internal_report", "integration evidence index references local external evidence and is not product documentation"),
     "docs/J05_FINAL_ACCEPTANCE_REPORT.md":
         ("internal_report", "J05 acceptance report is development process material, not product docs"),
     "docs/UI_ACCEPTANCE_REPORT.md":

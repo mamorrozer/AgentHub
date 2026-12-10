@@ -134,7 +134,8 @@ class PackagingRuntimeTests(unittest.TestCase):
     def test_generated_results_and_worktree_instructions_are_excluded(self):
         root = SCRIPTS.parent
         for relative in ("antigravity/tests/TEST_RESULTS.json",
-                         "client_integration/tests/TEST_RESULTS.json", ".agent_task_codex.txt"):
+                         "client_integration/tests/TEST_RESULTS.json",
+                         "docs/V05_INTEGRATION_RESULTS.json", ".agent_task_codex.txt"):
             with self.subTest(relative=relative):
                 file = Path(relative)
                 self.assertIn(relative, release_guard.DENY_PATHS)
