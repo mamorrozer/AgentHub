@@ -2,7 +2,7 @@
   "baseline_id": "acdcb0f509cfce6b50aec0bc6283d245e3a46917",
   "baseline_label": "v0.5 R1 three-branch integration base",
   "build_id": "v05-integration-20261210",
-  "built_at": "2026-12-10T09:25:38.721892+00:00",
+  "built_at": "2026-12-10T09:40:41.616531+00:00",
   "channel": "preview",
   "compatibility": {
     "peer_rule": "release 渠道要求 build_id 完全一致；dev/preview 允许同版本不同构建并给出 WARN",
@@ -220,7 +220,7 @@
   "python_requires": ">=3.12,<3.13",
   "python_tested": "3.12.10",
   "schema": "agenthub.release/1",
-  "source_digest": "sha256:1c729b088352ceef676540d7f8257c60bfd4058836a9e4a12ce6d9b1fcda9376",
+  "source_digest": "sha256:a164bf5b890827b225a9771db419f0f339b7f166c06a96abc7946d8860923df5",
   "source_file_count": 1493,
   "source_origin": "AgentHub_v0.3.0-dev",
   "version": "0.5.0-preview"

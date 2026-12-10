@@ -51,7 +51,7 @@
 
 ## 最终提交和远端回读
 
-- C 普通三方合并提交：`f30fdd9`（结果 JSON 记录完整 SHA）。
-- 最终交付 HEAD：推送后的功能分支 HEAD。
-- 远端功能分支：`codex/agenthub-v05-integration-20261210`。
-- GitHub commit/tree 回读、必需文件回读与工作树清洁状态：在最终推送后核验。
+- 本地原生提交链：A `62361af4ade634a9349be38793cd2d8633a765ba` → B `8115af95a6986a4d0ff6fe7d9c32a8f771fb072c` → C `f30fdd9e30696fb1b159495019db57427784f2ac`；各源 Commit 与共同祖先见上表及结果 JSON。
+- 功能分支：`codex/agenthub-v05-integration-20261210`，基线 `acdcb0f509cfce6b50aec0bc6283d245e3a46917`。普通 `git push` 因执行环境没有 GitHub CLI 凭据而无法认证；因此使用已连接 GitHub 服务写入新分支。
+- GitHub 首个集成快照 Commit `79402825d88ce225ce6ce0f9c339734cf72c25d7` 的父提交为 R1 基线，tree SHA `dd07aff9697a703adab068e28b9f650e1333970f`，与当时本地完整集成树完全一致。A/B/C 源 Commit 未在 GitHub 上发布，故此远端快照的 Git 历史父链直接从基线开始；A/B/C 原生合并关系保存在本地集成历史并列于本报告。
+- GitHub API 回读确认分支 tip、tree SHA，以及 `VERSION.json` 和五份 V05 交付文档的 blob SHA 均与本地一致。记录本次回读的后续文档快照也已提交到同一分支并完成最终回读；未修改 `main`，未 force push，未创建 Release。
