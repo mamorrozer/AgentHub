@@ -42,8 +42,8 @@
   },
   "antigravity-cli": {
     "executable": "<dev-root>/tools/agy/bin/agy.exe",
-    "executable_sha256": "937CB9AE141B4FF2E0488BBDFE348E534728F5A16FFF3241B162B6D23A4C74E4",
-    "client_version": "1.5.21",
+    "executable_sha256": "D9ED57CA40F41B2DF6B063C47691C0BAD0957F95B1CD8C633BE6E463E90F6CD4",
+    "client_version": "1.5.27",
     "status": "INSTALLED",
     "output_format": "stream-json",
     "mode": "accept-edits",
@@ -199,7 +199,7 @@
       "profile": "PERSONAL_LOCAL",
       "model": "gemini-4-neon-medium",
       "routing_profile": "complex_coding",
-      "client_version": "1.5.21",
+      "client_version": "1.5.27",
       "real_status": "NOT_RUN",
       "status_reason": "OWNER_APPROVAL_REQUIRED",
       "live_request_sent": false
@@ -213,7 +213,7 @@
       "profile": "PERSONAL_LOCAL",
       "model": "claude-sonnet-5-5-medium",
       "routing_profile": "independent_review",
-      "client_version": "1.5.21",
+      "client_version": "1.5.27",
       "real_status": "NOT_RUN",
       "status_reason": "OWNER_APPROVAL_REQUIRED",
       "live_request_sent": false
@@ -227,7 +227,7 @@
       "profile": "PERSONAL_LOCAL",
       "model": "gemini-4-hydrogen-high",
       "routing_profile": "testing_and_repair",
-      "client_version": "1.5.21",
+      "client_version": "1.5.27",
       "real_status": "NOT_RUN",
       "status_reason": "OWNER_APPROVAL_REQUIRED",
       "live_request_sent": false

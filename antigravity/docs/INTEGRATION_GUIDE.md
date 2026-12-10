@@ -2,8 +2,8 @@
 
 本文档说明如何将 `<dev-root>\lab\agenthub_v1_parallel\antigravity` 中的 Antigravity 适配器合并接入 `agenthub_v1_personal` 与 `client_integration`。
 
-> 2026-12-09 当前 pin：独立 agy.exe **1.5.21**，SHA-256
-> `937CB9AE141B4FF2E0488BBDFE348E534728F5A16FFF3241B162B6D23A4C74E4`。
+> 2026-12-10 当前 pin：独立 agy.exe **1.5.27**，SHA-256
+> `D9ED57CA40F41B2DF6B063C47691C0BAD0957F95B1CD8C633BE6E463E90F6CD4`。
 > 本地签名/模型发现只证明 CLI 与模型名称存在；新 catalog 的四个 Gemini 模型、
 > Codex 和 AgentHub Worker E2E 均 **NOT_RUN**。配额/价格 UNKNOWN，auth UNVERIFIED，
 > model router 默认关闭，Codex disabled 且 explicit-only。历史 1.5.20 请求记录保留。
@@ -52,6 +52,6 @@
    - `personal/clients/registry.py`
    - `client_integration/src/client_integration/personal_local.py`
 3. 将 [configs/antigravity.json](file:///<dev-root>/lab/agenthub_v1_parallel/antigravity/configs/antigravity.json) 中的 `antigravity-local` / `antigravity-local-claude` 条目合并到部署配置中；若需工作区级 Skill 或项目级 MCP，分别复制到目标项目的 `.agents/skills/` 与 `.agents/plugins.json`。
-4. 独立 `agy` CLI 当前工具链配置为 1.5.21；部署时解析可执行路径并核对固定 SHA-256。
+4. 独立 `agy` CLI 当前工具链配置为 1.5.27；部署时解析可执行路径并核对固定 SHA-256。
    CLI 存在或适配器注册不代表允许执行；仍须满足项目启用、授权、审批及执行验证门禁。
    不要为更新当前工具链而修改历史 `live_request_sent=true` 记录。

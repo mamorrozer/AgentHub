@@ -10,9 +10,9 @@
 3. **Online Budgets & Codex Opt-In Remain Closed (`BUDGET_ZERO` / `GLOBAL_CLIENT_FORBIDDEN`)**
    - Online default budgets remain `0` and Codex remains explicit-only (`config/authority_policy.json`, `personal/quota.py`) until explicitly authorized by the owner.
 
-4. **`agy.exe` Binary Pin Drift (`1.5.21` -> `1.5.27`)**
-   - Bundled configs (`client_integration/configs/clients.json`, `antigravity/configs/antigravity.json`) pin `agy.exe` `1.5.21` (`937CB9AE141B4FF2E0488BBDFE348E534728F5A16FFF3241B162B6D23A4C74E4`), whereas the local tool binary is `1.5.27` (`D9ED57CA40F41B2DF6B063C47691C0BAD0957F95B1CD8C633BE6E463E90F6CD4`, Authenticode Valid `CN=Google LLC`).
-   - Pin verification was kept strict (fail-closed) and bundled pins were left untouched; an explicit owner decision is required to update the pin to `1.5.27` when ready.
+4. **`agy.exe` Binary Pin Drift (`1.5.21` -> `1.5.27`) — RESOLVED**
+   - Owner-authorized pin synchronization on 2026-12-10 updated bundled configs (`client_integration/configs/clients.json`, `antigravity/configs/antigravity.json`, `config/model_resources.json`) to `agy.exe` `1.5.27` (`D9ED57CA40F41B2DF6B063C47691C0BAD0957F95B1CD8C633BE6E463E90F6CD4`, Authenticode Valid `CN=Google LLC`).
+   - Strict fail-closed pin verification (`AGY_CLI_SHA_MISMATCH`) remains unchanged; historical `1.5.20` request records remain preserved.
 
 5. **Codex Subscription & Model Availability Unverified (`UNKNOWN`)**
    - `codex login status` reports `Logged in using ChatGPT`, which does not prove model availability or subscription quota; `config/model_resources.json` remains `UNVERIFIED` / `UNKNOWN` / `NOT_RUN`.

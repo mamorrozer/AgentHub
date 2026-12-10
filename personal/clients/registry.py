@@ -97,7 +97,7 @@ _HELP_SUMMARY = {
     ),
     "antigravity": (
         "Antigravity 44.9.1 ConversationService remains an optional fallback; "
-        "Current native agy.exe v1.5.21 lives at tools/agy/bin/agy.exe "
+        "Current native agy.exe v1.5.27 lives at tools/agy/bin/agy.exe "
         "(SHA-256 pinned) and is the primary "
         "non-interactive interface. No ANTIGRAVITY_* env is required for agy."
     ),

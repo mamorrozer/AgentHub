@@ -37,12 +37,12 @@
       "provenance": {
         "grade": "REAL",
         "scope": "LOCAL_DISCOVERY_ONLY",
-        "observed_on": "2026-12-09",
+        "observed_on": "2026-12-10",
         "evidence": [
           {
             "scope": "LOCAL_CLI_DISCOVERY_ONLY",
-            "observation": "agy.exe 1.5.21; Authenticode Valid; signer Google LLC",
-            "sha256": "937CB9AE141B4FF2E0488BBDFE348E534728F5A16FFF3241B162B6D23A4C74E4"
+            "observation": "agy.exe 1.5.27; Authenticode Valid; signer Google LLC",
+            "sha256": "D9ED57CA40F41B2DF6B063C47691C0BAD0957F95B1CD8C633BE6E463E90F6CD4"
           },
           {
             "scope": "LOCAL_MODEL_DISCOVERY_ONLY",
@@ -93,12 +93,12 @@
       "provenance": {
         "grade": "REAL",
         "scope": "LOCAL_DISCOVERY_ONLY",
-        "observed_on": "2026-12-09",
+        "observed_on": "2026-12-10",
         "evidence": [
           {
             "scope": "LOCAL_CLI_DISCOVERY_ONLY",
-            "observation": "agy.exe 1.5.21; Authenticode Valid; signer Google LLC",
-            "sha256": "937CB9AE141B4FF2E0488BBDFE348E534728F5A16FFF3241B162B6D23A4C74E4"
+            "observation": "agy.exe 1.5.27; Authenticode Valid; signer Google LLC",
+            "sha256": "D9ED57CA40F41B2DF6B063C47691C0BAD0957F95B1CD8C633BE6E463E90F6CD4"
           },
           {
             "scope": "LOCAL_MODEL_DISCOVERY_ONLY",
@@ -149,12 +149,12 @@
       "provenance": {
         "grade": "REAL",
         "scope": "LOCAL_DISCOVERY_ONLY",
-        "observed_on": "2026-12-09",
+        "observed_on": "2026-12-10",
         "evidence": [
           {
             "scope": "LOCAL_CLI_DISCOVERY_ONLY",
-            "observation": "agy.exe 1.5.21; Authenticode Valid; signer Google LLC",
-            "sha256": "937CB9AE141B4FF2E0488BBDFE348E534728F5A16FFF3241B162B6D23A4C74E4"
+            "observation": "agy.exe 1.5.27; Authenticode Valid; signer Google LLC",
+            "sha256": "D9ED57CA40F41B2DF6B063C47691C0BAD0957F95B1CD8C633BE6E463E90F6CD4"
           },
           {
             "scope": "LOCAL_MODEL_DISCOVERY_ONLY",
@@ -205,12 +205,12 @@
       "provenance": {
         "grade": "REAL",
         "scope": "LOCAL_DISCOVERY_ONLY",
-        "observed_on": "2026-12-09",
+        "observed_on": "2026-12-10",
         "evidence": [
           {
             "scope": "LOCAL_CLI_DISCOVERY_ONLY",
-            "observation": "agy.exe 1.5.21; Authenticode Valid; signer Google LLC",
-            "sha256": "937CB9AE141B4FF2E0488BBDFE348E534728F5A16FFF3241B162B6D23A4C74E4"
+            "observation": "agy.exe 1.5.27; Authenticode Valid; signer Google LLC",
+            "sha256": "D9ED57CA40F41B2DF6B063C47691C0BAD0957F95B1CD8C633BE6E463E90F6CD4"
           },
           {
             "scope": "LOCAL_MODEL_DISCOVERY_ONLY",
