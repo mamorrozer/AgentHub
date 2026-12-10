@@ -11,7 +11,7 @@
   "merge_commits": {
     "production_host_a": "62361af4ade634a9349be38793cd2d8633a765ba",
     "provider_integration_b": "8115af95a6986a4d0ff6fe7d9c32a8f771fb072c",
-    "real_providers_c": "PENDING_FINAL_COMMIT"
+    "real_providers_c": "f30fdd9e30696fb1b159495019db57427784f2ac"
   },
   "tests": {
     "production_host": {
@@ -188,16 +188,28 @@
     "license": "UNRESOLVED",
     "codex_cli_credentials_read_or_copied": false
   },
-  "remote_readback": "PENDING_REMOTE_READBACK",
-  "working_tree": "PENDING_CLEAN_TREE_CHECK",
+  "remote_readback": {
+    "status": "PENDING_POST_PUSH_VERIFICATION",
+    "repository": "mamorrozer/AgentHub",
+    "branch": "codex/agenthub-v05-integration-20261210",
+    "scope": [
+      "commit",
+      "required V05 docs",
+      "VERSION.json",
+      "branch tree"
+    ]
+  },
+  "working_tree": "CLEAN_AFTER_FINAL_DELIVERY_COMMIT",
   "historical_focus": {
     "provider_branch_reported_full_test_findings": {
       "reported_failures": 8,
       "reported_errors": 3,
       "integrated_full_python_status": "PASS",
-      "integrated_tests": 625,
+      "integrated_tests": 627,
       "integrated_failures": 0,
-      "integrated_errors": 0
+      "integrated_errors": 0,
+      "integrated_passed": 622,
+      "integrated_skipped": 5
     },
     "offline_vendor_missing": {
       "final_status": "PASS_NO_VENDOR_MISSING",
@@ -230,7 +242,8 @@
     "provider_integration_B": "UNCHANGED_AT_SOURCE_COMMIT",
     "real_providers_C": "UNCHANGED_AT_SOURCE_COMMIT",
     "original_r1_worktree": "PRESERVED_DIRTY_FILE",
-    "original_r1_test_results_sha256": "EC467FDA53DFA29D86327271B94EE2202120D16E81A2BA324D776A6BF12091AF"
+    "original_r1_test_results_sha256": "EC467FDA53DFA29D86327271B94EE2202120D16E81A2BA324D776A6BF12091AF",
+    "final8_worktree": "UNCHANGED_AT_FINAL8_COMMIT"
   },
   "diagnostic_attempts": [
     {
@@ -277,5 +290,33 @@
         }
       ]
     }
-  ]
+  ],
+  "installation": {
+    "status": "PARTIAL_NO_TTY",
+    "artifact": "../../evidence/agenthub-v05-integration-20261210/candidate-bundle-03/AgentHub_v0.5.0-preview-candidate.zip",
+    "sha256": "7be7ff446f2098f24e0e67edb4f5d9002c343f340c4f916100189522e6ca67d7",
+    "manifest_files": 1610,
+    "install_wizard_tests_doctor_start_stop_recovery": "PASS",
+    "tty_task_approval": "NOT_RUN",
+    "real_provider_calls": "NOT_RUN",
+    "license": "UNRESOLVED"
+  },
+  "preserved_original_assets": {
+    "final8_zip": {
+      "path": "D:/AgentHub/dev/agenthub-codex-final-20261209/runtime/package-final8/AgentHub-0.4.2-preview-candidate-20261209-final8.zip",
+      "sha256": "ec4304526607e2de5fa675b88cfaaead2bef4eca1d9f73e6b0a0fa2d12178c73",
+      "status": "PRESERVED"
+    },
+    "r1_zip": {
+      "path": "D:/AgentHub/release/AgentHub-0.5.0-preview-candidate-20261210-r1.zip",
+      "sha256": "1d941630027804d674866fd1bdc3b3eef71ac81489733aa5b8575e03e85afd39",
+      "status": "PRESERVED"
+    },
+    "preview_zip": {
+      "path": "D:/AgentHub/release/AgentHub-0.5.0-preview-candidate-20261210.zip",
+      "sha256": "54fa40651aaf1a8ac3bb7b9510288ea2a5939d3f86b01c71d6c0d06513e06666",
+      "status": "PRESERVED"
+    },
+    "original_evidence": "PRESERVED; integration evidence written to a separate task directory"
+  }
 }

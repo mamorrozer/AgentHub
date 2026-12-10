@@ -11,7 +11,7 @@
 | 基线 R1 | `acdcb0f509cfce6b50aec0bc6283d245e3a46917` | 新功能分支起点 |
 | A / Production Host | `f1870cdc0e67b83b290bde7aa9fa6af8b03dbc8f` | merge commit `62361af4ade634a9349be38793cd2d8633a765ba`，以 R1 为第一父提交 |
 | B / Provider Integration | `def266497e1b5bc6e5acb010165d039c8a96fa66` | merge commit `8115af95a6986a4d0ff6fe7d9c32a8f771fb072c`，在 A 合并后整合 |
-| C / Real Providers | `408e54bdcfbc128a436005fb9a7cf115986d8e38` | 对当前 R1+A+B 使用普通 Git 三方合并；共同祖先为 final8 `67f6fe11315812b96a676fc81032583ec70ae683`；合并提交为本分支最终集成提交 |
+| C / Real Providers | `408e54bdcfbc128a436005fb9a7cf115986d8e38` | 对当前 R1+A+B 使用普通 Git 三方合并；共同祖先为 final8 `67f6fe11315812b96a676fc81032583ec70ae683`；普通三方合并提交为 `f30fdd9`（完整 SHA 记录在结果 JSON） |
 
 未在任何来源工作树中改动文件。原始 R1 工作树中 `antigravity/tests/TEST_RESULTS.json` 保留原样；原始 final8、R1 ZIP 与历史证据仍在来源位置。
 
@@ -51,6 +51,7 @@
 
 ## 最终提交和远端回读
 
-- 集成提交：本分支最终 HEAD（C 的普通三方合并提交）。
+- C 普通三方合并提交：`f30fdd9`（结果 JSON 记录完整 SHA）。
+- 最终交付 HEAD：推送后的功能分支 HEAD。
 - 远端功能分支：`codex/agenthub-v05-integration-20261210`。
-- GitHub commit/tree 回读与工作树清洁状态：由最终交付回读确认。
+- GitHub commit/tree 回读、必需文件回读与工作树清洁状态：在最终推送后核验。
