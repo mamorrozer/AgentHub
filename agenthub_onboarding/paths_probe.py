@@ -76,12 +76,19 @@ def suggested_root(root) -> Path:
 
 
 def _writable(path: Path) -> bool:
+    """Predict access without creating directories or touching user-owned files.
+
+    This is a preflight hint, not proof that a later write will succeed: ACLs,
+    disk space and concurrent changes still have to be handled by the writer.
+    """
     try:
-        path.mkdir(parents=True, exist_ok=True)
-        probe = path / ".af04_write_probe"
-        probe.write_text("ok", encoding="utf-8")
-        probe.unlink()
-        return True
+        candidate = Path(path)
+        while not candidate.exists():
+            parent = candidate.parent
+            if parent == candidate:
+                return False
+            candidate = parent
+        return candidate.is_dir() and os.access(candidate, os.W_OK)
     except OSError:
         return False
 
@@ -114,6 +121,8 @@ def write_panel_port(root, port: int) -> dict:
 
 
 def port_free(port: int) -> bool:
+    if not 1 <= int(port) <= 65535:
+        return False
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
             sock.settimeout(1.0)
@@ -124,7 +133,7 @@ def port_free(port: int) -> bool:
 
 
 def next_free_port(start: int, limit: int = 40) -> int:
-    for port in range(int(start) + 1, int(start) + limit):
+    for port in range(max(1, int(start) + 1), min(65536, int(start) + limit)):
         if port_free(port):
             return port
     return 0

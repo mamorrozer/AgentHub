@@ -43,10 +43,13 @@ def acceptance_temp(work: Path, override: Path | None = None) -> Path:
     """Allow a shared test-temp root only inside this worktree's runtime."""
     temp = (override if override is not None else work / "temp").resolve()
     runtime = (ROOT / "runtime").resolve()
+    # A checkout in a protected profile directory can exercise S03/K07 only
+    # from a separate disposable work area. Never relax their access policy.
+    base = work.resolve() if temp == (work / 'temp').resolve() else runtime
     try:
-        relative = temp.relative_to(runtime)
+        relative = temp.relative_to(base)
     except ValueError:
-        raise ValueError("--temp must be under <repo-root>/runtime") from None
+        raise ValueError("--temp must be the isolated work/temp or under <repo-root>/runtime") from None
     if not relative.parts or "app" in relative.parts:
         raise ValueError("--temp must be outside disposable app roots")
     return temp
@@ -168,12 +171,15 @@ def snapshot_source(work: Path) -> dict:
     return {"app": app, "sha256": digest["sha256"], "copied_files": len(files), "browser_vendor": vendor}
 
 
-def run(work: Path, *, temp_override: Path | None = None) -> dict:
+def run(work: Path, *, temp_override: Path | None = None, external_work: bool = False) -> dict:
     work = work.resolve()
     try:
         work.relative_to(ROOT / "runtime")
     except ValueError:
-        raise ValueError("--work must be a new directory under <repo-root>/runtime") from None
+        if not external_work:
+            raise ValueError("External --work requires --external-work; directory must be new") from None
+        if ROOT.is_relative_to(work):
+            raise ValueError("External --work cannot contain the source tree")
     if work == ROOT / "runtime":
         raise ValueError("--work must not be the runtime directory itself")
     temp = acceptance_temp(work, temp_override)
@@ -237,6 +243,7 @@ def run(work: Path, *, temp_override: Path | None = None) -> dict:
         ("af05_integration", ROOT / "tools/af05_migration", py + ["tests/product_integration.py", "--product", str(ROOT)], "unittest"),
         ("af05_bypass", ROOT / "tools/af05_migration", py + ["tests/bypass_tests.py", "--product", str(ROOT)], "unittest"),
         ("ui_time", ROOT, [node, "--test", "tests/ui_time_contract.test.mjs"], "node"),
+        ("ui_lifecycle", ROOT, [node, "--test", "tests/ui_lifecycle_contract.test.mjs"], "node"),
         ("browser_probe_contract", ROOT, [node, "--test", "tests/candidate_browser_contract.test.cjs"], "node"),
         ("panel_browser", ROOT, [node, "--test", "--test-timeout=120000", "tests/panel_browser.test.cjs"], "node"),
         ("local_bridge", ROOT / "tools/local_bridge", [node, "--test", "tests/*.test.mjs"], "node"),
@@ -289,8 +296,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--work", required=True, type=Path)
     parser.add_argument("--temp", type=Path, help="Optional test temp under <repo-root>/runtime")
+    parser.add_argument("--external-work", action="store_true",
+                        help="Use a new disposable work directory outside a protected checkout")
     args = parser.parse_args()
-    report = run(args.work, temp_override=args.temp)
+    report = run(args.work, temp_override=args.temp, external_work=args.external_work)
     print(report["outcome"])
     raise SystemExit(0 if report["outcome"] == "PASS" else 1)
 

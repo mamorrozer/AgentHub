@@ -1,4 +1,13 @@
-# AgentHub v0.4.2-preview 最终产品收口交接文档
+# AgentHub v0.5 核心产品交付与交接
+
+## v0.5 core usability branch
+
+Current delivery checkpoint: `docs/V05_DELIVERY_STATUS.md`. Packaged source-freeze results and post-freeze delivery documentation are kept distinct.
+
+This branch starts at `67f6fe11315812b96a676fc81032583ec70ae683`. Current v0.5 instructions and acceptance boundaries are in `docs/V05_DELIVERY_GUIDE.md`, `docs/V05_INSTALL_USAGE.md`, and `docs/V05_TASK_LIFECYCLE.md`. The v0.4.2/final8 records below are historical evidence, not v0.5 results. Preserve the original final8 checkout, ZIP and raw evidence. Production Provider integration belongs to Gemini; this core branch does not claim verified real Provider execution. License remains unresolved and publishable=false.
+
+Approval observation timeout must checkpoint and stop, never restore the live root. Resume the same frozen ZIP/session after verifying identity and epochs. Recovery tests use a disposable copy; real restore still revokes old authorization. Real Windows TTY approval remains a user action.
+
 
 ## final8 最终交付核验
 

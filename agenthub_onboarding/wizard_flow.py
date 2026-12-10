@@ -16,12 +16,19 @@ from . import contracts, paths_probe, preflight, support
 
 
 def _ask(prompt: str, default: str) -> str:
-    try:
-        raw = input("%s [%s]: " % (prompt, default))
-    except (EOFError, KeyboardInterrupt):
-        print("")
-        return default
+    raw = input("%s [%s]: " % (prompt, default))
     return raw.strip() or default
+
+
+def _cancelled() -> dict:
+    print("\n[CANCELLED] 未写入配置；安装本身不受影响。")
+    return {"ok": False, "code": "E_CANCELLED_BY_USER"}
+
+
+def _invalid_port() -> dict:
+    print("[STOP] E_PORT_INVALID  控制台端口必须是 1 至 65535 的整数。")
+    print("[FIX ] 重新运行 wizard.cmd --port 8781；本次未写入配置。")
+    return {"ok": False, "code": "E_PORT_INVALID"}
 
 
 def _validate_data_root(root: Path, value: str) -> dict:
@@ -53,6 +60,13 @@ def run(root, *, client: str = "local", mode: str = "offline", workspace: str = 
         dry_run: bool = False, force: bool = False, allow_data_root_change: bool = False,
         python_hint: str | None = None) -> dict:
     root = Path(root).resolve()
+    if port is not None:
+        try:
+            port = int(port)
+        except (ValueError, TypeError):
+            return _invalid_port()
+        if not 1 <= port <= 65535:
+            return _invalid_port()
     card = preflight.build(root, python_hint=python_hint, port=port)
     print(preflight.render(card))
     print("")
@@ -67,19 +81,26 @@ def run(root, *, client: str = "local", mode: str = "offline", workspace: str = 
     default_root = current or suggested
     default_port = int(card["port"]["port"])
 
-    if yes:
-        answers = {"client": client, "mode": mode, "workspace": workspace,
-                   "data_root": data_root or default_root, "port": int(port or default_port)}
-    else:
-        print("客户端 local=纯离线 / codex / antigravity / doubao / multi")
-        print("模式   offline（默认，只有 local）/ online（会请求在线模型）")
-        answers = {
-            "client": _ask("客户端", client),
-            "mode": _ask("模式", mode),
-            "workspace": _ask("工作区（相对程序目录）", workspace),
-            "data_root": _ask("数据根（绝对路径，不迁移旧数据）", data_root or default_root),
-            "port": int(_ask("控制台端口", str(port or default_port)) or default_port),
-        }
+    try:
+        if yes:
+            answers = {"client": client, "mode": mode, "workspace": workspace,
+                       "data_root": data_root or default_root, "port": int(port or default_port)}
+        else:
+            print("客户端 local=纯离线 / codex / antigravity / doubao / multi")
+            print("模式   offline（默认，只有 local）/ online（会请求在线模型）")
+            answers = {
+                "client": _ask("客户端", client),
+                "mode": _ask("模式", mode),
+                "workspace": _ask("工作区（相对程序目录）", workspace),
+                "data_root": _ask("数据根（绝对路径，不迁移旧数据）", data_root or default_root),
+                "port": int(_ask("控制台端口", str(port or default_port)) or default_port),
+            }
+    except (EOFError, KeyboardInterrupt):
+        return _cancelled()
+    except (ValueError, TypeError):
+        return _invalid_port()
+    if not 1 <= answers["port"] <= 65535:
+        return _invalid_port()
     client_key = str(answers["client"]).lower()
     mode_key = str(answers["mode"]).lower()
     from agenthub_install import first_run  # noqa: WPS433
@@ -122,10 +143,12 @@ def run(root, *, client: str = "local", mode: str = "offline", workspace: str = 
         return {"ok": True, "dry_run": True, "card": card, "answers": answers,
                 "data_root_profile": checked["profile"]}
     if not yes:
-        proceed = _ask("确认写入？输入 yes 继续，其它取消", "yes")
+        try:
+            proceed = _ask("确认写入？输入 yes 继续，直接回车取消", "")
+        except (EOFError, KeyboardInterrupt):
+            return _cancelled()
         if proceed.lower() not in ("yes", "y", "确认"):
-            print("[CANCELLED] 未写入配置；安装本身不受影响。")
-            return {"ok": False, "code": "E_CANCELLED_BY_USER"}
+            return _cancelled()
 
     if changed:
         request = contracts.migration_request(root, old_root=current, new_root=str(chosen_root),

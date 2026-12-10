@@ -559,6 +559,10 @@ async function legacyAction(name, payload) {
 
 /* ------------------------- handoff / commands ------------------------- */
 export function approvalCommand(a) {
+  const isTask = a.kind === "task" || Boolean(a.task_id);
+  if (isTask && ((!a.command) || (a.availability && a.availability.ok !== true))) {
+    return `当前不可审批或执行：${(a.availability || {}).code || "UNKNOWN"}\n${a.note || "请核对任务状态与数据根"}`;
+  }
   const cmd = a.command || `agenthub-admin.cmd budget-approve ${a.id}`;
   return `${cmd}\n确认短语：${a.confirm_phrase || "（见审批卡片）"}`;
 }

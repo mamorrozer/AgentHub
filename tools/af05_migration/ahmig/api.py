@@ -169,7 +169,7 @@ def _apply(request: dict, root: Path, app_root, target: str,
                            snapshot_dir=snapshot_dir)
     jr = journal_mod.Journal(root)
     auth_epoch_missing = not (root / ".ahmig" / "authorization_epoch.json").is_file()
-    if jr.completed() and not auth_epoch_missing:
+    if jr.completed() and not auth_epoch_missing and not report.get("product_upgrade_required"):
         verification = _verify_only(root, target, started)
         if not verification.get("ok"):
             raise Refusal("E_VERIFY_FAILED", "已完成迁移但当前校验失败；拒绝返回 ALREADY_CURRENT",
@@ -183,7 +183,7 @@ def _apply(request: dict, root: Path, app_root, target: str,
     # A root stamped with the current product version by first-run still needs
     # AF05's authorization epoch. Without a marker or prior journal, initialize
     # it through the normal snapshot and verification path.
-    if report.get("already_target") and not jr.begin() and not auth_epoch_missing:
+    if report.get("already_target") and not report.get("product_upgrade_required") and not jr.begin() and not auth_epoch_missing:
         after = detect.inventory(root)
         return _envelope(ok=True, mode="apply", status="ALREADY_CURRENT",
                          root=str(root), target=target, from_version=report["detected"],
@@ -201,7 +201,9 @@ def _apply(request: dict, root: Path, app_root, target: str,
     try:
         ctx = migrate.Context(root, app_root, jr, Path(snapshot_dir or root / ".ahmig" / "snapshots"),
                               target, options={"migration_id": _migration_id(root, target),
-                                               "target_build": request.get("target_build")})
+                                               "target_build": request.get("target_build"),
+                                               "product_upgrade_required": report.get("product_upgrade_required"),
+                                               "product_identity": report.get("product_identity")})
         before_inv = report["inventory"]
         # Open the run *before* reading snapshot/unit state, so every query below
         # is scoped to this run and a previous COMPLETE/ROLLBACK cannot leak in.
@@ -302,6 +304,7 @@ def _verify_only(root: Path, target: str, started: float) -> dict:
                       {"last_stage": jr.last_stage()}, stage="verify")
     before = journal_mod.Journal(root).snapshot() or {}
     inv = detect.inventory(root)
+    preflight.check_version(inv, target, [])
     vr = verify.run(_baseline_from_journal(root, jr), inv, target=target)
     gate = authorize.gate_report(root, inv)
     return _envelope(ok=vr["ok"], mode="verify", root=str(root), target=target,

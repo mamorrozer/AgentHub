@@ -15,7 +15,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import artifact_contract, artifact_state, n02_ledger, n04_tasks, panel, paths, templates
+from . import artifact_contract, artifact_state, lifecycle, n02_ledger, n04_tasks, panel, paths, templates
 
 GROUP_ORDER = ("pending", "approved", "running", "failed", "uncertain",
                "done", "remote_draft", "closed", "unknown")
@@ -108,24 +108,24 @@ def load_plans(plans_dir: Path) -> dict:
 
 def _approval_block(source, task: dict) -> dict:
     state = task.get("state")
+    available = lifecycle.availability(source, task)
     phrase = "APPROVE %s %s" % (task["task_id"], (task.get("content_sha256") or "")[:10])
     if task.get("mode") == "WORKFLOW":
         phrase += " %s" % task.get("template")
     command = ""
-    note = "批准必须在本地控制台输入短语；网页不代批、不授予预算"
     if state == "RECEIVED":
         command = "%s%s task-approve %s" % (
             source.approval_entry or "agenthub-admin.cmd",
             (" --config \"%s\"" % source.approval_config_arg) if source.approval_config_arg else "",
             task["task_id"])
     elif state == "APPROVED":
-        note = "已批准，等待本地 task-run；网页不执行"
         command = "%s%s task-run %s" % (
             source.approval_entry or "agenthub-admin.cmd",
             (" --config \"%s\"" % source.approval_config_arg) if source.approval_config_arg else "",
             task["task_id"])
-    elif state in ("SUCCEEDED", "FAILED", "UNCERTAIN", "REJECTED", "INVALIDATED"):
-        note = "已是终态 %s，审批命令不适用" % state
+    if not available["ok"]:
+        command = ""
+    note = available["next_step"]
     return {
         "state": state,
         "digest": task.get("approval_digest") or "",
@@ -133,8 +133,9 @@ def _approval_block(source, task: dict) -> dict:
         "approved_by": task.get("approved_by") or "",
         "approved_at": task.get("approved_at") or "",
         "console": task.get("approval_console") or "",
-        "phrase": phrase if state == "RECEIVED" else "",
+        "phrase": phrase if state == "RECEIVED" and available["ok"] else "",
         "command": command,
+        "availability": available,
         "can_approve_here": False,
         "note": note,
         "rule": "网页只展示摘要并复制命令；批准必须在本地控制台完成",

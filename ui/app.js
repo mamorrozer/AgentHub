@@ -301,7 +301,8 @@ function renderSecondary() {
       ${approvals.map((a) => `<div class="approval-card mt-s"><div class="spread"><span class="ac-id">${esc(a.id)}</span>${st(a.state || "PENDING")}</div>
         <div class="ac-title">${esc(a.kind === "budget" ? `预算申请 · ${a.client} ${a.amount} 次` : a.task_id ? `任务审批 · ${a.task_id}` : "审批事项")}</div>
         <div class="ac-meta">${esc(projectName(a.project))} · ${esc(a.task_id ? `草稿有效至（本地） ${fmtTime(a.expires_at)}${a.approval_expires_at ? ` · 批准有效至（本地） ${fmtTime(a.approval_expires_at)}` : ""}` : `到期（本地） ${fmtTime(a.expires_at)}`)}</div>
-        <div class="ac-cmd">${esc(a.command || "")}\n确认短语：${esc(a.confirm_phrase || "")}</div>
+        <div class="ac-cmd">${esc(a.command || "当前不可审批或执行")}${a.confirm_phrase ? `\n确认短语：${esc(a.confirm_phrase)}` : ""}</div>
+        ${a.availability ? `<div class="notice">${esc(a.availability.code || "UNKNOWN")} · ${esc(a.note || "执行入口会重新验证")}</div>` : ""}
         <div class="ac-foot"><button class="btn btn-sm" data-copy="${esc(encodeURIComponent(approvalCommand(a)))}">${icon("i-copy")}复制命令</button><span class="faint">不能在此批准</span></div>
       </div>`).join("") || `<div class="empty">没有待审批</div>`}
     </div>

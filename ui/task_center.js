@@ -430,6 +430,7 @@
       <h4>审批（只读）</h4>
       <dl class="kv">
         <dt>状态</dt><dd>${esc(approval.state || "—")}</dd>
+        <dt>当前预检</dt><dd>${esc((approval.availability || {}).code || "UNKNOWN")}（执行入口会重新验证）</dd>
         <dt>摘要</dt><dd class="num">${esc(approval.digest || "—")}</dd>
         <dt>过期（本地）</dt><dd class="num">${esc(shortTime(approval.expires_at) || "—")}</dd>
         <dt>批准人</dt><dd>${esc(approval.approved_by || "—")}</dd>

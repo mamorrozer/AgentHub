@@ -38,6 +38,7 @@ if /i "%~1"=="--no-browser" (
   goto parse
 )
 if /i "%~1"=="--port" (
+  if "%~2"=="" goto missing_port
   set "PORT=%~2"
   shift
   shift
@@ -45,6 +46,11 @@ if /i "%~1"=="--port" (
 )
 echo [ERROR] E_UNKNOWN_ARG  unknown argument: %~1
 echo         Run: start.cmd --help
+exit /b 2
+
+:missing_port
+echo [ERROR] E_ARGUMENT_VALUE_MISSING  --port requires a console port.
+echo [FIX ] Run start.cmd --help for examples.
 exit /b 2
 
 :usage

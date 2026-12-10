@@ -1,0 +1,278 @@
+{
+  "schema": "agenthub.v05-test-results/1",
+  "version": "0.5.0-preview",
+  "build_id": "v05-core-20261210-r1",
+  "baseline_commit": "67f6fe11315812b96a676fc81032583ec70ae683",
+  "evidence": "SYNTHETIC",
+  "outcome": "PASS",
+  "source_snapshot_sha256": "sha256:05e25dd2b6bf4d4e3d0d110f91f116055eafb1ac9d87cb47ef001d83841e3ea2",
+  "full_unit": {
+    "reported": true,
+    "run": 541,
+    "pass": 536,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 5,
+    "expected failures": 0,
+    "unexpected successes": 0
+  },
+  "suites": {
+    "doctor": {
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": false
+      },
+      "raw_log": "doctor.log",
+      "log_sha256": "00d3d7f410e1128e9736e5233d2dead89971c3e230e65c602293a0024909da67"
+    },
+    "focused": {
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "run": 50,
+        "pass": 50,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "expected failures": 0,
+        "unexpected successes": 0
+      },
+      "raw_log": "focused.log",
+      "log_sha256": "ebf86399c96ffb60b622fdceca107a16347d915a61a8810dcc0f85ba53304469"
+    },
+    "key_subset": {
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "run": 38,
+        "pass": 38,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "expected failures": 0,
+        "unexpected successes": 0
+      },
+      "raw_log": "key_subset.log",
+      "log_sha256": "e004a5f876dd7e8af1ace0b26544c69d67e1f56fc62a7d64d7a2dfb6aa9321b5"
+    },
+    "full_unit": {
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "run": 541,
+        "pass": 536,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 5,
+        "expected failures": 0,
+        "unexpected successes": 0
+      },
+      "raw_log": "full_unit.log",
+      "log_sha256": "88dcbeef9b8570b42496ebbe47ff390d96abb9e9c0f6ade38daf36fa0893b44f"
+    },
+    "antigravity": {
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "run": 19,
+        "pass": 19,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "expected failures": 0,
+        "unexpected successes": 0
+      },
+      "raw_log": "antigravity.log",
+      "log_sha256": "1ced3ee0a3a629a42cea79f3d92f4e90550bf23fcc01995b803551ba48d53547"
+    },
+    "af05_recovery": {
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "run": 22,
+        "pass": 22,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "basis": "suite JSON summary"
+      },
+      "raw_log": "af05_recovery.log",
+      "log_sha256": "4836327083c718b4f3b3e88b92a2c4c817dd0564a01d2aba1670198ab2d06e48"
+    },
+    "af05_integration": {
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "run": 10,
+        "pass": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "basis": "suite JSON summary"
+      },
+      "raw_log": "af05_integration.log",
+      "log_sha256": "f8e6206715e4a007da9ae12cb177d0c3369975a41c8a57ee2f0378e50d558104"
+    },
+    "af05_bypass": {
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "run": 10,
+        "pass": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "basis": "suite JSON summary"
+      },
+      "raw_log": "af05_bypass.log",
+      "log_sha256": "acc89344b9009200e8559153a66b80fd68e0491b901b3846ed516c41d01cfb1e"
+    },
+    "ui_time": {
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "tests": 2,
+        "pass": 2,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "raw_log": "ui_time.log",
+      "log_sha256": "c8ea275f55c95f6a2c2fa2eb1abbd3e5700938b7fd4df364cfb919fe0710c778"
+    },
+    "ui_lifecycle": {
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "raw_log": "ui_lifecycle.log",
+      "log_sha256": "0007c5d51ea6df4caf4485b65aecc51e6edef86a80deb958c95f77f880c1c231"
+    },
+    "browser_probe_contract": {
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "raw_log": "browser_probe_contract.log",
+      "log_sha256": "dad78b4fc54e9b08f9d35f46472a245c47ade850faebf4c0bb7756dab6ac223f"
+    },
+    "panel_browser": {
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "raw_log": "panel_browser.log",
+      "log_sha256": "03f7eae798d9ead5dddb7b4816db2b7bac529de058acdab454dc0eca389544f0"
+    },
+    "local_bridge": {
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "tests": 45,
+        "pass": 45,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "raw_log": "local_bridge.log",
+      "log_sha256": "855b25040ebf0ab9aef5e6f88e3412ad3c45c8f2a728bdc2936d825f0795b411"
+    },
+    "unified_tools": {
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "tests": 15,
+        "pass": 15,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "raw_log": "unified_tools.log",
+      "log_sha256": "8268115085bc872f7a9fd6939f5f8175f30fd1fbc56c721bb936357b5279178d"
+    },
+    "browser_adapter": {
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "tests": 23,
+        "pass": 23,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "raw_log": "browser_adapter.log",
+      "log_sha256": "f5027db0081a9434d99380727d07a56b1b56e45bc9732deba7499dca15961110"
+    }
+  },
+  "fixture_install": {
+    "exit_code": 0,
+    "outcome": "PASS",
+    "log": "install_fixture.log",
+    "log_sha256": "6d6039a6708586a0e81d4813c2a4de702daac85173e5eb7030a743a3ac070347"
+  },
+  "regression": {
+    "baseline_run": 492,
+    "baseline_pass": 487,
+    "baseline_skips": 5,
+    "current_run": 541,
+    "current_pass": 536,
+    "current_skips": 5,
+    "new_cases": 49,
+    "removed_cases": 0
+  },
+  "candidate_install": "NOT_RUN_AT_SOURCE_FREEZE",
+  "real_tty_approval": "NOT_RUN",
+  "real_provider_workers": "BLOCKED",
+  "provider_implementation_owner": "Gemini",
+  "publishable": false,
+  "license": "UNRESOLVED_PENDING_OWNER_DECISION",
+  "evidence_locator": "<test-work>/test-run.json; local final delivery report records concrete work paths",
+  "development_attempts": [
+    "Protected-profile test projects were refused by existing S03/K07 policy; final execution moved to a new external disposable work area, no policy bypass.",
+    "Early direct replays had missing data-root/environment or stale snapshot identity; original logs retained and not counted as PASS.",
+    "v0.5 initialization failed before explicit compatible product identities and downgrade rejection were added.",
+    "Local Bridge audit test falsely matched numeric request IDs inside timestamps; now it verifies exact hashed request fields, retaining sensitive-content assertions."
+  ],
+  "withdrawn_candidate": {
+    "build_id": "v05-core-20261210",
+    "sha256": "54fa40651aaf1a8ac3bb7b9510288ea2a5939d3f86b01c71d6c0d06513e06666",
+    "reason": "Independent runtime doctor inherited an unrelated ancestor MCP config. Evidence and artifact retained; default discovery now stays inside this install, explicit external inspection remains supported."
+  }
+}

@@ -108,8 +108,7 @@ def approval_card(config, source, task_id: str) -> dict:
         "content_sha256": task.get("content_sha256"),
         "task_key": task.get("task_key"),
         "approval": approval,
-        "warning": ("这是只读摘要。批准必须在本地真实控制台输入 \"%s\"；"
-                    "网页不代批、不授予预算。" % approval.get("phrase")),
+        "warning": approval["note"],
     }
 
 

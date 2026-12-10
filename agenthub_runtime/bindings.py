@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """旧 MCP 绑定 / 旧 PYTHONPATH 的只读扫描。
 
-只读 AgentHub 自身目录链上的 MCP 配置文件（以及显式传入路径），
+只读 AgentHub 当前程序根的 MCP 配置文件（以及显式传入路径），
 不读取用户全局客户端配置，不修改任何文件，不启动任何进程。
 """
 from __future__ import annotations
@@ -13,17 +13,12 @@ from pathlib import Path
 from . import version
 
 CONFIG_NAMES = (".mcp.json", "mcp.json", "mcp_config.json")
-MAX_ANCESTOR_LEVELS = 4
 
 
 def candidate_configs(app_root) -> list[Path]:
+    # A shared install parent can contain another installation's configuration.
+    # External configuration is inspected only when explicitly selected below.
     roots = [Path(app_root)]
-    parent = roots[0]
-    for _ in range(MAX_ANCESTOR_LEVELS):
-        parent = parent.parent
-        if parent == parent.parent:
-            break
-        roots.append(parent)
     found = []
     for root in roots:
         for name in CONFIG_NAMES:

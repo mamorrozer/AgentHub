@@ -150,7 +150,7 @@ def _ledger_digest(path: Path) -> str | None:
 
 
 def write_marker(root: str | Path, inv: dict, *, migration_id: str,
-                 data_state: str | None = None) -> dict:
+                 data_state: str | None = None, program_identity: dict | None = None) -> dict:
     """Stamp (or confirm) the authority boundary.  Idempotent, never touches rows."""
     rows = legacy_approvals(inv)
     ledger = inv["n02"].get("task_ledger") or {}
@@ -183,6 +183,8 @@ def write_marker(root: str | Path, inv: dict, *, migration_id: str,
         "note": "迁移不改写任何 approval_digest/approved_at/expires_at，也不把旧审批翻译成新授权",
     }
     path = marker_path(root)
+    if program_identity:
+        doc["program_identity"] = program_identity
     path.parent.mkdir(parents=True, exist_ok=True)
     existing = fsutil.read_json(path) if path.is_file() else None
     same = (isinstance(existing, dict)
@@ -190,7 +192,8 @@ def write_marker(root: str | Path, inv: dict, *, migration_id: str,
             and existing.get("legacy_digest") == doc["legacy_digest"]
             and existing.get("legacy_evidence_digest") == doc["legacy_evidence_digest"]
             and existing.get("data_state") == doc["data_state"]
-            and existing.get("data_epoch") == doc["data_epoch"])
+            and existing.get("data_epoch") == doc["data_epoch"]
+            and (not program_identity or existing.get("program_identity") == program_identity))
     if same:
         return {"status": "DIRECT", "marker": str(path), "count": len(rows),
                 "data_state": data_state}

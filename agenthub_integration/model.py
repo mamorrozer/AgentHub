@@ -210,6 +210,8 @@ def _approvals(tasks: list) -> list:
                 task.get("state") == "RECEIVED"):
             continue
         pending = state not in ("PENDING", "APPROVED")
+        availability = approval.get("availability")
+        blocked = isinstance(availability, dict) and availability.get("ok") is not True
         out.append({
             "kind": "task",
             "id": "%s#%s" % (task.get("task_id"), state or "RECEIVED"),
@@ -218,8 +220,8 @@ def _approvals(tasks: list) -> list:
             "requested_at": task.get("received_at") or "",
             "expires_at": task.get("expires_at") or "",
             "approval_expires_at": approval.get("expires_at") or "",
-            "confirm_phrase": approval.get("phrase") or "（审批短语由本机 CLI 生成）",
-            "command": approval.get("command") or (
+            "confirm_phrase": "" if blocked else approval.get("phrase") or "（审批短语由本机 CLI 生成）",
+            "command": "" if blocked else approval.get("command") or (
                 "agenthub-admin.cmd task-run %s" % (task.get("task_id") or "")
                 if state == "APPROVED" else
                 "agenthub-admin.cmd task-approve %s" % (task.get("task_id") or "")),
@@ -227,6 +229,7 @@ def _approvals(tasks: list) -> list:
             "state": "PENDING" if pending else state,
             "digest": approval.get("digest") or "",
             "approved_by": approval.get("approved_by") or "",
+            "availability": availability,
             "note": approval.get("note") or approval.get("rule") or (
                 "已收到草稿，等待本机终端批准" if pending else ""),
             "truth": "live",

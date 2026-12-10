@@ -109,16 +109,38 @@ def cmd_status(args, cfg) -> int:
         events = store.events(args.task_id, 10)
     finally:
         store.close()
-    _print({"task": task, "executable": check, "events": events}, args.json)
+    from agenthub_task_center.lifecycle import next_step
+    _print({"task": task, "executable": check, "events": events,
+            "context": _usage_context(cfg), "next_step": next_step(check.get("code") or "UNKNOWN")}, args.json)
     return EXIT_OK if check.get("ok") or task["state"] in ("SUCCEEDED", "FAILED", "REJECTED",
                                                            "INVALIDATED") else EXIT_OK
 
 
+def _usage_context(cfg) -> dict:
+    """Local diagnostic context, never a provider credential or authorization."""
+    return {"app_root": str(Path(__file__).resolve().parents[2]),
+            "data_root": str(Path(cfg.data_root).resolve()),
+            "ledger": str(Path(cfg.ledger).resolve())}
+
+
+def _confirmed_approval(persisted: dict, expected_digest: str) -> dict:
+    # A separate legitimate runner may already have advanced APPROVED to
+    # RUNNING (or a terminal state). The durable receipt is the same bound
+    # approval digest, not an assumption that the task is still waiting.
+    if not expected_digest or persisted.get("approval_digest") != expected_digest:
+        raise StoreError("APPROVAL_READBACK_MISMATCH", "approval could not be confirmed in this ledger")
+    return persisted
+
+
 def _approval_display(task: dict, preview: dict, cfg) -> list[str]:
     """Every approval-relevant field, in full and without truncation."""
+    context = _usage_context(cfg)
     lines = [
         "",
         "N02 本地任务审批",
+        "  当前安装     : %s" % context["app_root"],
+        "  数据根       : %s" % context["data_root"],
+        "  任务账本     : %s" % context["ledger"],
         "  任务号       : %s" % task["task_id"],
         "  工程         : %s" % task["project_id"],
         "  工程身份     : sha256=%s" % task["project_identity"],
@@ -198,9 +220,12 @@ def cmd_approve(args, cfg) -> int:
             expires_at=preview["expires_at"],
             expected_digest=preview["approval_digest"],
             console="win32-console TTY host=%s" % os.environ.get("COMPUTERNAME", "?"))
+        persisted = _confirmed_approval(store.task(args.task_id), result["approval_digest"])
         print("approved: %s  state=%s  expires_at=%s"
-              % (result["task"]["task_id"], result["task"]["state"], result["expires_at"]))
+              % (result["task"]["task_id"], persisted["state"], result["expires_at"]))
         print("approval_digest=%s" % result["approval_digest"])
+        print("context=%s" % json.dumps(_usage_context(cfg), ensure_ascii=False))
+        print("审批已写入上方账本；等待器结束或普通停止不会延长有效期。恢复/迁移可能撤销执行资格。")
         if args.json:
             _print(result, True)
         return EXIT_OK

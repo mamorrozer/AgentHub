@@ -154,10 +154,10 @@ def run(root, *, python: str | None = None, timeout_base: float = 300.0,
     if not with_deps and not list(wheels.glob("*.whl")):
         record("deps", "FAIL", detail="offline wheels missing", code="E_WHEELS_MISSING")
         return _finish(root, steps, False, "E_WHEELS_MISSING", "Offline wheels missing", "Restore bundled wheels or explicitly use --with-deps")
-    elif resume and "deps" in done:
-        _say("[4/%d] %s ... SKIP（断点续装：已安装）" % (len(STEPS), STEP_LABELS["deps"]))
-        record("deps", "SKIP", detail="resume")
     else:
+        # A checkpoint belongs to an install attempt, not to site-packages.
+        # The venv may have been deleted/replaced or the lockfile changed.
+        # pip is idempotent and cheaply checks the current environment offline.
         _say("[4/%d] %s ..." % (len(STEPS), STEP_LABELS["deps"]))
         argv = [str(vpy), "-m", "pip", "install", "--no-index",
                 "--find-links", str(wheels), "-r", str(root / "requirements.lock")]

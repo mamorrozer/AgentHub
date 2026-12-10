@@ -203,7 +203,9 @@ class N01RuntimeTests(unittest.TestCase):
             "agenthub-legacy": {
                 "command": str(shadow / "python.exe"),
                 "args": ["-u", str(shadow / "gone" / "server.py")]}}}
-        (target.parent / ".mcp.json").write_text(json.dumps(binding), encoding="utf-8")
+        # The stale binding belongs to this installation. Unrelated ancestor
+        # configs now require explicit AGENTHUB_MCP_CONFIGS selection.
+        (target / ".mcp.json").write_text(json.dumps(binding), encoding="utf-8")
         sys.path.insert(0, str(target))
         from agenthub_runtime import bindings
         doc = bindings.scan(target)

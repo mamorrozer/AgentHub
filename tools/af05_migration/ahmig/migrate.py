@@ -800,7 +800,9 @@ def unit_stamp_auth_epoch(ctx: Context, inv: dict) -> dict:
     from . import authorize
     data = authorize.write_marker(ctx.root, inv,
                                  migration_id=ctx.options.get("migration_id", "af05"),
-                                 data_state=inv.get("data_state"))
+                                 data_state=inv.get("data_state"),
+                                 program_identity=ctx.options.get("product_identity")
+                                 if ctx.options.get("product_upgrade_required") else None)
     return {"status": data["status"], **{k: v for k, v in data.items() if k != "status"}}
 
 
@@ -880,6 +882,8 @@ def run(ctx: Context, inv: dict) -> dict:
     plan_rows = []
     for row in rows:
         spec = matrix.unit(row["unit"])
+        if row["unit"] == "authorization.epoch" and ctx.options.get("product_upgrade_required"):
+            row = dict(row, op="STAMP_AUTH_EPOCH")
         plan_rows.append({**row, "expected_target_format": detect._target_format(spec),
                           "op": row["op"]})
     ctx.journal.append("PLAN", detail={"units": plan_rows})

@@ -60,6 +60,15 @@ _ALIASES = [
 
 _VERSION_RE = re.compile(r"v?(\d+)\.(\d+)(?:\.(\d+))?(?:-([A-Za-z0-9._-]+))?")
 
+# Product releases may retain the same on-disk migration schema.  Keep this
+# allowlist exact: a future 0.5.1/0.6 root must be reviewed rather than guessed.
+COMPATIBLE_PRODUCTS = {"0.5.0-preview": TARGET, "0.5.0-preview-candidate": TARGET}
+
+
+def product_core(raw: str | None) -> tuple[int, int, int] | None:
+    match = _VERSION_RE.fullmatch(str(raw or "").strip().lower())
+    return tuple(int(value or 0) for value in match.groups()[:3]) if match else None
+
 
 def epoch(version: str) -> int:
     info = VERSIONS.get(version)
@@ -80,6 +89,8 @@ def normalize(raw: str | None) -> str | None:
     text = text.replace("_", "-")
     if text.startswith("v"):
         text = text[1:]
+    if text in COMPATIBLE_PRODUCTS:
+        return COMPATIBLE_PRODUCTS[text]
     if text in VERSIONS:
         return text
     if "v" + text in VERSIONS:

@@ -1,5 +1,6 @@
 import { test, assert, fsp, path, makeWorkspace, writeConfig, makeCtx, tool, assertToolOk } from './helpers.mjs';
 import { AuditLog } from '../src/audit.mjs';
+import { createHash } from 'node:crypto';
 
 test('audit records metadata and hashes but never file content, raw paths, queries, or tokens', async t => {
   const w = await makeWorkspace();
@@ -23,7 +24,10 @@ test('audit records metadata and hashes but never file content, raw paths, queri
   assert.equal(rows.some(r => r.sha256), true);
   assert.equal(rows.find(r => r.tool === 'search_content').query.length, 12);
   assert.doesNotMatch(text, /needle|synthetic-query-that-must-not-be-logged|docs\\\\指南|指南\.md|Bearer|SYNTHETIC_TOKEN/);
-  assert.doesNotMatch(text, /101|102|103/);
+  // These digits can legitimately occur in an ISO millisecond timestamp or
+  // digest. Verify the request field's exact irreversible representation.
+  assert.deepEqual(rows.map(row => row.request), [101, 102, 103].map(id =>
+    createHash('sha256').update(String(id)).digest('hex').slice(0, 16)));
 });
 
 test('audit summary is aggregate-only and rotation preserves evidence', async t => {

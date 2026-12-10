@@ -1,5 +1,14 @@
 # AGENTS.md — 交给下一个 AI 的工作规则
 
+## v0.5 core usability branch
+
+Current delivery checkpoint: `docs/V05_DELIVERY_STATUS.md`. Packaged source-freeze results and post-freeze delivery documentation are kept distinct.
+
+This branch starts at `67f6fe11315812b96a676fc81032583ec70ae683`. Current v0.5 instructions and acceptance boundaries are in `docs/V05_DELIVERY_GUIDE.md`, `docs/V05_INSTALL_USAGE.md`, and `docs/V05_TASK_LIFECYCLE.md`. The v0.4.2/final8 records below are historical evidence, not v0.5 results. Preserve the original final8 checkout, ZIP and raw evidence. Production Provider integration belongs to Gemini; this core branch does not claim verified real Provider execution. License remains unresolved and publishable=false.
+
+Approval observation timeout must checkpoint and stop, never restore the live root. Resume the same frozen ZIP/session after verifying identity and epochs. Recovery tests use a disposable copy; real restore still revokes old authorization. Real Windows TTY approval remains a user action.
+
+
 ## final8 最终交付核验
 
 源码合成回归 PASS：492项，487通过、5项既有skip，0失败/错误；所有专项通过。独立安装、doctor、启停、备份恢复、隔离与持久性检查通过。**完整候选验收仍为 PARTIAL**：用户表示已审批，但本次对应账本为 RECEIVED、0审批、0执行；等待窗口结束后运行器已回滚并撤销纪元，不能证实final8完整执行/结果/历史/导出闭环。保留原始证据，不补写或迁移审批，不再要求用户输入命令。

@@ -489,7 +489,8 @@ function approvalCard(a) {
     <div class="spread"><span class="ac-id">${esc(a.id)}</span>${st(a.state || "PENDING")}</div>
     <div class="ac-title">${title}</div>
     <div class="ac-meta">${esc(projectName(a.project))} · 申请人 ${esc(a.requested_by || "owner")} · ${esc(expiry)}</div>
-    <div class="ac-cmd">${esc(a.command || `agenthub-admin.cmd budget-approve ${a.id}`)}\n确认短语：${esc(a.confirm_phrase || "")}</div>
+    <div class="ac-cmd">${esc(a.command || (isTask ? "当前不可审批或执行" : `agenthub-admin.cmd budget-approve ${a.id}`))}${a.confirm_phrase ? `\n确认短语：${esc(a.confirm_phrase)}` : ""}</div>
+    ${a.availability ? `<div class="notice">${esc(a.availability.code || "UNKNOWN")} · ${esc(a.note || "执行入口会重新验证")}</div>` : ""}
     <div class="ac-foot">
       <button class="btn btn-sm"${copyAttr(approvalCommand(a))}>${icon("i-copy")}复制命令与短语</button>
       <span class="faint">页面不能批准；请在本机控制台执行。</span>

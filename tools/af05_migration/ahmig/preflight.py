@@ -97,7 +97,7 @@ def check_declaration(root: Path, checks) -> dict:
 def check_version(inv: dict, target: str, checks) -> None:
     info = inv["version"]
     detected = info["detected_version"]
-    if not detected:
+    if not detected or (info.get("declared_version") and not versions.normalize(info["declared_version"])):
         _check(checks, "version_known", False, info, message="无法判定版本")
         raise Refusal("E_VERSION_UNKNOWN", "无法判定数据根版本", info, stage=REFUSAL_STAGE)
     _check(checks, "version_known", True, {"detected": detected, "declared": info["declared_version"]})
@@ -116,6 +116,27 @@ def check_version(inv: dict, target: str, checks) -> None:
                       stage=REFUSAL_STAGE)
     else:
         _check(checks, "version_supported", True, {"detected": detected, "target": target})
+
+
+def check_product_identity(inv: dict, target: str, app_root, checks) -> dict:
+    """Separate product identity from schema identity; never permit downgrade."""
+    program = fsutil.read_json(Path(app_root) / "VERSION.json") if app_root else None
+    program = program if isinstance(program, dict) else {}
+    identity = {"version": str(program.get("version") or target),
+                "build_id": str(program.get("build_id") or "")}
+    if versions.normalize(identity["version"]) != target:
+        raise Refusal("E_VERSION_UNKNOWN", "目标程序版本不在已审查的数据兼容范围",
+                      {"program_identity": identity, "schema_target": target}, stage=REFUSAL_STAGE)
+    source_core = versions.product_core(inv["version"].get("declared_version"))
+    target_core = versions.product_core(identity["version"])
+    if source_core and target_core and source_core > target_core:
+        raise Refusal("E_DOWNGRADE_BLOCKED", "数据schema兼容不代表允许产品版本降级",
+                      {"declared_version": inv["version"].get("declared_version"),
+                       "program_identity": identity}, stage=REFUSAL_STAGE)
+    upgrade = bool(source_core and target_core and source_core < target_core)
+    _check(checks, "product_identity", True, {"program_identity": identity,
+                                               "upgrade_required": upgrade})
+    return {"program_identity": identity, "upgrade_required": upgrade}
 
 
 def check_epoch(inv: dict, target: str, checks) -> None:
@@ -390,6 +411,7 @@ def run(root: str | Path | None, *, target: str = versions.TARGET,
     })
     check_version(inv, target, checks)
     check_epoch(inv, target, checks)
+    product = check_product_identity(inv, target, app_root, checks)
     check_lease(resolved, inv, target, checks, assume_stopped=assume_stopped)
     check_registry(inv, checks)
     check_databases(inv, checks)
@@ -408,6 +430,8 @@ def run(root: str | Path | None, *, target: str = versions.TARGET,
         "detected": inv["version"]["detected_version"],
         "detected_epoch": inv["version"]["epoch"],
         "already_target": inv["version"]["detected_version"] == target,
+        "product_identity": product["program_identity"],
+        "product_upgrade_required": product["upgrade_required"],
         "checks": checks,
         "blocking": [row for row in checks if row["blocking"] and not row["ok"]],
         "space": budget,

@@ -18,7 +18,8 @@ if /i "%~1"=="--check" (
   goto scan
 )
 if /i "%~1"=="--python" (
-  if not "%~2"=="" set "PYPATH=%~2"
+  if "%~2"=="" goto missing_python
+  set "PYPATH=%~2"
   shift
   shift
   goto scan
@@ -63,13 +64,18 @@ if not "!RC!"=="0" (
 )
 exit /b !RC!
 
+:missing_python
+echo [ERROR] E_ARGUMENT_VALUE_MISSING  --python requires a Python executable path.
+echo [FIX ] Run install.cmd --help for examples.
+exit /b 2
+
 :usage
 echo AgentHub install.cmd  (v0.4.2 AF04 bounded installer)
 echo.
 echo   install.cmd                    Offline install from bundled wheels (bounded, resumable).
 echo   install.cmd --check            Read-only preflight: interpreter, paths, port, deps.
 echo   install.cmd --check --python "C:\Path\python.exe"   Preflight a specific interpreter.
-echo   install.cmd --resume           Continue after a failure (completed steps are skipped).
+echo   install.cmd --resume           Reuse the existing venv; verify locked dependencies again offline.
 echo   install.cmd --fresh            Ignore the checkpoint and rebuild .venv from scratch.
 echo   install.cmd --timeout 300      Per-step timeout in seconds (pip gets at least 600).
 echo   install.cmd --with-deps        Also resolve pins from a package index (network required).
