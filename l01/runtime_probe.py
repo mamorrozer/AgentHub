@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -19,7 +20,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / "evidence" / "runtime"
-ALLOWED = {"deepseek", "codex", "doubao"}
+ALLOWED = {"deepseek", "codex", "doubao", "antigravity"}
+_SEMVER_RE = re.compile(r"\b(\d+\.\d+\.\d+(?:[-+][A-Za-z0-9._-]+)?)\b")
 _ENV_ALLOWLIST = ("SystemRoot", "SystemDrive", "ComSpec", "USERPROFILE", "APPDATA",
                   "LOCALAPPDATA", "TEMP", "TMP", "PATH", "CODEX_HOME", "HOME")
 
@@ -41,7 +43,7 @@ def _minimal_env() -> dict:
 
 
 def probe(client: str, executable: str, *, approved_by: str, timeout: float = 15.0,
-          extra_argv: list[str] | None = None) -> dict:
+          extra_argv: list[str] | None = None, expected_sha256: str | None = None) -> dict:
     key = str(client or "").strip().lower()
     if key not in ALLOWED:
         return {"ok": False, "code": "CLIENT_NOT_PROBED", "client": key,
@@ -52,6 +54,12 @@ def probe(client: str, executable: str, *, approved_by: str, timeout: float = 15
                 "executable": str(exe)}
     if not str(approved_by or "").strip():
         return {"ok": False, "code": "OWNER_APPROVAL_REQUIRED", "client": key}
+    exe_sha = _sha_file(exe)
+    pin = str(expected_sha256 or "").strip().lower()
+    if pin and exe_sha.lower() != pin:
+        return {"ok": False, "code": "BINARY_PIN_MISMATCH", "client": key,
+                "executable": str(exe), "executable_sha256": exe_sha,
+                "expected_sha256": pin}
     argv = [str(exe), *(extra_argv or []), "--version"]
     try:
         completed = subprocess.run(
@@ -64,11 +72,13 @@ def probe(client: str, executable: str, *, approved_by: str, timeout: float = 15
     stdout = completed.stdout or b""
     stderr = completed.stderr or b""
     text = (stdout or stderr).decode("utf-8", errors="replace").strip()
+    ver_match = _SEMVER_RE.search(text)
     document = {
         "schema": "agenthub.l01.runtime-probe/1",
         "client": key,
         "executable": str(exe),
-        "executable_sha256": _sha_file(exe),
+        "executable_sha256": exe_sha,
+        "version_parsed": ver_match.group(1) if ver_match else None,
         "argv": argv,
         "exit_code": int(completed.returncode),
         "stdout_sha256": _sha(stdout),
@@ -103,7 +113,7 @@ def load(client: str) -> dict:
         return {}
 
 
-def valid(client: str, executable: str | None = None) -> bool:
+def valid(client: str, executable: str | None = None, *, expected_sha256: str | None = None) -> bool:
     doc = load(client)
     if doc.get("schema") != "agenthub.l01.runtime-probe/1" or doc.get("client") != client:
         return False
@@ -111,6 +121,9 @@ def valid(client: str, executable: str | None = None) -> bool:
         return False
     if not str(doc.get("stdout_sha256") or ""):
         return False
+    if expected_sha256:
+        if str(doc.get("executable_sha256") or "").lower() != str(expected_sha256).strip().lower():
+            return False
     if executable is not None:
         try:
             if doc.get("executable_sha256") != _sha_file(Path(executable)):

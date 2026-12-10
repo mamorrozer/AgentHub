@@ -101,6 +101,27 @@ class HostLaunchBrokerPort:
         response.setdefault("schema", LAUNCH_RESPONSE_SCHEMA)
         return response
 
+    def production_ready_report(self):
+        if self.test_only:
+            return {
+                "ready": False,
+                "code": "TEST_ONLY_BROKER_REFUSED",
+                "detail": "test-only broker cannot authorize production execution",
+                "blockers": ["TEST_ONLY_BROKER_REFUSED"],
+                "proof": None,
+            }
+        try:
+            from l01.host_broker import verify_production_broker_ready
+        except Exception as exc:  # pragma: no cover - defensive fail-closed
+            return {
+                "ready": False,
+                "code": "PRODUCTION_HOST_DOCTOR_FAILED",
+                "detail": f"production READY verifier unavailable: {exc}",
+                "blockers": ["PRODUCTION_HOST_DOCTOR_FAILED"],
+                "proof": None,
+            }
+        return verify_production_broker_ready(self.broker)
+
     def doctor(self):
         try:
             response = self._report("doctor", self._call("doctor"))
@@ -109,7 +130,10 @@ class HostLaunchBrokerPort:
                 "status": "BLOCKED", "reason_code": "LAUNCH_BROKER_UNAVAILABLE",
                 "detail": str(exc), "broker": self.name,
                 "test_only": self.test_only,
+                "production_ready": False,
+                "production_blockers": ["LAUNCH_BROKER_UNAVAILABLE"],
             }
+        ready_report = self.production_ready_report()
         return {
             "status": response.get("status", "BLOCKED"),
             "reason_code": response.get("reason_code", "OK"),
@@ -117,18 +141,36 @@ class HostLaunchBrokerPort:
             "broker": self.name,
             "test_only": self.test_only,
             "host_fact_verification": response.get("host_fact_verification"),
+            "protocol_test_only": response.get("protocol_test_only"),
+            "execution_mode": response.get("execution_mode"),
+            "isolation_claim": response.get("isolation_claim"),
+            "production_ready": bool(ready_report.get("ready")),
+            "production_blockers": list(ready_report.get("blockers") or []),
+            "production_ready_code": ready_report.get("code"),
         }
 
     def prepare(self, request):
-        # v0.4.0-preview ships only the synthetic client path.  A mutable
-        # adapter config (including ``test_only=true``) cannot authorize a real
-        # Host broker or turn this boundary into an online send path.
-        if self.test_only is not True or request.get("test_only") is not True \
-                or request.get("real_mode") is True:
-            raise BrokerError(
-                "REAL_SEND_DISABLED_PREVIEW",
-                "v0.4.0-preview permits launch preparation only through a test-only broker",
-            )
+        if self.test_only is True:
+            if request.get("test_only") is not True or request.get("real_mode") is True:
+                raise BrokerError(
+                    "REAL_SEND_DISABLED_PREVIEW",
+                    "test-only broker permits launch preparation only for test_only requests",
+                )
+        else:
+            ready_report = self.production_ready_report()
+            if not ready_report.get("ready"):
+                raise BrokerError(
+                    "REAL_SEND_DISABLED_PREVIEW",
+                    ready_report.get("detail")
+                    or "production Host Broker has not provided a verified READY proof",
+                )
+            if (request.get("real_mode") is not True
+                    or request.get("test_only") is not False
+                    or request.get("require_host_fact") is not True):
+                raise BrokerError(
+                    "REAL_SEND_DISABLED_PREVIEW",
+                    "production Host Broker requires real_mode=True, test_only=False, require_host_fact=True",
+                )
         if request.get("schema") != LAUNCH_REQUEST_SCHEMA:
             raise BrokerError("LAUNCH_BROKER_REFUSED", "wrong launch request schema")
         response = self._report("prepare", self._call("prepare", request))
@@ -144,10 +186,13 @@ class HostLaunchBrokerPort:
 
     def start(self, prepared):
         if self.test_only is not True:
-            raise BrokerError(
-                "REAL_SEND_DISABLED_PREVIEW",
-                "v0.4.0-preview blocks starts through a non-test Host broker",
-            )
+            ready_report = self.production_ready_report()
+            if not ready_report.get("ready"):
+                raise BrokerError(
+                    "REAL_SEND_DISABLED_PREVIEW",
+                    ready_report.get("detail")
+                    or "production Host Broker has not provided a verified READY proof",
+                )
         response = self._report("start", self._call("start", prepared))
         state = str(response.get("state") or response.get("status") or "").upper()
         started = bool(response.get("started")) or state in {"STARTED", "RUNNING"}

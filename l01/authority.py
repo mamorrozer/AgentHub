@@ -194,14 +194,20 @@ class AuthorityGate:
             self._save(document)
             return {"ok": True, "transport": transport}
 
+    @staticmethod
+    def _quota_decision(decision: dict) -> dict:
+        if isinstance(decision.get("quota"), dict) and decision["quota"].get("reservation_id") is not None:
+            return decision["quota"]
+        return decision
+
     def begin_launch(self) -> dict:
         decision = self.decision or (self._load().get("decision") or {})
-        return quota.begin_launch(decision) if decision.get("allowed") else {
+        return quota.begin_launch(self._quota_decision(decision)) if decision.get("allowed") else {
             "ok": False, "code": "NO_RESERVATION"}
 
     def confirm_started(self) -> dict:
         decision = self.decision or (self._load().get("decision") or {})
-        return quota.confirm_started(decision) if decision.get("allowed") else {
+        return quota.confirm_started(self._quota_decision(decision)) if decision.get("allowed") else {
             "ok": False, "code": "NO_RESERVATION"}
 
     def settle(self, *, status: str, launched: bool, usage: dict | None = None,
@@ -210,15 +216,16 @@ class AuthorityGate:
         decision = self.decision or (self._load().get("decision") or {})
         if not decision.get("allowed"):
             return {"settled": False, "reason": "no reservation"}
+        qdec = self._quota_decision(decision)
         if status == "UNCERTAIN":
-            result = quota.uncertain(decision)
+            result = quota.uncertain(qdec)
             self._save_outcome(status, result)
             return {"settled": True, "action": "uncertain", "result": result}
         if not launched:
-            result = quota.abort(decision, reason=status or "NOT_STARTED")
+            result = quota.abort(qdec, reason=status or "NOT_STARTED")
             self._save_outcome(status, result)
             return {"settled": True, "action": "release", "result": result}
-        result = quota.complete(decision, usage=usage, session_id=session_id,
+        result = quota.complete(qdec, usage=usage, session_id=session_id,
                                 observed_model=observed_model)
         self._save_outcome(status, result)
         return {"settled": True, "action": "consume", "result": result}

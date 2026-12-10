@@ -24,7 +24,7 @@ from pathlib import Path
 from . import bootstrap, runtime_probe
 from . import acceptance_verify
 
-CLIENTS = ("deepseek", "codex", "doubao", "workbuddy", "opencode")
+CLIENTS = ("deepseek", "codex", "doubao", "workbuddy", "opencode", "antigravity")
 
 K01_EVIDENCE = bootstrap.DEFAULT_K01_ROOT / "evidence" / "discovery_real_cli.json"
 K02_MATRIX = bootstrap.DEFAULT_K02_ROOT / "evidence" / "capability_matrix.json"
@@ -177,6 +177,17 @@ def load() -> dict:
             "real_model_requests": 0,
             "production_eligible": False,
             "blockers": ["K03_COOLDOWN_FREE_QUOTA_EXHAUSTED"],
+        },
+        "antigravity": {
+            "client_id": "antigravity-cli",
+            "adapter_id": "antigravity-cli-adapter",
+            "contract": "agenthub.worker-result/1",
+            "transport_candidates": ["stdio-stream-json"],
+            "execution_verified": False,
+            "execution_verified_scope": "OFFLINE_FAKE_ONLY",
+            "real_model_requests": 0,
+            "production_eligible": False,
+            "blockers": ["NO_L01_REAL_WORKER_EVIDENCE", "PRODUCTION_HOST_BROKER_ABSENT"],
         },
     }
     for client_id, entry in clients.items():

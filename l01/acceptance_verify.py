@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / "evidence" / "acceptance"
-CLIENTS = ("deepseek", "codex", "doubao", "workbuddy", "opencode")
+CLIENTS = ("deepseek", "codex", "doubao", "workbuddy", "opencode", "antigravity")
 
 
 def _sha(path: Path) -> str:

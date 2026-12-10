@@ -14,17 +14,51 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 
 from . import usage as usage_mod
+
+_QUOTA_PATTERNS = re.compile(
+    r"(?i)(quota|rate[\s_-]*limit|resource[\s_-]*exhausted|too many requests|"
+    r"usage limit|limit reached|credits? exhausted|insufficient credits|\b429\b)"
+)
+_AUTH_PATTERNS = re.compile(
+    r"(?i)(authentication required|unauthenticated|not logged in|"
+    r"login required|unauthorized|invalid api key|\b401\b)"
+)
+_MODEL_PATTERNS = re.compile(
+    r"(?i)(model .* not found|unsupported model|invalid model|unknown model)"
+)
+
+
+def classify_codex_error(error_text=None, stderr_text=None, *, exit_code=None):
+    combined = " | ".join(
+        part.strip() for part in (error_text or "", stderr_text or "")
+        if isinstance(part, str) and part.strip()
+    )
+    if _QUOTA_PATTERNS.search(combined):
+        return "QUOTA_EXHAUSTED", combined or "Codex quota or rate limit exceeded"
+    if _AUTH_PATTERNS.search(combined):
+        return "UNAUTHENTICATED", combined or "Codex authentication required"
+    if _MODEL_PATTERNS.search(combined):
+        return "MODEL_INVALID", combined or "Invalid Codex model selection"
+    if combined:
+        return "CLIENT_ERROR_EVENT", combined[:300]
+    if exit_code not in (None, 0):
+        return "PROCESS_EXITED_NONZERO", f"client exit code {exit_code}"
+    return "CLIENT_ERROR_EVENT", "Codex CLI reported error"
 
 TOOL_ITEM_TYPES = {"command_execution", "file_change", "mcp_tool_call", "web_search",
                    "reasoning", "todo_list", "collab_tool_call"}
 
 
-def _error(code, detail, **extra):
+def _error(code, detail, *, requested_model=None, reported_model=None, **extra):
     result = {
         "ok": False, "reason_code": code, "detail": detail,
-        "session_id": None, "model_id": None, "text": None, "usage": None,
+        "session_id": None, "model_id": reported_model or "UNKNOWN",
+        "requested_model": requested_model or "UNKNOWN",
+        "reported_model": reported_model or "UNKNOWN",
+        "text": None, "usage": None,
         "usage_detail": usage_mod.normalize(None), "client_report": None,
         "event_count": 0, "event_types": [], "stop_reason": None,
     }
@@ -73,9 +107,14 @@ def parse_cli_events(events, *, model=None, effort=None, schema=None):
     event_types = []
     for event in events:
         if not isinstance(event, dict):
-            return _error("INVALID_EVENT", "event is not an object")
-        if isinstance(event.get("model"), str) and event.get("model"):
-            reported_model = event["model"]
+            return _error("INVALID_EVENT", "event is not an object", requested_model=model)
+        for candidate in (
+            event.get("model"),
+            (event.get("item") or {}).get("model") if isinstance(event.get("item"), dict) else None,
+            (event.get("turn") or {}).get("model") if isinstance(event.get("turn"), dict) else None,
+        ):
+            if isinstance(candidate, str) and candidate.strip():
+                reported_model = candidate.strip()
         event_type = event.get("type")
         event_types.append(event_type)
         if event_type == "thread.started":
@@ -97,16 +136,24 @@ def parse_cli_events(events, *, model=None, effort=None, schema=None):
                 tool_types.append(item_type)
 
     if failures and not terminal:
-        return _error("CLIENT_ERROR_EVENT", failures[0][:300],
+        code, detail = classify_codex_error(failures[0], "")
+        return _error(code, detail[:300],
+                      requested_model=model, reported_model=reported_model,
+                      session_id=str(thread_id) if thread_id else None,
                       event_count=len(events), event_types=event_types)
     if not terminal:
         return _error("NO_TERMINAL_EVENT", "codex emitted no turn.completed event",
+                      requested_model=model, reported_model=reported_model,
+                      session_id=str(thread_id) if thread_id else None,
                       event_count=len(events), event_types=event_types)
     if not thread_id:
         return _error("SESSION_MISSING", "codex emitted no thread id",
+                      requested_model=model, reported_model=reported_model,
                       event_count=len(events), event_types=event_types)
     if not messages:
         return _error("INVALID_EVENT", "codex emitted no agent_message",
+                      requested_model=model, reported_model=reported_model,
+                      session_id=str(thread_id),
                       event_count=len(events), event_types=event_types)
 
     text = messages[-1]
@@ -128,6 +175,8 @@ def parse_cli_events(events, *, model=None, effort=None, schema=None):
         "ok": True, "reason_code": "OK", "detail": None,
         "session_id": str(thread_id),
         "model_id": reported_model or (model if model and model != "UNKNOWN" else "UNKNOWN"),
+        "requested_model": model or "UNKNOWN",
+        "reported_model": reported_model or "UNKNOWN",
         "text": text,
         "usage": usage_raw if isinstance(usage_raw, dict) else None,
         "usage_detail": usage_record,

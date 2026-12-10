@@ -220,6 +220,15 @@ class BaseWorkerAdapter:
             if not personal_local:
                 return {"ok": False, "reason_code": "HOST_FACT_UNVERIFIED",
                         "detail": "real mode requires a broker that verifies launch facts"}
+        if self.real_mode and self.config.get("profile") != "PERSONAL_LOCAL":
+            if not broker_doctor.get("production_ready"):
+                ready_report = self._broker.production_ready_report()
+                if not ready_report.get("ready"):
+                    return {
+                        "ok": False,
+                        "reason_code": ready_report.get("code") or "PRODUCTION_HOST_NOT_READY",
+                        "detail": ready_report.get("detail") or "production Host Broker is not READY",
+                    }
         return {
             "ok": True, "reason_code": "OK",
             "executable_sha256": actual,
@@ -431,21 +440,24 @@ class BaseWorkerAdapter:
             response = self._broker.start(document["prepared"])
         except BrokerError as exc:
             ledger = BudgetLedger(self._run_root(task),
-                                  document["budget"]["max_launches"], test_only=True)
+                                  document["budget"]["max_launches"],
+                                  test_only=not self.real_mode)
             ledger.release(task, reason=exc.code)
             state.transition("BLOCKED", exc.code, detail=exc.detail,
                              budget=ledger.snapshot())
             return self._envelope_for_state("start", state)
         if not response["started"]:
             ledger = BudgetLedger(self._run_root(task),
-                                  document["budget"]["max_launches"], test_only=True)
+                                  document["budget"]["max_launches"],
+                                  test_only=not self.real_mode)
             ledger.release(task, reason=response.get("reason_code") or "PROCESS_NOT_STARTED")
             state.transition("FAILED", "PROCESS_NOT_STARTED",
                              detail=response.get("detail"),
                              budget=ledger.snapshot())
             return self._envelope_for_state("start", state)
         ledger = BudgetLedger(self._run_root(task),
-                              document["budget"]["max_launches"], test_only=True)
+                              document["budget"]["max_launches"],
+                              test_only=not self.real_mode)
         consumed = ledger.consume(task)
         state.transition(
             "RUNNING", "OK", launch=response, budget=consumed["snapshot"],
@@ -527,8 +539,8 @@ class BaseWorkerAdapter:
             return self._envelope_for_state("poll", state)
         stdout_path = self._stdout_path(document, response)
         stderr_path = self._stderr_path(document, response)
-        stdout_text = read_text(stdout_path)
-        stderr_text = read_text(stderr_path)
+        stdout_text = read_text(stdout_path) if stdout_path else ""
+        stderr_text = read_text(stderr_path) if stderr_path else ""
         parsed = self.parse_stdout(stdout_text, stderr_text, exit_code, task)
         state.update(stdout_path=str(stdout_path) if stdout_path else None,
                      stderr_path=str(stderr_path) if stderr_path else None)
@@ -617,7 +629,8 @@ class BaseWorkerAdapter:
                                             data={"idempotent": True})
         if document["status"] == "PREPARED":
             ledger = BudgetLedger(self._run_root(task),
-                                  document["budget"]["max_launches"], test_only=True)
+                                  document["budget"]["max_launches"],
+                                  test_only=not self.real_mode)
             ledger.release(task, reason="CANCELLED_BEFORE_START")
             state.transition("CANCELLED", "CANCELLED",
                              detail="cancelled before broker start",
@@ -644,7 +657,8 @@ class BaseWorkerAdapter:
             return self._envelope_for_state("cancel", state)
         if broker_state in {"NOT_STARTED", "PROCESS_NOT_STARTED"}:
             ledger = BudgetLedger(self._run_root(task),
-                                  document["budget"]["max_launches"], test_only=True)
+                                  document["budget"]["max_launches"],
+                                  test_only=not self.real_mode)
             ledger.release(task, reason="CANCEL_CONFIRMED_NOT_STARTED")
             state.transition("CANCELLED", "CANCELLED", budget=ledger.snapshot(),
                              replay_allowed=False, next_attempt_required=True)
@@ -717,7 +731,8 @@ class BaseWorkerAdapter:
                                             data={"evidence_sha256": evidence_sha})
         if broker_state in {"NOT_STARTED", "PROCESS_NOT_STARTED"} or response.get("started") is False:
             ledger = BudgetLedger(self._run_root(task),
-                                  document["budget"]["max_launches"], test_only=True)
+                                  document["budget"]["max_launches"],
+                                  test_only=not self.real_mode)
             ledger.release(task, reason="RECONCILED_NOT_STARTED")
             state.transition("FAILED", "PROCESS_NOT_STARTED",
                              detail="broker evidence proves no process was started",
@@ -815,7 +830,8 @@ class BaseWorkerAdapter:
         ledger = None
         if document["status"] == "PREPARED":
             ledger = BudgetLedger(self._run_root(task),
-                                  document["budget"]["max_launches"], test_only=True)
+                                  document["budget"]["max_launches"],
+                                  test_only=not self.real_mode)
             released = ledger.release(task, reason="CLEANED_BEFORE_START")
             budget = released["snapshot"]
         else:
