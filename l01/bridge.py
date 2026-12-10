@@ -10,6 +10,8 @@ from __future__ import annotations
 import hashlib
 import os
 import sqlite3
+import secrets
+import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -33,12 +35,14 @@ from .registry import ClientUnavailable
 _bootstrap = bootstrap.install()
 
 from agenthub_workers.manifest import normalize_expected_artifacts  # noqa: E402
+from agenthub_workers.security_tier import ExecutionTier, parse_execution_tier  # noqa: E402
 from agenthub_workers.storage import atomic_write_json, read_json, utc_now  # noqa: E402
 from personal.workers.broker import PersonalLocalHostBroker  # noqa: E402
 
 EVIDENCE_ENV = "L01_EVIDENCE_DIR"
 TERMINAL_OK = {"RESULT_READY"}
 TERMINAL_FAIL = {"FAILED", "REJECTED", "BLOCKED", "CANCELLED", "TIMEOUT", "UNCERTAIN"}
+_LOCAL_OWNER_BROKERS: dict[str, object] = {}
 
 
 def _sha_path(path: Path) -> str:
@@ -72,6 +76,18 @@ def _worker_config(project: Path, key: str) -> dict:
     document.setdefault("project", str(project))
     document.setdefault("project_id", project.name)
     document.setdefault("state_root", str(project / ".agenthub_personal" / "state" / "workers"))
+    if key in {"antigravity", "codex"}:
+        from agenthub_workers.provider_config import get_provider_override
+        provider_id = "antigravity-cli" if key == "antigravity" else "codex"
+        override = get_provider_override(provider_id)
+        # Executable identity and version are owner-pinned in the data root;
+        # no auth status, token file, or CLI login profile is read here.
+        for name in ("executable", "executable_sha256", "client_version"):
+            value = override.get(name)
+            if isinstance(value, str) and value.strip():
+                document[name] = value.strip()
+        if key == "codex" and isinstance(override.get("auth_mode"), str):
+            document["auth_mode"] = override["auth_mode"]
     return document
 
 
@@ -118,8 +134,9 @@ def _evidence_dir(project: Path, task: dict) -> Path:
     return base / str(task.get("run_id") or "run") / str(task.get("attempt_id") or "attempt")
 
 
-def _resolve_broker(project: Path, *, test_only: bool, broker=None):
-    if test_only:
+def _resolve_broker(project: Path, *, tier: ExecutionTier, broker=None,
+                    trust_catalogue=None, deployment=None, trust_context=None):
+    if tier is ExecutionTier.TEST_ONLY:
         if broker is not None:
             return broker, {"ready": False, "test_only": True, "code": "TEST_ONLY_BROKER", "proof": None}
         broker_root = project / ".agenthub_personal" / "state" / "broker"
@@ -129,11 +146,81 @@ def _resolve_broker(project: Path, *, test_only: bool, broker=None):
             "code": "TEST_ONLY_BROKER",
             "proof": None,
         }
-    # Production execution NEVER falls back to PersonalLocalHostBroker.
-    report = host_broker.verify_production_broker_ready(broker)
+    if tier is ExecutionTier.LOCAL_TRUSTED_OWNER:
+        if not isinstance(trust_context, dict) or trust_context.get("ok") is not True:
+            return None, trust_context or {
+                "ready": False, "ok": False, "code": "HOST_TRUST_NOT_PROVISIONED",
+                "detail": "verified LOCAL_TRUSTED_OWNER Host Trust is required",
+            }
+        if broker is None:
+            ci_src = Path(__file__).resolve().parents[1] / "client_integration" / "src"
+            if str(ci_src) not in sys.path:
+                sys.path.insert(0, str(ci_src))
+            from client_integration.broker_bridge import Task27HostBrokerBridge
+            state_root = project / ".agenthub_personal" / "state" / "workers"
+            # Share durable replay state across attempts for this project/profile.
+            broker_root = project / ".agenthub_personal" / "state" / "broker" / "local_owner"
+            cache_key = str(broker_root.resolve())
+            broker = _LOCAL_OWNER_BROKERS.get(cache_key)
+            if broker is None:
+                broker = Task27HostBrokerBridge(
+                    root=broker_root,
+                    state_root=state_root,
+                    trust_context=trust_context,
+                    backend_name=trust_context.get("backend_id"),
+                )
+                _LOCAL_OWNER_BROKERS[cache_key] = broker
+        doctor = broker.doctor() if callable(getattr(broker, "doctor", None)) else {}
+        report = {
+            "ready": bool(
+                doctor.get("status") == "READY"
+                and doctor.get("trust_profile") == ExecutionTier.LOCAL_TRUSTED_OWNER.value
+                and doctor.get("execution_mode") == ExecutionTier.LOCAL_TRUSTED_OWNER.value
+                and doctor.get("host_fact_verification") == "VERIFIED"
+                and doctor.get("test_only") is False
+                and str(doctor.get("isolation_claim") or "").endswith("_NOT_A_SANDBOX")
+            ),
+            "code": "OK" if doctor.get("status") == "READY" else "LOCAL_OWNER_TRUST_NOT_READY",
+            "trust_profile": doctor.get("trust_profile"),
+            "execution_mode": ExecutionTier.LOCAL_TRUSTED_OWNER.value,
+            "isolation_claim": doctor.get("isolation_claim"),
+            "production_eligible": False,
+            "host_fact_verification": doctor.get("host_fact_verification"),
+            "proof": None,
+        }
+        if not report["ready"]:
+            return None, report
+        return broker, report
+    # Production execution requires caller-pinned catalogue + deployment and a
+    # fresh challenge. It never falls back to LOCAL_TRUSTED_OWNER.
+    report = host_broker.verify_production_broker_ready(
+        broker,
+        trust_catalogue=trust_catalogue,
+        deployment=deployment,
+        expected_nonce=secrets.token_urlsafe(32),
+    )
     if not report.get("ready"):
         return None, report
     return broker, report
+
+
+def _execution_tier(task: dict, config: dict) -> ExecutionTier:
+    configured = config.get("execution_tier")
+    requested = task.get("execution_tier")
+    if bool(config.get("test_only", False)):
+        if requested not in (None, ExecutionTier.TEST_ONLY.value):
+            raise GateError("EXECUTION_TIER_MISMATCH", "TEST_ONLY profile cannot request a higher tier")
+        return ExecutionTier.TEST_ONLY
+    if requested is None or configured is None or requested != configured:
+        raise GateError("EXECUTION_TIER_REQUIRED",
+                        "request and provider profile must explicitly select the same execution_tier")
+    try:
+        tier = parse_execution_tier(requested)
+    except ValueError as exc:
+        raise GateError("EXECUTION_TIER_INVALID", str(exc)) from exc
+    if tier is ExecutionTier.TEST_ONLY:
+        raise GateError("EXECUTION_TIER_MISMATCH", "real provider profile cannot claim TEST_ONLY")
+    return tier
 
 
 def _verify_n02_approval_if_present(task: dict) -> None:
@@ -237,6 +324,9 @@ def _public_result(task: dict, *, status: str, reason: str, detail: str = "",
         "verify": verify,
         "result_at": utc_now(),
         "test_only": bool(test_only),
+        "execution_tier": task.get("execution_tier") or (
+            ExecutionTier.TEST_ONLY.value if test_only else "UNSPECIFIED"),
+        "production_eligible": False,
         "real_model_request": False,
         "execution_verified": False,
         "execution_verified_scope": "OFFLINE_FAKE_ONLY" if test_only else "REAL_WORKER_PENDING_ACCEPTANCE",
@@ -270,7 +360,8 @@ def _project_inputs(project: Path, inputs) -> list:
     return resolved
 
 
-def _prepare_config_and_adapter(request: dict, *, broker=None, require_gate: bool = True):
+def _prepare_config_and_adapter(request: dict, *, broker=None, require_gate: bool = True,
+                                trust_catalogue=None, deployment=None):
     task = dict(request)
     task.setdefault("inputs", [])
     key = registry.canonical(str(task.get("client_id") or task.get("agent") or ""))
@@ -280,6 +371,12 @@ def _prepare_config_and_adapter(request: dict, *, broker=None, require_gate: boo
     task["inputs"] = _project_inputs(project, task.get("inputs") or [])
     config = _worker_config(project, key)
     test_only = bool(config.get("test_only", False))
+    try:
+        tier = _execution_tier(task, config)
+    except GateError as exc:
+        return task, key, spec, project, config, test_only, None, {
+            "ready": False, "code": exc.code, "detail": exc.detail,
+        }, None
     model = str(task.get("model") or config.get("model") or "")
     effort = task.get("reasoning_effort") or task.get("effort") or config.get("reasoning_effort") \
         or config.get("effort")
@@ -290,7 +387,8 @@ def _prepare_config_and_adapter(request: dict, *, broker=None, require_gate: boo
     task["effort"] = effort
     config["project"] = str(project)
     config["test_only"] = test_only
-    config["real_mode"] = not test_only
+    config["execution_tier"] = tier.value
+    config["real_mode"] = tier is not ExecutionTier.TEST_ONLY
     config["model"] = model
     if effort:
         config["reasoning_effort"] = effort
@@ -307,12 +405,21 @@ def _prepare_config_and_adapter(request: dict, *, broker=None, require_gate: boo
         config.setdefault("effort", effort)
         config.setdefault("output_format", "json")
 
-    broker_obj, broker_report = _resolve_broker(project, test_only=test_only, broker=broker)
+    trust_context = None
+    if tier is ExecutionTier.LOCAL_TRUSTED_OWNER:
+        from agenthub_workers.host_trust import verify_host_trust
+        trust_context = verify_host_trust(
+            config.get("host_trust_data_root"), provider=key)
+    broker_obj, broker_report = _resolve_broker(
+        project, tier=tier, broker=broker, trust_catalogue=trust_catalogue,
+        deployment=deployment, trust_context=trust_context)
     if broker_obj is None:
         return task, key, spec, project, config, test_only, None, broker_report, None
     state_root = Path(config.get("state_root") or (
         project / ".agenthub_personal" / "state" / "workers"))
     state_root.mkdir(parents=True, exist_ok=True)
+    config["_production_trust_catalogue"] = trust_catalogue
+    config["_production_deployment"] = deployment
     gate = None
     if require_gate:
         runtime = _runtime(config, key, test_only=test_only)
@@ -325,17 +432,32 @@ def _prepare_config_and_adapter(request: dict, *, broker=None, require_gate: boo
     return task, key, spec, project, config, test_only, broker_obj, broker_report, (adapter, gate)
 
 
-def doctor(project: str | Path, client_id: str, *, broker=None) -> dict:
+def doctor(project: str | Path, client_id: str, *, broker=None,
+           trust_catalogue=None, deployment=None) -> dict:
     """Run read-only discovery + Host Broker + adapter doctor without model requests."""
     project_dir = Path(project).resolve()
     key = registry.canonical(client_id)
     spec = registry.spec(key)
     config = _worker_config(project_dir, key)
     test_only = bool(config.get("test_only", False))
+    try:
+        tier = _execution_tier({"execution_tier": config.get("execution_tier")}, config)
+    except GateError as exc:
+        return {"schema": "agenthub.l01.doctor/1", "status": "BLOCKED",
+                "reason_code": exc.code, "detail": exc.detail,
+                "client_id": key, "test_only": test_only}
     config["project"] = str(project_dir)
     config["test_only"] = test_only
-    config["real_mode"] = not test_only
-    broker_obj, broker_report = _resolve_broker(project_dir, test_only=test_only, broker=broker)
+    config["execution_tier"] = tier.value
+    config["real_mode"] = tier is not ExecutionTier.TEST_ONLY
+    trust_context = None
+    if tier is ExecutionTier.LOCAL_TRUSTED_OWNER:
+        from agenthub_workers.host_trust import verify_host_trust
+        trust_context = verify_host_trust(
+            config.get("host_trust_data_root"), provider=key)
+    broker_obj, broker_report = _resolve_broker(
+        project_dir, tier=tier, broker=broker, trust_catalogue=trust_catalogue,
+        deployment=deployment, trust_context=trust_context)
 
     discovery_report = None
     if key == "antigravity":
@@ -371,6 +493,8 @@ def doctor(project: str | Path, client_id: str, *, broker=None) -> dict:
     state_root = Path(config.get("state_root") or (
         project_dir / ".agenthub_personal" / "state" / "workers"))
     state_root.mkdir(parents=True, exist_ok=True)
+    config["_production_trust_catalogue"] = trust_catalogue
+    config["_production_deployment"] = deployment
     adapter = _adapter(key, config, broker_obj, state_root, None)
     adapter_doc = adapter.doctor()
     return {
@@ -386,9 +510,10 @@ def doctor(project: str | Path, client_id: str, *, broker=None) -> dict:
     }
 
 
-def prepare_step(request: dict, *, broker=None) -> dict:
+def prepare_step(request: dict, *, broker=None, trust_catalogue=None, deployment=None) -> dict:
     task, _key, _spec, _project_dir, _cfg, test_only, broker_obj, broker_report, pair = _prepare_config_and_adapter(
-        request, broker=broker, require_gate=False
+        request, broker=broker, require_gate=False,
+        trust_catalogue=trust_catalogue, deployment=deployment,
     )
     if broker_obj is None or pair is None:
         return _public_result(
@@ -402,9 +527,10 @@ def prepare_step(request: dict, *, broker=None) -> dict:
     return adapter.prepare(task)
 
 
-def start_step(request: dict, *, broker=None) -> dict:
+def start_step(request: dict, *, broker=None, trust_catalogue=None, deployment=None) -> dict:
     task, _key, _spec, _project_dir, _cfg, test_only, broker_obj, broker_report, pair = _prepare_config_and_adapter(
-        request, broker=broker, require_gate=False
+        request, broker=broker, require_gate=False,
+        trust_catalogue=trust_catalogue, deployment=deployment,
     )
     if broker_obj is None or pair is None:
         return _public_result(
@@ -418,9 +544,10 @@ def start_step(request: dict, *, broker=None) -> dict:
     return adapter.start(task)
 
 
-def poll_step(request: dict, *, broker=None) -> dict:
+def poll_step(request: dict, *, broker=None, trust_catalogue=None, deployment=None) -> dict:
     task, _key, _spec, _project_dir, _cfg, test_only, broker_obj, broker_report, pair = _prepare_config_and_adapter(
-        request, broker=broker, require_gate=False
+        request, broker=broker, require_gate=False,
+        trust_catalogue=trust_catalogue, deployment=deployment,
     )
     if broker_obj is None or pair is None:
         return _public_result(
@@ -434,9 +561,10 @@ def poll_step(request: dict, *, broker=None) -> dict:
     return adapter.poll(task)
 
 
-def cancel_step(request: dict, *, broker=None) -> dict:
+def cancel_step(request: dict, *, broker=None, trust_catalogue=None, deployment=None) -> dict:
     task, _key, _spec, _project_dir, _cfg, test_only, broker_obj, broker_report, pair = _prepare_config_and_adapter(
-        request, broker=broker, require_gate=False
+        request, broker=broker, require_gate=False,
+        trust_catalogue=trust_catalogue, deployment=deployment,
     )
     if broker_obj is None or pair is None:
         return _public_result(
@@ -450,9 +578,11 @@ def cancel_step(request: dict, *, broker=None) -> dict:
     return adapter.cancel(task)
 
 
-def reconcile_step(request: dict, *, actor: str, note: str, broker=None) -> dict:
+def reconcile_step(request: dict, *, actor: str, note: str, broker=None,
+                   trust_catalogue=None, deployment=None) -> dict:
     task, _key, _spec, _project_dir, _cfg, test_only, broker_obj, broker_report, pair = _prepare_config_and_adapter(
-        request, broker=broker, require_gate=False
+        request, broker=broker, require_gate=False,
+        trust_catalogue=trust_catalogue, deployment=deployment,
     )
     if broker_obj is None or pair is None:
         return _public_result(
@@ -466,9 +596,10 @@ def reconcile_step(request: dict, *, actor: str, note: str, broker=None) -> dict
     return adapter.reconcile(task, actor=actor, note=note)
 
 
-def cleanup_step(request: dict, *, broker=None) -> dict:
+def cleanup_step(request: dict, *, broker=None, trust_catalogue=None, deployment=None) -> dict:
     task, _key, _spec, _project_dir, _cfg, test_only, broker_obj, broker_report, pair = _prepare_config_and_adapter(
-        request, broker=broker, require_gate=False
+        request, broker=broker, require_gate=False,
+        trust_catalogue=trust_catalogue, deployment=deployment,
     )
     if broker_obj is None or pair is None:
         return _public_result(
@@ -482,7 +613,8 @@ def cleanup_step(request: dict, *, broker=None) -> dict:
     return adapter.cleanup(task)
 
 
-def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False) -> dict:
+def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
+                 trust_catalogue=None, deployment=None) -> dict:
     """Execute one full L01 worker step through authorization, Host Broker, and delivery."""
     task = dict(request)
     task.setdefault("inputs", [])
@@ -504,13 +636,48 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False) -> d
     task["reasoning_effort"] = effort
     task["effort"] = effort
 
+    try:
+        tier = _execution_tier(task, config)
+    except GateError as exc:
+        return _public_result(task, status="BLOCKED", reason=exc.code,
+                              detail=exc.detail, requested_model=model or "UNKNOWN",
+                              test_only=test_only)
+    task["execution_tier"] = tier.value
+    config["execution_tier"] = tier.value
+    config["real_mode"] = tier is not ExecutionTier.TEST_ONLY
+
     if not model:
         return _public_result(
             task, status="BLOCKED", reason="MODEL_REQUIRED",
             detail="an explicit model id is required",
             requested_model="UNKNOWN", test_only=test_only,
         )
-
+    trust_context = None
+    if tier is ExecutionTier.LOCAL_TRUSTED_OWNER:
+        budget = task.get("budget")
+        if (not isinstance(budget, dict) or type(budget.get("max_launches")) is not int
+                or budget["max_launches"] != 1):
+            return _public_result(
+                task, status="BLOCKED", reason="USER_BUDGET_REQUIRED",
+                detail="LOCAL_TRUSTED_OWNER requires an explicit one-launch per-task budget",
+                requested_model=model, test_only=False,
+            )
+        if config.get("real_mode") is not True or config.get("real_preflight_approved") is not True:
+            return _public_result(
+                task, status="BLOCKED", reason="PREFLIGHT_NOT_APPROVED",
+                detail="LOCAL_TRUSTED_OWNER requires explicit real_mode and owner preflight approval",
+                requested_model=model, test_only=False,
+            )
+        from agenthub_workers.host_trust import verify_host_trust
+        trust_context = verify_host_trust(
+            config.get("host_trust_data_root"), provider=key)
+        if not trust_context.get("ok"):
+            return _public_result(
+                task, status="BLOCKED",
+                reason=str(trust_context.get("code") or "HOST_TRUST_NOT_PROVISIONED"),
+                detail=str(trust_context.get("detail") or "host trust verification failed"),
+                requested_model=model, test_only=False,
+            )
     if not test_only and key in {"workbuddy", "opencode"}:
         cap = (capabilities.load().get("clients") or {}).get(key) or {}
         return _public_result(
@@ -526,7 +693,11 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False) -> d
             requested_model=model, test_only=test_only,
         )
 
-    broker_obj, broker_report = _resolve_broker(project, test_only=test_only, broker=broker)
+    broker_obj, broker_report = _resolve_broker(
+        project, tier=tier, broker=broker,
+        trust_catalogue=trust_catalogue, deployment=deployment,
+        trust_context=trust_context,
+    )
     if broker_obj is None:
         return _public_result(
             task, status="BLOCKED",
@@ -535,7 +706,7 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False) -> d
             requested_model=model, host_broker_proof=broker_report, test_only=test_only,
         )
 
-    if not test_only:
+    if tier is not ExecutionTier.TEST_ONLY:
         if config.get("real_preflight_approved") is not True:
             return _public_result(
                 task, status="BLOCKED", reason="PREFLIGHT_NOT_APPROVED",
@@ -593,7 +764,10 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False) -> d
     state_root.mkdir(parents=True, exist_ok=True)
     config["project"] = str(project)
     config["test_only"] = test_only
-    config["real_mode"] = not test_only
+    config["real_mode"] = tier is not ExecutionTier.TEST_ONLY
+    config["execution_tier"] = tier.value
+    config["_production_trust_catalogue"] = trust_catalogue
+    config["_production_deployment"] = deployment
     config["model"] = model
     if effort:
         config["reasoning_effort"] = effort
@@ -779,9 +953,24 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False) -> d
     result["usage_written"] = str(run_root / "usage.unified.json")
     atomic_write_json(run_root / "usage.unified.json", usage)
     result["execution_verified"] = False
-    result["real_model_request"] = bool(not test_only)
-    result["execution_verified_scope"] = "REAL_WORKER_PENDING_ACCEPTANCE" if not test_only \
-        else "OFFLINE_FAKE_ONLY"
+    verified_launch = bool(not test_only and result.get("launch_started")
+                           and (started.get("data") or {}).get("launch", {}).get("host_fact_verified"))
+    result["real_model_request"] = verified_launch
+    result["execution_tier"] = tier.value
+    result["isolation_claim"] = broker_report.get("isolation_claim")
+    result["production_eligible"] = bool(
+        tier is ExecutionTier.REAL_LOW_PRIVILEGE
+        and broker_report.get("ready") is True
+        and verified_launch
+        and status == "RESULT_READY"
+    )
+    result["execution_verified_scope"] = (
+        "REAL_LOW_PRIVILEGE_ACCEPTANCE_VERIFIED" if result["production_eligible"] else
+        ("LOCAL_TRUSTED_OWNER_NOT_A_SANDBOX" if tier is ExecutionTier.LOCAL_TRUSTED_OWNER
+         and verified_launch else
+         ("REAL_WORKER_PENDING_ACCEPTANCE" if tier is not ExecutionTier.TEST_ONLY
+          else "OFFLINE_FAKE_ONLY"))
+    )
     result["evidence_dir"] = str(_evidence_dir(project, task))
 
     if auto_cleanup and status in TERMINAL_OK | TERMINAL_FAIL:

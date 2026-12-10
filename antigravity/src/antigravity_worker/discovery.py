@@ -82,9 +82,17 @@ def locate_agy_cli() -> Path | None:
     override = os.environ.get("AGENTHUB_AGY_EXE", "").strip()
     if override:
         candidates.append(Path(override))
-    # Prefer a copy bundled inside this AgentHub root (release is self-contained).
-    bundled = Path(__file__).resolve().parents[3] / "tools" / "agy" / "bin" / "agy.exe"
-    candidates.append(bundled)
+    try:
+        from agenthub_workers.provider_config import get_provider_override
+        local_cfg = get_provider_override("antigravity-cli")
+        if local_cfg.get("executable"):
+            candidates.append(Path(str(local_cfg["executable"])))
+    except Exception:
+        pass
+    # Prefer a copy bundled inside this AgentHub root or sibling workspace tools/
+    here = Path(__file__).resolve()
+    for parent in list(here.parents)[:7]:
+        candidates.append(parent / "tools" / "agy" / "bin" / "agy.exe")
     candidates.append(DEFAULT_STANDALONE_AGY)
     on_path = shutil.which("agy")
     if on_path:
@@ -123,7 +131,6 @@ def _discover_installations(*, run_probes: bool) -> list[dict[str, Any]]:
     localappdata = os.environ.get("LOCALAPPDATA")
     if localappdata:
         candidates.append(Path(localappdata) / "Programs" / "antigravity")
-    candidates.append(Path("D:/tmp/agy-clean-install"))
 
     agentapi_exe = os.environ.get("ANTIGRAVITY_AGENTAPI_EXE")
     if agentapi_exe:

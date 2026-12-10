@@ -2,8 +2,9 @@
 
 Rules enforced here:
 
-* Only documented, side-effect-free commands are used: ``--version``, ``--help``,
-  ``login status`` / ``auth status`` and the App-Server JSON-Schema generator.
+* Only documented, side-effect-free executable commands are used: ``--version``
+  and ``--help``. CLI authentication status is deliberately unverified here so
+  discovery never accesses provider login state.
 * No credential, cookie, token or account database is opened or copied.
 * No model request is issued.  A model request is a separate, explicit step
   performed by :mod:`agenthub_ext.runner` with the Host launch broker.
@@ -96,27 +97,45 @@ def _first_existing(candidates):
 
 def codex_executable():
     candidates = [os.environ.get("AGENTHUB_CODEX_EXE")]
+    try:
+        from agenthub_workers.provider_config import get_provider_override
+        local_cfg = get_provider_override("codex")
+        if local_cfg.get("executable"):
+            candidates.append(str(local_cfg["executable"]))
+    except Exception:
+        pass
     local = os.environ.get("LOCALAPPDATA", "")
     appdata = os.environ.get("APPDATA", "")
     # npm's global prefix differs per machine and per install method. Ask npm
-    # once, then fall back to the per-user locations; never hard-code a drive.
+    # once, then fall back to the per-user locations or codex.CMD parent dir.
     npm_prefix = ""
-    try:
-        proc = subprocess.run(["npm", "config", "get", "prefix"], capture_output=True,
-                              text=True, timeout=8, shell=False)
-        if proc.returncode == 0:
-            npm_prefix = proc.stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        npm_prefix = ""
+    npm_cmd = shutil.which("npm.cmd") or shutil.which("npm")
+    if npm_cmd:
+        try:
+            proc = subprocess.run([npm_cmd, "config", "get", "prefix"], capture_output=True,
+                                  text=True, timeout=8, shell=False, creationflags=_no_window())
+            if proc.returncode == 0:
+                npm_prefix = proc.stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            npm_prefix = ""
+    which_codex = shutil.which("codex.exe") or shutil.which("codex")
+    which_parent = str(Path(which_codex).resolve().parent) if which_codex else ""
     for prefix in (npm_prefix,
+                   which_parent,
                    os.path.join(local, "npm-global") if local else "",
                    os.path.join(appdata, "npm") if appdata else ""):
         if not prefix:
             continue
+        # Nested vendor layout inside @openai/codex
         candidates.append(os.path.join(
             prefix, "node_modules", "@openai", "codex", "node_modules", "@openai",
             "codex-win32-x64", "vendor", "x86_64-pc-windows-msvc", "bin", "codex.exe"))
-    candidates.append(shutil.which("codex.exe") or shutil.which("codex"))
+        # Hoisted vendor layout at <prefix>/node_modules/@openai/codex-win32-x64
+        candidates.append(os.path.join(
+            prefix, "node_modules", "@openai", "codex-win32-x64", "vendor",
+            "x86_64-pc-windows-msvc", "bin", "codex.exe"))
+    candidates.append(shutil.which("codex.exe"))
+    candidates.append(which_codex)
     return _first_existing(candidates)
 
 
@@ -211,6 +230,8 @@ def parse_codex_auth_status(exit_code, output):
             method, billing = "api_key", "api"
         elif "logged in" in text and "chatgpt" in text:
             method, billing = "chatgpt_oauth", "chatgpt_account"
+        elif "logged in" in text:
+            method, billing = "logged_in_unclassified", "UNKNOWN"
     status = "LOGGED_IN" if method != "UNKNOWN" else ("NOT_LOGGED_IN" if exit_code != 0 else "UNKNOWN")
     return {"auth_status": status, "auth_method": method, "provider": "openai",
             "billing_source": billing, "subscription_status": "UNKNOWN",
@@ -232,14 +253,20 @@ def discover_codex(*, with_schema=False):
     if not exe:
         return entry
     version = run([exe, "--version"], timeout=20)
-    login = run([exe, "login", "status"], timeout=20)
     help_exec = run([exe, "exec", "--help"], timeout=30)
     version_text = (version["stdout"] or "").strip().splitlines()
-    auth_info = parse_codex_auth_status(login["exit_code"], (login["stdout"] or "") + (login["stderr"] or ""))
+    auth_info = {
+        "auth_status": "UNVERIFIED",
+        "auth_method": "UNVERIFIED",
+        "provider": "openai",
+        "billing_source": "UNKNOWN",
+        "subscription_status": "UNKNOWN",
+        "runtime_availability": "UNKNOWN",
+    }
     entry.update({
         "version": version_text[-1] if version_text else None,
         "auth": {
-            "probe": "codex login status",
+            "probe": "NOT_PERFORMED_CREDENTIAL_BOUNDARY",
             "status": auth_info["auth_status"],
             "method": auth_info["auth_method"],
             **auth_info,
@@ -261,7 +288,7 @@ def discover_codex(*, with_schema=False):
                   "source": "usage event in --json stream",
                   "purchase": "never automatic"},
     })
-    entry["probes"] = {"version": _public(version), "login": _public(login),
+    entry["probes"] = {"version": _public(version),
                        "exec_help": _public(help_exec)}
     if with_schema:
         out = evidence_root() / "probe" / "codex_schema"
@@ -421,8 +448,8 @@ def discover(*, with_codex_schema=True):
     return {
         "schema": PROBE_SCHEMA,
         "generated_at": utc_now(),
-        "method": "PATH discovery + --version/--help + official status commands; "
-                  "no credential read, no model request",
+        "method": "PATH discovery + executable hashes + --version/--help; "
+                  "no credential inspection, no authentication status command, no model request",
         "clients": {
             "codex": discover_codex(with_schema=with_codex_schema),
             "workbuddy": discover_workbuddy(),

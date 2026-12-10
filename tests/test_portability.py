@@ -49,6 +49,12 @@ class PortabilityScannerTests(unittest.TestCase):
         self.assertEqual(
             self.scanner.main(["--root", str(self.tmp), "--json", str(self.tmp / "r.json")]), 1)
 
+    def test_runtime_scope_is_relative_to_scan_root(self):
+        root = self.tmp / "evidence" / "candidate"
+        self._write("evidence/candidate/app.py", 'TOOL = r"%s"\n' % FAKE_DEV)
+        report = self.scanner.scan_tree(root)
+        self.assertGreaterEqual(report["by_scope"].get("runtime", 0), 1)
+
     def test_docs_hardcode_blocks_as_well(self):
         # v0.4.1 tightened the old "docs are informational" rule: prose that
         # advertises a build-machine path is a packaging defect too.

@@ -1,0 +1,529 @@
+"""Operator setup wizard & bounded verification CLI for real Gemini / Codex workers.
+
+Subcommands:
+* ``doctor``       Read-only audit of Host Trust, DPAPI KeyProvider, OS isolation
+                   backends, toolchain discovery/pins, unverified auth state, and quota.
+* ``trust init``   Provision LOCAL_TRUSTED_OWNER Host Trust + DPAPI-sealed keys
+                   inside ``<data_root>`` (requires real TTY unless test harness).
+* ``pin-sync``     Discover local ``agy.exe`` / native ``codex.exe`` and write
+                   SHA-256 pins into ``<data_root>/config/providers.local.json``.
+* ``verify-plan``  Scaffold an isolated 1-launch verification project and emit
+                   the exact operator runbook without calling any provider API.
+* ``verify-run``   Execute one fail-closed, operator-confirmed bounded run and
+                   write ``verification_report.json``.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import secrets
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+for _p in (str(ROOT), str(ROOT / "src"), str(ROOT / "client_integration" / "src"),
+           str(ROOT / "antigravity" / "src")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+from .host_trust import (  # noqa: E402
+    BACKEND_ACKS,
+    expected_acknowledgement,
+    provision_local_owner_trust,
+    verify_host_trust,
+)
+from .provider_config import (  # noqa: E402
+    get_provider_override,
+    is_valid_sha256,
+    providers_local_path,
+    save_provider_override,
+)
+from .storage import atomic_write_json, sha256_file, utc_now  # noqa: E402
+
+
+def _is_test_harness(args) -> bool:
+    return bool(
+        getattr(args, "test_harness", False)
+        and os.environ.get("AGENTHUB_DATA_ROOT_MODE") == "test"
+        and os.environ.get("AGENTHUB_TEST_DATA_ROOT")
+    )
+
+
+def _require_interactive_console(args, action: str) -> None:
+    if _is_test_harness(args):
+        return
+    if not sys.stdin.isatty():
+        raise PermissionError(
+            f"TTY_REQUIRED: {action} must be run from an interactive local terminal"
+        )
+
+
+def _discover_antigravity_readonly() -> dict[str, Any]:
+    pin = ""
+    override = get_provider_override("antigravity-cli")
+    if is_valid_sha256(override.get("executable_sha256")):
+        pin = str(override["executable_sha256"]).strip().lower()
+        pin_source = "providers.local.json"
+    else:
+        pin_source = "client_integration/configs/clients.json"
+        try:
+            clients = json.loads(
+                (ROOT / "client_integration" / "configs" / "clients.json").read_text(encoding="utf-8")
+            )
+            pin = str((clients.get("antigravity-cli") or {}).get("executable_sha256") or "").strip().lower()
+        except Exception:
+            pin = ""
+    exe = None
+    actual_sha = None
+    try:
+        agy_src = ROOT / "antigravity" / "src"
+        if str(agy_src) not in sys.path:
+            sys.path.insert(0, str(agy_src))
+        from antigravity_worker import discovery as agy_discovery
+        found = agy_discovery.locate_agy_cli()
+        if found is not None:
+            exe = str(found)
+            actual_sha = sha256_file(found).lower()
+    except Exception:
+        pass
+    pin_ok = bool(exe and actual_sha and len(pin) == 64 and actual_sha == pin)
+    return {
+        "provider": "antigravity-cli",
+        "installed": bool(exe),
+        "executable": exe,
+        "sha256": actual_sha,
+        "pin_sha256": pin or None,
+        "pin_source": pin_source,
+        "pin_ok": pin_ok,
+        "auth_state": "UNVERIFIED",
+        "note": "agy.exe auth is only proven by a bounded authorized run; no live call made by doctor",
+    }
+
+
+def _discover_codex_readonly() -> dict[str, Any]:
+    override = get_provider_override("codex")
+    pin = str(override.get("executable_sha256") or "").strip().lower()
+    pin_ok = False
+    exe = None
+    actual_sha = None
+    # Do not run `codex login status` or inspect/copy any CLI credential state.
+    login_info: dict[str, Any] = {"auth_status": "UNVERIFIED", "auth_method": "UNVERIFIED"}
+    version = None
+    try:
+        from agenthub_ext import discovery as ext_discovery
+        exe = ext_discovery.codex_executable()
+        if exe and Path(exe).is_file():
+            actual_sha = sha256_file(exe).lower()
+            pin_ok = bool(is_valid_sha256(pin) and actual_sha == pin)
+            ver = ext_discovery.run([exe, "--version"], timeout=10)
+            lines = (ver.get("stdout") or "").strip().splitlines()
+            version = lines[-1] if lines else None
+    except Exception:
+        pass
+    return {
+        "provider": "codex",
+        "installed": bool(exe),
+        "executable": exe,
+        "version": version,
+        "sha256": actual_sha,
+        "pin_sha256": pin or None,
+        "pin_source": "providers.local.json" if pin else "UNPINNED",
+        "pin_ok": pin_ok,
+        "auth_status": login_info.get("auth_status"),
+        "auth_method": login_info.get("auth_method"),
+    }
+
+
+def _probe_backends() -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    ci_src = ROOT / "client_integration" / "src"
+    if str(ci_src) not in sys.path:
+        sys.path.insert(0, str(ci_src))
+    from client_integration import bootstrap  # noqa: F401
+    if os.name == "nt":
+        from launch_broker.backends.windows_job import WindowsJobBackend
+        from launch_broker.backends.windows_restricted import WindowsRestrictedTokenBackend
+        for cls in (WindowsJobBackend, WindowsRestrictedTokenBackend):
+            cap = cls().probe()
+            out[cap.backend_id] = cap.as_dict()
+    else:
+        from launch_broker.backends.posix import PosixProcessBackend
+        cap = PosixProcessBackend().probe()
+        out[cap.backend_id] = cap.as_dict()
+    return out
+
+
+def cmd_doctor(args) -> dict[str, Any]:
+    trust = verify_host_trust()
+    backends = _probe_backends()
+    agy = _discover_antigravity_readonly()
+    codex = _discover_codex_readonly()
+
+    project_status: dict[str, Any] | None = None
+    if args.project:
+        proj = Path(args.project).resolve()
+        policy_file = proj / ".agenthub_personal" / "worker_policy.json"
+        if not policy_file.is_file():
+            policy_file = ROOT / "config" / "worker_policy.json"
+        policy_doc = json.loads(policy_file.read_text(encoding="utf-8"))
+        from agenthub_ext import config as ext_cfg
+        worker_proj = str(policy_doc.get("default_project") or "agenthub")
+        codex_gate = ext_cfg.codex_gate(policy_doc, worker_proj)
+        budgets: dict[str, Any] = {}
+        try:
+            from personal import quota
+            snap = quota.snapshot(proj)
+            if isinstance(snap, dict) and isinstance(snap.get("budgets"), dict):
+                budgets = {
+                    "antigravity-cli": snap["budgets"].get("antigravity-cli"),
+                    "codex": snap["budgets"].get("codex"),
+                }
+            else:
+                budgets = snap
+        except Exception as exc:
+            budgets = {"error": str(exc)}
+        project_status = {
+            "project": str(proj),
+            "policy_file": str(policy_file),
+            "codex_gate": {
+                "eligible": codex_gate["eligible"],
+                "reasons": codex_gate["reasons"],
+            },
+            "budgets": budgets,
+        }
+
+    next_steps: list[str] = []
+    if not trust.get("ok"):
+        next_steps.append(
+            "Provision Host Trust: provider-setup.cmd trust init --profile local-owner "
+            "--yes-ack LOCAL_OWNER_JOB_LIFECYCLE_NOT_A_SANDBOX"
+        )
+    if agy["installed"] and not agy["pin_ok"]:
+        next_steps.append("Sync Antigravity pin: provider-setup.cmd pin-sync --provider antigravity-cli")
+    if codex["installed"] and not codex["pin_ok"]:
+        next_steps.append("Sync Codex pin: provider-setup.cmd pin-sync --provider codex")
+    if codex["installed"] and codex["auth_status"] == "UNVERIFIED":
+        next_steps.append("Codex authentication remains UNVERIFIED; validate it locally when you approve a bounded run")
+
+    return {
+        "schema": "agenthub.provider-doctor/1",
+        "checked_at": utc_now(),
+        "read_only": True,
+        "host_trust": trust,
+        "backends": backends,
+        "providers": {
+            "antigravity-cli": agy,
+            "codex": codex,
+        },
+        "project": project_status,
+        "local_overrides_path": str(providers_local_path()) if providers_local_path() else None,
+        "next_steps": next_steps,
+    }
+
+
+def cmd_trust_init(args) -> dict[str, Any]:
+    _require_interactive_console(args, "trust init")
+    if args.profile != "local-owner":
+        raise PermissionError(
+            "PRODUCTION_KEY_PROVIDER_ABSENT: production-multi-principal requires an approved external KMS/HSM"
+        )
+    backend = args.backend or ("windows-job" if os.name == "nt" else "posix-process-group")
+    ack = args.yes_ack or ""
+    if not ack and sys.stdin.isatty() and not _is_test_harness(args):
+        expected = expected_acknowledgement(backend)
+        print(f"Host Trust will seal Ed25519 keys with local OS protection ({backend}).")
+        print(f"Isolation claim: {expected} (NOT a filesystem/network security sandbox).")
+        ack = input(f"Type {expected} to confirm> ").strip()
+    providers = args.allow_provider or ["antigravity-cli", "codex"]
+    return provision_local_owner_trust(
+        backend=backend,
+        allowed_providers=providers,
+        acknowledgement=ack,
+    )
+
+
+def cmd_pin_sync(args) -> dict[str, Any]:
+    _require_interactive_console(args, "pin-sync")
+    target = args.provider
+    updated: dict[str, Any] = {}
+    if target in ("antigravity-cli", "all"):
+        agy = _discover_antigravity_readonly()
+        if agy["installed"] and agy["sha256"]:
+            path = save_provider_override("antigravity-cli", {
+                "executable": agy["executable"],
+                "executable_sha256": agy["sha256"],
+            })
+            updated["antigravity-cli"] = {
+                "executable": agy["executable"],
+                "sha256": agy["sha256"],
+                "saved_to": str(path),
+            }
+        else:
+            updated["antigravity-cli"] = {"skipped": True, "reason": "AGY_CLI_NOT_INSTALLED"}
+    if target in ("codex", "all"):
+        codex = _discover_codex_readonly()
+        if codex["installed"] and codex["sha256"]:
+            path = save_provider_override("codex", {
+                "executable": codex["executable"],
+                "executable_sha256": codex["sha256"],
+                "client_version": codex.get("version"),
+            })
+            updated["codex"] = {
+                "executable": codex["executable"],
+                "sha256": codex["sha256"],
+                "version": codex.get("version"),
+                "saved_to": str(path),
+            }
+        else:
+            updated["codex"] = {"skipped": True, "reason": "CODEX_CLI_NOT_INSTALLED"}
+    return {"schema": "agenthub.pin-sync/1", "updated": updated}
+
+
+def cmd_verify_plan(args) -> dict[str, Any]:
+    work = Path(args.work).resolve()
+    (work / "src").mkdir(parents=True, exist_ok=True)
+    (work / "tests").mkdir(parents=True, exist_ok=True)
+    personal_dir = work / ".agenthub_personal"
+    personal_dir.mkdir(parents=True, exist_ok=True)
+
+    (work / "src" / "sample_math.py").write_text(
+        "def add(a: int, b: int) -> int:\n    return a + b\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    (work / "tests" / "test_sample_math.py").write_text(
+        "import unittest\nfrom src.sample_math import add\n\n"
+        "class SampleTest(unittest.TestCase):\n"
+        "    def test_add(self):\n        self.assertEqual(add(2, 3), 5)\n\n"
+        "if __name__ == '__main__':\n    unittest.main()\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    provider_key = "antigravity" if args.provider == "antigravity-cli" else "codex"
+    worker_dir = personal_dir / "workers"
+    worker_dir.mkdir(parents=True, exist_ok=True)
+    profile_path = worker_dir / f"{provider_key}.json"
+    profile_created = not profile_path.exists()
+    if profile_created:
+        atomic_write_json(profile_path, {
+            "schema": "agenthub.worker-profile/1",
+            "enabled": False,
+            "test_only": False,
+            "execution_tier": "LOCAL_TRUSTED_OWNER",
+            "real_mode": False,
+            "real_preflight_approved": False,
+            "model": args.model,
+            "timeout_seconds": 120,
+            "retry_policy": "FORBIDDEN",
+        })
+
+    runbook = [
+        f"1. Inspect readiness without a model call: provider-setup.cmd doctor --project \"{work}\" --json",
+        f"2. Pin only this local executable and SHA-256: provider-setup.cmd pin-sync --provider {args.provider}",
+        "3. Review LOCAL_TRUSTED_OWNER: DPAPI-protected local keys, owner TTY, one-launch budget, "
+        "authorized project, and Job Object lifecycle; this is NOT a security sandbox or production isolation.",
+        "4. If Host Trust is not provisioned, the owner provisions LOCAL_TRUSTED_OWNER from a local TTY "
+        "and acknowledges the displayed NOT_A_SANDBOX claim.",
+        f"5. Separately approve exactly one execute launch for {args.provider} on this project. "
+        "The approval is an external project budget grant; verify-run does not create or increase it. "
+        "Only after approval, set budget_approval to OWNER_APPROVED_SEPARATELY in verify_plan.json.",
+        f"6. After approval only, review and explicitly enable \"{profile_path}\" with "
+        "enabled=true, real_mode=true, and real_preflight_approved=true; keep execution_tier=LOCAL_TRUSTED_OWNER.",
+        "7. From a local TTY, run verify-run once. Personally type the displayed attempt challenge. "
+        "Any failure after launch begins is terminal; retry is forbidden.",
+    ]
+    plan = {
+        "schema": "agenthub.provider-verify-plan/1",
+        "provider": args.provider,
+        "execution_tier": "LOCAL_TRUSTED_OWNER",
+        "model": args.model,
+        "work_dir": str(work),
+        "worker_profile_path": str(profile_path),
+        "worker_profile_created_disabled": profile_created,
+        "max_launches": 1,
+        "retry": "FORBIDDEN",
+        "budget_approval": "PENDING_SEPARATE_OWNER_APPROVAL",
+        "tty_confirmation": "REQUIRED_FOR_EACH_PROVIDER_ATTEMPT",
+        "production_isolation": "NOT_CLAIMED",
+        "live_call_made": False,
+        "runbook": runbook,
+    }
+    atomic_write_json(work / "verify_plan.json", plan)
+    return plan
+
+
+def cmd_verify_run(args) -> dict[str, Any]:
+    _require_interactive_console(args, "verify-run")
+    if not args.confirm_live_budget:
+        raise PermissionError("CONFIRM_LIVE_BUDGET_REQUIRED: pass --confirm-live-budget to authorize 1 launch")
+    work = Path(args.work).resolve()
+    if not work.is_dir():
+        raise FileNotFoundError(f"verification workspace does not exist: {work}")
+
+    plan_path = work / "verify_plan.json"
+    if not plan_path.is_file():
+        return {"schema": "agenthub.provider-verify-report/1", "status": "BLOCKED",
+                "reason_code": "VERIFICATION_PLAN_REQUIRED",
+                "detail": "create and review verify_plan.json before a bounded run"}
+    plan = json.loads(plan_path.read_text(encoding="utf-8"))
+    if (plan.get("provider") != args.provider or plan.get("model") != args.model
+            or plan.get("execution_tier") != "LOCAL_TRUSTED_OWNER"
+            or plan.get("max_launches") != 1 or plan.get("retry") != "FORBIDDEN"):
+        return {"schema": "agenthub.provider-verify-report/1", "status": "BLOCKED",
+                "reason_code": "VERIFICATION_PLAN_MISMATCH",
+                "detail": "provider, model, tier, one-launch limit, or retry policy differs from the reviewed plan"}
+    if plan.get("budget_approval") != "OWNER_APPROVED_SEPARATELY":
+        return {"schema": "agenthub.provider-verify-report/1", "status": "BLOCKED",
+                "reason_code": "USER_BUDGET_REQUIRED",
+                "detail": "the owner must separately approve one launch and the project budget before verify-run"}
+
+    profile_path = Path(str(plan.get("worker_profile_path") or ""))
+    if not profile_path.is_absolute():
+        profile_path = work / profile_path
+    if not profile_path.is_file():
+        return {"schema": "agenthub.provider-verify-report/1", "status": "BLOCKED",
+                "reason_code": "WORKER_PROFILE_REQUIRED",
+                "detail": "the owner-reviewed LOCAL_TRUSTED_OWNER provider profile is missing"}
+    profile = json.loads(profile_path.read_text(encoding="utf-8"))
+    if (profile.get("enabled") is not True or profile.get("test_only") is not False
+            or profile.get("execution_tier") != "LOCAL_TRUSTED_OWNER"
+            or profile.get("real_mode") is not True
+            or profile.get("real_preflight_approved") is not True
+            or profile.get("model") != args.model
+            or profile.get("retry_policy") != "FORBIDDEN"):
+        return {"schema": "agenthub.provider-verify-report/1", "status": "BLOCKED",
+                "reason_code": "LOCAL_OWNER_PREFLIGHT_NOT_APPROVED",
+                "detail": "the owner must explicitly approve this exact provider profile, model, tier, and no-retry policy"}
+
+    trust = verify_host_trust(provider=args.provider)
+    if (not trust.get("ok") or trust.get("trust_profile") != "LOCAL_TRUSTED_OWNER"
+            or trust.get("execution_mode") != "LOCAL_TRUSTED_OWNER"
+            or str(trust.get("isolation_claim") or "").endswith("_NOT_A_SANDBOX") is False):
+        return {
+            "schema": "agenthub.provider-verify-report/1",
+            "status": "BLOCKED",
+            "reason_code": trust.get("code") or "LOCAL_OWNER_TRUST_NOT_READY",
+            "detail": trust.get("detail") or "LOCAL_TRUSTED_OWNER Host Trust is not verified",
+        }
+
+    from l01 import bridge
+    run_token = secrets.token_hex(8)
+    provider_key = "antigravity" if args.provider == "antigravity-cli" else "codex"
+    request = {
+        "project": str(work),
+        "task_id": f"v05-verify-{provider_key}-{run_token}",
+        "leader_task_id": f"v05-verify-{provider_key}-{run_token}",
+        "plan_id": f"v05-verify-{provider_key}",
+        "step_id": "verify-step-01",
+        "run_id": f"v05-verify-{provider_key}-{run_token}",
+        "attempt": 1,
+        "attempt_id": f"att-{run_token}",
+        "agent": provider_key,
+        "client_id": provider_key,
+        "model": args.model,
+        "reasoning_effort": args.effort,
+        "role": "execute",
+        "origin": "operator_verify_run",
+        "entrypoint": "provider_cli",
+        "execution_tier": "LOCAL_TRUSTED_OWNER",
+        "budget": {"unit": "launches", "max_launches": 1},
+        "retry_policy": "FORBIDDEN",
+        "prompt": "Read src/sample_math.py and write outputs/verify_note.txt containing only OK.",
+        "inputs": ["src/sample_math.py"],
+        "expected_artifacts": ["outputs/verify_note.txt"],
+        "timeout_seconds": args.timeout,
+    }
+    result = bridge.execute_step(request)
+    report = {
+        "schema": "agenthub.provider-verify-report/1",
+        "verified_at": utc_now(),
+        "provider": args.provider,
+        "requested_model": args.model,
+        "reported_model": result.get("reported_model") or result.get("model_id") or "UNKNOWN",
+        "status": result.get("status"),
+        "reason_code": result.get("reason_code"),
+        "reason_detail": result.get("reason_detail") or result.get("error"),
+        "usage": result.get("usage"),
+        "artifacts": result.get("artifacts") or [],
+        "stdout_sha256": result.get("stdout_sha256"),
+        "stderr_sha256": result.get("stderr_sha256"),
+        "tree_empty": result.get("tree_empty"),
+        "trust_profile": trust.get("trust_profile"),
+        "isolation_claim": trust.get("isolation_claim"),
+        "host_key_id": trust.get("host_key_id"),
+    }
+    atomic_write_json(work / "verification_report.json", report)
+    return report
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="AgentHub v0.5 Real Provider Setup & Verification CLI")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_doc = sub.add_parser("doctor", help="Read-only readiness check")
+    p_doc.add_argument("--project", help="Optional project directory to inspect")
+    p_doc.add_argument("--json", action="store_true")
+
+    p_trust = sub.add_parser("trust", help="Manage Host Trust")
+    trust_sub = p_trust.add_subparsers(dest="trust_cmd", required=True)
+    p_init = trust_sub.add_parser("init", help="Provision Host Trust and DPAPI keys")
+    p_init.add_argument("--profile", default="local-owner", choices=["local-owner", "production-multi-principal"])
+    p_init.add_argument("--backend", choices=sorted(BACKEND_ACKS.keys()))
+    p_init.add_argument("--allow-provider", action="append")
+    p_init.add_argument("--yes-ack", default="")
+    p_init.add_argument("--test-harness", action="store_true")
+    p_init.add_argument("--json", action="store_true")
+
+    p_pin = sub.add_parser("pin-sync", help="Pin discovered local provider executables in data_root")
+    p_pin.add_argument("--provider", default="all", choices=["antigravity-cli", "codex", "all"])
+    p_pin.add_argument("--test-harness", action="store_true")
+    p_pin.add_argument("--json", action="store_true")
+
+    p_plan = sub.add_parser("verify-plan", help="Create isolated 1-launch verification plan")
+    p_plan.add_argument("--provider", required=True, choices=["antigravity-cli", "codex"])
+    p_plan.add_argument("--model", required=True)
+    p_plan.add_argument("--work", required=True)
+    p_plan.add_argument("--json", action="store_true")
+
+    p_run = sub.add_parser("verify-run", help="Execute 1 bounded verification launch")
+    p_run.add_argument("--provider", required=True, choices=["antigravity-cli", "codex"])
+    p_run.add_argument("--model", required=True)
+    p_run.add_argument("--work", required=True)
+    p_run.add_argument("--effort", default="low")
+    p_run.add_argument("--timeout", type=int, default=120)
+    p_run.add_argument("--confirm-live-budget", action="store_true")
+    p_run.add_argument("--test-harness", action="store_true")
+    p_run.add_argument("--json", action="store_true")
+
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "doctor":
+            out = cmd_doctor(args)
+        elif args.command == "trust" and args.trust_cmd == "init":
+            out = cmd_trust_init(args)
+        elif args.command == "pin-sync":
+            out = cmd_pin_sync(args)
+        elif args.command == "verify-plan":
+            out = cmd_verify_plan(args)
+        elif args.command == "verify-run":
+            out = cmd_verify_run(args)
+        else:
+            parser.error("unknown command")
+            return 2
+    except Exception as exc:
+        err = {"ok": False, "error": type(exc).__name__, "detail": str(exc)}
+        print(json.dumps(err, ensure_ascii=False, indent=2), file=sys.stderr)
+        return 1
+
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+    if args.command == "verify-run" and out.get("status") != "RESULT_READY":
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

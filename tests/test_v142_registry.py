@@ -41,5 +41,16 @@ class RegistryIsolationTests(unittest.TestCase):
         self.assertFalse(codex['verified']['execute'])
         self.assertEqual(codex['runtime_availability'], 'UNKNOWN')
 
+    def test_unverified_authentication_stays_manual_and_is_not_auto_routed(self):
+        doc = self.doc()
+        doc['projects']['live']['codex'] = {'enabled': True, 'subscription_status': 'available'}
+        result = registry.build(discovery={'clients': {'codex': {
+            'installed': True, 'auth': {'status': 'UNVERIFIED'}}}},
+            config_doc=doc, project='live')
+        codex = next(record for record in result['clients'] if record['client_id'] == 'codex')
+        self.assertEqual(codex['availability'], 'MANUAL_REQUIRED')
+        self.assertIn('CODEX_AUTH_UNVERIFIED', codex['blockers'])
+        self.assertNotEqual(result['routing']['code_execution']['selected'], 'codex')
+
 if __name__ == '__main__':
     unittest.main()

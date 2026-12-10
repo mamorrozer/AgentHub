@@ -13,8 +13,9 @@ from dataclasses import dataclass
 
 from .binding import Binding, env_pairs, validate_timeout
 from .canonical import (canonical_json_bytes, iso_sec, parse_utc_sec, sha256_hex)
-from .crypto import (PublicKey, SigningKey, require_test_only_mode, sign_b64,
-                     sign_hex, verify_b64, verify_hex, assert_key_id)
+from .crypto import (PublicKey, SigningKey, require_declared_mode,
+                     require_test_only_mode, sign_b64, sign_hex, verify_b64,
+                     verify_hex, assert_key_id)
 from .errors import (BrokerError, DUAL_PROJECTION_MISMATCH,
                      FACT_BINDING_MISMATCH, FACT_SCHEMA_INVALID,
                      FACT_TIME_INVALID, GRANT_BINDING_MISMATCH,
@@ -61,7 +62,7 @@ OUTCOME_FACT_FIELDS = (
 )
 
 TERMINAL_OUTCOMES = frozenset({"SUCCEEDED", "FAILED"})
-ALLOWED_MODES = frozenset({"TEST_ONLY"})
+ALLOWED_MODES = frozenset({"TEST_ONLY", "LOCAL_TRUSTED_OWNER"})
 MAX_OUTPUT_BYTES = 1024 * 1024
 
 
@@ -108,7 +109,7 @@ def build_grant(*, plan_id: str, step_id: str, run_id: str, attempt_id: str,
     if not isinstance(max_stderr_bytes, int) or not 1024 <= max_stderr_bytes <= 64 * 1024 * 1024:
         raise BrokerError(SCHEMA_INVALID, "max_stderr_bytes out of range")
     if execution_mode not in ("TEST_ONLY_SAME_USER", "TEST_ONLY_LOW_PRIVILEGE",
-                              "REAL_LOW_PRIVILEGE"):
+                              "LOCAL_TRUSTED_OWNER", "REAL_LOW_PRIVILEGE"):
         raise BrokerError(MODE_INVALID, f"unknown execution_mode {execution_mode!r}")
     issued = iso_sec()
     # Subtract two seconds from the reference clock shape by issuing now, and
@@ -117,6 +118,7 @@ def build_grant(*, plan_id: str, step_id: str, run_id: str, attempt_id: str,
     reference = datetime.now(timezone.utc)
     issued = iso_sec(reference - timedelta(seconds=2))
     expires_at = iso_sec(reference + timedelta(seconds=expires))
+    is_local_owner = execution_mode == "LOCAL_TRUSTED_OWNER"
     body = {
         "protocol_version": PROTOCOL_VERSION,
         "grant_id": grant_id or ("GRANT-" + uuid.uuid4().hex),
@@ -137,21 +139,23 @@ def build_grant(*, plan_id: str, step_id: str, run_id: str, attempt_id: str,
         "issued_at": issued,
         "expires_at": expires_at,
         "nonce": nonce or secrets.token_urlsafe(32),
-        "mode": "TEST_ONLY",
+        "mode": "LOCAL_TRUSTED_OWNER" if is_local_owner else "TEST_ONLY",
         "executable_path": binding.executable_path,
         "executable_sha256": binding.executable_sha256,
         "timeout_seconds": timeout,
         "max_stdout_bytes": max_stdout_bytes,
         "max_stderr_bytes": max_stderr_bytes,
         "execution_mode": execution_mode,
-        "test_only": True,
+        "test_only": not is_local_owner,
     }
     return body
 
 
 def sign_grant(body: dict, authority_key: SigningKey) -> GrantEnvelope:
     require_fields_local(body, GRANT_FIELDS, "GRANT_SCHEMA")
-    require_test_only_mode(body)
+    mode = require_declared_mode(body)
+    if mode != authority_key.mode:
+        raise BrokerError(GRANT_SIGNATURE_INVALID, "grant mode does not match authority key mode")
     if body["authority_key_id"] != authority_key.key_id:
         raise BrokerError(GRANT_SIGNATURE_INVALID,
                           "grant names another authority key")
@@ -172,7 +176,9 @@ def verify_grant(signed: dict, authority_public: PublicKey, *, now=None,
     body = verify_hex(signed, "LAUNCH_GRANT", authority_public,
                       "authority_signature", GRANT_SIGNATURE_INVALID)
     require_v1(body)
-    require_test_only_mode(body)
+    mode = require_declared_mode(body)
+    if mode != authority_public.mode:
+        raise BrokerError(GRANT_SIGNATURE_INVALID, "grant mode does not match authority key mode")
     assert_key_id(body, authority_public, "authority_key_id")
     if body.get("authority_key_id") != authority_public.key_id:
         raise BrokerError(GRANT_SIGNATURE_INVALID, "authority key mismatch")
@@ -203,10 +209,14 @@ def verify_grant(signed: dict, authority_public: PublicKey, *, now=None,
         raise BrokerError(GRANT_EXPIRED, "grant has expired")
     if expires <= issued:
         raise BrokerError(GRANT_EXPIRED, "grant expiry does not follow issuance")
-    if body.get("mode") != "TEST_ONLY" or body.get("test_only") is not True:
+    if body.get("execution_mode") == "LOCAL_TRUSTED_OWNER":
+        if body.get("mode") != "LOCAL_TRUSTED_OWNER" or body.get("test_only") is not False:
+            raise BrokerError(TEST_ONLY_ESCALATION, "LOCAL_TRUSTED_OWNER grant has invalid mode/test_only")
+    elif body.get("mode") != "TEST_ONLY" or body.get("test_only") is not True:
         raise BrokerError(TEST_ONLY_ESCALATION, "grant is not TEST_ONLY")
     if body.get("execution_mode") not in ("TEST_ONLY_SAME_USER",
                                           "TEST_ONLY_LOW_PRIVILEGE",
+                                          "LOCAL_TRUSTED_OWNER",
                                           "REAL_LOW_PRIVILEGE"):
         raise BrokerError(MODE_INVALID, "grant states an unknown execution mode")
     return body
@@ -306,7 +316,9 @@ def _projections(body: dict, key: SigningKey) -> FactProjections:
 
 def sign_launch_fact(body: dict, host_key: SigningKey) -> FactProjections:
     require_fields_local(body, LAUNCH_FACT_FIELDS, "LAUNCH_FACT_SCHEMA")
-    require_test_only_mode(body)
+    mode = require_declared_mode(body)
+    if mode != host_key.mode:
+        raise BrokerError(LAUNCH_FACT_SIGNATURE_INVALID, "launch fact mode does not match host key mode")
     if body["host_key_id"] != host_key.key_id:
         raise BrokerError(LAUNCH_FACT_SIGNATURE_INVALID, "host key mismatch")
     return _projections(body, host_key)
@@ -314,7 +326,9 @@ def sign_launch_fact(body: dict, host_key: SigningKey) -> FactProjections:
 
 def sign_outcome_fact(body: dict, host_key: SigningKey) -> FactProjections:
     require_fields_local(body, OUTCOME_FACT_FIELDS, "OUTCOME_FACT_SCHEMA")
-    require_test_only_mode(body)
+    mode = require_declared_mode(body)
+    if mode != host_key.mode:
+        raise BrokerError(OUTCOME_FACT_SIGNATURE_INVALID, "outcome fact mode does not match host key mode")
     if body["host_key_id"] != host_key.key_id:
         raise BrokerError(OUTCOME_FACT_SIGNATURE_INVALID, "host key mismatch")
     signed_hex = sign_hex(body, "OUTCOME_FACT", host_key, "host_signature")
@@ -327,7 +341,7 @@ def sign_outcome_fact(body: dict, host_key: SigningKey) -> FactProjections:
 
 def _validate_launch_body(body: dict) -> None:
     require_v1(body)
-    require_test_only_mode(body)
+    require_declared_mode(body)
     for field in ("launch_id", "grant_id", "grant_sha256", "argv_sha256",
                   "env_sha256", "cwd", "executor_sid", "host_instance_id",
                   "host_key_id"):
@@ -338,11 +352,15 @@ def _validate_launch_body(body: dict) -> None:
             "posix-process-group", "linux-uid-cgroup", "linux-systemd-scope"):
         raise BrokerError(FACT_SCHEMA_INVALID, "launch fact backend id is unknown")
     if body.get("execution_mode") not in (
-            "TEST_ONLY_SAME_USER", "TEST_ONLY_LOW_PRIVILEGE", "REAL_LOW_PRIVILEGE"):
+            "TEST_ONLY_SAME_USER", "TEST_ONLY_LOW_PRIVILEGE",
+            "LOCAL_TRUSTED_OWNER", "REAL_LOW_PRIVILEGE"):
         raise BrokerError(FACT_SCHEMA_INVALID, "launch fact execution mode is unknown")
     if body.get("isolation_claim") not in (
             "PROCESS_LIFECYCLE_ONLY_NOT_A_SANDBOX",
             "PRINCIPAL_SEPARATION_ONLY_NOT_A_SANDBOX",
+            "LOCAL_OWNER_JOB_LIFECYCLE_NOT_A_SANDBOX",
+            "LOCAL_OWNER_RESTRICTED_TOKEN_NOT_A_SANDBOX",
+            "LOCAL_OWNER_PROCESS_GROUP_NOT_A_SANDBOX",
             "SECURITY_SANDBOX_VERIFIED"):
         raise BrokerError(FACT_SCHEMA_INVALID, "launch fact isolation claim is unknown")
     if not isinstance(body.get("started"), bool):
@@ -390,6 +408,8 @@ def verify_launch_fact_hex(signed: dict, host_public: PublicKey) -> dict:
     body = verify_hex(signed, "LAUNCH_FACT", host_public, "host_signature",
                       LAUNCH_FACT_SIGNATURE_INVALID)
     _validate_launch_body(body)
+    if body.get("mode") != host_public.mode:
+        raise BrokerError(LAUNCH_FACT_SIGNATURE_INVALID, "launch fact mode mismatch")
     assert_key_id(body, host_public, "host_key_id")
     not_after = parse_utc_sec(body["not_after"])
     if not_after <= _now_utc():
@@ -401,6 +421,8 @@ def verify_launch_fact_b64(signed: dict, host_public: PublicKey) -> dict:
     body = verify_b64(signed, "LAUNCH_FACT", host_public, "host_signature",
                      LAUNCH_FACT_SIGNATURE_INVALID)
     _validate_launch_body(body)
+    if body.get("mode") != host_public.mode:
+        raise BrokerError(LAUNCH_FACT_SIGNATURE_INVALID, "launch fact mode mismatch")
     assert_key_id(body, host_public, "host_key_id")
     not_after = parse_utc_sec(body["not_after"])
     if not_after <= _now_utc():
@@ -427,7 +449,7 @@ def verify_dual_launch(hex_signed: dict, b64_signed: dict,
 
 def _validate_outcome_body(body: dict) -> None:
     require_v1(body)
-    require_test_only_mode(body)
+    require_declared_mode(body)
     for field in ("launch_id", "grant_id", "host_instance_id", "host_key_id"):
         if not isinstance(body.get(field), str) or not body.get(field):
             raise BrokerError(FACT_SCHEMA_INVALID, f"outcome fact {field} is missing")
@@ -462,6 +484,8 @@ def verify_outcome_fact_hex(signed: dict, host_public: PublicKey) -> dict:
     body = verify_hex(signed, "OUTCOME_FACT", host_public, "host_signature",
                       OUTCOME_FACT_SIGNATURE_INVALID)
     _validate_outcome_body(body)
+    if body.get("mode") != host_public.mode:
+        raise BrokerError(OUTCOME_FACT_SIGNATURE_INVALID, "outcome fact mode mismatch")
     assert_key_id(body, host_public, "host_key_id")
     if parse_utc_sec(body["not_after"]) <= _now_utc():
         raise BrokerError(GRANT_EXPIRED, "outcome fact has expired")
@@ -472,6 +496,8 @@ def verify_outcome_fact_b64(signed: dict, host_public: PublicKey) -> dict:
     body = verify_b64(signed, "OUTCOME_FACT", host_public, "host_signature",
                       OUTCOME_FACT_SIGNATURE_INVALID)
     _validate_outcome_body(body)
+    if body.get("mode") != host_public.mode:
+        raise BrokerError(OUTCOME_FACT_SIGNATURE_INVALID, "outcome fact mode mismatch")
     assert_key_id(body, host_public, "host_key_id")
     if parse_utc_sec(body["not_after"]) <= _now_utc():
         raise BrokerError(GRANT_EXPIRED, "outcome fact has expired")

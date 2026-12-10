@@ -77,21 +77,26 @@ class CodexExecAdapter(ArtifactSyncMixin, CliWorkerAdapter):
     adapter_id = "codex-exec-adapter"
     client_id = "codex"
     client_kind = "stdio-jsonl"
-    auto_dispatch_candidate = True
+    # Codex requires an explicit provider task and owner-approved profile; it
+    # is never selected as an automatic fallback route.
+    auto_dispatch_candidate = False
     supported = True
 
     # ------------------------------------------------------------------ gate
     def _project_gate(self):
-        """Project-level enablement and subscription availability."""
+        """Project-level enablement and subscription / auth availability."""
         if self.config.get("project_enabled") is False:
             return "PROJECT_DISABLED_CODEX", "project configuration disabled Codex"
         if self.config.get("enabled") is not True:
             return "PROJECT_DISABLED_CODEX", "project configuration disabled Codex"
+        auth_mode = str(self.config.get("auth_mode") or "chatgpt_oauth").strip().lower()
         status = str(self.config.get("subscription_status") or "unknown").lower()
-        if status == "unavailable":
+        if auth_mode == "api_key":
+            pass
+        elif status == "unavailable":
             return ("CODEX_SUBSCRIPTION_UNAVAILABLE",
                     "project configuration reports the Codex subscription as unavailable")
-        if status != "available":
+        elif status != "available":
             return ("CODEX_SUBSCRIPTION_UNKNOWN",
                     "project configuration must state subscription_status=available")
         if not self.config.get("model") or not self.config.get("reasoning_effort"):
@@ -221,9 +226,32 @@ class CodexExecAdapter(ArtifactSyncMixin, CliWorkerAdapter):
                     tool_types.append(item_type)
 
         if failures and not terminal:
-            return _error("CLIENT_ERROR_EVENT", failures[0][:300],
+            msg = failures[0][:300]
+            low = (msg + " " + (stderr_text or "")).lower()
+            code = "CLIENT_ERROR_EVENT"
+            if any(k in low for k in ("unauthenticated", "unauthorized", "invalid api key", "not logged in", "401")):
+                code = "UNAUTHENTICATED"
+            elif any(k in low for k in ("rate limit", "too many requests", "429")):
+                code = "RATE_LIMITED"
+            elif any(k in low for k in ("quota", "insufficient_quota", "billing", "credits")):
+                code = "QUOTA_EXHAUSTED"
+            elif any(k in low for k in ("model not found", "unsupported model", "invalid model")):
+                code = "MODEL_UNAVAILABLE"
+            elif any(k in low for k in ("not eligible", "eligibility", "entitlement")):
+                code = "ACCOUNT_ELIGIBILITY_DENIED"
+            return _error(code, msg,
                           event_count=len(events), event_types=event_types)
         if not terminal:
+            low_err = (stderr_text or "").lower()
+            if any(k in low_err for k in ("unauthenticated", "unauthorized", "401")):
+                return _error("UNAUTHENTICATED", (stderr_text or "")[:300],
+                              event_count=len(events), event_types=event_types)
+            if any(k in low_err for k in ("rate limit", "429")):
+                return _error("RATE_LIMITED", (stderr_text or "")[:300],
+                              event_count=len(events), event_types=event_types)
+            if any(k in low_err for k in ("quota", "insufficient_quota")):
+                return _error("QUOTA_EXHAUSTED", (stderr_text or "")[:300],
+                              event_count=len(events), event_types=event_types)
             return _error("NO_TERMINAL_EVENT", "codex emitted no turn.completed event",
                           event_count=len(events), event_types=event_types)
         if not thread_id:
@@ -250,19 +278,28 @@ class CodexExecAdapter(ArtifactSyncMixin, CliWorkerAdapter):
                               event_count=len(events), event_types=event_types,
                               session_id=thread_id)
 
+        normalized_usage = None
+        if isinstance(usage, dict):
+            normalized_usage = dict(usage)
+            in_tok = int(usage.get("input_tokens") or 0)
+            out_tok = int(usage.get("output_tokens") or 0)
+            normalized_usage.setdefault("cached_input_tokens", int(usage.get("cached_input_tokens") or 0))
+            normalized_usage.setdefault("reasoning_output_tokens", int(usage.get("reasoning_output_tokens") or 0))
+            normalized_usage.setdefault("total_tokens", in_tok + out_tok)
+
         return {
             "ok": True, "reason_code": "OK", "detail": None,
             "session_id": str(thread_id),
             "model_id": reported_model or "UNKNOWN",
             "text": text,
-            "usage": usage if isinstance(usage, dict) else None,
+            "usage": normalized_usage,
             "client_report": {
                 "protocol": "codex-exec-jsonl",
                 "thread_id": str(thread_id),
                 "requested_model": expected_model or "UNKNOWN",
                 "reported_model": reported_model or "UNKNOWN",
                 "reasoning_effort": self.config.get("reasoning_effort") or "UNKNOWN",
-                "usage": usage,
+                "usage": normalized_usage,
                 "tool_items": tool_types,
                 "structured_output": parsed_document is not None,
                 "messages": len(messages),

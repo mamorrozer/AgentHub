@@ -16,7 +16,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from agenthub_workers.broker_port import BrokerError, HostLaunchBrokerPort
+from agenthub_workers.broker_port import BrokerError, HostLaunchBrokerPort, build_launch_request
 from agenthub_workers.storage import sha256_file
 from l01 import bridge, history, host_broker, provider_discovery, registry, runtime_probe
 from personal import quota
@@ -504,13 +504,14 @@ class ProviderIntegrationTests(unittest.TestCase):
             self.assertEqual(second["reason_code"], "DUPLICATE_SEND_REFUSED")
 
     # 5. Production Host Broker READY proof gate
-    def test_production_broker_gate_rejects_unverified_and_accepts_synthetic_ready_contract(self):
+    def test_production_broker_gate_rejects_self_attested_synthetic_ready_contract(self):
         self._allow_project_and_budget("antigravity-cli", limit=5)
         self._allow_project_and_budget("codex-deep", limit=5)
         self._allow_project_and_budget("codex", limit=5)
         self._write_worker_profile("antigravity", {
             "enabled": True,
             "test_only": False,
+            "execution_tier": "REAL_LOW_PRIVILEGE",
             "real_preflight_approved": True,
             "executable": self.py_exe,
             "executable_sha256": self.py_sha,
@@ -519,6 +520,7 @@ class ProviderIntegrationTests(unittest.TestCase):
             "allow_file_tools": True,
         })
         task_agy = self._task(client_id="antigravity", model="gemini-4-neon-high", attempt="prod_block")
+        task_agy["execution_tier"] = "REAL_LOW_PRIVILEGE"
         # No broker -> BLOCKED
         res_none = bridge.execute_step(task_agy)
         self.assertEqual(res_none["status"], "BLOCKED")
@@ -533,9 +535,15 @@ class ProviderIntegrationTests(unittest.TestCase):
         # Mock non-test broker without valid READY proof -> HostLaunchBrokerPort refuses before prepare
         mock_broker = Mock(is_host_broker=True, test_only=False, supports_real_mode=True)
         mock_broker.doctor.return_value = {"schema": host_broker.PRODUCTION_DOCTOR_SCHEMA, "status": "BLOCKED"}
+        production_request = build_launch_request(
+            task_agy, adapter_id="antigravity-cli-adapter", argv=[self.py_exe],
+            cwd=str(self.project), env={}, timeout_seconds=10,
+            prompt_sha256="0" * 64, input_manifest_sha256="1" * 64,
+            budget={"unit": "launches", "max_launches": 1}, real_mode=True,
+        )
         with self.assertRaises(BrokerError) as caught:
-            HostLaunchBrokerPort(mock_broker).prepare({"real_mode": True, "test_only": False, "require_host_fact": True})
-        self.assertEqual(caught.exception.code, "REAL_SEND_DISABLED_PREVIEW")
+            HostLaunchBrokerPort(mock_broker).prepare(production_request)
+        self.assertEqual(caught.exception.code, "EXTERNAL_HOST_TRUST_REQUIRED")
         mock_broker.prepare.assert_not_called()
 
         # Tampered attestation -> READY_PROOF_VERIFICATION_FAILED
@@ -548,21 +556,21 @@ class ProviderIntegrationTests(unittest.TestCase):
             Mock(is_host_broker=True, test_only=False, supports_real_mode=True, doctor=lambda: tampered)
         )["ready"])
 
-        # Positive SYNTHETIC_CONTRACT_TEST through l01/bridge.py for both providers
+        # A self-attesting synthetic broker cannot satisfy caller-pinned trust.
         with self._auth_ok_patch(), patch.object(runtime_probe, "valid", return_value=True), patch.dict(
             os.environ, {"AH_TEST_PROVIDER": "antigravity", "AH_TEST_MODE": "ok", "AH_TEST_REPORT_MODEL": "gemini-4-neon-high"}
         ):
             prod_agy = bridge.execute_step(
-                self._task(client_id="antigravity", model="gemini-4-neon-high", attempt="prod_agy"),
+                dict(task_agy, attempt_id="prod_agy"),
                 broker=synth_broker,
             )
-        self.assertEqual(prod_agy["status"], "RESULT_READY", prod_agy)
-        self.assertIsNotNone(prod_agy["host_broker_proof"])
-        self.assertEqual(prod_agy["host_broker_proof"]["isolation_claim"], "VERIFIED_OS_ISOLATION")
+        self.assertEqual(prod_agy["status"], "BLOCKED", prod_agy)
+        self.assertEqual(prod_agy["reason_code"], "EXTERNAL_HOST_TRUST_REQUIRED")
 
         self._write_worker_profile("codex", {
             "enabled": True,
             "test_only": False,
+            "execution_tier": "REAL_LOW_PRIVILEGE",
             "real_preflight_approved": True,
             "executable": self.py_exe,
             "executable_sha256": self.py_sha,
@@ -573,15 +581,17 @@ class ProviderIntegrationTests(unittest.TestCase):
             "subscription_status": "available",
             "login_verified": True,
         })
+        task_cdx = self._task(client_id="codex", model="gpt-6.1-sol", attempt="prod_cdx", effort="low")
+        task_cdx["execution_tier"] = "REAL_LOW_PRIVILEGE"
         with self._auth_ok_patch(), patch.object(runtime_probe, "valid", return_value=True), patch.dict(
             os.environ, {"AH_TEST_PROVIDER": "codex", "AH_TEST_MODE": "ok", "AH_TEST_REPORT_MODEL": "gpt-6.1-sol"}
         ):
             prod_cdx = bridge.execute_step(
-                self._task(client_id="codex", model="gpt-6.1-sol", attempt="prod_cdx", effort="low"),
+                task_cdx,
                 broker=synth_broker,
             )
-        self.assertEqual(prod_cdx["status"], "RESULT_READY", prod_cdx)
-        self.assertEqual(prod_cdx["session_id"], "thr-codex-001")
+        self.assertEqual(prod_cdx["status"], "BLOCKED", prod_cdx)
+        self.assertEqual(prod_cdx["reason_code"], "EXTERNAL_HOST_TRUST_REQUIRED")
 
     # 6. History and export tamper detection
     def test_history_export_tamper_fails_closed(self):

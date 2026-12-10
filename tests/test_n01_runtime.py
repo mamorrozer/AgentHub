@@ -55,6 +55,18 @@ class N01RuntimeTests(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
+    def test_local_bridge_audit_log_is_runtime_not_source(self):
+        from agenthub_runtime.version import source_digest
+
+        root = self.tmp / "digest"
+        runtime_log = root / "tools" / "local_bridge" / "var" / "audit.jsonl"
+        runtime_log.parent.mkdir(parents=True)
+        runtime_log.write_text('{"event":"first"}\n', encoding="utf-8")
+        first = source_digest(root)["sha256"]
+        runtime_log.write_text('{"event":"second"}\n', encoding="utf-8")
+        second = source_digest(root)["sha256"]
+        self.assertEqual(first, second)
+
     # 1 正确版本
     def test_01_doctor_on_current_snapshot(self):
         result = run_module(["doctor", "--json"])

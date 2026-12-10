@@ -105,6 +105,7 @@ class CodexCancelTests(unittest.TestCase):
         from client_integration import bootstrap  # noqa: F401
         from client_integration.broker_bridge import (LAUNCH_REQUEST_SCHEMA,
                                                       Task27HostBrokerBridge)
+        from agenthub_workers.broker_port import build_launch_request
 
         agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory(prefix="ah-b-") as tmp:
@@ -117,16 +118,18 @@ class CodexCancelTests(unittest.TestCase):
                     root=base / "broker", state_root=base / "bstate",
                     host_instance_id="AH-TEST-CANCEL-001",
                     consumer_id="AH-TEST")
-                request = {
-                    "schema": LAUNCH_REQUEST_SCHEMA,
-                    "task_id": "T-CANCEL-1", "plan_id": "P-CANCEL",
-                    "step_id": "S-CANCEL", "run_id": "R-CANCEL-1",
-                    "attempt_id": "A-CANCEL-1", "client_id": "codex",
-                    "adapter_id": "test-adapter",
-                    "argv": [sys.executable, "-c",
-                             "import time; time.sleep(60)"],
-                    "cwd": str(work), "env": {}, "timeout_seconds": 5,
-                }
+                request = build_launch_request(
+                    {"task_id": "T-CANCEL-1", "leader_task_id": "T-CANCEL-1",
+                     "plan_id": "P-CANCEL", "step_id": "S-CANCEL",
+                     "run_id": "R-CANCEL-1", "attempt_id": "A-CANCEL-1",
+                     "client_id": "codex"},
+                    adapter_id="test-adapter",
+                    argv=[sys.executable, "-c", "import time; time.sleep(60)"],
+                    cwd=str(work), env={}, timeout_seconds=5,
+                    prompt_sha256="0" * 64,
+                    input_manifest_sha256="1" * 64,
+                    budget={"unit": "launches", "max_launches": 1},
+                    execution_tier="TEST_ONLY")
                 prepared = broker.prepare(request)
                 self.assertEqual(prepared.get("state"), "PREPARED", prepared)
                 started = broker.start(prepared)

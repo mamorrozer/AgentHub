@@ -201,6 +201,10 @@ class PersonalLocalWorker:
         # request digest built by agenthub_workers.
         request["expected_artifacts"] = expected
         request["artifact_root"] = str(self.work_root)
+        request["request_sha256"] = hashlib.sha256(json.dumps(
+            {k: v for k, v in request.items() if k != "request_sha256"},
+            ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+            allow_nan=False).encode("utf-8")).hexdigest()
         atomic_write_json(self.run_root / "request.json", request)
         document["request"] = request
         self._save(document)

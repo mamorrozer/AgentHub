@@ -227,15 +227,20 @@ def check_negative_control(rep: Report) -> None:
 
 def check_unittests(rep: Report) -> None:
     suites = [
-        ("personal/面板单元测试", ["-m", "unittest", "discover", "-s", "tests", "-q"]),
+        ("personal/面板单元测试", ["-m", "unittest", "discover", "-s", "tests", "-t", ".", "-q"]),
         ("Antigravity 适配器单元测试", ["-m", "unittest", "discover", "-s", "antigravity/tests", "-q"]),
     ]
     # worker 证据默认落在 personal/workers/evidence；测试必须写到临时目录，
     # 否则每跑一次回归都会在候选树里堆运行证据。
-    with tempfile.TemporaryDirectory(prefix="agenthub-worker-state-") as worker_state:
+    with tempfile.TemporaryDirectory(prefix="agenthub-worker-state-") as worker_state, \
+            tempfile.TemporaryDirectory(prefix="agenthub-test-data-") as test_data:
         env = {
             "AGENTHUB_PERSONAL_WORKERS_STATE": worker_state,
             "AGENTHUB_PERSONAL_WORKERS_EVIDENCE": worker_state + "/evidence",
+            "AGENTHUB_DATA_ROOT_MODE": "test",
+            "AGENTHUB_TEST_DATA_ROOT": test_data,
+            "AGENTHUB_DATA_DIR": "",
+            "PYTHONPATH": os.pathsep.join((str(ROOT), str(ROOT / "src"))),
         }
         for name, args in suites:
             proc = run([sys.executable, "-B", "-X", "utf8"] + args, timeout=600, extra_env=env)

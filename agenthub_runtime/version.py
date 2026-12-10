@@ -67,6 +67,10 @@ DIGEST_EXCLUDE_REL = {
     "config/panel_port.json",      # start.cmd rewrites written_at every start
     "config/collab_entry.json",    # agenthub_onboarding/declarations.py
     "config/migration.json",       # agenthub_onboarding/declarations.py
+    # Runtime audit/usage state is excluded from release packages; changing an
+    # audit record must not make the installed program look like modified code.
+    "tools/local_bridge/var",
+    "tools/l03/var",
     # AD02 fix: both test runners write a result file into the test
     # directory.  Those directories also hold real test source, so only the
     # generated result file is excluded, never the directory.

@@ -39,6 +39,7 @@ REQUEST_FIELDS = frozenset((
     'schema', 'adapter_id', 'client_id', 'task_id', 'leader_task_id', 'plan_id',
     'step_id', 'run_id', 'attempt_id', 'session_id', 'argv', 'cwd', 'env',
     'timeout_seconds', 'prompt_sha256', 'input_manifest_sha256', 'budget',
+    'execution_tier', 'execution_mode', 'production_eligible',
     'test_only', 'require_host_fact', 'real_mode', 'request_sha256',
 ))
 GRANT_FIELDS = frozenset(('schema', 'grant_id', 'nonce', 'host_instance',
@@ -53,6 +54,13 @@ def validate_request(request):
     _require(request['schema'] == 'agenthub.launch-request/1', 'REQUEST_SCHEMA_INVALID')
     _require(request['real_mode'] is True and request['test_only'] is False
              and request['require_host_fact'] is True, 'PRODUCTION_MODE_REQUIRED')
+    # These are caller-requested mode selectors, not READY evidence. Actual
+    # admission still requires the independently pinned deployment and Host
+    # Attestation in ProductionHostBroker.
+    _require(request['execution_tier'] == 'REAL_LOW_PRIVILEGE'
+             and request['execution_mode'] == 'REAL_LOW_PRIVILEGE'
+             and request['production_eligible'] is True,
+             'PRODUCTION_MODE_REQUIRED')
     for field in ('adapter_id','client_id','task_id','leader_task_id','plan_id',
                   'step_id','run_id','attempt_id'):
         _require(type(request[field]) is str and 0 < len(request[field]) <= 256

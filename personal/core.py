@@ -147,12 +147,25 @@ def _antigravity_context() -> dict:
     except Exception:
         agy = shutil.which("agy")
         actual_sha = sha256_file(agy).lower() if agy else ""
+    pin = ""
+    model = "gemini-4-hydrogen-medium"
+    try:
+        from agenthub_workers.provider_config import get_provider_override, is_valid_sha256
+        override = get_provider_override("antigravity-cli")
+        if is_valid_sha256(override.get("executable_sha256")):
+            pin = str(override["executable_sha256"]).strip().lower()
+        if override.get("model"):
+            model = str(override["model"])
+    except Exception:
+        pass
     try:
         clients = json.loads((ROOT / "client_integration" / "configs" / "clients.json").read_text(encoding="utf-8"))
-        pin = str((clients.get("antigravity-cli") or {}).get("executable_sha256") or "").strip().lower()
-        model = str((clients.get("antigravity-cli") or {}).get("model") or "gemini-4-hydrogen-medium")
+        if not pin:
+            pin = str((clients.get("antigravity-cli") or {}).get("executable_sha256") or "").strip().lower()
+        if model == "gemini-4-hydrogen-medium" and (clients.get("antigravity-cli") or {}).get("model"):
+            model = str((clients.get("antigravity-cli") or {}).get("model"))
     except Exception:
-        pin, model = "", "gemini-4-hydrogen-medium"
+        pass
     pin_ok = bool(agy) and len(pin) == 64 and actual_sha == pin
     if agy and pin_ok:
         return {
@@ -237,6 +250,7 @@ def _antigravity_task(request: dict, client_id: str) -> dict:
         "project_path": request.get("project"),
         "cwd": request.get("cwd"),
         "real_mode": True,
+        "execution_tier": request.get("execution_tier"),
         "budget": {"unit": "launches", "max_launches": 1},
         "project_id": os.environ.get("ANTIGRAVITY_PROJECT_ID", ""),
         "timeout_seconds": request.get("timeout_seconds"),
@@ -387,15 +401,27 @@ def _antigravity_to_result(run_result: dict, project: Path, state_root: Path, ta
     status_map = {
         "RESULT_READY": "RESULT_READY", "CANCELLED": "CANCELLED",
         "BLOCKED": "BLOCKED", "REJECTED": "REJECTED", "FAILED": "REJECTED",
-        "TIMEOUT": "UNCERTAIN", "UNCERTAIN": "UNCERTAIN", "UNKNOWN": "UNCERTAIN",
+        "TIMEOUT": "TIMEOUT", "UNCERTAIN": "UNCERTAIN", "UNKNOWN": "UNCERTAIN",
         "PREPARED": "UNCERTAIN", "RUNNING": "UNCERTAIN",
     }
     status = status_map.get(final, "UNCERTAIN")
     reason_code = final
-    for brief in reversed(run_result.get("operations") or []):
+    ops = run_result.get("operations") or []
+    for brief in reversed(ops):
         if str(brief.get("status") or "").upper() == final:
             reason_code = brief.get("reason_code") or final
             break
+    if status != "TIMEOUT" and any(
+        str(op.get("operation") or "") == "cancel"
+        and str(op.get("status") or "").upper() == "CANCELLED"
+        for op in ops
+    ):
+        if (project / ".agenthub_personal" / "stop.request").is_file():
+            status = "CANCELLED"
+            reason_code = "CANCELLED"
+        else:
+            status = "TIMEOUT"
+            reason_code = "TIMEOUT"
     verification, artifacts = _antigravity_verify(project, state_root, task, artifacts_before)
     if status == "RESULT_READY":
         if verification["conversation_id"] is None:
@@ -537,7 +563,10 @@ def _antigravity_guard(project: Path, request: dict) -> dict | None:
 
 
 def _settle_antigravity_guard(guard: dict | None, status: str | None,
-                              *, launch_evidence: bool | None = None) -> None:
+                              *, launch_evidence: bool | None = None,
+                              usage: dict | None = None,
+                              observed_model: str | None = None,
+                              session_id: str | None = None) -> None:
     """Settle one native reservation by outcome *and* launch evidence.
 
     UNCERTAIN is the explicit no-guess class: the reservation is kept durable
@@ -554,17 +583,21 @@ def _settle_antigravity_guard(guard: dict | None, status: str | None,
     state = str(status or "UNCERTAIN").upper()
     launched = bool(guard.get("launched")) if launch_evidence is None else bool(launch_evidence)
     if state == "RESULT_READY":
-        quota.complete(guard["decision"])
+        quota.complete(guard["decision"], usage=usage,
+                       observed_model=observed_model, session_id=session_id)
         quota.circuit_success(guard["project"], guard["client"])
         return
-    if state not in {"BLOCKED", "FAILED", "REJECTED", "CANCELLED"}:
+    if state not in {"BLOCKED", "FAILED", "REJECTED", "CANCELLED", "TIMEOUT"}:
         # UNCERTAIN / ERROR: keep the reservation; a model call may have started.
+        if launched:
+            quota.uncertain(guard["decision"])
         quota.circuit_failure(guard["project"], guard["client"], "UNKNOWN")
         return
     if launched:
         # An actual start happened: fail closed on spend, never release.
-        quota.complete(guard["decision"], observed_model=guard["decision"].get("model"))
-        if state in {"FAILED", "REJECTED"}:
+        quota.complete(guard["decision"], usage=usage,
+                       observed_model=observed_model, session_id=session_id)
+        if state in {"FAILED", "REJECTED", "TIMEOUT"}:
             quota.circuit_failure(guard["project"], guard["client"], "DETERMINISTIC")
         return
     quota.abort(guard["decision"], state)
@@ -618,6 +651,13 @@ def _run_antigravity_step(project: Path, request: dict) -> dict:
         if client_id not in (clients.get("clients") or {}):
             client_id = "antigravity-cli"
         entry = clients["clients"][client_id]
+        if (request.get("execution_tier") != "LOCAL_TRUSTED_OWNER"
+                or entry.get("execution_tier") != "LOCAL_TRUSTED_OWNER"):
+            _settle_antigravity_guard(guard, "BLOCKED")
+            message = "Antigravity requires an explicit matching LOCAL_TRUSTED_OWNER request and profile"
+            return {"status": "BLOCKED", "reason_code": "EXECUTION_TIER_REQUIRED",
+                    "reason_detail": message, "error": message,
+                    "output": message, "artifacts": []}
         # C-003: configuration is a gate, not a set of suggestions.  A false
         # value must block before any adapter or process is created; do NOT
         # overwrite it with True.
@@ -632,12 +672,24 @@ def _run_antigravity_step(project: Path, request: dict) -> dict:
                     "output": message, "artifacts": []}
         if mode == "cli":
             entry["executable"] = context.get("executable")
+            if context.get("sha256_pin"):
+                entry["executable_sha256"] = context.get("sha256_pin")
             # Preserve the owner-configured pin; discovery is not authority.
+        from agenthub_workers.host_trust import verify_host_trust
+        trust = verify_host_trust(provider=client_id)
+        if not trust.get("ok"):
+            _settle_antigravity_guard(guard, "BLOCKED")
+            message = str(trust.get("detail") or "host trust not provisioned")
+            return {"status": "BLOCKED",
+                    "reason_code": str(trust.get("code") or "HOST_TRUST_NOT_PROVISIONED"),
+                    "reason_detail": message, "error": message,
+                    "output": message, "artifacts": []}
         state_root = Path(project).resolve() / STATE_NAME / "antigravity"
         from client_integration.broker_bridge import Task27HostBrokerBridge  # type: ignore
         broker = Task27HostBrokerBridge(
-            root=state_root / "broker" / str(request.get("attempt_id") or "attempt"),
-            state_root=state_root / "state")
+            root=Path(project).resolve() / STATE_NAME / "broker" / "local_owner",
+            state_root=Path(project).resolve() / STATE_NAME / "workers",
+            trust_context=trust)
         adapter = integration.create_antigravity_adapter(client_id, clients, policy, broker, state_root)
         task = _antigravity_task(request, client_id)
         from personal.workers import codex_bridge
@@ -657,6 +709,7 @@ def _run_antigravity_step(project: Path, request: dict) -> dict:
             operations.append(_brief(env))
             return env
 
+        terminal = None
         doctor = record(adapter.doctor())
         if doctor.get("status") in {"BLOCKED", "REJECTED"}:
             run_result["final_status"] = doctor.get("status")
@@ -665,6 +718,14 @@ def _run_antigravity_step(project: Path, request: dict) -> dict:
             if prep.get("status") in {"BLOCKED", "REJECTED"}:
                 run_result["final_status"] = prep.get("status")
             else:
+                if guard and "decision" in guard:
+                    from personal import quota
+                    lifecycle = quota.begin_launch(guard["decision"])
+                    if not lifecycle.get("ok"):
+                        _settle_antigravity_guard(guard, "BLOCKED")
+                        msg = "quota.begin_launch refused: %s" % lifecycle.get("code")
+                        return {"status": "BLOCKED", "reason_code": str(lifecycle.get("code") or "STATE_UNAVAILABLE"),
+                                "reason_detail": msg, "error": msg, "output": msg, "artifacts": []}
                 start = record(adapter.start(task))
                 if start.get("status") not in {"STARTED", "RUNNING", "RESULT_READY"}:
                     run_result["final_status"] = start.get("status") or "UNCERTAIN"
@@ -673,6 +734,9 @@ def _run_antigravity_step(project: Path, request: dict) -> dict:
                     # as consumed even when a later status is FAILED/CANCELLED.
                     if guard:
                         guard["launched"] = True
+                        if "decision" in guard:
+                            from personal import quota
+                            quota.confirm_started(guard["decision"])
                     terminal = None
                     cancelled = False
                     poll_box: dict = {}
@@ -697,8 +761,21 @@ def _run_antigravity_step(project: Path, request: dict) -> dict:
                     poll_thread.start()
                     while poll_thread.is_alive():
                         if time.monotonic() >= poll_deadline:
-                            record(adapter.cancel(task))
-                            poll_box["envelope"] = {"status": "UNCERTAIN", "reason_code": "TIMEOUT"}
+                            cancel_env = record(adapter.cancel(task))
+                            cancel_st = str((cancel_env or {}).get("status") or "").upper()
+                            run_result["tree_empty"] = (cancel_st == "CANCELLED")
+                            if cancel_st == "CANCELLED":
+                                poll_box["envelope"] = {
+                                    "status": "TIMEOUT", "reason_code": "TIMEOUT",
+                                    "tree_empty": True,
+                                    "reason_detail": "wall-clock timeout elapsed; process tree terminated",
+                                }
+                            else:
+                                poll_box["envelope"] = {
+                                    "status": "UNCERTAIN", "reason_code": "TIMEOUT",
+                                    "tree_empty": False,
+                                    "reason_detail": "wall-clock timeout elapsed; cancel outcome uncertain",
+                                }
                             break
                         if _stop_requested(project):
                             append_event(project, {"kind": "ANTIGRAVITY_STOP_WATCH_HIT",
@@ -758,13 +835,42 @@ def _run_antigravity_step(project: Path, request: dict) -> dict:
             pass
         result = _antigravity_to_result(run_result, project, state_root, task, mode,
                                         artifacts_before=artifacts_before)
+        av = result.get("antigravity_verification") or {}
+        req_model = av.get("model_requested") or "UNKNOWN"
+        rep_model = av.get("model_observed") or "UNKNOWN"
+        result["requested_model"] = req_model
+        result["reported_model"] = rep_model
+        result["model_id"] = rep_model
+        result["model_mismatch"] = (
+            rep_model not in ("", "UNKNOWN", "unknown")
+            and req_model not in ("", "UNKNOWN", "unknown")
+            and rep_model != req_model
+        )
+        result["usage"] = av.get("usage")
+        result["duration_seconds"] = run_result["duration_seconds"]
+        result["stdout_sha256"] = (run_result.get("terminal") or {}).get("stdout_sha256")
+        result["stderr_sha256"] = (run_result.get("terminal") or {}).get("stderr_sha256")
+        tree_empty = (
+            terminal.get("tree_empty") if isinstance(terminal, dict) and "tree_empty" in terminal
+            else run_result.get("tree_empty")
+        )
+        if tree_empty is None and result.get("status") == "TIMEOUT" and any(
+            str(op.get("operation") or "") == "cancel"
+            and str(op.get("status") or "").upper() == "CANCELLED"
+            for op in (run_result.get("operations") or [])
+        ):
+            tree_empty = True
+        result["tree_empty"] = tree_empty
+        result["trust_profile"] = trust.get("trust_profile")
+        result["isolation_claim"] = trust.get("isolation_claim")
+        result["host_key_id"] = trust.get("host_key_id")
         result["launch_evidence"] = bool(guard and guard.get("launched"))
         result["quota_reservation_id"] = (guard or {}).get("decision", {}).get("reservation_id")
         result["antigravity_run"] = {
             "client_id": adapter.client_id,
             "duration_seconds": run_result["duration_seconds"],
             "operations": operations,
-            "session_id": (result.get("antigravity_verification") or {}).get("session_id"),
+            "session_id": av.get("session_id"),
             "final_status": run_result.get("final_status"),
         }
         append_event(project, {
@@ -776,7 +882,12 @@ def _run_antigravity_step(project: Path, request: dict) -> dict:
             "verification": result.get("antigravity_verification"),
         })
         _settle_antigravity_guard(
-            guard, run_result.get("final_status") or result.get("status"))
+            guard,
+            run_result.get("final_status") or result.get("status"),
+            usage=av.get("usage"),
+            observed_model=rep_model if rep_model not in ("UNKNOWN", "unknown") else None,
+            session_id=av.get("session_id"),
+        )
         return result
     except Exception as exc:
         _settle_antigravity_guard(guard, "ERROR")

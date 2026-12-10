@@ -55,3 +55,17 @@ agenthub-admin.cmd task-export <task-id> --json
 需要支持时运行 `diagnose.cmd --copy` 生成脱敏诊断；分享前仍需人工核对内容。测试日志、数据根、备份及诊断产物不应提交到功能分支。
 
 运行时 doctor 默认仅扫描本安装根内的 MCP 配置，避免将共享父目录中其它安装的绑定误归给当前安装。需要诊断外部配置时，在当前维护会话显式设置 `AGENTHUB_MCP_CONFIGS` 为所选文件；不修改用户全局配置，也不默认继承父目录配置。本安装内的错误、失效和跨根绑定仍会被报告。
+
+## Provider 预览执行
+
+Gemini/Antigravity 与 Codex 使用相同 Host Broker，但必须由用户明确选择 Provider 和模型。Codex 在配置中已启用，但 `real_mode=false` 且 `auto_dispatch_candidate=false`，因此不会自动路由；Antigravity 默认禁用。在线额度默认仍为 0。
+
+`LOCAL_TRUSTED_OWNER` 只用于本人监督的本地预览：使用 Windows DPAPI 保护本机密钥，要求真实本地 TTY 确认、明确的一次性用户预算和明确授权的项目目录，并用 Job Object 管理进程树。该模式**不是安全沙箱**，不提供文件系统或网络隔离，也不能标成 `PRODUCTION_ISOLATED`。
+
+`REAL_LOW_PRIVILEGE` 生产模式在独立密钥、执行身份、文件系统与网络边界、Host READY Attestation、完整 Launch Fact 校验以及进程恢复全部具备并通过验收前必须保持 BLOCKED。不得为测试而修改 Windows 账户、ACL、防火墙或服务权限。
+
+为准备未来的真实模型验证，先阅读 [Provider 配置指南](V05_REAL_PROVIDER_DEPLOYMENT_GUIDE.md) 和 [单次验证计划](V05_REAL_VALIDATION_PLAN.md)。`provider-setup.cmd verify-plan` 仅创建隔离合成项目和禁用配置，不批准额度、不发起模型调用。Gemini 与 Codex 各需要用户单独批准最多 1 次调用；调用前由本人在本地 TTY 确认，重试策略为 `FORBIDDEN`。发现阶段不会调用 `codex login status`、读取或复制 CLI 登录凭据；在实际获批调用前认证状态保持 `UNVERIFIED`。
+
+## 候选包安装验收
+
+已冻结候选 `0.5.0-preview-candidate` 的 SHA-256 和逐项安装/启停证据记录在 `V05_INTEGRATION_RESULTS.json`。安装、doctor、启动、重复启动、浏览器双标签和停止检查通过；验收器按 `PARTIAL_NO_TTY` 返回，因为它不代替真人 TTY 审批。任务执行与真实 Gemini/Codex 调用均为 `NOT_RUN`。

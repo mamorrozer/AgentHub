@@ -2,10 +2,11 @@
 
 This module is the only Codex-specific bridge.  It replaces the TASK45 overlay's
 global ``sys.path`` / ``sys.modules`` switching with direct imports from the
-distribution's own packages, keeps the login/capability/subscription state in a
-bounded TTL cache, commits declared artifacts atomically as a batch, and leaves a
-durable active-run index so ``cancel_active`` can reach a Codex process tree from
-another process or after a restart.
+distribution's own packages, keeps local policy and capability state in a
+bounded TTL cache without inspecting CLI authentication, commits declared
+artifacts atomically as a batch, and leaves a durable active-run index so
+``cancel_active`` can reach a Codex process tree from another process or after a
+restart.
 
 It never invents a launch fact, never retries a launch, and never reports
 ``RESULT_READY`` unless a client artifact was verified.
@@ -44,8 +45,9 @@ _ACTIVE_BRIDGES: dict[str, Any] = {}
 
 
 # ---------------------------------------------------------------------------
-# Bounded state cache: login, capability and subscription are re-probed at most
-# once per TTL (or immediately when the policy file changes), never forever.
+# Bounded state cache: local policy, executable discovery and capability are
+# re-probed at most once per TTL (or immediately when policy changes). CLI
+# authentication state is deliberately never inspected.
 # ---------------------------------------------------------------------------
 
 def _policy_path(project: Path) -> Path:
@@ -80,24 +82,17 @@ def _codex_status_is_configured(returncode: int, output: str) -> bool:
     ))
 
 
-def _probe_login(executable: str | None) -> dict[str, Any]:
+def _auth_state_unverified(executable: str | None) -> dict[str, Any]:
     if not executable or not Path(executable).is_file():
         return {"configured": False, "reason": "CODEX_EXECUTABLE_UNAVAILABLE"}
-    try:
-        probe = subprocess.run(
-            [executable, "login", "status"], capture_output=True, text=True,
-            encoding="utf-8", errors="replace", timeout=8, creationflags=0x08000000,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        return {"configured": False, "reason": "CODEX_LOGIN_PROBE_FAILED",
-                "detail": "%s: %s" % (type(exc).__name__, exc)}
-    from agenthub_ext.discovery import parse_codex_auth_status
-    auth = parse_codex_auth_status(probe.returncode, (probe.stdout or "") + "\n" + (probe.stderr or ""))
-    configured = auth["auth_status"] == "LOGGED_IN"
-    return {"configured": configured,
-            "returncode": probe.returncode,
-            "reason": None if configured else "CODEX_AUTH_UNAVAILABLE",
-            **auth}
+    return {
+        "configured": None,
+        "auth_status": "UNVERIFIED",
+        "auth_method": "UNVERIFIED",
+        "subscription_status": "UNKNOWN",
+        "billing_source": "UNKNOWN",
+        "reason": "CLI_AUTH_NOT_INSPECTED",
+    }
 
 
 def _load_discovery(*, refresh: bool) -> dict[str, Any]:
@@ -174,32 +169,34 @@ def state(project, *, refresh: bool = False) -> dict[str, Any]:
     discovery = _load_discovery(refresh=refresh)
     codex_discovery = (discovery.get("clients") or {}).get("codex") or {}
     executable = codex_discovery.get("executable")
-    login = _probe_login(executable)
+    login = _auth_state_unverified(executable)
     capability = _load_capability(refresh, executable if codex_discovery.get("installed") else None)
     entry = capability["entry"]
-    verified = bool((entry.get("verified") or {}).get("execute"))
+    execution_verified = bool((entry.get("verified") or {}).get("execute"))
+    from agenthub_workers.host_trust import verify_host_trust
+    host_trust = verify_host_trust(provider="codex")
+    toolchain_ready = bool(executable and Path(str(executable)).is_file())
     blocker = None
     if not gate["eligible"]:
         blocker = gate["reasons"][0] if gate["reasons"] else "CODEX_NOT_ELIGIBLE"
     elif not executable or not Path(str(executable)).is_file():
         blocker = "CODEX_EXECUTABLE_UNAVAILABLE"
-    elif not login["configured"]:
-        blocker = "CODEX_AUTH_UNAVAILABLE"
-    elif login.get("auth_method") != "chatgpt_oauth":
-        blocker = "CODEX_SUBSCRIPTION_AUTH_REQUIRED"
-    elif entry.get("availability") != "AVAILABLE" or not verified:
-        blocker = "CODEX_CAPABILITY_SNAPSHOT_STALE"
+    elif not host_trust.get("ok"):
+        blocker = str(host_trust.get("code") or "HOST_TRUST_NOT_PROVISIONED")
     result = {
         "project": str(project),
         "policy_path": str(policy_path),
         "policy": document,
         "worker_project": worker_project,
         "gate": gate,
+        "host_trust": host_trust,
         "discovery": discovery,
         "codex_discovery": codex_discovery,
         "executable": executable,
         "login": login,
         "capability": capability,
+        "toolchain_ready": toolchain_ready,
+        "execution_verified": execution_verified,
         "blocker": blocker,
         "available": blocker is None,
         "at": now,
@@ -540,9 +537,32 @@ def _active_root() -> Path:
     return base / "codex_active"
 
 
+def _process_creation_filetime(pid: int) -> int | None:
+    if os.name != "nt" or not isinstance(pid, int) or pid <= 0:
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        handle = kernel32.OpenProcess(0x1000, False, pid)
+        if not handle:
+            return None
+        try:
+            creation, _exit, _kernel, _user = (wintypes.FILETIME() for _ in range(4))
+            if not kernel32.GetProcessTimes(handle, ctypes.byref(creation), ctypes.byref(_exit),
+                                            ctypes.byref(_kernel), ctypes.byref(_user)):
+                return None
+            return (creation.dwHighDateTime << 32) | creation.dwLowDateTime
+        finally:
+            kernel32.CloseHandle(handle)
+    except Exception:
+        return None
+
+
 def _register_active(*, run_id: str, project: Path, run_root: Path, launch_id: str | None,
                      host_instance_id: str, broker_root: Path, broker_state: Path,
-                     step_id: str, attempt: int, pid: int | None = None) -> Path:
+                     step_id: str, attempt: int, pid: int | None = None,
+                     creation_filetime: int | None = None) -> Path:
     root = _active_root()
     root.mkdir(parents=True, exist_ok=True)
     path = root / ("%s.json" % re_safe(run_id))
@@ -558,6 +578,7 @@ def _register_active(*, run_id: str, project: Path, run_root: Path, launch_id: s
         "step_id": step_id,
         "attempt": attempt,
         "pid": pid,
+        "creation_filetime": creation_filetime if creation_filetime is not None else _process_creation_filetime(pid or 0),
         "status": "RUNNING",
         "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     })
@@ -593,10 +614,13 @@ def re_safe(value: str) -> str:
     return "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in str(value))[:120]
 
 
-def _kill_tree(pid: int) -> dict[str, Any]:
-    """Terminate a process tree at OS level; used when the bridge control is gone."""
+def _kill_tree(pid: int, *, expected_creation_filetime: int | None = None) -> dict[str, Any]:
+    """Terminate a process tree at OS level; verifies creation time to avoid PID-reuse kills."""
     if not isinstance(pid, int) or pid <= 0:
         return {"killed": False, "detail": "invalid pid"}
+    if expected_creation_filetime is not None and os.name == "nt":
+        if not _pid_alive(pid, expected_creation_filetime=expected_creation_filetime):
+            return {"killed": True, "exit_code": 0, "detail": "process already exited (creation time check)"}
     try:
         if os.name == "nt":
             completed = subprocess.run(
@@ -615,19 +639,34 @@ def _kill_tree(pid: int) -> dict[str, Any]:
         return {"killed": False, "detail": "%s: %s" % (type(exc).__name__, exc)}
 
 
-def _pid_alive(pid: int) -> bool:
+def _pid_alive(pid: int, *, expected_creation_filetime: int | None = None) -> bool:
     if not isinstance(pid, int) or pid <= 0:
         return False
     if os.name == "nt":
         try:
-            completed = subprocess.run(
-                ["tasklist", "/FI", "PID eq %d" % pid, "/NH"],
-                capture_output=True, text=True, encoding="utf-8",
-                errors="replace", timeout=10, creationflags=0x08000000,
-            )
-            text = ((completed.stdout or "") + (completed.stderr or ""))
-            return str(pid) in text
-        except (OSError, subprocess.SubprocessError):
+            import ctypes
+            from ctypes import wintypes
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            handle = kernel32.OpenProcess(0x1000, False, pid)
+            if not handle:
+                return False
+            try:
+                code = wintypes.DWORD()
+                if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+                    return False
+                if code.value != 259:  # STILL_ACTIVE
+                    return False
+                if expected_creation_filetime is not None:
+                    creation, _exit, _kernel, _user = (wintypes.FILETIME() for _ in range(4))
+                    if kernel32.GetProcessTimes(handle, ctypes.byref(creation), ctypes.byref(_exit),
+                                                ctypes.byref(_kernel), ctypes.byref(_user)):
+                        actual = (creation.dwHighDateTime << 32) | creation.dwLowDateTime
+                        if actual != int(expected_creation_filetime):
+                            return False
+                return True
+            finally:
+                kernel32.CloseHandle(handle)
+        except Exception:
             return False
     try:
         os.kill(pid, 0)
@@ -672,6 +711,7 @@ def _cancel_codex(run_id: str) -> dict[str, Any] | None:
     launch_id = document.get("launch_id")
     run_root = Path(document.get("run_root") or "")
     pid = document.get("pid")
+    expected_ft = document.get("creation_filetime")
 
     def _confirmed(detail: str | None, tree_empty: bool | None) -> dict[str, Any]:
         _update_active(run_id, status="CANCELLED",
@@ -691,34 +731,36 @@ def _cancel_codex(run_id: str) -> dict[str, Any] | None:
                         "detail": "%s: %s" % (type(exc).__name__, exc)}
         state = str(response.get("state") or response.get("status") or "").upper()
         if state == "CANCELLED":
-            tree_empty = not _pid_alive(int(pid)) if pid else True
+            tree_empty = not _pid_alive(int(pid), expected_creation_filetime=expected_ft) if pid else True
             return _confirmed(str(response.get("detail") or "bridge cancel"), tree_empty)
 
     # 2) Reconstructed bridge (same durable store, no live control handle).
     if launch_id:
         try:
             from client_integration.broker_bridge import Task27HostBrokerBridge
+            from agenthub_workers.host_trust import verify_host_trust
             rebuilt = Task27HostBrokerBridge(
                 root=Path(document["broker_root"]),
                 state_root=Path(document["broker_state"]),
                 host_instance_id=str(document["host_instance_id"]),
                 consumer_id="AH-TASK45-CONTROLLER",
+                trust_context=verify_host_trust(provider="codex"),
             )
             response = rebuilt.cancel({"launch_id": launch_id})
             state = str(response.get("state") or response.get("status") or "").upper()
             if state == "CANCELLED":
-                tree_empty = not _pid_alive(int(pid)) if pid else True
+                tree_empty = not _pid_alive(int(pid), expected_creation_filetime=expected_ft) if pid else True
                 return _confirmed(str(response.get("detail") or "bridge cancel"), tree_empty)
         except Exception:  # noqa: BLE001 - fall through to OS-level kill
             pass
 
     # 3) OS-level fallback with a durable pid; verify the tree is gone.
     if pid:
-        killed = _kill_tree(int(pid))
+        killed = _kill_tree(int(pid), expected_creation_filetime=expected_ft)
         deadline = time.monotonic() + 5.0
-        while time.monotonic() < deadline and _pid_alive(int(pid)):
+        while time.monotonic() < deadline and _pid_alive(int(pid), expected_creation_filetime=expected_ft):
             time.sleep(0.2)
-        tree_empty = not _pid_alive(int(pid))
+        tree_empty = not _pid_alive(int(pid), expected_creation_filetime=expected_ft)
         if killed.get("killed") or tree_empty:
             detail = "process tree terminated at OS level: %s" % killed.get("detail")
             return _confirmed(detail, tree_empty)
@@ -785,6 +827,26 @@ def run(request: dict[str, Any]) -> dict[str, Any]:
     if request.get("reasoning_effort"):
         cfg["reasoning_effort"] = request["reasoning_effort"]
     cfg["project_enabled"] = policy_config.codex_gate(policy, worker_project)["enabled"]
+    try:
+        from agenthub_workers.provider_config import get_provider_override, is_valid_sha256
+        override = get_provider_override("codex")
+        if is_valid_sha256(override.get("executable_sha256")):
+            cfg["executable_sha256"] = str(override["executable_sha256"]).strip().lower()
+        if override.get("auth_mode") and not cfg.get("auth_mode"):
+            cfg["auth_mode"] = str(override["auth_mode"])
+    except Exception:
+        pass
+    host_trust = effective.get("host_trust")
+    if not isinstance(host_trust, dict) or not host_trust.get("ok"):
+        from agenthub_workers.host_trust import verify_host_trust
+        host_trust = verify_host_trust(provider="codex")
+    if not host_trust.get("ok"):
+        record = _blocked_result(step_id, attempt,
+                                 str(host_trust.get("code") or "HOST_TRUST_NOT_PROVISIONED"),
+                                 str(host_trust.get("detail") or "host trust verification failed"),
+                                 started)
+        _write_attempt(worker_home, attempt, record)
+        return record
     state_root = worker_home / "worker_state"
     task = {
         "task_id": "T45-" + hashlib.sha1(str(request["task_id"]).encode("utf-8")).hexdigest()[:16],
@@ -816,12 +878,18 @@ def run(request: dict[str, Any]) -> dict[str, Any]:
     from client_integration.broker_bridge import Task27HostBrokerBridge
     from agenthub_workers.adapters import create_adapter
 
-    broker_root = run_root / "task27" / "bridge"
-    broker_state = run_root / "task27" / "state"
-    host_instance_id = "AH-T45-%s" % hashlib.sha1(run_id.encode()).hexdigest()[:16]
+    broker_root = project / ".agenthub_personal" / "state" / "broker" / "local_owner"
+    broker_state = project / ".agenthub_personal" / "state" / "workers"
+    host_instance_id = str(host_trust.get("host_instance_id") or "")
+    if not host_instance_id:
+        return _blocked_result(
+            step_id, attempt, "HOST_INSTANCE_ID_UNVERIFIED",
+            "LOCAL_TRUSTED_OWNER Host Trust omitted its measured host instance id",
+            started)
     broker = Task27HostBrokerBridge(
         root=broker_root, state_root=broker_state,
         host_instance_id=host_instance_id, consumer_id="AH-TASK45-CONTROLLER",
+        trust_context=host_trust,
     )
     adapter = create_adapter("codex", cfg, broker, state_root)
     record = _drive_adapter(adapter, task, project=project, run_id=run_id,
@@ -832,6 +900,8 @@ def run(request: dict[str, Any]) -> dict[str, Any]:
                             bridge=broker, cfg=cfg)
 
     raw_artifacts = (record.get("artifacts") or {}).get("artifacts") or []
+    if isinstance(raw_artifacts, dict):
+        raw_artifacts = raw_artifacts.get("artifacts") or []
     state_doc = _read_json(run_root / "state.json")
     state_launch = state_doc.get("launch") or {}
     copied_artifacts: list[dict[str, Any]] = []
@@ -857,12 +927,28 @@ def run(request: dict[str, Any]) -> dict[str, Any]:
     record["evidence_ref"] = "task45://%s/%d" % (step_id, attempt)
     record["duration_seconds"] = round(time.monotonic() - started, 3)
     record["task45_bridge_version"] = _BRIDGE_VERSION
+    record["trust_profile"] = host_trust.get("trust_profile")
+    record["isolation_claim"] = host_trust.get("isolation_claim")
+    record["host_key_id"] = host_trust.get("host_key_id")
+    stdout_file = state_doc.get("stdout_path")
+    stderr_file = state_doc.get("stderr_path")
+    stdout_sha = sha256_file(stdout_file) if stdout_file and Path(str(stdout_file)).is_file() else None
+    stderr_sha = sha256_file(stderr_file) if stderr_file and Path(str(stderr_file)).is_file() else None
+    record["stdout_sha256"] = stdout_sha
+    record["stderr_sha256"] = stderr_sha
     _write_attempt(worker_home, attempt, record)
 
     from personal.controller.execution import map_worker_result
     mapped = map_worker_result(record)
-    mapped["stdout_sha256"] = None
-    mapped["stderr_sha256"] = None
+    if record.get("status") == "TIMEOUT" and record.get("tree_empty") is True:
+        mapped["status"] = "TIMEOUT"
+        mapped["reason_code"] = "TIMEOUT"
+    mapped["stdout_sha256"] = stdout_sha
+    mapped["stderr_sha256"] = stderr_sha
+    mapped["trust_profile"] = host_trust.get("trust_profile")
+    mapped["isolation_claim"] = host_trust.get("isolation_claim")
+    mapped["host_key_id"] = host_trust.get("host_key_id")
+    mapped["tree_empty"] = record.get("tree_empty")
     return mapped
 
 
@@ -929,13 +1015,36 @@ def _drive_adapter(adapter, task, *, project: Path, run_id: str, step_id: str,
             record["operation_status"]["poll"] = envelope.get("status")
             record["session_id"] = envelope.get("session_id") or record["session_id"]
         if str(envelope.get("status")) in {"NEW", "PREPARED", "RUNNING"}:
-            adapter.cancel(task)
-            envelope = {"status": "UNCERTAIN", "reason_code": "TIMEOUT",
-                        "reason_detail": "deadline elapsed; cancellation requested, reconcile required"}
+            cancel_env = adapter.cancel(task)
+            cancel_st = str((cancel_env or {}).get("status") or "").upper()
+            if cancel_st == "CANCELLED":
+                envelope = {"status": "TIMEOUT", "reason_code": "TIMEOUT",
+                            "tree_empty": True,
+                            "reason_detail": "deadline elapsed; process tree terminated"}
+            else:
+                envelope = {"status": "UNCERTAIN", "reason_code": "TIMEOUT",
+                            "tree_empty": False,
+                            "reason_detail": "deadline elapsed; cancellation requested, reconcile required"}
         record["exec_seconds"] = round(time.monotonic() - exec_started, 2)
         record["status"] = envelope.get("status")
         record["reason_code"] = envelope.get("reason_code")
         record["reason_detail"] = envelope.get("reason_detail")
+        if (record["reason_code"] == "PROCESS_EXITED_NONZERO"
+                and "exit code 124" in str(record["reason_detail"] or "")):
+            tree_empty = True
+            if bridge is not None:
+                try:
+                    c_res = bridge.cancel(run_id)
+                    if isinstance(c_res, dict) and "tree_empty" in c_res:
+                        tree_empty = bool(c_res["tree_empty"])
+                except Exception:
+                    pass
+            record["status"] = "TIMEOUT" if tree_empty else "UNCERTAIN"
+            record["reason_code"] = "TIMEOUT"
+            record["tree_empty"] = tree_empty
+            record["reason_detail"] = "broker deadline elapsed (exit code 124)"
+        if "tree_empty" in envelope:
+            record["tree_empty"] = envelope.get("tree_empty")
         data = envelope.get("data") or {}
         report = data.get("client_report") or {}
         record["requested_model"] = cfg.get("model") or "UNKNOWN"

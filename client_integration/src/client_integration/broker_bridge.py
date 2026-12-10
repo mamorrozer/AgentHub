@@ -47,8 +47,11 @@ def _measure_sid() -> str:
     return "UID:%d" % os.getuid()
 
 
-def _backend(job_kill_on_close: bool = True):
+def _backend(backend_name: str | None = None, job_kill_on_close: bool = True):
     if os.name == "nt":
+        if backend_name == "windows-restricted-token":
+            from launch_broker.backends.windows_restricted import WindowsRestrictedTokenBackend
+            return WindowsRestrictedTokenBackend(job_kill_on_close=job_kill_on_close)
         from launch_broker.backends.windows_job import WindowsJobBackend
         return WindowsJobBackend(job_kill_on_close=job_kill_on_close)
     from launch_broker.backends.posix import PosixProcessBackend
@@ -78,6 +81,7 @@ class CancellableHostBroker(HostBroker):
                     "launch_id": launch_id,
                     "reason_code": "LAUNCH_CONTROL_UNAVAILABLE"}
         control.terminate_tree("AGENTHUB_CANCELLED")
+        active, empty, source = control.tree_state()
         # Do NOT close the backend control handle here: the adapter's poll
         # thread may still be blocked in control.wait() and closing the OS
         # handle would surface as "GetExitCodeProcess: invalid handle" instead
@@ -86,6 +90,9 @@ class CancellableHostBroker(HostBroker):
         self._controls.pop(launch_id, None)
         return {"status": "CANCELLED", "state": "CANCELLED",
                 "launch_id": launch_id, "started": True,
+                "tree_empty": empty,
+                "tree_active_processes": active,
+                "tree_source": source,
                 "detail": "backend process tree terminated on operator request"}
 
 
@@ -102,7 +109,9 @@ class Task27HostBrokerBridge:
     def __init__(self, *, root, state_root, host_instance_id="AH-HOST-CLIENT-INTEGRATION",
                  consumer_id="AH-CONSUMER-CLIENT-INTEGRATION",
                  executor_identity=None, executor_sid=None,
-                 job_kill_on_close=True, bridge_id=None):
+                 job_kill_on_close=True, bridge_id=None,
+                 trust_context: dict | None = None,
+                 backend_name: str | None = None):
         self.root = Path(root).resolve()
         self.state_root = Path(state_root).resolve()
         self.root.mkdir(parents=True, exist_ok=True)
@@ -115,16 +124,41 @@ class Task27HostBrokerBridge:
 
         self.store = BrokerStore(str(self.db_path))
         self.store.initialize()
-        # Ephemeral local TEST_ONLY protocol keys; never a user credential and
-        # never a production key provider.  The broker itself remains TEST_ONLY
-        # at the protocol level, while the launched client is a real process.
-        self.authority_key = SigningKey.generate()
-        self.host_key = SigningKey.generate()
+
+        if (isinstance(trust_context, dict)
+                and trust_context.get("ok") is True
+                and trust_context.get("trust_profile") == "LOCAL_TRUSTED_OWNER"):
+            from agenthub_workers.host_trust import _os_username, load_trust_keys
+            self.host_key, self.authority_key = load_trust_keys(trust_context)
+            self.supports_real_mode = True
+            self.trust_profile = "LOCAL_TRUSTED_OWNER"
+            self.execution_mode = "LOCAL_TRUSTED_OWNER"
+            self.isolation_claim = str(trust_context["isolation_claim"])
+            self.key_provider_kind = str(trust_context["key_provider_kind"])
+            selected_backend = backend_name or str(trust_context.get("backend_id") or "")
+            host_instance_id = str(trust_context.get("host_instance_id") or host_instance_id)
+            consumer_id = str(trust_context.get("consumer_id") or consumer_id)
+            self.executor_identity = executor_identity or (
+                "LOCAL_TRUSTED_OWNER\\" + _os_username()
+            )
+            self.executor_sid = executor_sid or str(trust_context.get("host_sid") or _measure_sid())
+        else:
+            # Ephemeral local TEST_ONLY protocol keys; never a user credential and
+            # never a production key provider.
+            self.authority_key = SigningKey.generate()
+            self.host_key = SigningKey.generate()
+            self.supports_real_mode = False
+            self.trust_profile = "TEST_ONLY"
+            self.execution_mode = "TEST_ONLY_SAME_USER"
+            self.isolation_claim = "PROCESS_LIFECYCLE_ONLY_NOT_A_SANDBOX"
+            self.key_provider_kind = "ephemeral_memory"
+            selected_backend = backend_name
+            self.executor_sid = executor_sid or _measure_sid()
+            self.executor_identity = executor_identity or (
+                "PERSONAL_LOCAL\\" + getpass.getuser())
+
         self.host_public = self.host_key.public_key
-        self.executor_sid = executor_sid or _measure_sid()
-        self.executor_identity = executor_identity or (
-            "PERSONAL_LOCAL\\" + getpass.getuser())
-        backend = _backend(job_kill_on_close=job_kill_on_close)
+        backend = _backend(selected_backend, job_kill_on_close=job_kill_on_close)
         self.backend_id = backend.backend_id
         self.host = CancellableHostBroker(
             self.store, host_key=self.host_key,
@@ -187,13 +221,24 @@ class Task27HostBrokerBridge:
         result = {
             "status": "READY",
             "reason_code": "OK",
-            "detail": "Real TASK27 Host broker; verified Host launch fact required",
+            "detail": (
+                "TASK27 Host broker (LOCAL_TRUSTED_OWNER); verified Host launch fact required"
+                if self.supports_real_mode else
+                "Real TASK27 Host broker; verified Host launch fact required"
+            ),
             "host_fact_verification": "VERIFIED",
             "broker_bridge": self.bridge_id,
             "backend_id": self.backend_id,
             "executor_identity": self.executor_identity,
             "executor_sid": self.executor_sid,
-            "protocol_test_only": True,
+            "supports_real_mode": self.supports_real_mode,
+            "trust_profile": self.trust_profile,
+            "execution_mode": self.execution_mode,
+            "isolation_claim": self.isolation_claim,
+            "key_provider_kind": self.key_provider_kind,
+            "host_key_id": self.host_public.key_id,
+            "authority_key_id": self.authority_key.key_id,
+            "protocol_test_only": not self.supports_real_mode,
             "real_client_process": True,
             "test_only": False,
         }
@@ -205,6 +250,21 @@ class Task27HostBrokerBridge:
         if not isinstance(request, dict) or request.get("schema") != LAUNCH_REQUEST_SCHEMA:
             return {"state": "REFUSED", "reason_code": "LAUNCH_BROKER_REFUSED",
                     "detail": "wrong launch request schema"}
+        expected_tier = ("LOCAL_TRUSTED_OWNER" if self.supports_real_mode else "TEST_ONLY")
+        if (request.get("execution_tier") != expected_tier
+                or request.get("execution_mode") != expected_tier
+                or request.get("test_only") is not (not self.supports_real_mode)
+                or request.get("real_mode") is not self.supports_real_mode
+                or request.get("production_eligible") is not False):
+            return {"state": "REFUSED", "reason_code": "EXECUTION_TIER_MISMATCH",
+                    "detail": "launch request tier does not match the verified Host trust profile"}
+        request_body = {key: value for key, value in request.items()
+                        if key != "request_sha256"}
+        request_digest = _canonical_hash(request_body)
+        if (request.get("execution_tier") == "LOCAL_TRUSTED_OWNER"
+                and request.get("request_sha256") != request_digest):
+            return {"state": "REFUSED", "reason_code": "LAUNCH_REQUEST_HASH_INVALID",
+                    "detail": "LOCAL_TRUSTED_OWNER request digest is missing or mismatched"}
         argv = request.get("argv")
         cwd = request.get("cwd")
         if not isinstance(argv, list) or not argv or not isinstance(argv[0], str):
@@ -247,7 +307,8 @@ class Task27HostBrokerBridge:
         try:
             envelope = self.authority.prepare_launch(
                 request["attempt_id"], binding=binding,
-                execution_mode="TEST_ONLY_SAME_USER")
+                execution_mode=self.execution_mode,
+                request_sha256=request.get("request_sha256"))
         except Exception as exc:
             return {"state": "REFUSED",
                     "reason_code": getattr(exc, "code", "LAUNCH_PREPARE_FAILED"),
@@ -271,10 +332,15 @@ class Task27HostBrokerBridge:
                 "request_sha256": request.get("request_sha256"),
                 "argv_sha256": binding.argv_sha256,
                 "single_use": True,
-                "test_only": True,
+                "test_only": not self.supports_real_mode,
             },
             "executable_sha256": digest,
             "host_fact_verification": "VERIFIED",
+            "trust_profile": self.trust_profile,
+            "execution_mode": self.execution_mode,
+            "isolation_claim": self.isolation_claim,
+            "key_provider_kind": self.key_provider_kind,
+            "host_key_id": self.host_public.key_id,
             "test_only": False,
         }
         self._record("prepare", {"prepared_id": prepared_id,
@@ -288,7 +354,29 @@ class Task27HostBrokerBridge:
             prepared = self.prepared_by_grant.get(response.get("grant_id"))
             if prepared is None:
                 return False
+            request_doc = prepared["request"]
+            request_sha = request_doc.get("request_sha256")
+            if (not request_sha
+                    or response.get("request_sha256") != request_sha
+                    or prepared["grant"]["body"].get("grant_id") != "GRANT-" + request_sha):
+                return False
             grant_body = prepared["grant"]["body"]
+            launch_request = prepared.get("launch_request") or {}
+            # Authority signs the request digest into the Grant ID. The Host
+            # fact then signs the Grant digest and must match its normalized
+            # launch fields, attempt and run.
+            for field in ("plan_id", "step_id", "run_id", "attempt_id"):
+                if grant_body.get(field) != request_doc.get(field):
+                    return False
+            from launch_broker.canonical import canonical_json_bytes
+            argv_sha = hashlib.sha256(
+                canonical_json_bytes(list(launch_request.get("argv") or []))).hexdigest()
+            env_sha = hashlib.sha256(
+                canonical_json_bytes(list(launch_request.get("env") or []))).hexdigest()
+            if (grant_body.get("argv_sha256") != argv_sha
+                    or grant_body.get("env_sha256") != env_sha
+                    or grant_body.get("cwd") != launch_request.get("cwd")):
+                    return False
             projections = verify_dual_launch(
                 response["fact"], response["a6_fact"], self.host_public)
             bind_fact_to_grant(projections.body, grant_body)
@@ -327,7 +415,11 @@ class Task27HostBrokerBridge:
                     "stdout_path": old["stdout_path"],
                     "stderr_path": old["stderr_path"],
                     "duplicate_start": True, "host_fact_verified": True,
-                    "test_only": False}
+                    "test_only": False,
+                    "grant_id": record["grant"]["body"]["grant_id"],
+                    "request_sha256": record["request"].get("request_sha256"),
+                    "fact": old.get("fact"), "a6_fact": old.get("a6_fact"),
+                    "fact_sha256": old.get("fact_sha256")}
         result = self.host.launch(record["grant"]["signed"],
                                   record["launch_request"])
         status = result.get("status")
@@ -335,6 +427,7 @@ class Task27HostBrokerBridge:
             return {"state": status or "NOT_STARTED", "started": False,
                     "reason_code": result.get("code", "PROCESS_NOT_STARTED"),
                     "detail": result.get("detail"), "response": result}
+        result["request_sha256"] = record["request"].get("request_sha256")
         verified = self.verify_launch_fact(result)
         if not verified:
             return {"state": "UNKNOWN", "started": False,
@@ -360,6 +453,9 @@ class Task27HostBrokerBridge:
             "adapter_cwd": str(Path(record["request"]["cwd"]).resolve()),
             "broker_fact_sha256": result.get("fact_sha256"),
             "broker_a6_fact_sha256": result.get("a6_fact_sha256"),
+            "fact": result.get("fact"),
+            "a6_fact": result.get("a6_fact"),
+            "fact_sha256": result.get("fact_sha256"),
             "started_at": time.time(),
         }
         self.launches[launch_id] = launch_record
@@ -373,6 +469,16 @@ class Task27HostBrokerBridge:
             "stdout_path": stdout_copy, "stderr_path": stderr_copy,
             "launch_fact": result.get("fact"),
             "host_fact_verified": True,
+            "grant_id": result.get("grant_id"),
+            "request_sha256": record["request"].get("request_sha256"),
+            "fact": result.get("fact"),
+            "a6_fact": result.get("a6_fact"),
+            "fact_sha256": result.get("fact_sha256"),
+            "trust_profile": self.trust_profile,
+            "execution_mode": self.execution_mode,
+            "isolation_claim": self.isolation_claim,
+            "key_provider_kind": self.key_provider_kind,
+            "host_key_id": self.host_public.key_id,
             "test_only": False,
             "attempt_id": record["request"]["attempt_id"],
             "broker_fact_sha256": result.get("fact_sha256"),
@@ -595,6 +701,12 @@ class Task27HostBrokerBridge:
             "bridge_id": self.bridge_id,
             "is_host_broker": self.is_host_broker,
             "test_only": self.test_only,
+            "supports_real_mode": self.supports_real_mode,
+            "trust_profile": self.trust_profile,
+            "execution_mode": self.execution_mode,
+            "isolation_claim": self.isolation_claim,
+            "key_provider_kind": self.key_provider_kind,
+            "host_key_id": self.host_public.key_id,
             "backend_id": self.backend_id,
             "executor_identity": self.executor_identity,
             "executor_sid": self.executor_sid,
@@ -604,3 +716,254 @@ class Task27HostBrokerBridge:
             "calls": self.calls,
             "launch_facts": self.launches,
         }
+
+
+class OutOfProcessHostBrokerBridge:
+    """Out-of-process TASK27 Host Broker over stdio JSON-lines (host_service.py)."""
+
+    is_host_broker = True
+    test_only = False
+
+    def __init__(self, *, root, state_root, trust_context: dict,
+                 host_instance_id: str | None = None,
+                 consumer_id: str | None = None,
+                 backend_name: str | None = None):
+        if not (isinstance(trust_context, dict) and trust_context.get("ok") is True
+                and trust_context.get("trust_profile") == "LOCAL_TRUSTED_OWNER"):
+            raise ValueError("OutOfProcessHostBrokerBridge requires verified LOCAL_TRUSTED_OWNER trust_context")
+        import subprocess
+        import sys
+        from agenthub_workers.host_trust import _os_username, load_trust_keys
+
+        self.root = Path(root).resolve()
+        self.state_root = Path(state_root).resolve()
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.state_root.mkdir(parents=True, exist_ok=True)
+        self.bridge_id = "OOP-" + uuid.uuid4().hex[:12]
+        self.db_path = self.root / "broker.sqlite"
+        self.journal_path = self.root / "host-journal.jsonl"
+        self.work_root = self.root / "work"
+        self.work_root.mkdir(parents=True, exist_ok=True)
+        self.trust_context = dict(trust_context)
+        self.supports_real_mode = True
+        self.trust_profile = str(trust_context["trust_profile"])
+        self.execution_mode = str(trust_context["execution_mode"])
+        self.isolation_claim = str(trust_context["isolation_claim"])
+        self.key_provider_kind = str(trust_context["key_provider_kind"])
+        self.backend_id = backend_name or str(trust_context.get("backend_id") or "windows-job")
+        self.host_instance_id = host_instance_id or str(trust_context["host_instance_id"])
+        self.consumer_id = consumer_id or str(trust_context["consumer_id"])
+        self.executor_identity = "LOCAL_TRUSTED_OWNER\\" + _os_username()
+        self.executor_sid = str(trust_context.get("host_sid") or _measure_sid())
+
+        self.host_key, self.authority_key = load_trust_keys(trust_context)
+        self.host_public = self.host_key.public_key
+        self.store = BrokerStore(str(self.db_path))
+        self.store.initialize()
+        self.authority = AuthorityLifecycle(
+            self.store, authority_key=self.authority_key,
+            host_public=self.host_public,
+            executor_identity=self.executor_identity,
+            executor_sid=self.executor_sid,
+            work_root=str(self.work_root))
+
+        repo_root = Path(__file__).resolve().parents[3]
+        env = dict(os.environ)
+        py_entries = [str(repo_root), str(repo_root / "client_integration" / "src"),
+                      str(repo_root / "client_integration" / "vendor" / "task27_src")]
+        existing_pp = env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = os.pathsep.join(py_entries + ([existing_pp] if existing_pp else []))
+        cmd = [
+            sys.executable, "-B", "-X", "utf8", "-m", "launch_broker.host_service",
+            "--db", str(self.db_path),
+            "--trust-manifest", str(trust_context["manifest_path"]),
+            "--host-instance", self.host_instance_id,
+            "--consumer", self.consumer_id,
+            "--backend", self.backend_id,
+            "--work-root", str(self.work_root),
+            "--journal", str(self.journal_path),
+        ]
+        self._proc = subprocess.Popen(
+            cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, encoding="utf-8", errors="replace", env=env, cwd=str(self.root),
+        )
+        self.prepared: dict[str, dict] = {}
+        self.prepared_by_grant: dict[str, dict] = {}
+        self.launches: dict[str, dict] = {}
+        self.cancelled_launches: set[str] = set()
+
+    def _rpc(self, op: str, params: dict | None = None) -> dict:
+        if self._proc.poll() is not None:
+            raise RuntimeError(f"host_service exited unexpectedly ({self._proc.returncode})")
+        line = json.dumps({"op": op, "params": params or {}}, ensure_ascii=False) + "\n"
+        assert self._proc.stdin is not None and self._proc.stdout is not None
+        self._proc.stdin.write(line)
+        self._proc.stdin.flush()
+        raw = self._proc.stdout.readline()
+        if not raw:
+            err = self._proc.stderr.read() if self._proc.stderr else ""
+            raise RuntimeError(f"host_service closed stdout: {err[:300]}")
+        resp = json.loads(raw)
+        if not resp.get("ok"):
+            raise RuntimeError(f"{resp.get('code')}: {resp.get('detail')}")
+        return resp.get("result") or {}
+
+    def doctor(self) -> dict:
+        cfg = self._rpc("config")
+        return {
+            "status": "READY",
+            "reason_code": "OK",
+            "detail": "Out-of-process TASK27 Host broker service ready",
+            "host_fact_verification": "VERIFIED",
+            "broker_bridge": self.bridge_id,
+            "backend_id": cfg.get("backend_id", self.backend_id),
+            "executor_identity": self.executor_identity,
+            "executor_sid": self.executor_sid,
+            "supports_real_mode": True,
+            "trust_profile": self.trust_profile,
+            "execution_mode": self.execution_mode,
+            "isolation_claim": self.isolation_claim,
+            "key_provider_kind": self.key_provider_kind,
+            "host_key_id": self.host_public.key_id,
+            "authority_key_id": self.authority_key.key_id,
+            "out_of_process": True,
+            "test_only": False,
+        }
+
+    def prepare(self, request: dict) -> dict:
+        if not isinstance(request, dict) or request.get("schema") != LAUNCH_REQUEST_SCHEMA:
+            return {"state": "REFUSED", "reason_code": "LAUNCH_BROKER_REFUSED"}
+        argv = request.get("argv")
+        cwd = request.get("cwd")
+        exe = Path(argv[0]).resolve()
+        if not exe.is_absolute() or not exe.is_file() or not Path(cwd).is_dir():
+            return {"state": "REFUSED", "reason_code": "LAUNCH_BROKER_REFUSED",
+                    "detail": "executable or cwd is unavailable"}
+        argv = [str(exe)] + list(argv[1:])
+        cwd = str(Path(cwd).resolve())
+        digest, _ = sha256_file(str(exe))
+        binding = Binding.create(
+            argv=argv, env=request.get("env") or {}, cwd=cwd,
+            executable_path=str(exe), executable_sha256=digest,
+            executor_identity=self.executor_identity,
+            executor_sid=self.executor_sid,
+            timeout_seconds=int(request.get("timeout_seconds") or 30))
+        task_key = "%s-%s" % (request.get("task_id"), request.get("attempt_id"))
+        try:
+            self.authority.create_task(
+                task_id=task_key, plan_id=request["plan_id"],
+                step_id=request["step_id"], run_id=request["run_id"],
+                attempt_id=request["attempt_id"],
+                task_spec={"kind": "client-integration", "client_id": request.get("client_id")},
+                expected_answer=0)
+        except Exception:
+            pass
+        envelope = self.authority.prepare_launch(
+            request["attempt_id"], binding=binding, execution_mode=self.execution_mode)
+        prepared_id = "prep-" + _canonical_hash(request)[:16]
+        record = {"prepared_id": prepared_id, "request": request,
+                  "grant": envelope["payload"], "launch_request": envelope["request"]}
+        self.prepared[prepared_id] = record
+        self.prepared_by_grant[envelope["payload"]["body"]["grant_id"]] = record
+        return {
+            "state": "PREPARED", "prepared_id": prepared_id, "host_authorized": True,
+            "grant": {"grant_id": envelope["payload"]["body"]["grant_id"], "single_use": True, "test_only": False},
+            "executable_sha256": digest, "host_fact_verification": "VERIFIED",
+            "trust_profile": self.trust_profile, "execution_mode": self.execution_mode,
+            "isolation_claim": self.isolation_claim, "key_provider_kind": self.key_provider_kind,
+            "host_key_id": self.host_public.key_id, "test_only": False,
+        }
+
+    def verify_launch_fact(self, response: dict) -> bool:
+        try:
+            prepared = self.prepared_by_grant.get(response.get("grant_id"))
+            if prepared is None:
+                return False
+            projections = verify_dual_launch(response["fact"], response["a6_fact"], self.host_public)
+            bind_fact_to_grant(projections.body, prepared["grant"]["body"])
+            return projections.body.get("launch_id") == response.get("launch_id") and projections.body.get("started") is True
+        except Exception:
+            return False
+
+    def start(self, prepared: dict) -> dict:
+        record = self.prepared.get((prepared or {}).get("prepared_id"))
+        if record is None:
+            return {"state": "NOT_STARTED", "started": False, "reason_code": "LAUNCH_BROKER_REFUSED"}
+        result = self._rpc("launch", {"grant": record["grant"]["signed"], "request": record["launch_request"]})
+        if result.get("status") != "STARTED" or not self.verify_launch_fact(result):
+            return {"state": result.get("status") or "NOT_STARTED", "started": False,
+                    "reason_code": result.get("code", "PROCESS_NOT_STARTED"), "response": result}
+        launch_id = result["launch_id"]
+        paths = result.get("detail") or {}
+        run_root = Path(record["request"]["cwd"]).parent
+        stdout_copy = Task27HostBrokerBridge._copy_evidence(paths.get("stdout_path"), run_root / "stdout.log")
+        stderr_copy = Task27HostBrokerBridge._copy_evidence(paths.get("stderr_path"), run_root / "stderr.log")
+        self.launches[launch_id] = {
+            "launch_id": launch_id, "stdout_path": stdout_copy, "stderr_path": stderr_copy,
+            "broker_stdout_path": paths.get("stdout_path"), "broker_stderr_path": paths.get("stderr_path"),
+            "adapter_cwd": str(Path(record["request"]["cwd"]).resolve()), "started_at": time.time(),
+        }
+        return {"state": "STARTED", "started": True, "launch_id": launch_id, "pid": result.get("pid"),
+                "stdout_path": stdout_copy, "stderr_path": stderr_copy, "launch_fact": result.get("fact"),
+                "host_fact_verified": True, "test_only": False}
+
+    def poll(self, handle: dict) -> dict:
+        launch_id = (handle or {}).get("launch_id")
+        rec = self.launches.get(launch_id)
+        if rec is None:
+            return {"state": "UNKNOWN", "started": False, "reason_code": "UNKNOWN_REQUIRES_RECONCILE"}
+        if launch_id in self.cancelled_launches:
+            return {"launch_id": launch_id, "state": "CANCELLED", "started": True,
+                    "reason_code": "CANCELLED_CONFIRMED_BY_BRIDGE", "outcome_fact_present": False}
+        res = self._rpc("monitor", {"launch_id": launch_id})
+        if res.get("status") == "OUTCOME":
+            if rec.get("broker_stdout_path") and rec.get("stdout_path"):
+                shutil.copyfile(rec["broker_stdout_path"], rec["stdout_path"])
+            if rec.get("broker_stderr_path") and rec.get("stderr_path"):
+                shutil.copyfile(rec["broker_stderr_path"], rec["stderr_path"])
+            return {"launch_id": launch_id, "state": "EXITED", "started": True,
+                    "exit_code": res.get("exit_code"), "timed_out": bool(res.get("timed_out")),
+                    "stdout_path": rec.get("stdout_path"), "stderr_path": rec.get("stderr_path"),
+                    "stdout_sha256": res.get("stdout_sha256"), "stderr_sha256": res.get("stderr_sha256")}
+        return {"launch_id": launch_id, "state": res.get("status") or "RUNNING", "started": True}
+
+    def cancel(self, handle: dict) -> dict:
+        launch_id = (handle or {}).get("launch_id")
+        if not launch_id:
+            return {"state": "NOT_STARTED", "started": False}
+        res = self._rpc("cancel", {"launch_id": launch_id})
+        if res.get("status") == "CANCELLED":
+            self.cancelled_launches.add(launch_id)
+        return res
+
+    def reconcile(self, handle: dict) -> dict:
+        launch_id = (handle or {}).get("launch_id")
+        if not launch_id:
+            return {"state": "NOT_STARTED", "started": False}
+        st = self._rpc("status", {"launch_id": launch_id})
+        if st.get("outcome"):
+            return {"launch_id": launch_id, "state": "EXITED", "started": True,
+                    "exit_code": st["outcome"].get("exit_code"), "timed_out": bool(st["outcome"].get("timed_out"))}
+        return {"launch_id": launch_id, "state": "UNKNOWN", "started": bool((st.get("launch") or {}).get("started"))}
+
+    def cleanup(self, handle: dict) -> dict:
+        launch_id = (handle or {}).get("launch_id")
+        self.launches.pop(launch_id, None)
+        return {"state": "CLEANED", "started": launch_id is not None, "evidence_retained": True}
+
+    def close(self) -> None:
+        if self._proc.poll() is None:
+            try:
+                self._rpc("shutdown")
+            except Exception:
+                pass
+            try:
+                self._proc.wait(timeout=3)
+            except Exception:
+                self._proc.kill()
+        for pipe in (self._proc.stdin, self._proc.stdout, self._proc.stderr):
+            try:
+                if pipe:
+                    pipe.close()
+            except Exception:
+                pass

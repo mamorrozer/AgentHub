@@ -118,9 +118,8 @@ def _codex_caps(project: str | Path | None = None) -> dict[str, Any]:
     """One capability view, served by the same bounded Codex state cache.
 
     H05: when the project policy disables Codex, never spawn a Codex probe.
-    ``codex login status`` can leave a child holding the pipe on Windows and
-    hang an otherwise all-Local task creation.  A disabled worker needs no
-    runtime probe to be reported as disabled.
+    Provider discovery never queries CLI authentication state; a disabled
+    worker needs no runtime probe to be reported as disabled.
     """
     anchor = Path(project).resolve() if project else _ROOT
     policy_path = anchor / ".agenthub_personal" / "worker_policy.json"

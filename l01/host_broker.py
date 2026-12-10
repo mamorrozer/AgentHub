@@ -10,10 +10,12 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import secrets
+import time
 from typing import Any
 
 PRODUCTION_DOCTOR_SCHEMA = "agenthub.production-host-doctor/1"
-PRODUCTION_READY_PROOF_SCHEMA = "agenthub.production-host-ready-proof/1"
+PRODUCTION_READY_PROOF_SCHEMA = "agenthub.production.signed/1"
 ALLOWED_KEY_PROVIDERS = frozenset({"windows-cng-p256", "tpm-p256", "hsm-p256"})
 
 _SID_RE = re.compile(r"^(?:S-1-\d+(?:-\d+)+|UID:\d+)$")
@@ -48,8 +50,20 @@ def _valid_sid(value: Any) -> bool:
     return isinstance(value, str) and bool(_SID_RE.fullmatch(value.strip()))
 
 
-def verify_production_broker_ready(broker: Any) -> dict[str, Any]:
-    """Verify that ``broker`` provides a genuine, non-test READY proof."""
+def verify_production_broker_ready(
+    broker: Any,
+    *,
+    trust_catalogue: Any = None,
+    deployment: Any = None,
+    expected_nonce: str | None = None,
+    now: int | None = None,
+) -> dict[str, Any]:
+    """Verify Host READY using caller-pinned public trust and deployment identity.
+
+    A broker callback is not a trust root. The caller supplies the pinned
+    ``TrustCatalogue`` and ``Deployment``; this verifier only accepts a fresh
+    signed envelope bound to both plus the per-check nonce.
+    """
     if broker is None or getattr(broker, "is_host_broker", False) is not True:
         return _fail(
             "PRODUCTION_HOST_BROKER_ABSENT",
@@ -66,6 +80,26 @@ def verify_production_broker_ready(broker: Any) -> dict[str, Any]:
             "Host Broker does not assert supports_real_mode=True",
         )
 
+    if trust_catalogue is None or deployment is None:
+        return _fail(
+            "EXTERNAL_HOST_TRUST_REQUIRED",
+            "caller-pinned Host TrustCatalogue and Deployment are required",
+        )
+    if not isinstance(expected_nonce, str) or not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", expected_nonce):
+        return _fail(
+            "READY_NONCE_REQUIRED",
+            "a fresh caller-generated READY challenge nonce is required",
+        )
+    try:
+        from agenthub_host.broker import Deployment
+        from agenthub_host.keys import TrustCatalogue, VerificationError, verify_envelope
+    except Exception as exc:
+        return _fail("READY_PROOF_VERIFICATION_FAILED",
+                     f"pinned Host verification primitives unavailable: {type(exc).__name__}")
+    if not isinstance(trust_catalogue, TrustCatalogue) or not isinstance(deployment, Deployment):
+        return _fail("EXTERNAL_HOST_TRUST_REQUIRED",
+                     "trust catalogue and deployment must be caller-pinned AgentHub Host objects")
+
     doctor_fn = getattr(broker, "doctor", None)
     if not callable(doctor_fn):
         return _fail(
@@ -73,7 +107,9 @@ def verify_production_broker_ready(broker: Any) -> dict[str, Any]:
             "Host Broker does not expose callable doctor()",
         )
     try:
-        doc = doctor_fn()
+        # No no-argument fallback: a cached/self-generated document is not a
+        # response to this caller's freshness challenge.
+        doc = doctor_fn(challenge_nonce=expected_nonce)
     except Exception as exc:  # noqa: BLE001
         return _fail(
             "PRODUCTION_HOST_DOCTOR_FAILED",
@@ -178,6 +214,15 @@ def verify_production_broker_ready(broker: Any) -> dict[str, Any]:
             "durable host journal integrity is not verified",
         )
 
+    expected_service_instance = getattr(broker, "service_instance", None)
+    if (doc.get("host_instance") != deployment.host_instance
+            or doc.get("service_instance") != expected_service_instance
+            or doc.get("policy_sha256") != deployment.policy_sha256):
+        return _fail(
+            "READY_PROOF_BINDING_FAILED",
+            "doctor host/service/policy identity does not match pinned Deployment",
+        )
+
     attestation = doc.get("ready_attestation")
     if not isinstance(attestation, dict):
         return _fail(
@@ -189,40 +234,44 @@ def verify_production_broker_ready(broker: Any) -> dict[str, Any]:
             "READY_PROOF_VERIFICATION_FAILED",
             f"unexpected ready_attestation schema: {attestation.get('schema')!r}",
         )
-    if str(attestation.get("host_key_fingerprint") or "").lower() != fingerprint.lower():
+    if str(attestation.get("fingerprint") or "").lower() != fingerprint.lower():
         return _fail(
             "READY_PROOF_VERIFICATION_FAILED",
-            "ready_attestation host_key_fingerprint does not match host_key.fingerprint",
+            "signed READY envelope key fingerprint does not match the reported Host key",
         )
     expected_digest = canonical_doctor_digest(doc)
-    if str(attestation.get("doctor_digest") or "").lower() != expected_digest.lower():
-        return _fail(
-            "READY_PROOF_VERIFICATION_FAILED",
-            "ready_attestation doctor_digest mismatch",
-        )
-    sig_hex = attestation.get("signature_hex")
-    if not isinstance(sig_hex, str) or not sig_hex or not _HEX_RE.fullmatch(sig_hex):
-        return _fail(
-            "READY_PROOF_VERIFICATION_FAILED",
-            "ready_attestation signature_hex must be a non-empty hex string",
-        )
-    verify_fn = getattr(broker, "verify_ready_proof", None)
-    if not callable(verify_fn):
-        return _fail(
-            "READY_PROOF_VERIFICATION_FAILED",
-            "Host Broker must provide callable verify_ready_proof(doc)",
-        )
+    current_time = int(time.time()) if now is None else now
     try:
-        verified = verify_fn(doc)
-    except Exception as exc:  # noqa: BLE001
-        return _fail(
-            "READY_PROOF_VERIFICATION_FAILED",
-            f"verify_ready_proof raised {type(exc).__name__}: {str(exc)[:200]}",
+        issued, expires = attestation.get("issued_at"), attestation.get("expires_at")
+        if type(issued) is not int or type(expires) is not int:
+            raise ValueError("issued_at/expires_at must be integer timestamps")
+        if not issued <= current_time < expires or expires - issued > 300:
+            raise ValueError("READY attestation lifetime must be current and no longer than 300 seconds")
+        payload = verify_envelope(
+            attestation,
+            trust_catalogue,
+            expected_purpose="host",
+            expected_operation="host-ready-attestation",
+            now=current_time,
         )
-    if verified is not True:
+    except (VerificationError, ValueError, TypeError, KeyError) as exc:
         return _fail(
             "READY_PROOF_VERIFICATION_FAILED",
-            "broker.verify_ready_proof(doc) did not return True",
+            f"caller-pinned READY envelope verification failed: {type(exc).__name__}: {str(exc)[:160]}",
+        )
+    expected_payload = {
+        "host_instance": deployment.host_instance,
+        "service_instance": expected_service_instance,
+        "host_sid": deployment.host_sid,
+        "executor_sid": deployment.executor_sid,
+        "policy_sha256": deployment.policy_sha256,
+        "doctor_digest": expected_digest,
+        "nonce": expected_nonce,
+    }
+    if payload != expected_payload:
+        return _fail(
+            "READY_PROOF_BINDING_FAILED",
+            "signed READY payload does not bind pinned host, service, SIDs, policy, doctor digest and nonce",
         )
 
     return {
@@ -238,6 +287,7 @@ def verify_production_broker_ready(broker: Any) -> dict[str, Any]:
             "key_provider_kind": key_provider_kind,
             "host_key_fingerprint": fingerprint.lower(),
             "doctor_digest": expected_digest,
+            "ready_nonce": expected_nonce,
             "host_sid": str(host_sid),
             "executor_sid": str(executor_sid),
         },

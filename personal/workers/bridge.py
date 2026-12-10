@@ -363,7 +363,11 @@ def _verified_launch_request(request, validated, build_environment):
         "input_manifest_sha256": hashlib.sha256(b"[]").hexdigest(),
         "budget": {"unit": "launches", "max_launches": 1, "reserved": 1,
                    "consumed": 0, "released": 0, "test_only": True},
+        "execution_tier": "TEST_ONLY",
+        "execution_mode": "TEST_ONLY",
+        "production_eligible": False,
         "test_only": True,
+        "real_mode": False,
         "require_host_fact": True,
         "expected_artifacts": list(request["expected_artifacts"]),
     }

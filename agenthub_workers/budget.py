@@ -39,7 +39,7 @@ class BudgetLedger:
                 "consumed": 0,
                 "released": 0,
                 "records": {},
-                "test_only": True,
+                "test_only": bool(self.test_only),
                 "updated_at": utc_now(),
             }
         if document.get("max_launches") != self.max_launches:
