@@ -159,10 +159,12 @@ class WindowsMeasurementTests(unittest.TestCase):
             self.assertEqual(control.poll()["state"], "SUSPENDED")
             with self.assertRaises(api.WindowsHostBlocked) as caught:
                 control.resume()
-            self.assertEqual(caught.exception.code, "RESUME_PERMIT_REQUIRED")
+            self.assertEqual(caught.exception.code, "HOST_INSTANCE_REQUIRED")
+            with self.assertRaises(api.WindowsHostBlocked) as internal_only:
+                control.resume_canary_probe()
+            self.assertEqual(internal_only.exception.code, "CANARY_PROBE_RESUME_INTERNAL_ONLY")
             self.assertEqual(control.poll()["state"], "SUSPENDED")
             from agenthub_host.keys import CngKeyProvider, KeyPurpose, TrustCatalogue
-            from agenthub_host.protocol import digest
             from agenthub_host.state import ReplayJournal
             key = CngKeyProvider.provision("disposable-test-" + uuid.uuid4().hex, KeyPurpose.HOST)
             try:
@@ -174,19 +176,30 @@ class WindowsMeasurementTests(unittest.TestCase):
                     payload = {"schema": "agenthub.production-resume-permit/1",
                         "launch_id": "synthetic-control", "grant_id": "synthetic-grant",
                         "request_sha256": "a" * 64, "policy_sha256": "invalid",
+                        "security_policy_sha256": "c" * 64,
+                        "scope_sha256": "d" * 64,
+                        "qualification_id": "synthetic-q",
+                        "canary_proof_sha256": "e" * 64,
+                        "host_instance": "synthetic-host-instance",
                         "observation": control.observation}
-                    permit = key.sign_envelope(payload, operation="resume-permit", issued_at=200, expires_at=400)
+                    permit = key.sign_envelope(payload, operation="resume-permit", issued_at=200, expires_at=300)
                     with self.assertRaises(api.WindowsHostBlocked) as invalid:
-                        control.resume(fact_envelope=permit, catalogue=catalogue, journal=journal, now=250)
+                        control.resume(fact_envelope=permit, catalogue=catalogue, journal=journal,
+                                       host_instance="synthetic-host-instance", now=250)
                     self.assertEqual(invalid.exception.code, "RESUME_PERMIT_BINDING_MISMATCH")
                     payload["policy_sha256"] = "b" * 64
-                    permit = key.sign_envelope(payload, operation="resume-permit", issued_at=200, expires_at=400)
+                    permit = key.sign_envelope(payload, operation="resume-permit", issued_at=200, expires_at=300)
                     with self.assertRaises(api.WindowsHostBlocked) as not_durable:
-                        control.resume(fact_envelope=permit, catalogue=catalogue, journal=journal, now=250)
+                        control.resume(fact_envelope=permit, catalogue=catalogue, journal=journal,
+                                       host_instance="synthetic-host-instance", now=250)
                     self.assertEqual(not_durable.exception.code, "RESUME_PERMIT_NOT_DURABLE")
-                    journal.transition("synthetic-control", "RUNNING", fact_sha256=digest(permit))
+                    journal.transition("synthetic-control", "PREPARING", expected_state="CONSUMED")
+                    journal.transition("synthetic-control", "PREPARED", expected_state="PREPARING",
+                                       fact_name="resume_permit", fact_envelope=permit)
+                    journal.transition("synthetic-control", "STARTING", expected_state="PREPARED")
                     with self.assertRaises(api.WindowsHostBlocked) as unqualified:
-                        control.resume(fact_envelope=permit, catalogue=catalogue, journal=journal, now=250)
+                        control.resume(fact_envelope=permit, catalogue=catalogue, journal=journal,
+                                       host_instance="synthetic-host-instance", now=250)
                     self.assertEqual(unqualified.exception.code, "ISOLATION_CANARIES_NOT_QUALIFIED")
                     self.assertEqual(control.poll()["state"], "SUSPENDED")
             finally:
@@ -234,6 +247,49 @@ class WindowsMeasurementTests(unittest.TestCase):
         control.close()
         self.assertTrue(control._closed)
         self.assertEqual(attempted, [31, 32, 33, 34, 33])
+
+    def test_resume_identity_drift_cleans_the_job_before_reporting_failure(self):
+        api = self.api()
+        native = SimpleNamespace(kernel32=SimpleNamespace(
+            ResumeThread=lambda _thread: 0,
+            IsProcessInJob=lambda *_args: 1,
+        ))
+        expected = {"pid": 41, "creation_ticks": "100", "sid": "S-1-5-21-1",
+                    "image_path": r"C:\\probe.exe", "appcontainer": True,
+                    "appcontainer_sid": "S-1-15-2-1", "capabilities": [],
+                    "elevated": False, "integrity_rid": 0x1000,
+                    "host_sid": "S-1-5-21-2", "profile_name": "test",
+                    "job_assigned": True, "job_kill_on_close": True}
+        measured = dict(expected, sid="S-1-5-21-9")
+        with patch.object(api, "_native", return_value=native), \
+             patch.object(api, "_measure_process_handle", return_value=measured):
+            control = api._SuspendedControl(
+                SimpleNamespace(hProcess=10, hThread=11, dwProcessId=41),
+                12, expected, launch_id="synthetic-resume-drift")
+            cleanup_reasons = []
+            control.cancel = lambda reason: (cleanup_reasons.append(reason) or {
+                "process_exited": True, "tree_empty": True})
+            with self.assertRaises(api.WindowsHostBlocked) as caught:
+                control._do_resume()
+            self.assertEqual(caught.exception.code, "SUSPENDED_CHILD_ISOLATION_MISMATCH")
+            self.assertEqual(cleanup_reasons, ["POST_RESUME_IDENTITY_FAILURE"])
+
+    def test_job_cleanup_timeout_never_reports_tree_empty(self):
+        api = self.api()
+        native = SimpleNamespace(
+            terminate_job=lambda *_args: None,
+            wait_process=lambda *_args: True,
+            job_active_processes=lambda _job: 1,
+        )
+        with patch.object(api, "_native", return_value=native):
+            control = api._SuspendedControl(
+                SimpleNamespace(hProcess=10, hThread=11, dwProcessId=41),
+                12, {"pid": 41}, launch_id="synthetic-job-timeout")
+            with patch.object(api.time, "monotonic", side_effect=[0.0, 4.0]), \
+                 patch.object(api.time, "sleep"):
+                with self.assertRaises(api.WindowsHostBlocked) as caught:
+                    control.cancel("TIMEOUT")
+        self.assertEqual(caught.exception.code, "JOB_CLEANUP_NOT_CONFIRMED")
 
     def test_same_user_token_and_network_capabilities_are_blocked(self):
         api = self.api()

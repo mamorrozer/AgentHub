@@ -567,18 +567,51 @@ class _SuspendedControl:
         prev = self._native.kernel32.ResumeThread(self._thread)
         if prev == 0xFFFFFFFF:
             raise WindowsHostBlocked("RESUME_THREAD_FAILED")
-        measured = _measure_process_handle(self._process, self.pid)
-        if (str(measured.get("creation_ticks")) != self._observation.get("creation_ticks")
-                or measured.get("sid") != self._observation.get("sid")
-                or measured.get("appcontainer") is not True):
-            raise WindowsHostBlocked("SUSPENDED_CHILD_ISOLATION_MISMATCH")
+        try:
+            measured = _measure_process_handle(self._process, self.pid)
+            inside = wintypes.BOOL()
+            if not self._native.kernel32.IsProcessInJob(self._process, self._job, ctypes.byref(inside)):
+                raise _error("IsProcessInJob(post-resume)")
+            expected = self._observation
+            identity_matches = (
+                measured.get("pid") == self.pid
+                and str(measured.get("creation_ticks")) == expected.get("creation_ticks")
+                and measured.get("sid") == expected.get("sid")
+                and os.path.normcase(os.path.realpath(measured.get("image_path", "")))
+                    == os.path.normcase(os.path.realpath(expected.get("image_path", "")))
+                and measured.get("appcontainer") is True
+                and measured.get("appcontainer_sid") == expected.get("appcontainer_sid")
+                and measured.get("capabilities") == []
+                and measured.get("elevated") is False
+                and measured.get("integrity_rid", 0x7FFFFFFF) <= 0x1000
+                and inside.value is True
+            )
+            if not identity_matches:
+                raise WindowsHostBlocked("SUSPENDED_CHILD_ISOLATION_MISMATCH")
+        except BaseException as exc:
+            try:
+                cleanup = self.cancel("POST_RESUME_IDENTITY_FAILURE")
+                if cleanup.get("process_exited") is not True or cleanup.get("tree_empty") is not True:
+                    raise WindowsHostBlocked("JOB_CLEANUP_NOT_CONFIRMED")
+            except BaseException as cleanup_exc:
+                raise WindowsHostBlocked("POST_RESUME_CLEANUP_FAILED", {
+                    "identity_error": getattr(exc, "code", type(exc).__name__),
+                    "cleanup_error": getattr(cleanup_exc, "code", type(cleanup_exc).__name__),
+                }) from cleanup_exc
+            if isinstance(exc, WindowsHostBlocked):
+                raise
+            raise WindowsHostBlocked("POST_RESUME_IDENTITY_UNMEASURED", str(exc)) from exc
         self._state = "RUNNING"
         self._observation["process_state"] = "RUNNING"
         self._observation["started"] = True
         return self.observation
 
     def resume_canary_probe(self):
-        """Internal canary-only resume gated on AppContainer isolation invariants."""
+        """Resume only when called by the locked internal Canary qualifier."""
+        caller = sys._getframe(1)
+        if (caller.f_globals.get("__name__") != "agenthub_host.canaries"
+                or caller.f_code.co_qualname != "IsolationCanaryQualifier._run_probes"):
+            raise WindowsHostBlocked("CANARY_PROBE_RESUME_INTERNAL_ONLY")
         with self._lock:
             if self._closed or self._state != "SUSPENDED":
                 raise WindowsHostBlocked("PROCESS_NOT_SUSPENDED")
@@ -586,57 +619,70 @@ class _SuspendedControl:
             return self._do_resume()
 
     def resume(self, *, fact_envelope=None, catalogue=None, journal=None, now=None,
-               canary_proof=None, host_instance=None):
+               canary_proof=None, host_instance=None, security_policy=None,
+               expected_scope=None, executor_token_handle=None,
+               expected_qualification_id=None):
         """Verify durable signed permit and signed canary qualification before resuming."""
         with self._lock:
             if self._closed or self._state != "SUSPENDED":
                 raise WindowsHostBlocked("PROCESS_NOT_SUSPENDED")
+            if not isinstance(host_instance, str) or not host_instance:
+                raise WindowsHostBlocked("HOST_INSTANCE_REQUIRED")
             if fact_envelope is None or catalogue is None or journal is None:
                 raise WindowsHostBlocked("RESUME_PERMIT_REQUIRED")
             from .keys import KeyPurpose, verify_envelope
-            from .protocol import SecurityError, digest, verify_canary_qualification
+            from .protocol import digest
+            from .security_policy import CanaryQualificationGate, DeploymentSecurityPolicy, VerificationScope
             from .state import ReplayJournal
             if not isinstance(journal, ReplayJournal):
                 raise WindowsHostBlocked("DURABLE_JOURNAL_REQUIRED")
             payload = verify_envelope(fact_envelope, catalogue,
-                expected_purpose=KeyPurpose.HOST, expected_operation="resume-permit", now=now)
+                expected_purpose=KeyPurpose.HOST, expected_operation="resume-permit", now=now,
+                max_lifetime=120)
             fields = {"schema", "launch_id", "grant_id", "request_sha256",
-                      "policy_sha256", "observation"}
+                      "policy_sha256", "security_policy_sha256", "scope_sha256",
+                      "qualification_id", "canary_proof_sha256", "host_instance", "observation"}
             if (set(payload) != fields or payload["schema"] != "agenthub.production-resume-permit/1"
                     or payload["launch_id"] != self.launch_id
+                    or payload["host_instance"] != host_instance
                     or payload["observation"] != self._observation
                     or not isinstance(payload["grant_id"], str) or not payload["grant_id"]
                     or any(not isinstance(payload[name], str) or not re.fullmatch("[0-9a-f]{64}", payload[name])
                            for name in ("request_sha256", "policy_sha256"))):
                 raise WindowsHostBlocked("RESUME_PERMIT_BINDING_MISMATCH")
             row = journal.get(self.launch_id)
-            if (row["state"] != "RUNNING" or row["fact_sha256"] != digest(fact_envelope)
+            facts = journal.get_facts(self.launch_id)
+            if (row["state"] != "STARTING" or row["fact_sha256"] != digest(fact_envelope)
+                    or facts.get("resume_permit") != fact_envelope
                     or row["request_sha256"] != payload["request_sha256"]
                     or row["grant_id"] != payload["grant_id"]):
                 raise WindowsHostBlocked("RESUME_PERMIT_NOT_DURABLE")
             if canary_proof is None:
                 raise WindowsHostBlocked("ISOLATION_CANARIES_NOT_QUALIFIED")
+            if not isinstance(security_policy, DeploymentSecurityPolicy) or not isinstance(expected_scope, VerificationScope):
+                raise WindowsHostBlocked("SECURITY_POLICY_OR_SCOPE_REQUIRED")
+            if (security_policy.host_instance != host_instance
+                    or security_policy.deployment_policy_sha256 != payload["policy_sha256"]
+                    or security_policy.security_policy_sha256 != payload["security_policy_sha256"]):
+                raise WindowsHostBlocked("SECURITY_POLICY_BINDING_MISMATCH")
             self._assert_isolation_invariants()
-            resolved_host_instance = host_instance
-            if resolved_host_instance is None and isinstance(canary_proof, dict):
-                resolved_host_instance = (canary_proof.get("payload") or {}).get("host_instance")
-            if not isinstance(resolved_host_instance, str) or not resolved_host_instance:
-                raise WindowsHostBlocked("ISOLATION_CANARIES_NOT_QUALIFIED")
             check_now = int(time.time()) if now is None else now
-            try:
-                verify_canary_qualification(
-                    canary_proof,
-                    catalogue,
-                    host_instance=resolved_host_instance,
-                    host_sid=self._observation["host_sid"],
-                    executor_sid=self._observation["sid"],
-                    appcontainer_sid=self._observation["appcontainer_sid"],
-                    profile_name=self._observation["profile_name"],
-                    policy_sha256=payload["policy_sha256"],
-                    now=check_now,
-                )
-            except (SecurityError, Exception) as exc:
-                raise WindowsHostBlocked("ISOLATION_CANARIES_NOT_QUALIFIED", {"detail": str(exc)}) from exc
+            qualification = CanaryQualificationGate.evaluate(
+                canary_proof,
+                host_catalogue=catalogue,
+                security_policy=security_policy,
+                now=check_now,
+                expected_scope=expected_scope,
+                executor_token_handle=executor_token_handle,
+            )
+            if (qualification.get("production_eligible") is not True
+                    or qualification.get("evidence_tier") != "REAL_OS_VERIFIED"
+                    or qualification.get("qualification_id") != expected_qualification_id
+                    or qualification.get("security_policy_sha256") != payload["security_policy_sha256"]
+                    or digest(canary_proof) != payload["canary_proof_sha256"]
+                    or digest(expected_scope.to_dict()) != payload["scope_sha256"]):
+                code = qualification.get("reason_code") or "CANARY_QUALIFICATION_BINDING_MISMATCH"
+                raise WindowsHostBlocked(code, {"blockers": qualification.get("blockers", [])})
             return self._do_resume()
 
     def _drain_pipe(self, handle, limit):
@@ -767,7 +813,9 @@ class WindowsIsolationBackend:
     backend_id = "windows-appcontainer"
 
     def preflight(self, *, profile_name=None, token_handle=None, capabilities=(),
-                  canary_proof=None, host_catalogue=None, deployment=None, now=None) -> dict:
+                  canary_proof=None, host_catalogue=None, deployment=None,
+                  security_policy=None, expected_scope=None, now=None) -> dict:
+        from .security_policy import CanaryQualificationGate, DeploymentSecurityPolicy
         host = measure_current_process()
         blockers = []
         executor = None
@@ -784,36 +832,37 @@ class WindowsIsolationBackend:
         if capabilities:
             blockers.append("CAPABILITIES_NOT_SUPPORTED")
 
-        canary_verified = False
-        app_sid = None
-        if not blockers and canary_proof is not None and host_catalogue is not None and deployment is not None:
-            try:
-                from .protocol import verify_canary_qualification
-                app_sid = derive_appcontainer_sid(profile_name)
-                check_now = int(time.time()) if now is None else now
-                verify_canary_qualification(
-                    canary_proof,
-                    host_catalogue,
-                    host_instance=deployment.host_instance,
-                    host_sid=host["sid"],
-                    executor_sid=executor["sid"],
-                    appcontainer_sid=app_sid,
-                    profile_name=profile_name,
-                    policy_sha256=deployment.policy_sha256,
-                    now=check_now,
-                )
-                canary_verified = True
-            except Exception:
-                canary_verified = False
+        check_now = int(time.time()) if now is None else now
+        qualification = CanaryQualificationGate.evaluate(
+            canary_proof,
+            host_catalogue=host_catalogue,
+            security_policy=security_policy,
+            now=check_now,
+            expected_scope=expected_scope,
+            executor_token_handle=token_handle,
+        )
+        from .protocol import digest
+        proof_sha256 = digest(canary_proof) if type(canary_proof) is dict else None
+        canary_verified = qualification.get("production_eligible") is True
+        app_sid = (security_policy.appcontainer_sid
+                   if isinstance(security_policy, DeploymentSecurityPolicy) else None)
+        if not canary_verified:
+            blockers.extend(qualification.get("blockers", []))
+        elif not security_policy.matches_deployment(deployment) or profile_name != security_policy.profile_name:
+            canary_verified = False
+            blockers.append("SECURITY_POLICY_DEPLOYMENT_MISMATCH")
 
         if not canary_verified:
-            blockers.insert(0, "ISOLATION_CANARIES_NOT_QUALIFIED")
+            if not blockers:
+                blockers.append("ISOLATION_CANARIES_NOT_QUALIFIED")
             return {"status": "BLOCKED", "code": blockers[0], "blockers": blockers,
                     "launch_supported": False, "suspended_preparation_implemented": True,
                     "host": host, "executor": executor,
                     "executor_sid": executor["sid"] if executor else None,
                     "appcontainer_sid": app_sid,
                     "file_canary_verified": False, "network_canary_verified": False,
+                    "qualification": qualification,
+                    "canary_proof_sha256": proof_sha256,
                     "profile_name": profile_name, "profile_provisioning_status": "NOT_VERIFIED",
                     "filesystem_boundary": "NOT_VERIFIED", "network_boundary": "NOT_VERIFIED"}
 
@@ -822,6 +871,8 @@ class WindowsIsolationBackend:
                 "host": host, "executor": executor,
                 "executor_sid": executor["sid"],
                 "appcontainer_sid": app_sid,
+                "qualification": qualification,
+                "canary_proof_sha256": proof_sha256,
                 "file_canary_verified": True, "network_canary_verified": True,
                 "profile_name": profile_name, "profile_provisioning_status": "VERIFIED_BY_CANARY",
                 "filesystem_boundary": "VERIFIED_CANARY", "network_boundary": "VERIFIED_CANARY"}

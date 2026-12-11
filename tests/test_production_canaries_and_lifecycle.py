@@ -301,7 +301,8 @@ class ProductionHostLifecycleClosureTests(unittest.TestCase):
 
         class ControlledBackend:
             def preflight(self, *, profile_name=None, token_handle=None, capabilities=(),
-                          canary_proof=None, host_catalogue=None, deployment=None, now=None):
+                          canary_proof=None, host_catalogue=None, deployment=None,
+                          security_policy=None, expected_scope=None, now=None):
                 verify_synthetic_canary_qualification(
                     canary_proof,
                     host_catalogue,
@@ -459,7 +460,7 @@ class ProductionHostLifecycleClosureTests(unittest.TestCase):
             )
         self.assertEqual(caught.exception.code, "CANARY_SYNTHETIC_NOT_PRODUCTION")
 
-    def test_broker_ready_attestation_verified_by_l01_host_broker(self):
+    def test_local_journal_and_synthetic_provider_never_create_production_ready(self):
         broker = ProductionHostBroker(
             deployment=self.deployment,
             host_key=self.host_key,
@@ -472,6 +473,8 @@ class ProductionHostLifecycleClosureTests(unittest.TestCase):
             canary_proof_provider=lambda: self.canary_proof,
             dispatch_ready=True,
             service_measurer=self._service_ok,
+            security_policy=self.security_policy,
+            expected_scope=self.verification_scope,
         )
         nonce = "ready_nonce_" + "a" * 24
         res = verify_production_broker_ready(
@@ -481,8 +484,11 @@ class ProductionHostLifecycleClosureTests(unittest.TestCase):
             expected_nonce=nonce,
             now=self.now,
         )
-        self.assertTrue(res["ready"], res)
-        self.assertEqual(res["code"], "OK")
+        self.assertFalse(res["ready"], res)
+        self.assertEqual(res["code"], "PRODUCTION_REAL_MODE_UNSUPPORTED")
+        doc = broker.doctor(challenge_nonce=nonce, now=self.now)
+        self.assertEqual(doc["status"], "BLOCKED")
+        self.assertIn("EXTERNAL_REPLAY_ANCHOR_UNAVAILABLE", doc["blockers"])
 
         # Removing dispatch_ready or canary_proof must fail closed immediately.
         broker.dispatch_ready = False
@@ -495,8 +501,10 @@ class ProductionHostLifecycleClosureTests(unittest.TestCase):
         )
         self.assertFalse(blocked["ready"])
 
-    def test_full_two_phase_lifecycle_succeeds_and_emits_signed_facts(self):
+    def test_full_two_phase_lifecycle_is_blocked_without_external_anchor(self):
         req = make_base_request()
+        req['cwd'] = self.workspace_root
+        req['request_sha256'] = digest({k: v for k, v in req.items() if k != 'request_sha256'})
         grant_env = self._signed_grant(req)
         broker = ProductionHostBroker(
             deployment=self.deployment,
@@ -511,50 +519,19 @@ class ProductionHostLifecycleClosureTests(unittest.TestCase):
             dispatch_ready=True,
             executable_pin_provider=lambda _: "a" * 64,
             service_measurer=self._service_ok,
+            security_policy=self.security_policy,
+            expected_scope=self.verification_scope,
         )
-        prep = broker.prepare(req, now=self.now)
-        self.assertEqual(prep["state"], "PREPARED")
-        started = broker.start(prep, now=self.now)
-        self.assertEqual(started["state"], "RUNNING")
-        lf = verify_launch_fact(
-            started["launch_fact"],
-            self.host_cat,
-            now=self.now,
-            launch_id=prep["launch_id"],
-            grant_id=prep["grant_id"],
-            request_sha256=req["request_sha256"],
-            policy_sha256=self.deployment.policy_sha256,
-            host_instance=self.deployment.host_instance,
-            service_instance=broker.service_instance,
-        )
-        self.assertEqual(lf["launch_id"], prep["launch_id"])
-
-        deadline = time.monotonic() + 5
-        polled = broker.poll({"launch_id": prep["launch_id"]}, now=self.now)
-        while polled["state"] == "RUNNING" and time.monotonic() < deadline:
-            time.sleep(0.03)
-            polled = broker.poll({"launch_id": prep["launch_id"]}, now=self.now)
-        self.assertEqual(polled["state"], "SUCCEEDED")
-        of = verify_outcome_fact(
-            polled["outcome_fact"],
-            self.host_cat,
-            now=self.now,
-            launch_id=prep["launch_id"],
-            grant_id=prep["grant_id"],
-            request_sha256=req["request_sha256"],
-            policy_sha256=self.deployment.policy_sha256,
-            host_instance=self.deployment.host_instance,
-            service_instance=broker.service_instance,
-        )
-        self.assertEqual(of["terminal_state"], "SUCCEEDED")
-        self.assertTrue(of["tree_empty"])
-        cleaned = broker.cleanup({"launch_id": prep["launch_id"]})
-        self.assertTrue(cleaned["process_cleanup_verified"])
-        self.assertTrue(cleaned["evidence_retained"])
+        with self.assertRaises(SecurityError) as blocked:
+            broker.prepare(req, service_instance=broker.service_instance, now=self.now)
+        self.assertEqual(blocked.exception.code, "PRODUCTION_DEPLOYMENT_BLOCKED")
         self.assertTrue(self.journal.audit()["valid"])
+        self.assertEqual(self.journal.audit()["events"], 0)
 
-    def test_cancel_terminates_job_and_records_outcome_fact(self):
+    def test_cancel_path_cannot_create_a_process_without_production_anchor(self):
         req = make_base_request()
+        req['cwd'] = self.workspace_root
+        req['request_sha256'] = digest({k: v for k, v in req.items() if k != 'request_sha256'})
         grant_env = self._signed_grant(req)
         broker = ProductionHostBroker(
             deployment=self.deployment,
@@ -569,16 +546,13 @@ class ProductionHostLifecycleClosureTests(unittest.TestCase):
             dispatch_ready=True,
             executable_pin_provider=lambda _: "a" * 64,
             service_measurer=self._service_ok,
+            security_policy=self.security_policy,
+            expected_scope=self.verification_scope,
         )
-        prep = broker.prepare(req, now=self.now)
-        broker.start(prep, now=self.now)
-        cancelled = broker.cancel({"launch_id": prep["launch_id"]}, now=self.now)
-        self.assertEqual(cancelled["state"], "CANCELLED")
-        self.assertTrue(cancelled["cancel_verified"])
-        self.assertTrue(cancelled["tree_empty"])
-        of = verify_outcome_fact(cancelled["outcome_fact"], self.host_cat, now=self.now)
-        self.assertEqual(of["terminal_state"], "CANCELLED")
-        broker.cleanup({"launch_id": prep["launch_id"]})
+        with self.assertRaises(SecurityError) as blocked:
+            broker.prepare(req, service_instance=broker.service_instance, now=self.now)
+        self.assertEqual(blocked.exception.code, "PRODUCTION_DEPLOYMENT_BLOCKED")
+        self.assertEqual(self.journal.audit()["events"], 0)
 
 
 if __name__ == "__main__":

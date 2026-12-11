@@ -30,6 +30,7 @@ class VerificationError(KeyProviderError):
 class KeyPurpose(str, Enum):
     AUTHORITY = "authority"
     HOST = "host"
+    REPLAY_ANCHOR = "replay-anchor"
 
 
 SCHEMA = "agenthub.production.signed/1"
@@ -338,8 +339,26 @@ class TrustCatalogue:
                 raise VerificationError("invalid revocation or duplicate pinned key")
             self._records[record["key_id"]] = record
 
+    def pins_fingerprint(self, fingerprint, *, purpose, now=None) -> bool:
+        """Return true only for a current, non-revoked record of the exact purpose."""
+        try:
+            expected = _purpose(purpose).value
+            current = _timestamp(int(time.time()) if now is None else now)
+        except (KeyProviderError, TypeError, ValueError):
+            return False
+        if type(fingerprint) is not str:
+            return False
+        return any(
+            record["fingerprint"] == fingerprint
+            and record["purpose"] == expected
+            and record["revoked"] is False
+            and record["not_before"] <= current < record["not_after"]
+            for record in self._records.values()
+        )
 
-def verify_envelope(envelope, catalogue, *, expected_purpose, expected_operation, now=None):
+
+def verify_envelope(envelope, catalogue, *, expected_purpose, expected_operation, now=None,
+                    max_lifetime=None):
     """Verify domain, purpose, validity and signature against pinned public trust."""
     if not isinstance(catalogue, TrustCatalogue):
         raise VerificationError("caller-pinned TrustCatalogue is required")
@@ -363,6 +382,11 @@ def verify_envelope(envelope, catalogue, *, expected_purpose, expected_operation
         raise VerificationError("envelope fingerprint mismatch")
     now = _timestamp(int(time.time()) if now is None else now)
     issued, expiry = _timestamp(envelope["issued_at"]), _timestamp(envelope["expires_at"])
+    if max_lifetime is not None:
+        if type(max_lifetime) is not int or max_lifetime <= 0:
+            raise VerificationError("invalid maximum envelope lifetime")
+        if expiry - issued > max_lifetime:
+            raise VerificationError("envelope exceeds maximum lifetime")
     if not record["not_before"] <= issued <= now < expiry <= record["not_after"]:
         raise VerificationError("envelope or pinned key outside validity interval")
     signature = _decode(envelope.pop("signature"), 64)

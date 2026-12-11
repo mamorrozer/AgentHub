@@ -1,42 +1,116 @@
 {
-  "schema": "agenthub.result/1",
-  "production_host_source_delivery": {
-    "baseline_commit": "acdcb0f509cfce6b50aec0bc6283d245e3a46917",
-    "branch": "codex/agenthub-v05-production-host",
-    "state": "IMPLEMENTATION_PARTIAL_PRODUCTION_BLOCKED",
-    "tests": {"targeted_run": 60, "pass": 60, "failures": 0, "errors": 0, "skipped": 0,
-      "report": "docs/PRODUCTION_HOST_RESULTS.json", "evidence": "MIXED_REAL_PRIMITIVES_AND_SYNTHETIC"},
-    "known_issues": ["AUTHENTICATED_DISPATCH_NOT_IMPLEMENTED", "ISOLATION_CANARIES_NOT_QUALIFIED",
-      "INDEPENDENT_SERVICE_AND_EXECUTOR_NOT_DEPLOYED", "PRODUCTION_LAUNCH_FACT_NOT_RUN",
-      "PRODUCTION_LIFECYCLE_INTEGRATION_INCOMPLETE"],
-    "r1_installer_modified": false,
-    "provider_adapters_modified": false,
-    "publishable": false
+  "schema": "agenthub.v05-host-lifecycle-hardening-result/1",
+  "task_id": "AGENTHUB-V05-B",
+  "title": "Production Host Lifecycle and Security Qualification Integration",
+  "delivery": {
+    "branch": "feat/v05-host-lifecycle-hardening",
+    "worktree": "C:\\Users\\Song\\.codex\\worktrees\\feat-v05-host-lifecycle-hardening\\AgentHub",
+    "commit_ref": "feat/v05-host-lifecycle-hardening",
+    "base_commit": "cc9a9c8d915bc56eb1cfbae1439fee31a5621575",
+    "source_integration_commit": "c74ffc13c40a6972255ceee80488d8fbecc3c69f",
+    "agy_a2_final_commit": "cc9a9c8d915bc56eb1cfbae1439fee31a5621575",
+    "remote_push": "NOT_AUTHORIZED"
   },
-  "product": "AgentHub",
-  "version": "0.5.0-preview",
-  "candidate_version": "0.5.0-preview-candidate",
-  "channel": "preview",
-  "build_id": "v05-core-20261210-r1",
-  "baseline_commit": "67f6fe11315812b96a676fc81032583ec70ae683",
-  "deliverable_state": "CORE_PREVIEW_AWAITING_INSTALLED_TTY_ACCEPTANCE",
-  "publishable": false,
-  "license": "UNRESOLVED_PENDING_OWNER_DECISION",
+  "status_breakdown": {
+    "IMPLEMENTED": [
+      "Windows resume requires explicit host instance, remeasures identity after ResumeThread, and checks the entire Job through timeout/cancellation/cleanup.",
+      "Broker consumes pinned DeploymentSecurityPolicy, expected VerificationScope, A2 live CanaryQualificationGate, Host key fingerprint and provider dependencies; proof/policy/scope are bound across prepare and start.",
+      "Authority grant signature-envelope lifetime is capped in addition to A2's bounded grant payload lifetime.",
+      "Lifecycle CAS, signed Resume/Launch/Outcome Facts, nonce ledger, and launch state are hash-chained and persisted transactionally; restart uncertainty becomes UNKNOWN with no automatic retry.",
+      "External replay-anchor heads and append receipts require a distinct REPLAY_ANCHOR signature and separate caller-pinned TrustCatalogue; self-reported trust booleans are rejected.",
+      "Dispatch requires the exact service instance, uses durable anti-replay, bounded cancellable pipe I/O, explicit stop acknowledgement, and verifies serving thread exit.",
+      "Service loads pinned policy/scope, injects runtime dependencies, and derives READY from actual prerequisites and listener state.",
+      "L01 accepts only caller-pinned REAL_OS_VERIFIED evidence and rejects synthetic qualification."
+    ],
+    "SYNTHETIC_PASS": [
+      "Production Host test_production_*.py suite: 126 passed.",
+      "Core security regression suite: 44 passed.",
+      "Deterministic process, state journal, signature, IPC, dependency, proof/policy drift and recovery fault injection passed.",
+      "Disposable-key signed replay-anchor, stale signed-head replay and Authority grant-envelope lifetime counterexamples passed within the 126-test Production Host suite.",
+      "AGY A2 full suite executed unchanged at the clean base; B full suite contains 33 additional tests."
+    ],
+    "REAL_VERIFIED": [],
+    "BLOCKED": [
+      "Production READY and REAL_LOW_PRIVILEGE acceptance: no deployed independent Host/Executor identities, OS-enforced filesystem/network boundary, pinned deployment composition or SCM service was authorized or available.",
+      "External rollback anchor: signature-verifying protocol and injection boundary are implemented, but no independently operated and pinned production anchor adapter/catalogue is deployed.",
+      "L01 callers in Worker/Client paths do not yet supply independently pinned policy and expected scope; coordinator wiring is required.",
+      "Full B Python suite: 695 run, 7 failures, 7 errors, 5 skipped. All failure and error test names match the clean A2 baseline (662 run, 7 failures, 7 errors, 5 skipped).",
+      "Client Integration: 111 run, 13 failures, 4 errors. All failure and error test names match the clean A2 baseline."
+    ],
+    "NOT_RUN": [
+      "Live production AppContainer qualification and service install/start/stop.",
+      "Real Gemini or Codex Provider execution.",
+      "Production external anchor recovery and operator reconciliation."
+    ]
+  },
   "tests": {
-    "outcome": "PASS",
-    "evidence": "SYNTHETIC",
-    "run": 541,
-    "pass": 536,
-    "skipped": 5,
-    "failures": 0,
-    "errors": 0,
-    "details": "docs/V05_TEST_RESULTS.json"
+    "python": "3.12.10",
+    "evidence_log_sha256": {
+      "A2_ALL_TESTS_BASELINE.txt": "80e000caf24a5dedc3f45aa230db085adf78c392e620e20c46ef0c3cf86b1ee6",
+      "A2_CLIENT_INTEGRATION_BASELINE.txt": "41063d4934ccfa699c2d2b129897f1b143aebec93f93f22edd1049b65f49ffdf",
+      "A2_CORE44_BASELINE.txt": "2d3abcf29b8cf8f9d3bcb4186f1665914cd2b168caeb72a000846c445a4599ba",
+      "B_ALL_TESTS_FINAL.txt": "33065c9fa4063c2c54d11945fa1a58310442fbc3f8b0f4a413b231a5f2040eed",
+      "B_BASELINE_CORE_SECURITY_TEMP_ROOT.txt": "9ca6eb475e560de8a003e38bf091ebda9e8c926cd4064128a4be4cf909412fd2",
+      "B_BASELINE_CORE_SECURITY.txt": "05c4ec0377a9c4b9f1a3a785d749ef41632dccecd48b382fd3208a0381b07a45",
+      "B_BASELINE_PRODUCTION.txt": "712b1350d8c1f8f439b4f081332dd57167144b2aecda3487c811842d5ee927e2",
+      "B_CLIENT_INTEGRATION_FINAL.txt": "7338f71eed0575ace5737fb8ef5c354d99dd15fee3ccf5adfb36da09011497db",
+      "B_CORE44_FINAL.txt": "8621bd18f1f78c72a1e5d321dcd801473ec79a2e894dfd83186f3d4710cd6a98",
+      "B_PRODUCTION_HOST_FINAL.txt": "738d92c424f77f68faad3dbf20ece293685c12abee28423ca624fdded3eb58c4"
+    },
+    "production_host": {
+      "run": 126,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "status": "SYNTHETIC_PASS",
+      "raw_log": "docs/host_lifecycle_evidence/B_PRODUCTION_HOST_FINAL.txt"
+    },
+    "core_security_regressions": {
+      "run": 44,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "status": "SYNTHETIC_PASS",
+      "raw_log": "docs/host_lifecycle_evidence/B_CORE44_FINAL.txt"
+    },
+    "client_integration": {
+      "run": 111,
+      "failures": 13,
+      "errors": 4,
+      "baseline_counts_match": true,
+      "status": "BLOCKED",
+      "raw_log": "docs/host_lifecycle_evidence/B_CLIENT_INTEGRATION_FINAL.txt",
+      "baseline_log": "docs/host_lifecycle_evidence/A2_CLIENT_INTEGRATION_BASELINE.txt"
+    },
+    "full_python": {
+      "run": 695,
+      "failures": 7,
+      "errors": 7,
+      "skipped": 5,
+      "failure_names_match_baseline": true,
+      "error_names_match_baseline": true,
+      "status": "BLOCKED",
+      "raw_log": "docs/host_lifecycle_evidence/B_ALL_TESTS_FINAL.txt",
+      "baseline_log": "docs/host_lifecycle_evidence/A2_ALL_TESTS_BASELINE.txt"
+    },
+    "agy_a2_clean_baseline": {
+      "run": 662,
+      "failures": 7,
+      "errors": 7,
+      "skipped": 5,
+      "status": "BASELINE_FAILURES_RECORDED",
+      "raw_log": "docs/host_lifecycle_evidence/A2_ALL_TESTS_BASELINE.txt"
+    }
   },
-  "installation_at_source_freeze": "NOT_RUN",
-  "real_tty_approval": "NOT_RUN",
-  "real_provider_workers": "BLOCKED",
-  "usage": "docs/V05_INSTALL_USAGE.md",
-  "reproduction": "docs/V05_DELIVERY_GUIDE.md",
-  "historical_final8_result": "baseline commit RESULT.json; original final8 checkout and raw evidence preserved",
-  "post_freeze_results": "local runtime/v05-delivery/FINAL_DELIVERY_REPORT.md; frozen archive is never overwritten"
+  "qualification": {
+    "production_isolated": false,
+    "real_os_isolation_verified": false,
+    "external_anchor_deployed": false,
+    "automatic_retry_from_unknown": false
+  },
+  "reports": {
+    "lifecycle_design": "docs/PRODUCTION_HOST_LIFECYCLE_DESIGN.md",
+    "integration_contract": "docs/security_qualification/CODEX_B_INTEGRATION_CONTRACT.md",
+    "test_report": "docs/PRODUCTION_HOST_LIFECYCLE_TEST_REPORT.md"
+  }
 }

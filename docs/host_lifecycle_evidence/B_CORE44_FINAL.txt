@@ -1,0 +1,57 @@
+test_codex_is_explicitly_supported_but_never_auto_routed (tests.test_v05_execution_tiers.ExecutionTierTests.test_codex_is_explicitly_supported_but_never_auto_routed) ... ok
+test_execution_tiers_have_separate_safety_contracts (tests.test_v05_execution_tiers.ExecutionTierTests.test_execution_tiers_have_separate_safety_contracts) ... ok
+test_local_owner_request_requires_a_real_tty (tests.test_v05_execution_tiers.ExecutionTierTests.test_local_owner_request_requires_a_real_tty) ... ok
+test_self_attested_ready_is_not_production_ready_without_pinned_trust (tests.test_v05_execution_tiers.ExecutionTierTests.test_self_attested_ready_is_not_production_ready_without_pinned_trust) ... ok
+test_tier_is_bound_into_launch_request_hash (tests.test_v05_execution_tiers.ExecutionTierTests.test_tier_is_bound_into_launch_request_hash) ... ok
+test_default_discovery_is_confined_to_this_installation (tests.test_v05_binding_scope.BindingScopeTests.test_default_discovery_is_confined_to_this_installation) ... ok
+test_external_config_still_requires_explicit_selection (tests.test_v05_binding_scope.BindingScopeTests.test_external_config_still_requires_explicit_selection) ... ok
+test_af05_lock_metadata_failure_releases_os_handle (tests.test_final_core_safety.CoreSafetyTests.test_af05_lock_metadata_failure_releases_os_handle) ... ok
+test_af05_snapshot_expected_digest_is_enforced_before_restore (tests.test_final_core_safety.CoreSafetyTests.test_af05_snapshot_expected_digest_is_enforced_before_restore) ... ok
+test_http_services_reject_untrusted_posts_before_reading_body (tests.test_final_core_safety.CoreSafetyTests.test_http_services_reject_untrusted_posts_before_reading_body) ... [AgentHub runtime] component=panel status=WARN version=0.5.0-preview build=v05-integration-20261210 root=C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub python=C:\Users\Song\AppData\Local\Programs\Python\Python312\python.exe
+ok
+test_n02_reject_non_tty_never_opens_ledger (tests.test_final_core_safety.CoreSafetyTests.test_n02_reject_non_tty_never_opens_ledger) ... ok
+test_s03_approve_non_tty_never_activates_grant (tests.test_final_core_safety.CoreSafetyTests.test_s03_approve_non_tty_never_activates_grant) ... ok
+test_sensitive_directories_and_env_variants (tests.test_final_core_safety.CoreSafetyTests.test_sensitive_directories_and_env_variants) ... ok
+test_single_star_does_not_cross_directory (tests.test_final_core_safety.CoreSafetyTests.test_single_star_does_not_cross_directory) ... ok
+test_test_root_cannot_be_inside_program (tests.test_final_core_safety.CoreSafetyTests.test_test_root_cannot_be_inside_program) ... ok
+test_test_root_cannot_overlap_configured_production (tests.test_final_core_safety.CoreSafetyTests.test_test_root_cannot_overlap_configured_production) ... ok
+test_windows_ambiguous_names_are_refused_before_io (tests.test_final_core_safety.CoreSafetyTests.test_windows_ambiguous_names_are_refused_before_io) ... ok
+test_workflow_epoch_gate_precedes_workspace_preparation (tests.test_final_core_safety.CoreSafetyTests.test_workflow_epoch_gate_precedes_workspace_preparation) ... ok
+test_writeback_attempts_every_recovery_and_records_incomplete_restore (tests.test_final_core_safety.CoreSafetyTests.test_writeback_attempts_every_recovery_and_records_incomplete_restore) ... ok
+test_writeback_refuses_corrupted_backup_before_mutation (tests.test_final_core_safety.CoreSafetyTests.test_writeback_refuses_corrupted_backup_before_mutation) ... ok
+test_owner_grant_makes_the_same_request_allowed (tests.test_h01_authority.BudgetIntegrationTests.test_owner_grant_makes_the_same_request_allowed) ... ok
+test_policy_pass_then_budget_deny_uses_the_existing_gateway (tests.test_h01_authority.BudgetIntegrationTests.test_policy_pass_then_budget_deny_uses_the_existing_gateway) ... ok
+test_local_can_run_tests_but_cannot_author_them (tests.test_h01_authority.FailClosedTests.test_local_can_run_tests_but_cannot_author_them) ... ok
+test_local_cannot_satisfy_code_generation (tests.test_h01_authority.FailClosedTests.test_local_cannot_satisfy_code_generation) ... ok
+test_unknown_entrypoint_is_denied (tests.test_h01_authority.FailClosedTests.test_unknown_entrypoint_is_denied) ... ok
+test_codex_can_run_only_when_global_forbid_is_explicitly_empty (tests.test_h01_authority.GlobalForbidTests.test_codex_can_run_only_when_global_forbid_is_explicitly_empty) ... ok
+test_global_forbid_applies_to_every_entrypoint (tests.test_h01_authority.GlobalForbidTests.test_global_forbid_applies_to_every_entrypoint) ... ok
+test_client_disabled_for_project_is_denied (tests.test_h01_authority.NegativePolicyTests.test_client_disabled_for_project_is_denied) ... ok
+test_invalid_reasoning_tier_is_denied (tests.test_h01_authority.NegativePolicyTests.test_invalid_reasoning_tier_is_denied) ... ok
+test_missing_auth_is_denied (tests.test_h01_authority.NegativePolicyTests.test_missing_auth_is_denied) ... ok
+test_missing_executable_is_denied (tests.test_h01_authority.NegativePolicyTests.test_missing_executable_is_denied) ... ok
+test_missing_model_never_falls_back_to_first_catalog_entry (tests.test_h01_authority.NegativePolicyTests.test_missing_model_never_falls_back_to_first_catalog_entry) ... ok
+test_missing_reasoning_tier_is_denied_when_project_requires_it (tests.test_h01_authority.NegativePolicyTests.test_missing_reasoning_tier_is_denied_when_project_requires_it) ... ok
+test_model_not_in_project_catalog_is_denied (tests.test_h01_authority.NegativePolicyTests.test_model_not_in_project_catalog_is_denied) ... ok
+test_unknown_subscription_is_denied (tests.test_h01_authority.NegativePolicyTests.test_unknown_subscription_is_denied) ... ok
+test_unverified_runtime_is_denied (tests.test_h01_authority.NegativePolicyTests.test_unverified_runtime_is_denied) ... ok
+test_default_model_from_project_is_used_without_silent_catalog_fallback (tests.test_h01_authority.PositiveAllowTests.test_default_model_from_project_is_used_without_silent_catalog_fallback) ... ok
+test_explicit_project_with_enabled_verified_client_is_allowed (tests.test_h01_authority.PositiveAllowTests.test_explicit_project_with_enabled_verified_client_is_allowed) ... ok
+test_legitimate_local_task_is_not_overblocked (tests.test_h01_authority.PositiveAllowTests.test_legitimate_local_task_is_not_overblocked) ... ok
+test_codegen_is_not_silently_downgraded_to_local (tests.test_h01_authority.RoutingTests.test_codegen_is_not_silently_downgraded_to_local) ... ok
+test_codex_unavailable_selects_explicitly_authorized_capable_alternative (tests.test_h01_authority.RoutingTests.test_codex_unavailable_selects_explicitly_authorized_capable_alternative) ... ok
+test_verify_task_can_use_local (tests.test_h01_authority.RoutingTests.test_verify_task_can_use_local) ... ok
+test_default_project_is_never_inherited (tests.test_h01_authority.UnknownProjectTests.test_default_project_is_never_inherited) ... ok
+test_unknown_project_online_is_denied_while_local_stays_available (tests.test_h01_authority.UnknownProjectTests.test_unknown_project_online_is_denied_while_local_stays_available) ... ok
+
+----------------------------------------------------------------------
+Ran 44 tests in 1.765s
+
+OK
+{
+  "ok": false,
+  "code": "CLI_ERROR",
+  "error": "S03 approval requires a real local TTY"
+}
+
+EXIT_CODE=0

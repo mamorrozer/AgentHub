@@ -1,0 +1,339 @@
+test_argv_empty_refused (test_broker_bridge_validation.TestPrepareValidation.test_argv_empty_refused) ... FAIL
+test_argv_first_item_not_string_refused (test_broker_bridge_validation.TestPrepareValidation.test_argv_first_item_not_string_refused) ... FAIL
+test_argv_item_with_control_character_refused (test_broker_bridge_validation.TestPrepareValidation.test_argv_item_with_control_character_refused) ... FAIL
+test_argv_not_list_refused (test_broker_bridge_validation.TestPrepareValidation.test_argv_not_list_refused) ... FAIL
+test_directory_as_executable_refused (test_broker_bridge_validation.TestPrepareValidation.test_directory_as_executable_refused) ... FAIL
+test_doctor_reports_real_process_and_verified_fact (test_broker_bridge_validation.TestPrepareValidation.test_doctor_reports_real_process_and_verified_fact) ... ok
+test_forbidden_env_key_refused (test_broker_bridge_validation.TestPrepareValidation.test_forbidden_env_key_refused) ... FAIL
+test_missing_cwd_refused (test_broker_bridge_validation.TestPrepareValidation.test_missing_cwd_refused) ... FAIL
+test_missing_identity_fields_refused_before_launch (test_broker_bridge_validation.TestPrepareValidation.test_missing_identity_fields_refused_before_launch) ... ok
+test_non_dict_request_refused (test_broker_bridge_validation.TestPrepareValidation.test_non_dict_request_refused) ... ok
+test_nonexistent_executable_refused (test_broker_bridge_validation.TestPrepareValidation.test_nonexistent_executable_refused) ... FAIL
+test_poll_unknown_launch_is_unknown (test_broker_bridge_validation.TestPrepareValidation.test_poll_unknown_launch_is_unknown) ... ok
+test_reserved_env_key_refused (test_broker_bridge_validation.TestPrepareValidation.test_reserved_env_key_refused) ... FAIL
+test_start_without_host_authorization_refused (test_broker_bridge_validation.TestPrepareValidation.test_start_without_host_authorization_refused) ... ok
+test_timeout_out_of_range_refused (test_broker_bridge_validation.TestPrepareValidation.test_timeout_out_of_range_refused) ... FAIL
+test_verify_launch_fact_rejects_malformed_response (test_broker_bridge_validation.TestPrepareValidation.test_verify_launch_fact_rejects_malformed_response) ... ok
+test_verify_launch_fact_rejects_unknown_grant (test_broker_bridge_validation.TestPrepareValidation.test_verify_launch_fact_rejects_unknown_grant) ... ok
+test_wrong_schema_refused (test_broker_bridge_validation.TestPrepareValidation.test_wrong_schema_refused) ... ok
+test_cancel_then_poll_does_not_fabricate_an_outcome (test_cancel_reconcile_regression.TestCancelReconcileRegression.test_cancel_then_poll_does_not_fabricate_an_outcome) ... ok
+test_cancel_then_reconcile_returns_cancelled_not_not_started (test_cancel_reconcile_regression.TestCancelReconcileRegression.test_cancel_then_reconcile_returns_cancelled_not_not_started)
+核心回归：SQLite 整数 started=1 曾经落进 NOT_STARTED 分支。 ... ok
+test_real_outcome_fact_wins_over_cancel_marker (test_cancel_reconcile_regression.TestCancelReconcileRegression.test_real_outcome_fact_wins_over_cancel_marker)
+Host 真有 outcome fact 时按事实结算，本地取消标记不伪造也不覆盖。 ... ok
+test_reconcile_accepts_integer_and_string_started_flags (test_cancel_reconcile_regression.TestCancelReconcileRegression.test_reconcile_accepts_integer_and_string_started_flags)
+没有取消标记时，整数 1 / 字符串 '1' 仍应走 reattach 而不是 NOT_STARTED。 ... ok
+test_reconcile_still_reports_not_started_for_zero_flag (test_cancel_reconcile_regression.TestCancelReconcileRegression.test_reconcile_still_reports_not_started_for_zero_flag) ... ok
+test_policy_allows_only_approved_clients (test_client_integration.TestPersonalLocalPolicy.test_policy_allows_only_approved_clients) ... ok
+test_cancel_and_no_replay (test_client_integration.TestRealBrokerLifecycle.test_cancel_and_no_replay) ... FAIL
+test_full_pipeline_result_ready (test_client_integration.TestRealBrokerLifecycle.test_full_pipeline_result_ready) ... FAIL
+test_status_query_reconcile_after_broker_outcome (test_client_integration.TestRealBrokerLifecycle.test_status_query_reconcile_after_broker_outcome) ... ERROR
+test_unknown_grant_cannot_verify (test_client_integration.TestRealBrokerLifecycle.test_unknown_grant_cannot_verify) ... ok
+test_artifact_verification_rejects_wrong_schema (test_client_integration.TestStrictOutputParsers.test_artifact_verification_rejects_wrong_schema) ... ok
+test_doubao_json_success_and_failure (test_client_integration.TestStrictOutputParsers.test_doubao_json_success_and_failure) ... ok
+test_opencode_jsonl_success_and_rejection (test_client_integration.TestStrictOutputParsers.test_opencode_jsonl_success_and_rejection) ... ok
+test_collect_artifacts_no_artifacts (test_hash_unpack.TestEvidenceHashUnpackRegression.test_collect_artifacts_no_artifacts) ... ok
+test_collect_artifacts_records_string_hashes (test_hash_unpack.TestEvidenceHashUnpackRegression.test_collect_artifacts_records_string_hashes)
+修复后：moved[].sha256 必须是字符串，而不是 (sha256, size) 元组。 ... ok
+test_collect_artifacts_work_dir_unavailable (test_hash_unpack.TestEvidenceHashUnpackRegression.test_collect_artifacts_work_dir_unavailable) ... ok
+test_refresh_evidence_match_after_unpack (test_hash_unpack.TestEvidenceHashUnpackRegression.test_refresh_evidence_match_after_unpack)
+修复后：实际哈希是字符串，与 outcome 中的字符串摘要相等。 ... ok
+test_refresh_evidence_mismatch_still_detected (test_hash_unpack.TestEvidenceHashUnpackRegression.test_refresh_evidence_mismatch_still_detected) ... ok
+test_refresh_evidence_missing_source_is_skipped (test_hash_unpack.TestEvidenceHashUnpackRegression.test_refresh_evidence_missing_source_is_skipped) ... ok
+test_binding_sha256_file_returns_tuple (test_hash_unpack.TestSha256FileContract.test_binding_sha256_file_returns_tuple) ... ok
+test_worker_storage_sha256_file_returns_str (test_hash_unpack.TestSha256FileContract.test_worker_storage_sha256_file_returns_str)
+对比：agenthub_workers.storage.sha256_file 返回的是字符串。 ... ok
+test_receive_parses_ndjson_chunks (test_parsers.TestAcpCodec.test_receive_parses_ndjson_chunks) ... ok
+test_receive_rejects_non_jsonrpc_frame (test_parsers.TestAcpCodec.test_receive_rejects_non_jsonrpc_frame) ... ok
+test_request_framing_and_ids (test_parsers.TestAcpCodec.test_request_framing_and_ids) ... ok
+test_validate_initialize_accepts_synthetic_response (test_parsers.TestAcpCodec.test_validate_initialize_accepts_synthetic_response) ... ok
+test_validate_initialize_rejects_bad_shapes (test_parsers.TestAcpCodec.test_validate_initialize_rejects_bad_shapes) ... ok
+test_empty_result_text_rejected (test_parsers.TestDoubaoParser.test_empty_result_text_rejected) ... ok
+test_error_subtype_rejected (test_parsers.TestDoubaoParser.test_error_subtype_rejected) ... ok
+test_is_error_true_rejected (test_parsers.TestDoubaoParser.test_is_error_true_rejected) ... ok
+test_missing_session_rejected (test_parsers.TestDoubaoParser.test_missing_session_rejected) ... ok
+test_multiple_result_objects_rejected (test_parsers.TestDoubaoParser.test_multiple_result_objects_rejected) ... ok
+test_nested_task_id_match_accepted (test_parsers.TestDoubaoParser.test_nested_task_id_match_accepted) ... ok
+test_no_json_object_rejected (test_parsers.TestDoubaoParser.test_no_json_object_rejected) ... ok
+test_scoped_tool_call_accepted (test_parsers.TestDoubaoParser.test_scoped_tool_call_accepted) ... ERROR
+test_session_mismatch_rejected (test_parsers.TestDoubaoParser.test_session_mismatch_rejected) ... ok
+test_task_id_mismatch_rejected (test_parsers.TestDoubaoParser.test_task_id_mismatch_rejected) ... ok
+test_tool_calls_rejected_by_default (test_parsers.TestDoubaoParser.test_tool_calls_rejected_by_default) ... ok
+test_tool_path_outside_work_dir_rejected (test_parsers.TestDoubaoParser.test_tool_path_outside_work_dir_rejected) ... ERROR
+test_unscoped_tool_name_rejected (test_parsers.TestDoubaoParser.test_unscoped_tool_name_rejected) ... ERROR
+test_valid_result_json (test_parsers.TestDoubaoParser.test_valid_result_json) ... ok
+test_empty_stdout_rejected (test_parsers.TestOpenCodeParser.test_empty_stdout_rejected) ... ok
+test_error_event_rejected (test_parsers.TestOpenCodeParser.test_error_event_rejected) ... ok
+test_expected_model_without_model_rejected (test_parsers.TestOpenCodeParser.test_expected_model_without_model_rejected) ... ok
+test_expected_session_mismatch_rejected (test_parsers.TestOpenCodeParser.test_expected_session_mismatch_rejected) ... ok
+test_invalid_json_line_rejected (test_parsers.TestOpenCodeParser.test_invalid_json_line_rejected) ... ok
+test_missing_session_rejected (test_parsers.TestOpenCodeParser.test_missing_session_rejected) ... ok
+test_multiple_sessions_rejected (test_parsers.TestOpenCodeParser.test_multiple_sessions_rejected) ... ok
+test_no_terminal_event_rejected (test_parsers.TestOpenCodeParser.test_no_terminal_event_rejected) ... ok
+test_no_text_events_rejected (test_parsers.TestOpenCodeParser.test_no_text_events_rejected) ... ok
+test_non_string_text_rejected (test_parsers.TestOpenCodeParser.test_non_string_text_rejected) ... ok
+test_step_finish_error_reason_rejected (test_parsers.TestOpenCodeParser.test_step_finish_error_reason_rejected) ... ok
+test_step_finish_tool_calls_reason_rejected (test_parsers.TestOpenCodeParser.test_step_finish_tool_calls_reason_rejected) ... ok
+test_tool_event_rejected (test_parsers.TestOpenCodeParser.test_tool_event_rejected) ... ok
+test_valid_jsonl_stream (test_parsers.TestOpenCodeParser.test_valid_jsonl_stream) ... ok
+test_doubao_cli_merges_executable_profile (test_personal_local.TestClientConfig.test_doubao_cli_merges_executable_profile) ... ok
+test_enabled_is_normalized_to_strict_bool (test_personal_local.TestClientConfig.test_enabled_is_normalized_to_strict_bool) ... ok
+test_non_cli_client_has_no_executable_profile (test_personal_local.TestClientConfig.test_non_cli_client_has_no_executable_profile) ... ok
+test_opencode_cli_b_merges_executable_profile (test_personal_local.TestClientConfig.test_opencode_cli_b_merges_executable_profile) ... ok
+test_codex_is_blocked_before_adapter_creation (test_personal_local.TestCreatePersonalLocalAdapter.test_codex_is_blocked_before_adapter_creation) ... ok
+test_disabled_client_is_blocked_after_policy_check (test_personal_local.TestCreatePersonalLocalAdapter.test_disabled_client_is_blocked_after_policy_check) ... ok
+test_opencode_cli_b_constructed_with_dedicated_identity (test_personal_local.TestCreatePersonalLocalAdapter.test_opencode_cli_b_constructed_with_dedicated_identity) ... ok
+test_opencode_cli_uses_registry_default_identity (test_personal_local.TestCreatePersonalLocalAdapter.test_opencode_cli_uses_registry_default_identity) ... ok
+test_workbuddy_manual_is_manual_adapter (test_personal_local.TestCreatePersonalLocalAdapter.test_workbuddy_manual_is_manual_adapter) ... ok
+test_approved_clients_allowed (test_personal_local.TestPersonalLocalPolicy.test_approved_clients_allowed) ... ok
+test_codex_is_forbidden (test_personal_local.TestPersonalLocalPolicy.test_codex_is_forbidden) ... ok
+test_describe_exposes_asserted_sets (test_personal_local.TestPersonalLocalPolicy.test_describe_exposes_asserted_sets) ... ok
+test_dispatch_requirements_rejected (test_personal_local.TestPersonalLocalPolicy.test_dispatch_requirements_rejected) ... ok
+test_manual_handoff_flag (test_personal_local.TestPersonalLocalPolicy.test_manual_handoff_flag) ... ok
+test_other_forbidden_entries_rejected (test_personal_local.TestPersonalLocalPolicy.test_other_forbidden_entries_rejected) ... ok
+test_unapproved_client_rejected (test_personal_local.TestPersonalLocalPolicy.test_unapproved_client_rejected) ... ok
+test_wrong_mode_rejected (test_personal_local.TestPersonalLocalPolicy.test_wrong_mode_rejected) ... ok
+test_default_reason_and_handoff (test_personal_local.TestUnavailableHandoffs.test_default_reason_and_handoff) ... ok
+test_enabled_clients_are_not_handoffs (test_personal_local.TestUnavailableHandoffs.test_enabled_clients_are_not_handoffs) ... ok
+test_real_config_keeps_explicit_human_handoffs (test_personal_local.TestUnavailableHandoffs.test_real_config_keeps_explicit_human_handoffs) ... FAIL
+test_answer_is_coerced_to_int (test_pipeline.TestArtifactPrompt.test_answer_is_coerced_to_int) ... ok
+test_prompt_is_single_line_and_carries_json_object (test_pipeline.TestArtifactPrompt.test_prompt_is_single_line_and_carries_json_object) ... ok
+test_empty_polls_and_missing_artifacts (test_pipeline.TestCollectSummary.test_empty_polls_and_missing_artifacts) ... ok
+test_flattened_summary (test_pipeline.TestCollectSummary.test_flattened_summary) ... ok
+test_reason_code_falls_back_to_final_status (test_pipeline.TestCollectSummary.test_reason_code_falls_back_to_final_status) ... ok
+test_reconcile_fields_are_flattened (test_pipeline.TestCollectSummary.test_reconcile_fields_are_flattened) ... ok
+test_default_fields (test_pipeline.TestMakeTask.test_default_fields) ... ok
+test_explicit_overrides (test_pipeline.TestMakeTask.test_explicit_overrides) ... ok
+test_cancel_demo_records_no_replay (test_pipeline.TestRunCancelDemo.test_cancel_demo_records_no_replay) ... ok
+test_doctor_blocked_short_circuits (test_pipeline.TestRunTaskWithStub.test_doctor_blocked_short_circuits) ... ok
+test_external_judgement_keeps_custom_prompt_without_answer (test_pipeline.TestRunTaskWithStub.test_external_judgement_keeps_custom_prompt_without_answer)
+A blind task keeps its own pre-filled-free prompt and needs no answer. ... ok
+test_full_lifecycle_with_artifact_upgrade (test_pipeline.TestRunTaskWithStub.test_full_lifecycle_with_artifact_upgrade) ... ok
+test_prepare_rejected_short_circuits (test_pipeline.TestRunTaskWithStub.test_prepare_rejected_short_circuits) ... ok
+test_start_failed_short_circuits (test_pipeline.TestRunTaskWithStub.test_start_failed_short_circuits) ... ok
+test_verified_artifact_does_not_overwrite_terminal_states (test_pipeline.TestRunTaskWithStub.test_verified_artifact_does_not_overwrite_terminal_states)
+A verified artifact must never promote REJECTED/FAILED/CANCELLED/TIMEOUT. ... ok
+test_verified_artifact_still_resolves_unresolved_run (test_pipeline.TestRunTaskWithStub.test_verified_artifact_still_resolves_unresolved_run)
+Non-terminal runs may still be resolved by a verified artifact. ... ok
+test_all_match_after_one_refresh (test_verified_evidence.TestVerifiedEvidence.test_all_match_after_one_refresh) ... ok
+test_mismatch_stays_unknown_after_bounded_retries (test_verified_evidence.TestVerifiedEvidence.test_mismatch_stays_unknown_after_bounded_retries) ... ok
+test_zero_retries_still_refreshes_once (test_verified_evidence.TestVerifiedEvidence.test_zero_retries_still_refreshes_once) ... ok
+
+======================================================================
+ERROR: test_status_query_reconcile_after_broker_outcome (test_client_integration.TestRealBrokerLifecycle.test_status_query_reconcile_after_broker_outcome)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_client_integration.py", line 247, in test_status_query_reconcile_after_broker_outcome
+    launch_id = json.loads((handle / "state.json").read_text(encoding="utf-8"))[
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: 'NoneType' object is not subscriptable
+
+======================================================================
+ERROR: test_scoped_tool_call_accepted (test_parsers.TestDoubaoParser.test_scoped_tool_call_accepted)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_parsers.py", line 123, in test_scoped_tool_call_accepted
+    result = parsers.parse_doubao_stdout(
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: parse_doubao_stdout() got an unexpected keyword argument 'allow_file_tools'
+
+======================================================================
+ERROR: test_tool_path_outside_work_dir_rejected (test_parsers.TestDoubaoParser.test_tool_path_outside_work_dir_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_parsers.py", line 113, in test_tool_path_outside_work_dir_rejected
+    self._assert_rejected(text, "TOOL_SCOPE_VIOLATION",
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_parsers.py", line 59, in _assert_rejected
+    result = parsers.parse_doubao_stdout(text, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: parse_doubao_stdout() got an unexpected keyword argument 'allow_file_tools'
+
+======================================================================
+ERROR: test_unscoped_tool_name_rejected (test_parsers.TestDoubaoParser.test_unscoped_tool_name_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_parsers.py", line 103, in test_unscoped_tool_name_rejected
+    self._assert_rejected(text, "UNEXPECTED_TOOL_EVENT",
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_parsers.py", line 59, in _assert_rejected
+    result = parsers.parse_doubao_stdout(text, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: parse_doubao_stdout() got an unexpected keyword argument 'allow_file_tools'
+
+======================================================================
+FAIL: test_argv_empty_refused (test_broker_bridge_validation.TestPrepareValidation.test_argv_empty_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_broker_bridge_validation.py", line 71, in test_argv_empty_refused
+    self._assert_refused(self._request(argv=[]),
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_broker_bridge_validation.py", line 52, in _assert_refused
+    self.assertEqual(response.get("reason_code"),
+AssertionError: 'EXECUTION_TIER_MISMATCH' != 'LAUNCH_BROKER_REFUSED'
+- EXECUTION_TIER_MISMATCH
++ LAUNCH_BROKER_REFUSED
+ : {'state': 'REFUSED', 'reason_code': 'EXECUTION_TIER_MISMATCH', 'detail': 'launch request tier does not match the verified Host trust profile'}
+
+======================================================================
+FAIL: test_argv_first_item_not_string_refused (test_broker_bridge_validation.TestPrepareValidation.test_argv_first_item_not_string_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_broker_bridge_validation.py", line 75, in test_argv_first_item_not_string_refused
+    self._assert_refused(self._request(argv=[123]),
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_broker_bridge_validation.py", line 52, in _assert_refused
+    self.assertEqual(response.get("reason_code"),
+AssertionError: 'EXECUTION_TIER_MISMATCH' != 'LAUNCH_BROKER_REFUSED'
+- EXECUTION_TIER_MISMATCH
++ LAUNCH_BROKER_REFUSED
+ : {'state': 'REFUSED', 'reason_code': 'EXECUTION_TIER_MISMATCH', 'detail': 'launch request tier does not match the verified Host trust profile'}
+
+======================================================================
+FAIL: test_argv_item_with_control_character_refused (test_broker_bridge_validation.TestPrepareValidation.test_argv_item_with_control_character_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_broker_bridge_validation.py", line 94, in test_argv_item_with_control_character_refused
+    response = self._assert_refused(
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_broker_bridge_validation.py", line 52, in _assert_refused
+    self.assertEqual(response.get("reason_code"),
+AssertionError: 'EXECUTION_TIER_MISMATCH' != 'LAUNCH_SCHEMA_INVALID'
+- EXECUTION_TIER_MISMATCH
++ LAUNCH_SCHEMA_INVALID
+ : {'state': 'REFUSED', 'reason_code': 'EXECUTION_TIER_MISMATCH', 'detail': 'launch request tier does not match the verified Host trust profile'}
+
+======================================================================
+FAIL: test_argv_not_list_refused (test_broker_bridge_validation.TestPrepareValidation.test_argv_not_list_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_broker_bridge_validation.py", line 67, in test_argv_not_list_refused
+    self._assert_refused(self._request(argv="not-a-list"),
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_broker_bridge_validation.py", line 52, in _assert_refused
+    self.assertEqual(response.get("reason_code"),
+AssertionError: 'EXECUTION_TIER_MISMATCH' != 'LAUNCH_BROKER_REFUSED'
+- EXECUTION_TIER_MISMATCH
++ LAUNCH_BROKER_REFUSED
+ : {'state': 'REFUSED', 'reason_code': 'EXECUTION_TIER_MISMATCH', 'detail': 'launch request tier does not match the verified Host trust profile'}
+
+======================================================================
+FAIL: test_directory_as_executable_refused (test_broker_bridge_validation.TestPrepareValidation.test_directory_as_executable_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_broker_bridge_validation.py", line 84, in test_directory_as_executable_refused
+    self._assert_refused(self._request(argv=[str(self.cwd)]),
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_broker_bridge_validation.py", line 52, in _assert_refused
+    self.assertEqual(response.get("reason_code"),
+AssertionError: 'EXECUTION_TIER_MISMATCH' != 'LAUNCH_BROKER_REFUSED'
+- EXECUTION_TIER_MISMATCH
++ LAUNCH_BROKER_REFUSED
+ : {'state': 'REFUSED', 'reason_code': 'EXECUTION_TIER_MISMATCH', 'detail': 'launch request tier does not match the verified Host trust profile'}
+
+======================================================================
+FAIL: test_forbidden_env_key_refused (test_broker_bridge_validation.TestPrepareValidation.test_forbidden_env_key_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_broker_bridge_validation.py", line 100, in test_forbidden_env_key_refused
+    response = self._assert_refused(
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_broker_bridge_validation.py", line 52, in _assert_refused
+    self.assertEqual(response.get("reason_code"),
+AssertionError: 'EXECUTION_TIER_MISMATCH' != 'ENV_FORBIDDEN_KEY'
+- EXECUTION_TIER_MISMATCH
++ ENV_FORBIDDEN_KEY
+ : {'state': 'REFUSED', 'reason_code': 'EXECUTION_TIER_MISMATCH', 'detail': 'launch request tier does not match the verified Host trust profile'}
+
+======================================================================
+FAIL: test_missing_cwd_refused (test_broker_bridge_validation.TestPrepareValidation.test_missing_cwd_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_broker_bridge_validation.py", line 88, in test_missing_cwd_refused
+    self._assert_refused(self._request(cwd=str(self.root / "no-such-dir")),
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_broker_bridge_validation.py", line 52, in _assert_refused
+    self.assertEqual(response.get("reason_code"),
+AssertionError: 'EXECUTION_TIER_MISMATCH' != 'LAUNCH_BROKER_REFUSED'
+- EXECUTION_TIER_MISMATCH
++ LAUNCH_BROKER_REFUSED
+ : {'state': 'REFUSED', 'reason_code': 'EXECUTION_TIER_MISMATCH', 'detail': 'launch request tier does not match the verified Host trust profile'}
+
+======================================================================
+FAIL: test_nonexistent_executable_refused (test_broker_bridge_validation.TestPrepareValidation.test_nonexistent_executable_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_broker_bridge_validation.py", line 80, in test_nonexistent_executable_refused
+    self._assert_refused(self._request(argv=[str(self.root / "missing.exe")]),
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_broker_bridge_validation.py", line 52, in _assert_refused
+    self.assertEqual(response.get("reason_code"),
+AssertionError: 'EXECUTION_TIER_MISMATCH' != 'LAUNCH_BROKER_REFUSED'
+- EXECUTION_TIER_MISMATCH
++ LAUNCH_BROKER_REFUSED
+ : {'state': 'REFUSED', 'reason_code': 'EXECUTION_TIER_MISMATCH', 'detail': 'launch request tier does not match the verified Host trust profile'}
+
+======================================================================
+FAIL: test_reserved_env_key_refused (test_broker_bridge_validation.TestPrepareValidation.test_reserved_env_key_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_broker_bridge_validation.py", line 106, in test_reserved_env_key_refused
+    self._assert_refused(
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_broker_bridge_validation.py", line 52, in _assert_refused
+    self.assertEqual(response.get("reason_code"),
+AssertionError: 'EXECUTION_TIER_MISMATCH' != 'ENV_FORBIDDEN_KEY'
+- EXECUTION_TIER_MISMATCH
++ ENV_FORBIDDEN_KEY
+ : {'state': 'REFUSED', 'reason_code': 'EXECUTION_TIER_MISMATCH', 'detail': 'launch request tier does not match the verified Host trust profile'}
+
+======================================================================
+FAIL: test_timeout_out_of_range_refused (test_broker_bridge_validation.TestPrepareValidation.test_timeout_out_of_range_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_broker_bridge_validation.py", line 111, in test_timeout_out_of_range_refused
+    response = self._assert_refused(
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_broker_bridge_validation.py", line 52, in _assert_refused
+    self.assertEqual(response.get("reason_code"),
+AssertionError: 'EXECUTION_TIER_MISMATCH' != 'TIMEOUT_INVALID'
+- EXECUTION_TIER_MISMATCH
++ TIMEOUT_INVALID
+ : {'state': 'REFUSED', 'reason_code': 'EXECUTION_TIER_MISMATCH', 'detail': 'launch request tier does not match the verified Host trust profile'}
+
+======================================================================
+FAIL: test_cancel_and_no_replay (test_client_integration.TestRealBrokerLifecycle.test_cancel_and_no_replay)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_client_integration.py", line 236, in test_cancel_and_no_replay
+    self.assertEqual(result["cancel"]["status"], "CANCELLED", result)
+AssertionError: 'BLOCKED' != 'CANCELLED'
+- BLOCKED
++ CANCELLED
+ : {'schema': 'agenthub.client-integration.cancel-result/1', 'task_id': 'TASK-DET-cancel', 'start': {'operation': 'start', 'status': 'BLOCKED', 'reason_code': 'PROCESS_NOT_STARTED', 'adapter_id': 'deterministic-adapter', 'client_id': 'deterministic-cli', 'session_id': None, 'evidence_count': 2, 'data_keys': ['artifacts', 'client_report', 'execution_tier', 'idempotent', 'launch', 'mode', 'next_attempt_required', 'not_a_sandbox', 'prepared', 'production_eligible', 'real_client_status', 'replay_allowed', 'test_only']}, 'cancel': {'operation': 'cancel', 'status': 'BLOCKED', 'reason_code': 'PRODUCTION_REAL_MODE_UNSUPPORTED', 'adapter_id': 'deterministic-adapter', 'client_id': 'deterministic-cli', 'session_id': None, 'evidence_count': 2, 'data_keys': ['artifacts', 'client_report', 'execution_tier', 'idempotent', 'launch', 'mode', 'next_attempt_required', 'not_a_sandbox', 'prepared', 'production_eligible', 'real_client_status', 'replay_allowed', 'test_only']}, 'poll': {'operation': 'poll', 'status': 'BLOCKED', 'reason_code': 'PRODUCTION_REAL_MODE_UNSUPPORTED', 'adapter_id': 'deterministic-adapter', 'client_id': 'deterministic-cli', 'session_id': None, 'evidence_count': 2, 'data_keys': ['artifacts', 'client_report', 'execution_tier', 'idempotent', 'launch', 'mode', 'next_attempt_required', 'not_a_sandbox', 'prepared', 'production_eligible', 'real_client_status', 'replay_allowed', 'test_only']}, 'cleanup': {'operation': 'cleanup', 'status': 'CLEANED', 'reason_code': 'CLEANED', 'adapter_id': 'deterministic-adapter', 'client_id': 'deterministic-cli', 'session_id': None, 'evidence_count': 2, 'data_keys': ['artifacts', 'client_report', 'execution_tier', 'idempotent', 'launch', 'mode', 'next_attempt_required', 'not_a_sandbox', 'prepared', 'production_eligible', 'real_client_status', 'replay_allowed', 'test_only']}, 'replay_allowed': False}
+
+======================================================================
+FAIL: test_full_pipeline_result_ready (test_client_integration.TestRealBrokerLifecycle.test_full_pipeline_result_ready)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_client_integration.py", line 224, in test_full_pipeline_result_ready
+    self.assertEqual(result["final_status"], "RESULT_READY", result)
+AssertionError: 'BLOCKED' != 'RESULT_READY'
+- BLOCKED
++ RESULT_READY
+ : {'schema': 'agenthub.client-integration.run-result/1', 'task_id': 'TASK-DET-1', 'run_id': 'RUN-DET-1', 'client_id': 'deterministic-cli', 'adapter_id': 'deterministic-adapter', 'operations': [{'operation': 'doctor', 'status': 'BLOCKED', 'reason_code': 'PRODUCTION_REAL_MODE_UNSUPPORTED', 'adapter_id': 'deterministic-adapter', 'client_id': 'deterministic-cli', 'session_id': None, 'evidence_count': 0, 'data_keys': ['capabilities', 'checks', 'execution_tier', 'mode', 'model_request', 'not_a_sandbox', 'production_eligible', 'real_client_status', 'test_only']}], 'started_epoch': 1796984265.112128, 'doctor': {'schema': 'agenthub.worker-result/1', 'operation': 'doctor', 'status': 'BLOCKED', 'adapter_id': 'deterministic-adapter', 'client_id': 'deterministic-cli', 'client_version': None, 'model_id': 'deterministic/local', 'leader_task_id': None, 'plan_id': None, 'step_id': None, 'run_id': None, 'attempt_id': None, 'session_id': None, 'reason_code': 'PRODUCTION_REAL_MODE_UNSUPPORTED', 'reason_detail': 'Host Broker does not assert supports_real_mode=True', 'budget': {}, 'evidence': [], 'test_only': False, 'production_eligible': True, 'data': {'capabilities': {'operation_contract': ['doctor', 'prepare', 'start', 'poll', 'cancel', 'reconcile', 'collect_artifacts', 'cleanup'], 'transport': 'stdio-json', 'auto_dispatch_candidate': True, 'test_only_verified': False, 'real_client_status': 'VERIFIED', 'personal_local_profile': False, 'supports': {'doctor': True, 'prepare': True, 'start': True, 'poll': True, 'cancel': True, 'reconcile': True, 'collect_artifacts': True, 'cleanup': True}}, 'checks': {'executable_sha256': None, 'broker': None}, 'real_client_status': 'VERIFIED', 'test_only': False, 'model_request': 'NONE', 'mode': 'REAL_LOW_PRIVILEGE', 'execution_tier': 'REAL_LOW_PRIVILEGE', 'production_eligible': True, 'not_a_sandbox': False}, 'execution_tier': 'REAL_LOW_PRIVILEGE', 'execution_mode': 'REAL_LOW_PRIVILEGE'}, 'final_status': 'BLOCKED'}
+
+======================================================================
+FAIL: test_real_config_keeps_explicit_human_handoffs (test_personal_local.TestUnavailableHandoffs.test_real_config_keeps_explicit_human_handoffs)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Song\.codex\worktrees\feat-v05-host-lifecycle-hardening\AgentHub\client_integration\tests\test_personal_local.py", line 176, in test_real_config_keeps_explicit_human_handoffs
+    self.assertEqual(set(handoffs), {"workbuddy-acp", "codex"})
+AssertionError: Items in the first set but not the second:
+'antigravity-cli'
+'antigravity-cli-test'
+'antigravity-local-claude'
+'antigravity-local'
+'antigravity-cli-review'
+'antigravity-cli-complex'
+'workbuddy-intl'
+Items in the second set but not the first:
+'codex'
+
+----------------------------------------------------------------------
+Ran 111 tests in 1.189s
+
+FAILED (failures=13, errors=4)
+
+EXIT_CODE=1

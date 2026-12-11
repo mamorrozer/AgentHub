@@ -56,6 +56,8 @@ def verify_production_broker_ready(
     trust_catalogue: Any = None,
     deployment: Any = None,
     expected_nonce: str | None = None,
+    security_policy: Any = None,
+    expected_scope: Any = None,
     now: int | None = None,
 ) -> dict[str, Any]:
     """Verify Host READY using caller-pinned public trust and deployment identity.
@@ -93,12 +95,27 @@ def verify_production_broker_ready(
     try:
         from agenthub_host.broker import Deployment
         from agenthub_host.keys import TrustCatalogue, VerificationError, verify_envelope
+        from agenthub_host.protocol import digest
+        from agenthub_host.security_policy import DeploymentSecurityPolicy, VerificationScope
     except Exception as exc:
         return _fail("READY_PROOF_VERIFICATION_FAILED",
                      f"pinned Host verification primitives unavailable: {type(exc).__name__}")
     if not isinstance(trust_catalogue, TrustCatalogue) or not isinstance(deployment, Deployment):
         return _fail("EXTERNAL_HOST_TRUST_REQUIRED",
                      "trust catalogue and deployment must be caller-pinned AgentHub Host objects")
+    if not isinstance(security_policy, DeploymentSecurityPolicy):
+        return _fail("EXTERNAL_SECURITY_POLICY_REQUIRED",
+                     "caller-pinned DeploymentSecurityPolicy is required")
+    if not isinstance(expected_scope, VerificationScope):
+        return _fail("EXPECTED_VERIFICATION_SCOPE_REQUIRED",
+                     "caller-pinned VerificationScope is required")
+    if not security_policy.matches_deployment(deployment):
+        return _fail("SECURITY_POLICY_DEPLOYMENT_MISMATCH",
+                     "pinned Security Policy does not bind the caller-pinned Deployment")
+    scope_matches, scope_blockers = expected_scope.matches_policy(security_policy)
+    if not scope_matches:
+        return _fail("SECURITY_POLICY_SCOPE_MISMATCH",
+                     "expected VerificationScope is outside the pinned policy", scope_blockers)
 
     doctor_fn = getattr(broker, "doctor", None)
     if not callable(doctor_fn):
@@ -184,6 +201,8 @@ def verify_production_broker_ready(
     svc_obs = observations.get("service") if isinstance(observations.get("service"), dict) else {}
     key_obs = observations.get("host_key") if isinstance(observations.get("host_key"), dict) else {}
     journal_obs = observations.get("journal") if isinstance(observations.get("journal"), dict) else {}
+    qualification = (observations.get("qualification")
+                     if isinstance(observations.get("qualification"), dict) else {})
 
     host_sid = host_obs.get("sid")
     executor_sid = iso_obs.get("executor_sid")
@@ -208,16 +227,34 @@ def verify_production_broker_ready(
             "PRODUCTION_KEY_PROVIDER_UNTRUSTED",
             "host_key must report non_exportable=True and a 64-hex fingerprint",
         )
+    if (fingerprint not in security_policy.pinned_host_key_fingerprints
+            or not trust_catalogue.pins_fingerprint(fingerprint, purpose="host", now=now)):
+        return _fail("HOST_KEY_FINGERPRINT_NOT_PINNED",
+                     "Host key must be current in both the caller catalogue and Security Policy")
     if journal_obs.get("valid") is not True:
         return _fail(
             "PRODUCTION_ISOLATION_NOT_VERIFIED",
             "durable host journal integrity is not verified",
         )
+    if journal_obs.get("external_anchor") is not True:
+        return _fail("EXTERNAL_REPLAY_ANCHOR_REQUIRED",
+                     "journal is not synchronized with an external rollback anchor")
+    qualification_id = qualification.get("qualification_id")
+    if (qualification.get("production_eligible") is not True
+            or qualification.get("evidence_tier") != "REAL_OS_VERIFIED"
+            or type(qualification_id) is not str or not qualification_id
+            or qualification.get("security_policy_sha256") != security_policy.security_policy_sha256):
+        return _fail("REAL_OS_QUALIFICATION_REQUIRED",
+                     "Host readiness requires a REAL_OS_VERIFIED qualification bound to policy")
 
     expected_service_instance = getattr(broker, "service_instance", None)
+    expected_scope_sha256 = digest(expected_scope.to_dict())
     if (doc.get("host_instance") != deployment.host_instance
             or doc.get("service_instance") != expected_service_instance
-            or doc.get("policy_sha256") != deployment.policy_sha256):
+            or doc.get("policy_sha256") != deployment.policy_sha256
+            or doc.get("security_policy_sha256") != security_policy.security_policy_sha256
+            or doc.get("qualification_id") != qualification_id
+            or doc.get("scope_sha256") != expected_scope_sha256):
         return _fail(
             "READY_PROOF_BINDING_FAILED",
             "doctor host/service/policy identity does not match pinned Deployment",
@@ -253,6 +290,7 @@ def verify_production_broker_ready(
             expected_purpose="host",
             expected_operation="host-ready-attestation",
             now=current_time,
+            max_lifetime=300,
         )
     except (VerificationError, ValueError, TypeError, KeyError) as exc:
         return _fail(
@@ -265,6 +303,9 @@ def verify_production_broker_ready(
         "host_sid": deployment.host_sid,
         "executor_sid": deployment.executor_sid,
         "policy_sha256": deployment.policy_sha256,
+        "security_policy_sha256": security_policy.security_policy_sha256,
+        "qualification_id": qualification_id,
+        "scope_sha256": expected_scope_sha256,
         "doctor_digest": expected_digest,
         "nonce": expected_nonce,
     }
@@ -284,6 +325,9 @@ def verify_production_broker_ready(
             "schema": PRODUCTION_DOCTOR_SCHEMA,
             "execution_mode": doc.get("execution_mode"),
             "isolation_claim": doc.get("isolation_claim"),
+            "evidence_tier": qualification.get("evidence_tier"),
+            "qualification_id": qualification_id,
+            "security_policy_sha256": security_policy.security_policy_sha256,
             "key_provider_kind": key_provider_kind,
             "host_key_fingerprint": fingerprint.lower(),
             "doctor_digest": expected_digest,

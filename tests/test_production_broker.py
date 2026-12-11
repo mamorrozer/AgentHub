@@ -55,11 +55,11 @@ class ProductionBrokerTests(unittest.TestCase):
             journal = ReplayJournal(path)
             journal.consume('grant','nonce','a'*64,'launch','old-service')
             broker = Broker(journal=journal)
-            response = broker.reconcile({'launch_id':'launch'})
+            response = broker.reconcile({'launch_id':'launch'}, service_instance=broker.service_instance)
             self.assertEqual(response['state'],'UNKNOWN')
             self.assertFalse(response['retry_permitted'])
-            self.assertEqual(broker.cancel({'launch_id':'launch'})['state'],'UNKNOWN')
-            self.assertTrue(broker.cleanup({'launch_id':'launch'})['evidence_retained'])
+            self.assertEqual(broker.cancel({'launch_id':'launch'}, service_instance=broker.service_instance)['state'],'UNKNOWN')
+            self.assertTrue(broker.cleanup({'launch_id':'launch'}, service_instance=broker.service_instance)['evidence_retained'])
             self.assertTrue(journal.audit()['valid'])
             self.assertEqual(journal.get('launch')['state'],'UNKNOWN')
 
@@ -67,7 +67,7 @@ class ProductionBrokerTests(unittest.TestCase):
         Broker, _ = self.api()
         broker = Broker()
         for operation in (broker.poll,broker.cancel,broker.reconcile,broker.cleanup):
-            self.assertEqual(operation({'pid':os.getpid()})['reason_code'],'LAUNCH_UNKNOWN')
+            self.assertEqual(operation({'pid':os.getpid()}, service_instance=broker.service_instance)['reason_code'],'LAUNCH_UNKNOWN')
 
     def test_doctor_cli_exits_blocked(self):
         self.api()
@@ -90,7 +90,7 @@ class ProductionBrokerTests(unittest.TestCase):
     def test_real_signed_grant_checks_precede_missing_deployment(self):
         Broker, Deployment = self.api()
         from agenthub_host.keys import CngKeyProvider, KeyPurpose, TrustCatalogue, VerificationError
-        from agenthub_host.protocol import digest, SecurityError
+        from agenthub_host.protocol import digest, MAX_GRANT_LIFETIME, SecurityError
         from agenthub_host.windows import measure_current_process
         current = measure_current_process()
         config = Deployment('synthetic-instance',current['sid'],'S-1-5-21-999-999-999-999',
@@ -107,12 +107,21 @@ class ProductionBrokerTests(unittest.TestCase):
             envelope = key.sign_envelope(grant,operation='launch-grant',issued_at=now,expires_at=now+60)
             broker = Broker(deployment=config,authority_catalogue=catalogue,
                             grant_provider=lambda _:envelope)
+            oversized_envelope = key.sign_envelope(
+                grant, operation='launch-grant', issued_at=now,
+                expires_at=now+MAX_GRANT_LIFETIME+1,
+            )
+            broker.grant_provider = lambda _: oversized_envelope
+            with self.assertRaises(VerificationError) as caught:
+                broker.prepare(req, service_instance=broker.service_instance)
+            self.assertIn('maximum lifetime', str(caught.exception))
+            broker.grant_provider = lambda _: envelope
             with self.assertRaises(SecurityError) as caught:
-                broker.prepare(req)
+                broker.prepare(req, service_instance=broker.service_instance)
             self.assertEqual(caught.exception.code,'PRODUCTION_DEPLOYMENT_BLOCKED')
             envelope['payload']['host_sid']='S-1-5-21-forged'
             with self.assertRaises(VerificationError):
-                broker.prepare(req)
+                broker.prepare(req, service_instance=broker.service_instance)
             for field,value,code in [('host_sid','S-1-5-21-other','HOST_SID_MISMATCH'),
                      ('executor_sid',current['sid'],'EXECUTOR_SID_MISMATCH'),
                      ('host_instance','other','HOST_INSTANCE_MISMATCH'),
@@ -121,7 +130,7 @@ class ProductionBrokerTests(unittest.TestCase):
                                           issued_at=now,expires_at=now+60)
                 broker.grant_provider=lambda _,signed=signed:signed
                 with self.assertRaises(SecurityError) as caught:
-                    broker.prepare(req)
+                    broker.prepare(req, service_instance=broker.service_instance)
                 self.assertEqual(caught.exception.code,code)
         finally:
             key.delete_disposable_for_test()

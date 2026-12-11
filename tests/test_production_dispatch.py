@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 import struct
+import tempfile
 import time
 import unittest
 import uuid
@@ -21,6 +23,7 @@ from agenthub_host.dispatch import (
 )
 from agenthub_host.keys import CngKeyProvider, KeyPurpose, TrustCatalogue, VerificationError
 from agenthub_host.protocol import SecurityError
+from agenthub_host.state import ReplayJournal
 from agenthub_host.windows import measure_current_process
 
 
@@ -48,11 +51,11 @@ class DispatchFramingTests(unittest.TestCase):
             validate_pipe_name(r"\\.\pipe\OtherPipe")
         self.assertEqual(
             build_pipe_sddl("S-1-5-21-1-2-3", "S-1-5-21-1-2-3"),
-            "D:P(A;;GA;;;S-1-5-21-1-2-3)",
+            "D:P(A;;0x0012019F;;;S-1-5-21-1-2-3)",
         )
         self.assertEqual(
             build_pipe_sddl("S-1-5-21-1-2-3", "S-1-5-21-1-2-4"),
-            "D:P(A;;GA;;;S-1-5-21-1-2-3)(A;;GA;;;S-1-5-21-1-2-4)",
+            "D:P(A;;0x0012019F;;;S-1-5-21-1-2-3)(A;;GRGW;;;S-1-5-21-1-2-4)",
         )
 
 
@@ -67,6 +70,9 @@ class AuthenticatedDispatchTests(unittest.TestCase):
         self.addCleanup(self.host_key.delete_disposable_for_test)
         self.auth_cat = TrustCatalogue([self.auth_key.trust_record(not_before=self.now - 60, not_after=self.now + 3600)])
         self.host_cat = TrustCatalogue([self.host_key.trust_record(not_before=self.now - 60, not_after=self.now + 3600)])
+        self.state_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.state_dir.cleanup)
+        self.journal = ReplayJournal(Path(self.state_dir.name) / "journal.sqlite3")
         self.deployment = Deployment(
             host_instance="dispatch-test-host",
             host_sid=self.current["sid"],
@@ -79,6 +85,7 @@ class AuthenticatedDispatchTests(unittest.TestCase):
             host_key=self.host_key,
             authority_catalogue=self.auth_cat,
             host_catalogue=self.host_cat,
+            journal=self.journal,
         )
         self.server = AuthenticatedDispatchServer(
             self.broker,
@@ -86,6 +93,7 @@ class AuthenticatedDispatchTests(unittest.TestCase):
             host_key=self.host_key,
             authority_catalogue=self.auth_cat,
             expected_authority_sid=self.current["sid"],
+            journal=self.journal,
         )
 
     def test_cng_mutual_auth_doctor_and_replay_rejection(self):
@@ -142,6 +150,51 @@ class AuthenticatedDispatchTests(unittest.TestCase):
         with self.assertRaises(VerificationError):
             self.server.handle_request_envelope(wrong_purpose, peer_sid=self.current["sid"], now=self.now)
 
+    def test_every_lifecycle_action_requires_the_exact_service_instance(self):
+        for action in ("prepare", "start", "poll", "cancel", "reconcile", "cleanup"):
+            for service_instance, expected_code in (
+                (None, "DISPATCH_SERVICE_INSTANCE_REQUIRED"),
+                ("stale-service-instance", "DISPATCH_SERVICE_INSTANCE_MISMATCH"),
+            ):
+                payload = {
+                    "schema": "agenthub.production-dispatch-request/1",
+                    "request_id": "req-" + uuid.uuid4().hex,
+                    "nonce": uuid.uuid4().hex,
+                    "action": action,
+                    "host_instance": self.deployment.host_instance,
+                    "service_instance": service_instance,
+                    "payload": {},
+                    "issued_at": self.now,
+                    "expires_at": self.now + 30,
+                }
+                envelope = self.auth_key.sign_envelope(
+                    payload, operation="dispatch-request", issued_at=self.now,
+                    expires_at=self.now + 30,
+                )
+                with self.subTest(action=action, service_instance=service_instance):
+                    with self.assertRaises(SecurityError) as caught:
+                        self.server.handle_request_envelope(
+                            envelope, peer_sid=self.current["sid"], now=self.now
+                        )
+                    self.assertEqual(caught.exception.code, expected_code)
+
+    def test_replay_nonce_persists_and_saturated_journal_does_not_evict(self):
+        journal_path = Path(self.state_dir.name) / "one-slot.sqlite3"
+        one_slot = ReplayJournal(journal_path, nonce_capacity=1)
+        server = AuthenticatedDispatchServer(
+            self.broker, deployment=self.deployment, host_key=self.host_key,
+            authority_catalogue=self.auth_cat, journal=one_slot,
+        )
+        server._burn_nonce("one-live", self.now + 30, self.now, "svc")
+        with self.assertRaises(SecurityError) as full:
+            server._burn_nonce("must-not-evict", self.now + 30, self.now, "svc")
+        self.assertEqual(full.exception.code, "DISPATCH_NONCE_CAPACITY")
+        reopened = ReplayJournal(journal_path, nonce_capacity=1)
+        server.journal = reopened
+        with self.assertRaises(SecurityError) as replay:
+            server._burn_nonce("one-live", self.now + 30, self.now + 1, "svc")
+        self.assertEqual(replay.exception.code, "DISPATCH_NONCE_REPLAYED")
+
     def test_windows_named_pipe_roundtrip_with_real_sddl_and_cng(self):
         pipe_name = rf"\\.\pipe\AgentHub.ProductionHost.test_{uuid.uuid4().hex[:16]}"
         pipe_server = WindowsNamedPipeServer(
@@ -164,6 +217,46 @@ class AuthenticatedDispatchTests(unittest.TestCase):
             self.assertEqual(res["status"], "BLOCKED")
         finally:
             pipe_server.stop()
+
+    def test_pipe_server_stop_cancels_blocked_connect_and_joins_thread(self):
+        pipe_name = rf"\\.\pipe\AgentHub.ProductionHost.stop_{uuid.uuid4().hex[:16]}"
+        pipe_server = WindowsNamedPipeServer(
+            pipe_name, self.server, host_sid=self.current["sid"],
+            authority_sid=self.current["sid"],
+        )
+        pipe_server.start()
+        serving_thread = pipe_server._thread
+        self.assertTrue(pipe_server.ready)
+        pipe_server.stop(timeout=2.0)
+        self.assertFalse(serving_thread.is_alive())
+        self.assertFalse(pipe_server.ready)
+
+    def test_incomplete_pipe_frame_is_bounded_and_service_stop_reclaims_thread(self):
+        from agenthub_host.dispatch import _pipe_win32, _write_all_handle
+
+        pipe_name = rf"\\.\pipe\AgentHub.ProductionHost.incomplete_{uuid.uuid4().hex[:16]}"
+        pipe_server = WindowsNamedPipeServer(
+            pipe_name, self.server, host_sid=self.current["sid"],
+            authority_sid=self.current["sid"],
+        )
+        pipe_server.io_timeout = 0.25
+        pipe_server.start()
+        kernel32, _ = _pipe_win32()
+        handle = kernel32.CreateFileW(
+            pipe_name, 0xC0000000, 0, None, 3,
+            0x00100000 | 0x00010000 | 0x40000000, None,
+        )
+        self.assertNotEqual(handle, 0)
+        try:
+            _write_all_handle(kernel32, handle, b"\x00\x00", timeout_seconds=1.0)
+            time.sleep(0.5)
+            self.assertTrue(pipe_server.ready)
+        finally:
+            kernel32.CloseHandle(handle)
+        serving_thread = pipe_server._thread
+        pipe_server.stop(timeout=2.0)
+        self.assertFalse(serving_thread.is_alive())
+        self.assertFalse(pipe_server.ready)
 
 
 if __name__ == "__main__":

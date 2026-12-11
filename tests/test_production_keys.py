@@ -45,7 +45,8 @@ if importlib.util.find_spec("agenthub_host") is not None:
                                    catalogue or self.catalogue,
                                    expected_purpose=kwargs.get("purpose", KeyPurpose.AUTHORITY),
                                    expected_operation=kwargs.get("operation", "enroll-host"),
-                                   now=kwargs.get("now", 250))
+                                   now=kwargs.get("now", 250),
+                                   max_lifetime=kwargs.get("max_lifetime"))
 
         def test_real_sign_public_verify_reopen_and_private_export_refused(self):
             self.assertEqual(self.verify()["epoch"], 3)
@@ -102,6 +103,24 @@ if importlib.util.find_spec("agenthub_host") is not None:
                     TrustCatalogue([record])
             with self.assertRaises(VerificationError):
                 TrustCatalogue([self.record, self.record])
+
+        def test_catalogue_fingerprint_pin_checks_role_validity_revocation_and_lifetime(self):
+            fingerprint = self.record["fingerprint"]
+            self.assertTrue(self.catalogue.pins_fingerprint(
+                fingerprint, purpose=KeyPurpose.AUTHORITY, now=250
+            ))
+            self.assertFalse(self.catalogue.pins_fingerprint(
+                fingerprint, purpose=KeyPurpose.HOST, now=250
+            ))
+            revoked = TrustCatalogue([dict(self.record, revoked=True)])
+            self.assertFalse(revoked.pins_fingerprint(
+                fingerprint, purpose=KeyPurpose.AUTHORITY, now=250
+            ))
+            self.assertFalse(self.catalogue.pins_fingerprint(
+                fingerprint, purpose=KeyPurpose.AUTHORITY, now=500
+            ))
+            with self.assertRaisesRegex(VerificationError, "maximum lifetime"):
+                self.verify(max_lifetime=100)
 
         def test_rotation_supports_overlap_and_revokes_old_identity(self):
             replacement = CngKeyProvider.provision("disposable-test-" + uuid.uuid4().hex,

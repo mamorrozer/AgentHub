@@ -1,0 +1,1442 @@
+test_explicit_snapshot_identifier_is_preserved (tests.test_accept_candidate_backup.BackupEvidenceTests.test_explicit_snapshot_identifier_is_preserved) ... ok
+test_installed_backup_probe_runs_in_a_fresh_interpreter (tests.test_accept_candidate_backup.BackupEvidenceTests.test_installed_backup_probe_runs_in_a_fresh_interpreter) ... ok
+test_missing_snapshot_identity_fails_closed (tests.test_accept_candidate_backup.BackupEvidenceTests.test_missing_snapshot_identity_fails_closed) ... ok
+test_snapshot_identifier_falls_back_to_snapshot_directory_name (tests.test_accept_candidate_backup.BackupEvidenceTests.test_snapshot_identifier_falls_back_to_snapshot_directory_name) ... ok
+test_declares_synthetic_and_virtual_workers_only_without_changing_project_identity (tests.test_accept_candidate_backup.SyntheticProjectPolicyTests.test_declares_synthetic_and_virtual_workers_only_without_changing_project_identity) ... ok
+test_refuses_unexpected_project_marker_schema (tests.test_accept_candidate_backup.SyntheticProjectPolicyTests.test_refuses_unexpected_project_marker_schema) ... ok
+test_actual_store_success_publishes_result (tests.test_accept_candidate_history.CandidateHistoryTests.test_actual_store_success_publishes_result) ... ok
+test_missing_result_publication_is_refused (tests.test_accept_candidate_history.CandidateHistoryTests.test_missing_result_publication_is_refused) ... ok
+test_multiple_attempts_are_refused (tests.test_accept_candidate_history.CandidateHistoryTests.test_multiple_attempts_are_refused) ... ok
+test_persisted_history_schema_retains_verified_result (tests.test_accept_candidate_history.CandidateHistoryTests.test_persisted_history_schema_retains_verified_result) ... ok
+test_persisted_missing_publication_or_wrong_result_is_refused (tests.test_accept_candidate_history.CandidateHistoryTests.test_persisted_missing_publication_or_wrong_result_is_refused) ... ok
+test_publication_from_different_task_or_attempt_is_refused (tests.test_accept_candidate_history.CandidateHistoryTests.test_publication_from_different_task_or_attempt_is_refused) ... ok
+test_wrong_approval_or_obsolete_terminal_event_is_refused (tests.test_accept_candidate_history.CandidateHistoryTests.test_wrong_approval_or_obsolete_terminal_event_is_refused) ... ok
+test_wrong_candidate_build_or_source_digest_is_refused (tests.test_accept_candidate_history.CandidateHistoryTests.test_wrong_candidate_build_or_source_digest_is_refused) ... ok
+test_af05_failure_list_and_recovery_integer_are_counted (tests.test_acceptance_runner.EvidenceAccountingTests.test_af05_failure_list_and_recovery_integer_are_counted) ... ok
+test_expected_failures_are_not_double_counted_or_called_pass (tests.test_acceptance_runner.EvidenceAccountingTests.test_expected_failures_are_not_double_counted_or_called_pass) ... ok
+test_failed_unittest_does_not_count_errors_or_skips_as_passes (tests.test_acceptance_runner.EvidenceAccountingTests.test_failed_unittest_does_not_count_errors_or_skips_as_passes) ... ok
+test_missing_test_footer_is_unknown (tests.test_acceptance_runner.EvidenceAccountingTests.test_missing_test_footer_is_unknown) ... ok
+test_node_failure_is_not_a_pass (tests.test_acceptance_runner.EvidenceAccountingTests.test_node_failure_is_not_a_pass) ... ok
+test_adjacent_test_sources_remain_packaged (tests.test_acceptance_runner.PackagingRuntimeTests.test_adjacent_test_sources_remain_packaged) ... ok
+test_generated_results_and_worktree_instructions_are_excluded (tests.test_acceptance_runner.PackagingRuntimeTests.test_generated_results_and_worktree_instructions_are_excluded) ... ok
+test_nested_product_runtime_source_is_still_scanned (tests.test_acceptance_runner.PackagingRuntimeTests.test_nested_product_runtime_source_is_still_scanned) ... ok
+test_source_runtime_is_pruned_but_packaged_runtime_still_blocks (tests.test_acceptance_runner.PackagingRuntimeTests.test_source_runtime_is_pruned_but_packaged_runtime_still_blocks) ... ok
+test_af05_owns_its_root_declarations (tests.test_acceptance_runner.SuiteEnvironmentTests.test_af05_owns_its_root_declarations) ... ok
+test_explicit_temp_is_worktree_local_and_outside_app (tests.test_acceptance_runner.SuiteEnvironmentTests.test_explicit_temp_is_worktree_local_and_outside_app) ... ok
+test_normal_suite_receives_isolated_data_root (tests.test_acceptance_runner.SuiteEnvironmentTests.test_normal_suite_receives_isolated_data_root) ... ok
+test_panel_uses_bundled_playwright_and_inherited_cache (tests.test_acceptance_runner.SuiteEnvironmentTests.test_panel_uses_bundled_playwright_and_inherited_cache) ... ok
+test_unified_tools_command_serializes_all_files_with_timeout (tests.test_acceptance_runner.SuiteEnvironmentTests.test_unified_tools_command_serializes_all_files_with_timeout) ... ok
+test_active_venv_stays_excluded (tests.test_ad01_digest_contract.SourceDigestContract.test_active_venv_stays_excluded) ... ok
+test_installer_venv_quarantine_is_not_counted (tests.test_ad01_digest_contract.SourceDigestContract.test_installer_venv_quarantine_is_not_counted)
+install.cmd moves the previous venv to .venv.previous-<rand>. ... ok
+test_protected_config_change_is_detected (tests.test_ad01_digest_contract.SourceDigestContract.test_protected_config_change_is_detected)
+Only data_root.json is exempt; other config/ files stay protected. ... ok
+test_source_change_is_detected (tests.test_ad01_digest_contract.SourceDigestContract.test_source_change_is_detected) ... ok
+test_wizard_data_root_does_not_change_digest (tests.test_ad01_digest_contract.SourceDigestContract.test_wizard_data_root_does_not_change_digest)
+A wizard-written config/data_root.json is run-time state, not source. ... ok
+test_token_changes_on_pid_reuse_facts (tests.test_ad01_launcher_contract.InstanceToken.test_token_changes_on_pid_reuse_facts) ... ok
+test_token_is_stable_for_same_facts (tests.test_ad01_launcher_contract.InstanceToken.test_token_is_stable_for_same_facts) ... ok
+test_exact_root_and_port_is_ours (tests.test_ad01_launcher_contract.OwnershipPredicate.test_exact_root_and_port_is_ours) ... ok
+test_other_port_is_foreign (tests.test_ad01_launcher_contract.OwnershipPredicate.test_other_port_is_foreign) ... ok
+test_port_equals_form_is_accepted (tests.test_ad01_launcher_contract.OwnershipPredicate.test_port_equals_form_is_accepted) ... ok
+test_same_port_other_program_root_is_foreign (tests.test_ad01_launcher_contract.OwnershipPredicate.test_same_port_other_program_root_is_foreign) ... ok
+test_unrelated_process_is_foreign (tests.test_ad01_launcher_contract.OwnershipPredicate.test_unrelated_process_is_foreign) ... ok
+test_corrupt_port_file_is_ignored (tests.test_ad01_launcher_contract.PortResolution.test_corrupt_port_file_is_ignored) ... ok
+test_default_only_when_nothing_is_known (tests.test_ad01_launcher_contract.PortResolution.test_default_only_when_nothing_is_known) ... ok
+test_explicit_wins (tests.test_ad01_launcher_contract.PortResolution.test_explicit_wins) ... ok
+test_port_file_beats_record (tests.test_ad01_launcher_contract.PortResolution.test_port_file_beats_record) ... ok
+test_record_is_used_when_file_missing (tests.test_ad01_launcher_contract.PortResolution.test_record_is_used_when_file_missing) ... ok
+test_bound_port_is_not_free (tests.test_ad01_launcher_contract.WaitPortFree.test_bound_port_is_not_free) ... ok
+test_released_port_is_free (tests.test_ad01_launcher_contract.WaitPortFree.test_released_port_is_free) ... ok
+test_01_runtime_state_never_enters_digest (tests.test_ad02_digest_exclusions.DigestExclusionTests.test_01_runtime_state_never_enters_digest) ... ok
+test_02_protected_files_stay_in_digest (tests.test_ad02_digest_exclusions.DigestExclusionTests.test_02_protected_files_stay_in_digest) ... ok
+test_03_runtime_writes_keep_digest_stable (tests.test_ad02_digest_exclusions.DigestExclusionTests.test_03_runtime_writes_keep_digest_stable)
+模拟 install / 首启 / 再启 / 测试产物的写入序列，摘要必须恒定。 ... ok
+test_04_policy_edits_still_change_digest (tests.test_ad02_digest_exclusions.DigestExclusionTests.test_04_policy_edits_still_change_digest) ... ok
+test_05_source_edit_still_changes_digest (tests.test_ad02_digest_exclusions.DigestExclusionTests.test_05_source_edit_still_changes_digest) ... ok
+test_06_example_config_still_changes_digest (tests.test_ad02_digest_exclusions.DigestExclusionTests.test_06_example_config_still_changes_digest) ... ok
+test_07_guard_and_digest_agree_on_runtime_state (tests.test_ad02_digest_exclusions.DigestExclusionTests.test_07_guard_and_digest_agree_on_runtime_state)
+打包与摘要的运行期策略不得冲突。 ... ok
+test_08_drift_refusal_is_structured_and_nonzero (tests.test_ad02_digest_exclusions.SwitchFailClosedTests.test_08_drift_refusal_is_structured_and_nonzero) ... ok
+test_09_register_error_is_structured_and_nonzero (tests.test_ad02_digest_exclusions.SwitchFailClosedTests.test_09_register_error_is_structured_and_nonzero) ... ok
+test_10_activation_does_not_proceed_after_refusal (tests.test_ad02_digest_exclusions.SwitchFailClosedTests.test_10_activation_does_not_proceed_after_refusal)
+拒绝后不得继续调用写指针的逻辑。 ... ok
+test_11_unknown_action_exits_via_argparse (tests.test_ad02_digest_exclusions.SwitchFailClosedTests.test_11_unknown_action_exits_via_argparse)
+非 ValueError 的控制流不受影响：未知 action 仍由 argparse 拦截。 ... ok
+test_missing_and_tampered_are_never_trusted (tests.test_ad03_report_state.ArtifactTruthTests.test_missing_and_tampered_are_never_trusted) ... ok
+test_registered_present_verified_are_distinct (tests.test_ad03_report_state.ArtifactTruthTests.test_registered_present_verified_are_distinct) ... ok
+test_report_line_separates_the_three_numbers (tests.test_ad03_report_state.ArtifactTruthTests.test_report_line_separates_the_three_numbers) ... ok
+test_same_record_from_ledger_and_result_is_counted_once (tests.test_ad03_report_state.ArtifactTruthTests.test_same_record_from_ledger_and_result_is_counted_once) ... ok
+test_blocked_dag_returns_finished_without_a_runner_log (tests.test_ad03_report_state.DispatchPreflightTests.test_blocked_dag_returns_finished_without_a_runner_log) ... ok
+test_bridge_guard_still_blocks_unverified_codex (tests.test_ad03_report_state.OnlinePreflightTests.test_bridge_guard_still_blocks_unverified_codex) ... ok
+test_disabled_online_step_is_blocked_with_disabled_reason (tests.test_ad03_report_state.OnlinePreflightTests.test_disabled_online_step_is_blocked_with_disabled_reason) ... ok
+test_local_step_is_never_gated_by_the_online_preflight (tests.test_ad03_report_state.OnlinePreflightTests.test_local_step_is_never_gated_by_the_online_preflight) ... ok
+test_unverified_online_step_is_blocked_before_launch (tests.test_ad03_report_state.OnlinePreflightTests.test_unverified_online_step_is_blocked_before_launch) ... ok
+test_historical_task_without_a_recorded_version_is_not_backfilled (tests.test_ad03_report_state.ProductVersionTests.test_historical_task_without_a_recorded_version_is_not_backfilled) ... ok
+test_missing_manifest_is_unavailable_and_invents_nothing (tests.test_ad03_report_state.ProductVersionTests.test_missing_manifest_is_unavailable_and_invents_nothing) ... ok
+test_report_header_shows_product_version_not_baseline (tests.test_ad03_report_state.ProductVersionTests.test_report_header_shows_product_version_not_baseline) ... ok
+test_runtime_version_reads_the_manifest_instead_of_a_constant (tests.test_ad03_report_state.ProductVersionTests.test_runtime_version_reads_the_manifest_instead_of_a_constant) ... ok
+test_01_valid_digest_has_no_problem (tests.test_ad04_identity_and_probe.DigestProblemTests.test_01_valid_digest_has_no_problem) ... ok
+test_02_empty_string_is_a_problem (tests.test_ad04_identity_and_probe.DigestProblemTests.test_02_empty_string_is_a_problem) ... ok
+test_03_whitespace_only_is_a_problem (tests.test_ad04_identity_and_probe.DigestProblemTests.test_03_whitespace_only_is_a_problem) ... ok
+test_04_missing_field_is_a_problem (tests.test_ad04_identity_and_probe.DigestProblemTests.test_04_missing_field_is_a_problem) ... ok
+test_05_wrong_type_is_a_problem (tests.test_ad04_identity_and_probe.DigestProblemTests.test_05_wrong_type_is_a_problem) ... ok
+test_06_bad_format_is_a_problem (tests.test_ad04_identity_and_probe.DigestProblemTests.test_06_bad_format_is_a_problem) ... ok
+test_07_missing_manifest_is_a_problem (tests.test_ad04_identity_and_probe.DigestProblemTests.test_07_missing_manifest_is_a_problem) ... ok
+test_14_doctor_flags_empty_digest (tests.test_ad04_identity_and_probe.DoctorIdentityTests.test_14_doctor_flags_empty_digest) ... ok
+test_15_doctor_flags_bad_format (tests.test_ad04_identity_and_probe.DoctorIdentityTests.test_15_doctor_flags_bad_format) ... ok
+test_16_doctor_flags_source_modified (tests.test_ad04_identity_and_probe.DoctorIdentityTests.test_16_doctor_flags_source_modified) ... ok
+test_17_default_target_is_outside_product_root (tests.test_ad04_identity_and_probe.ProbeDirectoryTests.test_17_default_target_is_outside_product_root) ... ok
+test_18_explicit_product_root_target_is_refused (tests.test_ad04_identity_and_probe.ProbeDirectoryTests.test_18_explicit_product_root_target_is_refused) ... ok
+test_19_explicit_outside_target_is_allowed (tests.test_ad04_identity_and_probe.ProbeDirectoryTests.test_19_explicit_outside_target_is_allowed) ... ok
+test_08_describe_marks_drift_for_empty_digest (tests.test_ad04_identity_and_probe.SwitchIdentityTests.test_08_describe_marks_drift_for_empty_digest) ... ok
+test_09_register_refuses_invalid_identity (tests.test_ad04_identity_and_probe.SwitchIdentityTests.test_09_register_refuses_invalid_identity) ... ok
+test_10_register_accepts_valid_identity (tests.test_ad04_identity_and_probe.SwitchIdentityTests.test_10_register_accepts_valid_identity) ... ok
+test_11_activate_refuses_empty_digest_with_structured_error (tests.test_ad04_identity_and_probe.SwitchIdentityTests.test_11_activate_refuses_empty_digest_with_structured_error) ... ok
+test_12_activate_refuses_real_drift (tests.test_ad04_identity_and_probe.SwitchIdentityTests.test_12_activate_refuses_real_drift) ... ok
+test_13_activate_does_not_write_pointer_on_refusal (tests.test_ad04_identity_and_probe.SwitchIdentityTests.test_13_activate_does_not_write_pointer_on_refusal) ... ok
+test_changes_since_is_gap_free_and_repeatable (tests.test_ae04_execution_history.CorruptionAndRestoreTests.test_changes_since_is_gap_free_and_repeatable) ... ok
+test_corrupt_ledger_is_reported_not_crashed (tests.test_ae04_execution_history.CorruptionAndRestoreTests.test_corrupt_ledger_is_reported_not_crashed) ... ok
+test_verified_backup_restores_a_corrupt_ledger (tests.test_ae04_execution_history.CorruptionAndRestoreTests.test_verified_backup_restores_a_corrupt_ledger) ... ok
+test_environment_declaration_wins_and_markers_are_not_guessed (tests.test_ae04_execution_history.IdentityTests.test_environment_declaration_wins_and_markers_are_not_guessed) ... ok
+test_new_ledger_gets_history_schema_and_records_identity (tests.test_ae04_execution_history.IdentityTests.test_new_ledger_gets_history_schema_and_records_identity) ... ok
+test_start_is_all_or_nothing_with_the_state_transition (tests.test_ae04_execution_history.IdentityTests.test_start_is_all_or_nothing_with_the_state_transition) ... ok
+test_legacy_ledger_stays_readable_and_reports_unknown (tests.test_ae04_execution_history.LegacyReadTests.test_legacy_ledger_stays_readable_and_reports_unknown) ... ok
+test_minimal_legacy_table_without_new_columns_reads (tests.test_ae04_execution_history.LegacyReadTests.test_minimal_legacy_table_without_new_columns_reads) ... ok
+test_cancel_before_start_is_a_lifecycle_cancel (tests.test_ae04_execution_history.LifecycleTests.test_cancel_before_start_is_a_lifecycle_cancel) ... ok
+test_failure_keeps_the_reason_and_the_attempt (tests.test_ae04_execution_history.LifecycleTests.test_failure_keeps_the_reason_and_the_attempt) ... ok
+test_local_stop_is_recorded_as_stopped_not_as_a_failure (tests.test_ae04_execution_history.LifecycleTests.test_local_stop_is_recorded_as_stopped_not_as_a_failure) ... ok
+test_success_records_result_publish_and_acceptance (tests.test_ae04_execution_history.LifecycleTests.test_success_records_result_publish_and_acceptance) ... ok
+test_timeout_stop_is_distinguished_from_uncertain (tests.test_ae04_execution_history.LifecycleTests.test_timeout_stop_is_distinguished_from_uncertain) ... ok
+test_apply_backs_up_verifies_and_is_idempotent (tests.test_ae04_execution_history.MigrationTests.test_apply_backs_up_verifies_and_is_idempotent) ... ok
+test_non_n02_file_is_refused (tests.test_ae04_execution_history.MigrationTests.test_non_n02_file_is_refused) ... ok
+test_plan_is_a_dry_run (tests.test_ae04_execution_history.MigrationTests.test_plan_is_a_dry_run) ... ok
+test_rollback_refuses_a_tampered_backup (tests.test_ae04_execution_history.MigrationTests.test_rollback_refuses_a_tampered_backup) ... ok
+test_rollback_restores_the_verified_bytes (tests.test_ae04_execution_history.MigrationTests.test_rollback_restores_the_verified_bytes) ... ok
+test_no_second_ledger_file_is_created (tests.test_ae04_execution_history.PrivacyAndReadOnlyTests.test_no_second_ledger_file_is_created) ... ok
+test_query_layer_never_writes (tests.test_ae04_execution_history.PrivacyAndReadOnlyTests.test_query_layer_never_writes) ... ok
+test_secret_looking_text_is_redacted_before_it_reaches_the_ledger (tests.test_ae04_execution_history.PrivacyAndReadOnlyTests.test_secret_looking_text_is_redacted_before_it_reaches_the_ledger) ... ok
+test_retry_keeps_its_own_identity_and_version (tests.test_ae04_execution_history.RetryAndUpgradeTests.test_retry_keeps_its_own_identity_and_version) ... ok
+test_settled_attempt_is_never_rewritten (tests.test_ae04_execution_history.RetryAndUpgradeTests.test_settled_attempt_is_never_rewritten) ... ok
+test_claude_and_gemini_and_antigravity_write_project_files (tests.test_ae05_n03_mcp_clients.GenerateTests.test_claude_and_gemini_and_antigravity_write_project_files) ... ok
+test_client_native_tool_allowlists (tests.test_ae05_n03_mcp_clients.GenerateTests.test_client_native_tool_allowlists) ... ok
+test_codex_is_disabled_by_policy (tests.test_ae05_n03_mcp_clients.GenerateTests.test_codex_is_disabled_by_policy) ... ok
+test_data_root_unset_is_refused (tests.test_ae05_n03_mcp_clients.GenerateTests.test_data_root_unset_is_refused) ... ok
+test_deepseek_and_workbuddy_are_not_hosts (tests.test_ae05_n03_mcp_clients.GenerateTests.test_deepseek_and_workbuddy_are_not_hosts) ... ok
+test_global_path_is_refused (tests.test_ae05_n03_mcp_clients.GenerateTests.test_global_path_is_refused) ... ok
+test_merge_preserves_other_keys (tests.test_ae05_n03_mcp_clients.GenerateTests.test_merge_preserves_other_keys) ... ok
+test_opencode_v2_nesting_and_legacy_switch (tests.test_ae05_n03_mcp_clients.GenerateTests.test_opencode_v2_nesting_and_legacy_switch) ... ok
+test_readonly_profile_is_the_default (tests.test_ae05_n03_mcp_clients.GenerateTests.test_readonly_profile_is_the_default) ... ok
+test_second_generate_without_merge_is_refused (tests.test_ae05_n03_mcp_clients.GenerateTests.test_second_generate_without_merge_is_refused) ... ok
+test_w06_data_root_contract (tests.test_ae05_n03_mcp_clients.GenerateTests.test_w06_data_root_contract) ... ok
+test_diagnose_ok_after_generate (tests.test_ae05_n03_mcp_clients.LifecycleTests.test_diagnose_ok_after_generate) ... FAIL
+test_diagnose_reports_missing_config (tests.test_ae05_n03_mcp_clients.LifecycleTests.test_diagnose_reports_missing_config) ... ok
+test_remove_is_scoped_and_backed_up (tests.test_ae05_n03_mcp_clients.LifecycleTests.test_remove_is_scoped_and_backed_up) ... ok
+test_remove_keeps_other_servers (tests.test_ae05_n03_mcp_clients.LifecycleTests.test_remove_keeps_other_servers) ... ok
+test_remove_refuses_toml (tests.test_ae05_n03_mcp_clients.LifecycleTests.test_remove_refuses_toml) ... ok
+test_full_profile_still_available_for_other_tasks (tests.test_ae05_n03_mcp_clients.ServerProfileTests.test_full_profile_still_available_for_other_tasks) ... ERROR
+test_readonly_profile_hides_execution_tools (tests.test_ae05_n03_mcp_clients.ServerProfileTests.test_readonly_profile_hides_execution_tools) ... ERROR
+test_registry_marks_kinds (tests.test_ae05_n03_mcp_clients.TemplateTests.test_registry_marks_kinds) ... ok
+test_templates_use_placeholders_only (tests.test_ae05_n03_mcp_clients.TemplateTests.test_templates_use_placeholders_only) ... ok
+test_aligned_views_pass (tests.test_af01r3_consistency.ConsistencyTests.test_aligned_views_pass) ... ok
+test_duplicate_project_id_fails (tests.test_af01r3_consistency.ConsistencyTests.test_duplicate_project_id_fails) ... ok
+test_missing_n02_entry_fails (tests.test_af01r3_consistency.ConsistencyTests.test_missing_n02_entry_fails) ... ok
+test_orphan_k07_root_fails (tests.test_af01r3_consistency.ConsistencyTests.test_orphan_k07_root_fails) ... ok
+test_unconfigured_view_is_not_a_pass (tests.test_af01r3_consistency.ConsistencyTests.test_unconfigured_view_is_not_a_pass) ... ok
+test_flag_alone_on_production_root_is_refused (tests.test_af01r3_console_kind.ConsoleKindTests.test_flag_alone_on_production_root_is_refused) ... ok
+test_flag_inside_isolated_test_root_is_harness (tests.test_af01r3_console_kind.ConsoleKindTests.test_flag_inside_isolated_test_root_is_harness) ... ok
+test_flag_with_partial_test_env_is_refused (tests.test_af01r3_console_kind.ConsoleKindTests.test_flag_with_partial_test_env_is_refused) ... ok
+test_non_tty_without_flag_is_refused (tests.test_af01r3_console_kind.ConsoleKindTests.test_non_tty_without_flag_is_refused) ... ok
+test_real_tty_is_tty (tests.test_af01r3_console_kind.ConsoleKindTests.test_real_tty_is_tty) ... ok
+test_artifact_types (tests.test_c3_fixes.ArtifactContractTests.test_artifact_types) ... ok
+test_ledger_is_authority_and_step_logs_are_not_registered (tests.test_c3_fixes.ArtifactContractTests.test_ledger_is_authority_and_step_logs_are_not_registered) ... ok
+test_same_path_from_two_sources_is_one_artifact (tests.test_c3_fixes.ArtifactContractTests.test_same_path_from_two_sources_is_one_artifact) ... ok
+test_plan_only_allowed_for_plan_but_never_for_execution (tests.test_c3_fixes.PlanOnlyAuthorizationTests.test_plan_only_allowed_for_plan_but_never_for_execution) ... ok
+test_force_without_data_root_keeps_existing_root (tests.test_c3_fixes.WizardForceTests.test_force_without_data_root_keeps_existing_root) ... ok
+test_s06_context_resolves_project_id_and_stores_in_data_root (tests.test_closure_context_testing_devops_security.ClosureContextTestingDevopsSecurityTests.test_s06_context_resolves_project_id_and_stores_in_data_root) ... ERROR
+test_s07_post_route_mounted_and_s09_snapshot_in_data_root (tests.test_closure_context_testing_devops_security.ClosureContextTestingDevopsSecurityTests.test_s07_post_route_mounted_and_s09_snapshot_in_data_root) ... ok
+test_security_hardening_and_ui_truthfulness (tests.test_closure_context_testing_devops_security.ClosureContextTestingDevopsSecurityTests.test_security_hardening_and_ui_truthfulness) ... ERROR
+test_bootstrap_registers_demo_and_all_modules_stay_in_data_root (tests.test_closure_onboarding_readonly.ClosureOnboardingReadOnlyTests.test_bootstrap_registers_demo_and_all_modules_stay_in_data_root) ... ok
+test_codex_fail_closed_when_not_installed (tests.test_closure_onboarding_readonly.ClosureOnboardingReadOnlyTests.test_codex_fail_closed_when_not_installed) ... ok
+test_200_file_model_performance (tests.test_closure_projection_grants_writeback.ClosureProjectionGrantsWritebackTests.test_200_file_model_performance) ... ERROR
+test_auto_draft_inputs_follow_workflow_contract (tests.test_closure_projection_grants_writeback.ClosureProjectionGrantsWritebackTests.test_auto_draft_inputs_follow_workflow_contract) ... ok
+test_ordinary_import_workflow_flags_default_false (tests.test_closure_projection_grants_writeback.ClosureProjectionGrantsWritebackTests.test_ordinary_import_workflow_flags_default_false) ... ERROR
+test_safe_projection_zero_write_get_drafts_grants_and_writeback (tests.test_closure_projection_grants_writeback.ClosureProjectionGrantsWritebackTests.test_safe_projection_zero_write_get_drafts_grants_and_writeback) ... ERROR
+test_client_capabilities_and_task46_extension (tests.test_controller_task45.Task45ControllerTests.test_client_capabilities_and_task46_extension) ... ok
+test_controller_end_to_end_local_cli_and_mcp (tests.test_controller_task45.Task45ControllerTests.test_controller_end_to_end_local_cli_and_mcp) ... ok
+test_create_from_goal_batch_dispatch_cancel_reconcile_resume (tests.test_controller_task45.Task45ControllerTests.test_create_from_goal_batch_dispatch_cancel_reconcile_resume) ... ok
+test_handoff_contract_compact_and_anti_recursion (tests.test_controller_task45.Task45ControllerTests.test_handoff_contract_compact_and_anti_recursion) ... ok
+test_scheduler_critical_path_stats_and_budget (tests.test_controller_task45.Task45ControllerTests.test_scheduler_critical_path_stats_and_budget) ... ok
+test_session_index_and_no_uncertain_auto_replay (tests.test_controller_task45.Task45ControllerTests.test_session_index_and_no_uncertain_auto_replay) ... ok
+test_af05_lock_metadata_failure_releases_os_handle (tests.test_final_core_safety.CoreSafetyTests.test_af05_lock_metadata_failure_releases_os_handle) ... ok
+test_af05_snapshot_expected_digest_is_enforced_before_restore (tests.test_final_core_safety.CoreSafetyTests.test_af05_snapshot_expected_digest_is_enforced_before_restore) ... ok
+test_http_services_reject_untrusted_posts_before_reading_body (tests.test_final_core_safety.CoreSafetyTests.test_http_services_reject_untrusted_posts_before_reading_body) ... [AgentHub runtime] component=panel status=WARN version=0.5.0-preview build=v05-integration-20261210 root=D:\AgentHub\dev\agenthub-v05-security-qualification-hardening python=C:\Users\Song\AppData\Local\Programs\Python\Python312\python.exe
+ok
+test_n02_reject_non_tty_never_opens_ledger (tests.test_final_core_safety.CoreSafetyTests.test_n02_reject_non_tty_never_opens_ledger) ... ok
+test_s03_approve_non_tty_never_activates_grant (tests.test_final_core_safety.CoreSafetyTests.test_s03_approve_non_tty_never_activates_grant) ... ok
+test_sensitive_directories_and_env_variants (tests.test_final_core_safety.CoreSafetyTests.test_sensitive_directories_and_env_variants) ... ok
+test_single_star_does_not_cross_directory (tests.test_final_core_safety.CoreSafetyTests.test_single_star_does_not_cross_directory) ... ok
+test_test_root_cannot_be_inside_program (tests.test_final_core_safety.CoreSafetyTests.test_test_root_cannot_be_inside_program) ... ok
+test_test_root_cannot_overlap_configured_production (tests.test_final_core_safety.CoreSafetyTests.test_test_root_cannot_overlap_configured_production) ... ok
+test_windows_ambiguous_names_are_refused_before_io (tests.test_final_core_safety.CoreSafetyTests.test_windows_ambiguous_names_are_refused_before_io) ... ok
+test_workflow_epoch_gate_precedes_workspace_preparation (tests.test_final_core_safety.CoreSafetyTests.test_workflow_epoch_gate_precedes_workspace_preparation) ... ok
+test_writeback_attempts_every_recovery_and_records_incomplete_restore (tests.test_final_core_safety.CoreSafetyTests.test_writeback_attempts_every_recovery_and_records_incomplete_restore) ... ok
+test_writeback_refuses_corrupted_backup_before_mutation (tests.test_final_core_safety.CoreSafetyTests.test_writeback_refuses_corrupted_backup_before_mutation) ... ok
+test_build_preserves_existing_stage (tests.test_final_packaging.FinalPackagingTests.test_build_preserves_existing_stage) ... ok
+[v0.4.0] 程序根：D:\AgentHub\dev\agenthub-v05-security-qualification-hardening
+[v0.4.0] 数据根：C:\Users\Song\AppData\Local\Temp\ah_closure_ctd_0j548hyi\data
+[v0.4.0] N02 配置：C:\Users\Song\AppData\Local\Temp\ah_closure_ctd_0j548hyi\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   C:\Users\Song\AppData\Local\Temp\ah_closure_ctd_0j548hyi\data
+IDENT  C:\Users\Song\AppData\Local\Temp\ah_closure_ctd_0j548hyi\data\integration\identity.json
+S10-RC 0
+[v0.4.0] 程序根：D:\AgentHub\dev\agenthub-v05-security-qualification-hardening
+[v0.4.0] 数据根：C:\Users\Song\AppData\Local\Temp\ah_closure_ctd_9_ma0te3\data
+[v0.4.0] N02 配置：C:\Users\Song\AppData\Local\Temp\ah_closure_ctd_9_ma0te3\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   C:\Users\Song\AppData\Local\Temp\ah_closure_ctd_9_ma0te3\data
+IDENT  C:\Users\Song\AppData\Local\Temp\ah_closure_ctd_9_ma0te3\data\integration\identity.json
+S10-RC 0
+{"ok": true, "root": "C:\\Users\\Song\\AppData\\Local\\Temp\\ah_closure_ctd_9_ma0te3\\data\\devops", "layout": ["goals", "drafts", "task_briefs", "dev_workspaces", "patches", "checks", "merge", "release", "state", "preflight", "reports", "ui/data", "evidence", "repair"]}
+[v0.4.0] 程序根：D:\AgentHub\dev\agenthub-v05-security-qualification-hardening
+[v0.4.0] 数据根：C:\Users\Song\AppData\Local\Temp\ah_closure_ctd_tycm0c0i\data
+[v0.4.0] N02 配置：C:\Users\Song\AppData\Local\Temp\ah_closure_ctd_tycm0c0i\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   C:\Users\Song\AppData\Local\Temp\ah_closure_ctd_tycm0c0i\data
+IDENT  C:\Users\Song\AppData\Local\Temp\ah_closure_ctd_tycm0c0i\data\integration\identity.json
+S10-RC 0
+[v0.4.0] 程序根：D:\AgentHub\dev\agenthub-v05-security-qualification-hardening
+[v0.4.0] 数据根：C:\Users\Song\AppData\Local\Temp\ah_closure_ro_3b9_d1o_\data
+[v0.4.0] N02 配置：C:\Users\Song\AppData\Local\Temp\ah_closure_ro_3b9_d1o_\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   C:\Users\Song\AppData\Local\Temp\ah_closure_ro_3b9_d1o_\data
+IDENT  C:\Users\Song\AppData\Local\Temp\ah_closure_ro_3b9_d1o_\data\integration\identity.json
+S10-RC 0
+[v0.4.0] 程序根：D:\AgentHub\dev\agenthub-v05-security-qualification-hardening
+[v0.4.0] 数据根：C:\Users\Song\AppData\Local\Temp\ah_closure_proj_imjcsze3\data
+[v0.4.0] N02 配置：C:\Users\Song\AppData\Local\Temp\ah_closure_proj_imjcsze3\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   C:\Users\Song\AppData\Local\Temp\ah_closure_proj_imjcsze3\data
+IDENT  C:\Users\Song\AppData\Local\Temp\ah_closure_proj_imjcsze3\data\integration\identity.json
+S10-RC 0
+[v0.4.0] 程序根：D:\AgentHub\dev\agenthub-v05-security-qualification-hardening
+[v0.4.0] 数据根：C:\Users\Song\AppData\Local\Temp\ah_closure_proj_chuf2upo\data
+[v0.4.0] N02 配置：C:\Users\Song\AppData\Local\Temp\ah_closure_proj_chuf2upo\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   C:\Users\Song\AppData\Local\Temp\ah_closure_proj_chuf2upo\data
+IDENT  C:\Users\Song\AppData\Local\Temp\ah_closure_proj_chuf2upo\data\integration\identity.json
+S10-RC 0
+[v0.4.0] 程序根：D:\AgentHub\dev\agenthub-v05-security-qualification-hardening
+[v0.4.0] 数据根：C:\Users\Song\AppData\Local\Temp\ah_closure_proj_1lz9adrw\data
+[v0.4.0] N02 配置：C:\Users\Song\AppData\Local\Temp\ah_closure_proj_1lz9adrw\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   C:\Users\Song\AppData\Local\Temp\ah_closure_proj_1lz9adrw\data
+IDENT  C:\Users\Song\AppData\Local\Temp\ah_closure_proj_1lz9adrw\data\integration\identity.json
+S10-RC 0
+[v0.4.0] 程序根：D:\AgentHub\dev\agenthub-v05-security-qualification-hardening
+[v0.4.0] 数据根：C:\Users\Song\AppData\Local\Temp\ah_closure_proj_y3v523g6\data
+[v0.4.0] N02 配置：C:\Users\Song\AppData\Local\Temp\ah_closure_proj_y3v523g6\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   C:\Users\Song\AppData\Local\Temp\ah_closure_proj_y3v523g6\data
+IDENT  C:\Users\Song\AppData\Local\Temp\ah_closure_proj_y3v523g6\data\integration\identity.json
+S10-RC 0
+{
+  "ok": false,
+  "code": "CLI_ERROR",
+  "error": "S03 approval requires a real local TTY"
+}
+== AgentHub 安装（AF04 受控安装，5 步）==
+  版本   : test  build test
+  安装位置: C:\Users\Song\AppData\Local\Temp\tmpnkszy1na  [test]
+  日志   : C:\Users\Song\AppData\Local\Temp\tmpnkszy1na\.af04_state\logs
+[1/5] 解释器与支持矩阵 ...
+      OK C:\Users\Song\AppData\Local\Programs\Python\Python312\python.exe  Python 3.12.10  [None]
+[2/5] 创建独立 .venv ... SKIP（断点续装：已存在）
+[3/5] 记录 venv 来源 ...
+      OK (0.0s)
+
+[STOP] E_WHEELS_MISSING
+[HINT] 修复后：install.cmd --resume（断点续装，不重复已完成步骤）
+[HINT] 需要支持时：diagnose.cmd --copy（脱敏、可复制）
+test_installer_missing_offline_wheels_fails_closed (tests.test_final_packaging.FinalPackagingTests.test_installer_missing_offline_wheels_fails_closed) ... ok
+test_repository_ci_is_excluded_and_not_required_in_distribution (tests.test_final_packaging.FinalPackagingTests.test_repository_ci_is_excluded_and_not_required_in_distribution) ... ok
+test_snapshot_copies_only_verified_vendor_files (tests.test_final_packaging.FinalPackagingTests.test_snapshot_copies_only_verified_vendor_files) ... FAIL
+test_codex_adapter_records_requested_model_without_nameerror (tests.test_final_provider_closure.ProviderClosureTests.test_codex_adapter_records_requested_model_without_nameerror) ... ok
+test_launch_fact_survives_normalization (tests.test_final_provider_closure.ProviderClosureTests.test_launch_fact_survives_normalization) ... ok
+test_local_task_does_not_consult_online_catalog (tests.test_final_provider_closure.ProviderClosureTests.test_local_task_does_not_consult_online_catalog) ... ok
+test_missing_pin_does_not_report_cli_ready (tests.test_final_provider_closure.ProviderClosureTests.test_missing_pin_does_not_report_cli_ready) ... ok
+test_native_child_environment_drops_secrets_and_keeps_recursion (tests.test_final_provider_closure.ProviderClosureTests.test_native_child_environment_drops_secrets_and_keeps_recursion) ... ok
+test_preview_gate_blocks_real_broker_before_prepare (tests.test_final_provider_closure.ProviderClosureTests.test_preview_gate_blocks_real_broker_before_prepare) ... ok
+test_prompt_operand_separator_and_controls (tests.test_final_provider_closure.ProviderClosureTests.test_prompt_operand_separator_and_controls) ... ok
+test_quota_receives_decision_and_settles_launch_failure (tests.test_final_provider_closure.ProviderClosureTests.test_quota_receives_decision_and_settles_launch_failure) ... ok
+test_stderr_is_drained_without_blocking_protocol (tests.test_final_provider_closure.ProviderClosureTests.test_stderr_is_drained_without_blocking_protocol) ... ok
+test_two_projects_same_reservation_id_settle_their_own_databases (tests.test_final_provider_closure.ProviderClosureTests.test_two_projects_same_reservation_id_settle_their_own_databases) ... ok
+test_unpinned_discovery_is_blocked_before_probe (tests.test_final_provider_closure.ProviderClosureTests.test_unpinned_discovery_is_blocked_before_probe) ... ok
+test_existing_data_root_is_not_initialized_or_rewritten (tests.test_first_run_af05_initialization.FirstRunAF05InitializationTests.test_existing_data_root_is_not_initialized_or_rewritten) ... ok
+test_fresh_data_root_gets_authorization_epoch (tests.test_first_run_af05_initialization.FirstRunAF05InitializationTests.test_fresh_data_root_gets_authorization_epoch) ... ok
+test_verified_existing_data_root_rebinds_build_metadata (tests.test_first_run_af05_initialization.FirstRunAF05InitializationTests.test_verified_existing_data_root_rebinds_build_metadata) ... ok
+test_config_absent_warns_not_fails (tests.test_g06_install_tools.DoctorStaticTests.test_config_absent_warns_not_fails) ... ok
+test_credentials_detected_by_name (tests.test_g06_install_tools.DoctorStaticTests.test_credentials_detected_by_name) ... ok
+test_existing_config_not_overwritten (tests.test_g06_install_tools.FirstRunTests.test_existing_config_not_overwritten) ... ok
+test_offline_is_default (tests.test_g06_install_tools.FirstRunTests.test_offline_is_default) ... ok
+test_online_enables_selected_client_only (tests.test_g06_install_tools.FirstRunTests.test_online_enables_selected_client_only) ... ok
+test_unknown_mode_rejected (tests.test_g06_install_tools.FirstRunTests.test_unknown_mode_rejected) ... ok
+test_classify_developer_and_official (tests.test_g06_install_tools.PolicyTests.test_classify_developer_and_official) ... ok
+test_classify_workbuddy (tests.test_g06_install_tools.PolicyTests.test_classify_workbuddy) ... ok
+test_no_python_blocked (tests.test_g06_install_tools.PolicyTests.test_no_python_blocked) ... ok
+test_old_version_rejected (tests.test_g06_install_tools.PolicyTests.test_old_version_rejected) ... ok
+test_only_verified_python_minor_series_are_supported (tests.test_g06_install_tools.PolicyTests.test_only_verified_python_minor_series_are_supported) ... ok
+test_select_allows_with_explicit_override (tests.test_g06_install_tools.PolicyTests.test_select_allows_with_explicit_override) ... ok
+test_select_explicit_wins (tests.test_g06_install_tools.PolicyTests.test_select_explicit_wins) ... ok
+test_select_rejects_workbuddy_by_default (tests.test_g06_install_tools.PolicyTests.test_select_rejects_workbuddy_by_default) ... ok
+test_dependency_split_brain (tests.test_g06_install_tools.VenvTests.test_dependency_split_brain) ... ok
+test_dependency_venv_authoritative_when_only_venv (tests.test_g06_install_tools.VenvTests.test_dependency_venv_authoritative_when_only_venv) ... ok
+test_parse_lock (tests.test_g06_install_tools.VenvTests.test_parse_lock) ... ok
+test_sanitize_removes_workbuddy (tests.test_g06_install_tools.VenvTests.test_sanitize_removes_workbuddy) ... ok
+test_owner_grant_makes_the_same_request_allowed (tests.test_h01_authority.BudgetIntegrationTests.test_owner_grant_makes_the_same_request_allowed) ... ok
+test_policy_pass_then_budget_deny_uses_the_existing_gateway (tests.test_h01_authority.BudgetIntegrationTests.test_policy_pass_then_budget_deny_uses_the_existing_gateway) ... ok
+test_local_can_run_tests_but_cannot_author_them (tests.test_h01_authority.FailClosedTests.test_local_can_run_tests_but_cannot_author_them) ... ok
+test_local_cannot_satisfy_code_generation (tests.test_h01_authority.FailClosedTests.test_local_cannot_satisfy_code_generation) ... ok
+test_unknown_entrypoint_is_denied (tests.test_h01_authority.FailClosedTests.test_unknown_entrypoint_is_denied) ... ok
+test_codex_can_run_only_when_global_forbid_is_explicitly_empty (tests.test_h01_authority.GlobalForbidTests.test_codex_can_run_only_when_global_forbid_is_explicitly_empty) ... ok
+test_global_forbid_applies_to_every_entrypoint (tests.test_h01_authority.GlobalForbidTests.test_global_forbid_applies_to_every_entrypoint) ... ok
+test_client_disabled_for_project_is_denied (tests.test_h01_authority.NegativePolicyTests.test_client_disabled_for_project_is_denied) ... ok
+test_invalid_reasoning_tier_is_denied (tests.test_h01_authority.NegativePolicyTests.test_invalid_reasoning_tier_is_denied) ... ok
+test_missing_auth_is_denied (tests.test_h01_authority.NegativePolicyTests.test_missing_auth_is_denied) ... ok
+test_missing_executable_is_denied (tests.test_h01_authority.NegativePolicyTests.test_missing_executable_is_denied) ... ok
+test_missing_model_never_falls_back_to_first_catalog_entry (tests.test_h01_authority.NegativePolicyTests.test_missing_model_never_falls_back_to_first_catalog_entry) ... ok
+test_missing_reasoning_tier_is_denied_when_project_requires_it (tests.test_h01_authority.NegativePolicyTests.test_missing_reasoning_tier_is_denied_when_project_requires_it) ... ok
+test_model_not_in_project_catalog_is_denied (tests.test_h01_authority.NegativePolicyTests.test_model_not_in_project_catalog_is_denied) ... ok
+test_unknown_subscription_is_denied (tests.test_h01_authority.NegativePolicyTests.test_unknown_subscription_is_denied) ... ok
+test_unverified_runtime_is_denied (tests.test_h01_authority.NegativePolicyTests.test_unverified_runtime_is_denied) ... ok
+test_default_model_from_project_is_used_without_silent_catalog_fallback (tests.test_h01_authority.PositiveAllowTests.test_default_model_from_project_is_used_without_silent_catalog_fallback) ... ok
+test_explicit_project_with_enabled_verified_client_is_allowed (tests.test_h01_authority.PositiveAllowTests.test_explicit_project_with_enabled_verified_client_is_allowed) ... ok
+test_legitimate_local_task_is_not_overblocked (tests.test_h01_authority.PositiveAllowTests.test_legitimate_local_task_is_not_overblocked) ... ok
+test_codegen_is_not_silently_downgraded_to_local (tests.test_h01_authority.RoutingTests.test_codegen_is_not_silently_downgraded_to_local) ... ok
+test_codex_unavailable_selects_explicitly_authorized_capable_alternative (tests.test_h01_authority.RoutingTests.test_codex_unavailable_selects_explicitly_authorized_capable_alternative) ... ok
+test_verify_task_can_use_local (tests.test_h01_authority.RoutingTests.test_verify_task_can_use_local) ... ok
+test_default_project_is_never_inherited (tests.test_h01_authority.UnknownProjectTests.test_default_project_is_never_inherited) ... ok
+test_unknown_project_online_is_denied_while_local_stays_available (tests.test_h01_authority.UnknownProjectTests.test_unknown_project_online_is_denied_while_local_stays_available) ... ok
+test_default_token_saver_requires_explicit_handoff_gates (tests.test_h01_authority_regressions.PolicySourceTests.test_default_token_saver_requires_explicit_handoff_gates) ... ok
+test_explicit_empty_policy_can_allow_codex_in_token_saver (tests.test_h01_authority_regressions.PolicySourceTests.test_explicit_empty_policy_can_allow_codex_in_token_saver) ... ok
+test_same_basename_does_not_inherit_path_like_project_id (tests.test_h01_authority_regressions.ProjectIdentityTests.test_same_basename_does_not_inherit_path_like_project_id) ... ok
+test_code_aliases_are_blocked_for_local_but_run_roles_are_allowed (tests.test_h01_authority_regressions.RoleCapabilityTests.test_code_aliases_are_blocked_for_local_but_run_roles_are_allowed) ... ok
+test_explicit_local_alone_does_not_skip_code_capability (tests.test_h01_authority_regressions.RoleCapabilityTests.test_explicit_local_alone_does_not_skip_code_capability) ... ok
+test_runtime_expired_subscription_beats_stale_config_available (tests.test_h01_authority_regressions.RuntimeOverridesConfigTests.test_runtime_expired_subscription_beats_stale_config_available) ... ok
+test_runtime_verified_false_beats_stale_config_verified_true (tests.test_h01_authority_regressions.RuntimeOverridesConfigTests.test_runtime_verified_false_beats_stale_config_verified_true) ... ok
+test_antigravity_guard_fails_closed_when_authority_is_missing (tests.test_h01_entrypoint_guards.AuthorityUnavailableTests.test_antigravity_guard_fails_closed_when_authority_is_missing) ... ok
+test_unknown_project_online_client_is_blocked_before_quota (tests.test_h01_entrypoint_guards.BridgeGuardTests.test_unknown_project_online_client_is_blocked_before_quota) ... ok
+test_unverified_codex_is_blocked_at_the_bridge (tests.test_h01_entrypoint_guards.BridgeGuardTests.test_unverified_codex_is_blocked_at_the_bridge) ... ok
+test_codex_step_is_blocked_before_any_cli_launch (tests.test_h01_entrypoint_guards.ControllerPreflightTests.test_codex_step_is_blocked_before_any_cli_launch) ... ok
+test_local_cannot_be_selected_for_code_generation (tests.test_h09_integration.AuthorityIntegrationTests.test_local_cannot_be_selected_for_code_generation) ... ok
+test_owner_enabled_codex_remains_available_for_project_code (tests.test_h09_integration.AuthorityIntegrationTests.test_owner_enabled_codex_remains_available_for_project_code) ... ok
+test_long_running_gateway_observes_cli_grant (tests.test_h09_integration.LifecycleIntegrationTests.test_long_running_gateway_observes_cli_grant) ... ok
+test_started_reservation_cannot_be_refunded_and_uncertain_stays_reserved (tests.test_h09_integration.LifecycleIntegrationTests.test_started_reservation_cannot_be_refunded_and_uncertain_stays_reserved) ... ok
+test_uncertain_step_cannot_be_requeued_by_repair (tests.test_h09_integration.LifecycleIntegrationTests.test_uncertain_step_cannot_be_requeued_by_repair) ... ok
+test_antigravity_and_codex_commit_two_verified_files (tests.test_j02_core_fixes.ArtifactTransactionRegressionTests.test_antigravity_and_codex_commit_two_verified_files) ... ok
+test_antigravity_missing_second_artifact_keeps_project_batch_unchanged (tests.test_j02_core_fixes.ArtifactTransactionRegressionTests.test_antigravity_missing_second_artifact_keeps_project_batch_unchanged) ... ok
+test_codex_hash_mismatch_and_write_conflict_quarantine_without_commit (tests.test_j02_core_fixes.ArtifactTransactionRegressionTests.test_codex_hash_mismatch_and_write_conflict_quarantine_without_commit) ... ok
+test_codex_stage_copy_failure_cleans_partial_stage_and_quarantines (tests.test_j02_core_fixes.ArtifactTransactionRegressionTests.test_codex_stage_copy_failure_cleans_partial_stage_and_quarantines) ... ok
+test_failed_rollback_is_reported_as_failure_and_preserves_quarantine_evidence (tests.test_j02_core_fixes.ArtifactTransactionRegressionTests.test_failed_rollback_is_reported_as_failure_and_preserves_quarantine_evidence) ... ok
+test_local_partial_artifact_write_does_not_modify_project (tests.test_j02_core_fixes.CommandSafetyRegressionTests.test_local_partial_artifact_write_does_not_modify_project) ... ok
+test_python_code_is_denied_even_when_unittest_is_a_later_argument (tests.test_j02_core_fixes.CommandSafetyRegressionTests.test_python_code_is_denied_even_when_unittest_is_a_later_argument) ... ok
+test_real_unittest_discovery_remains_available_for_interpreter_under_codex_path (tests.test_j02_core_fixes.CommandSafetyRegressionTests.test_real_unittest_discovery_remains_available_for_interpreter_under_codex_path) ... ok
+test_shell_injection_and_ambiguous_executable_are_denied (tests.test_j02_core_fixes.CommandSafetyRegressionTests.test_shell_injection_and_ambiguous_executable_are_denied) ... ok
+test_versioned_python_and_python_module_codex_are_denied (tests.test_j02_core_fixes.CommandSafetyRegressionTests.test_versioned_python_and_python_module_codex_are_denied) ... ok
+test_controller_plan_is_bound_to_explicit_project_and_catalog (tests.test_j02_core_fixes.ConfigurationConsistencyTests.test_controller_plan_is_bound_to_explicit_project_and_catalog) ... ok
+test_mcp_server_info_matches_release_without_protocol_change (tests.test_j02_core_fixes.ConfigurationConsistencyTests.test_mcp_server_info_matches_release_without_protocol_change) ... ok
+test_online_worker_is_default_off_but_explicit_authorization_can_be_enabled (tests.test_j02_core_fixes.ConfigurationConsistencyTests.test_online_worker_is_default_off_but_explicit_authorization_can_be_enabled) ... ok
+test_approval_is_bound_to_project_model_and_expiry (tests.test_j02_core_fixes.QuotaBoundaryRegressionTests.test_approval_is_bound_to_project_model_and_expiry) ... ok
+test_correct_scoped_approval_is_single_use (tests.test_j02_core_fixes.QuotaBoundaryRegressionTests.test_correct_scoped_approval_is_single_use) ... ok
+test_direct_online_quota_requires_origin (tests.test_j02_core_fixes.QuotaBoundaryRegressionTests.test_direct_online_quota_requires_origin) ... ok
+test_grant_fails_without_existing_bucket_and_does_not_create_override (tests.test_j02_core_fixes.QuotaBoundaryRegressionTests.test_grant_fails_without_existing_bucket_and_does_not_create_override) ... ok
+test_launch_reservation_cannot_be_started_twice (tests.test_j02_core_fixes.QuotaBoundaryRegressionTests.test_launch_reservation_cannot_be_started_twice) ... ok
+test_all_unknown_and_unverified_fields_remain_unknown (tests.test_model_resources_and_pin_safety.ProviderResourceTests.test_all_unknown_and_unverified_fields_remain_unknown) ... ok
+test_codex_never_auto_routes_even_with_synthetic_verified_resources (tests.test_model_resources_and_pin_safety.ProviderResourceTests.test_codex_never_auto_routes_even_with_synthetic_verified_resources) ... ok
+test_exact_five_full_ids_and_adapter_mapping (tests.test_model_resources_and_pin_safety.ProviderResourceTests.test_exact_five_full_ids_and_adapter_mapping) ... ok
+test_explicit_choice_cannot_bypass_unverified_execution (tests.test_model_resources_and_pin_safety.ProviderResourceTests.test_explicit_choice_cannot_bypass_unverified_execution) ... ok
+test_explicit_unknowns_require_confirmation_with_other_gates_satisfied (tests.test_model_resources_and_pin_safety.ProviderResourceTests.test_explicit_unknowns_require_confirmation_with_other_gates_satisfied) ... ok
+test_integration_maps_to_allowed_execution_agent (tests.test_model_resources_and_pin_safety.ProviderResourceTests.test_integration_maps_to_allowed_execution_agent) ... ok
+test_no_secrets_or_family_override_and_full_ids_normalize (tests.test_model_resources_and_pin_safety.ProviderResourceTests.test_no_secrets_or_family_override_and_full_ids_normalize) ... ok
+test_current_pins_match_and_historical_request_is_unchanged (tests.test_model_resources_and_pin_safety.ToolchainPinSafetyTests.test_current_pins_match_and_historical_request_is_unchanged) ... ok
+test_registry_pin_mismatch_fails_closed_without_discovery_or_launch (tests.test_model_resources_and_pin_safety.ToolchainPinSafetyTests.test_registry_pin_mismatch_fails_closed_without_discovery_or_launch) ... [registry] antigravity: AGY_CLI_SHA_MISMATCH: AGY_CLI_SHA_MISMATCH: agy.exe 的 SHA-256 与固定值不一致，fail-closed
+ok
+test_catalog_load_keeps_unverified_service_blocked_source (tests.test_model_router_safety.CatalogSafetyTests.test_catalog_load_keeps_unverified_service_blocked_source) ... ok
+test_normalize_defaults_unverified_auth_and_execution (tests.test_model_router_safety.CatalogSafetyTests.test_normalize_defaults_unverified_auth_and_execution) ... ok
+test_normalize_never_promotes_auth_without_evidence (tests.test_model_router_safety.CatalogSafetyTests.test_normalize_never_promotes_auth_without_evidence) ... ok
+test_normalize_refuses_credential_shaped_fields (tests.test_model_router_safety.CatalogSafetyTests.test_normalize_refuses_credential_shaped_fields) ... ok
+test_prior_failed_attempt_forbids_automatic_retry (tests.test_model_router_safety.GateSafetyTests.test_prior_failed_attempt_forbids_automatic_retry) ... ok
+test_unverified_provider_is_never_auto_eligible (tests.test_model_router_safety.GateSafetyTests.test_unverified_provider_is_never_auto_eligible) ... ok
+test_verified_auth_without_execution_evidence_stays_blocked (tests.test_model_router_safety.GateSafetyTests.test_verified_auth_without_execution_evidence_stays_blocked) ... ok
+test_codex_remains_explicit_only (tests.test_model_router_safety.RouterPolicySafetyTests.test_codex_remains_explicit_only) ... ok
+test_cost_order_is_free_first_unknown_last (tests.test_model_router_safety.RouterPolicySafetyTests.test_cost_order_is_free_first_unknown_last) ... ok
+test_default_policy_forbids_automatic_retry (tests.test_model_router_safety.RouterPolicySafetyTests.test_default_policy_forbids_automatic_retry) ... ok
+test_default_policy_requires_verified_execution (tests.test_model_router_safety.RouterPolicySafetyTests.test_default_policy_requires_verified_execution) ... ok
+test_policy_refuses_to_disable_no_auto_retry (tests.test_model_router_safety.RouterPolicySafetyTests.test_policy_refuses_to_disable_no_auto_retry) ... ok
+test_01_doctor_on_current_snapshot (tests.test_n01_runtime.N01RuntimeTests.test_01_doctor_on_current_snapshot) ... FAIL
+test_02_release_with_wrong_digest_is_refused (tests.test_n01_runtime.N01RuntimeTests.test_02_release_with_wrong_digest_is_refused) ... ok
+test_03_copy_to_new_path_keeps_digest (tests.test_n01_runtime.N01RuntimeTests.test_03_copy_to_new_path_keeps_digest) ... FAIL
+test_04_foreign_pythonpath_detected (tests.test_n01_runtime.N01RuntimeTests.test_04_foreign_pythonpath_detected) ... ok
+test_05_install_keeps_user_data (tests.test_n01_runtime.N01RuntimeTests.test_05_install_keeps_user_data) ... ok
+test_06_switch_and_drift_guard (tests.test_n01_runtime.N01RuntimeTests.test_06_switch_and_drift_guard) ... FAIL
+test_07_stale_mcp_binding_detected (tests.test_n01_runtime.N01RuntimeTests.test_07_stale_mcp_binding_detected) ... ok
+test_local_bridge_audit_log_is_runtime_not_source (tests.test_n01_runtime.N01RuntimeTests.test_local_bridge_audit_log_is_runtime_not_source) ... ok
+test_failure_json_keeps_nonzero_exit (tests.test_n02_cli_contract.RunOutputTests.test_failure_json_keeps_nonzero_exit) ... ok
+test_human_output_remains_available (tests.test_n02_cli_contract.RunOutputTests.test_human_output_remains_available) ... ok
+test_json_before_or_after_subcommand (tests.test_n02_cli_contract.RunOutputTests.test_json_before_or_after_subcommand) ... ok
+test_non_tty_approval_refuses_before_opening_the_ledger (tests.test_n02_cli_contract.RunOutputTests.test_non_tty_approval_refuses_before_opening_the_ledger) ... ok
+test_success_json_is_one_document (tests.test_n02_cli_contract.RunOutputTests.test_success_json_is_one_document) ... ok
+test_alias_maps_to_one_bucket (tests.test_n05_cost_mode.BucketTests.test_alias_maps_to_one_bucket) ... ok
+test_guard_blocks_when_both_spellings_spent (tests.test_n05_cost_mode.BucketTests.test_guard_blocks_when_both_spellings_spent) ... ok
+test_inspect_reports_duplicate_rows_and_shared_session (tests.test_n05_cost_mode.BucketTests.test_inspect_reports_duplicate_rows_and_shared_session) ... ok
+test_codex_is_blocked_unless_the_task_asks_for_it (tests.test_n05_cost_mode.CompilePlanIntegrationTests.test_codex_is_blocked_unless_the_task_asks_for_it) ... ok
+test_local_task_compiles_with_zero_model_calls (tests.test_n05_cost_mode.CompilePlanIntegrationTests.test_local_task_compiles_with_zero_model_calls) ... ok
+test_large_tool_result_becomes_summary_cursor_and_handle (tests.test_n05_cost_mode.ContextTests.test_large_tool_result_becomes_summary_cursor_and_handle) ... ok
+test_memory_slice_is_bounded_and_reports_omissions (tests.test_n05_cost_mode.ContextTests.test_memory_slice_is_bounded_and_reports_omissions) ... ok
+test_small_tool_result_is_inlined_not_stored_as_bulk (tests.test_n05_cost_mode.ContextTests.test_small_tool_result_is_inlined_not_stored_as_bulk) ... ok
+test_alias_and_canonical_share_one_bucket (tests.test_n05_cost_mode.GatewayAliasTests.test_alias_and_canonical_share_one_bucket) ... ok
+test_offline_blocks_the_native_alias_too (tests.test_n05_cost_mode.GatewayAliasTests.test_offline_blocks_the_native_alias_too) ... ok
+test_same_physical_launch_spelled_twice_is_rejected (tests.test_n05_cost_mode.GatewayAliasTests.test_same_physical_launch_spelled_twice_is_rejected) ... ok
+test_fresh_task_is_allowed (tests.test_n05_cost_mode.LimitTests.test_fresh_task_is_allowed) ... ok
+test_same_launch_is_not_counted_once_per_source (tests.test_n05_cost_mode.LimitTests.test_same_launch_is_not_counted_once_per_source) ... ok
+test_task_launch_limit_blocks_third_launch (tests.test_n05_cost_mode.LimitTests.test_task_launch_limit_blocks_third_launch) ... ok
+test_absent_measurements_stay_unknown (tests.test_n05_cost_mode.MeterTests.test_absent_measurements_stay_unknown) ... ok
+test_reported_tokens_and_verified_price_make_only_an_estimate (tests.test_n05_cost_mode.MeterTests.test_reported_tokens_and_verified_price_make_only_an_estimate) ... ok
+test_benchmark_makes_no_requests_and_claims_no_percentage (tests.test_n05_cost_mode.PanelAndBenchmarkTests.test_benchmark_makes_no_requests_and_claims_no_percentage) ... ok
+test_panel_writes_three_views_with_labels (tests.test_n05_cost_mode.PanelAndBenchmarkTests.test_panel_writes_three_views_with_labels) ... ok
+test_explicit_review_is_not_removed_by_cost_mode (tests.test_n05_cost_mode.PlanIntegrationTests.test_explicit_review_is_not_removed_by_cost_mode) ... ok
+test_handoff_never_assumes_an_api (tests.test_n05_cost_mode.PlanIntegrationTests.test_handoff_never_assumes_an_api) ... ok
+test_local_task_is_allowed_without_any_budget (tests.test_n05_cost_mode.PlanIntegrationTests.test_local_task_is_allowed_without_any_budget) ... ok
+test_plan_blocks_when_quota_is_zero (tests.test_n05_cost_mode.PlanIntegrationTests.test_plan_blocks_when_quota_is_zero) ... ok
+test_planning_hook_keeps_opt_out_unchanged (tests.test_n05_cost_mode.PlanIntegrationTests.test_planning_hook_keeps_opt_out_unchanged) ... ok
+test_codex_role_must_carry_a_selection_gate (tests.test_n05_cost_mode.PolicyTests.test_codex_role_must_carry_a_selection_gate) ... ok
+test_opt_in_is_explicit (tests.test_n05_cost_mode.PolicyTests.test_opt_in_is_explicit) ... ok
+test_unknown_client_is_rejected (tests.test_n05_cost_mode.PolicyTests.test_unknown_client_is_rejected) ... ok
+test_codex_is_not_selected_implicitly (tests.test_n05_cost_mode.RoleTests.test_codex_is_not_selected_implicitly) ... ok
+test_codex_select_is_blocked_without_explicit_choice (tests.test_n05_cost_mode.RoleTests.test_codex_select_is_blocked_without_explicit_choice) ... ok
+test_codex_selection_is_allowed_when_explicit (tests.test_n05_cost_mode.RoleTests.test_codex_selection_is_allowed_when_explicit) ... ok
+test_coordinator_is_external_and_zero_model (tests.test_n05_cost_mode.RoleTests.test_coordinator_is_external_and_zero_model) ... ok
+test_local_operation_costs_nothing (tests.test_n05_cost_mode.RoleTests.test_local_operation_costs_nothing) ... ok
+test_routine_fix_is_one_deepseek_worker_without_review (tests.test_n05_cost_mode.RoleTests.test_routine_fix_is_one_deepseek_worker_without_review) ... ok
+test_same_task_session_is_reused (tests.test_n05_cost_mode.SessionTests.test_same_task_session_is_reused) ... ok
+test_uncertain_session_is_not_reused (tests.test_n05_cost_mode.SessionTests.test_uncertain_session_is_not_reused) ... ok
+test_unit_suites_use_isolated_roots_and_repository_imports (tests.test_offline_runner.OfflineRunnerTests.test_unit_suites_use_isolated_roots_and_repository_imports) ... ok
+test_approval_and_budget_refused (tests.test_p03_usability.TestActions.test_approval_and_budget_refused) ... ok
+test_cost_mode_requires_bool (tests.test_p03_usability.TestActions.test_cost_mode_requires_bool) ... ok
+test_project_create_needs_goal (tests.test_p03_usability.TestActions.test_project_create_needs_goal) ... ok
+test_unknown_action (tests.test_p03_usability.TestActions.test_unknown_action) ... ok
+test_missing_config_is_honest (tests.test_p03_usability.TestCost.test_missing_config_is_honest) ... ok
+test_toggle_preserves_other_keys_and_backs_up (tests.test_p03_usability.TestCost.test_toggle_preserves_other_keys_and_backs_up) ... ok
+test_unknown_mode_refused (tests.test_p03_usability.TestCost.test_unknown_mode_refused) ... ok
+test_no_fail_in_merged_snapshot (tests.test_p03_usability.TestDoctors.test_no_fail_in_merged_snapshot) ... FAIL
+test_update_protection_list (tests.test_p03_usability.TestDoctors.test_update_protection_list) ... ok
+test_overview_contract (tests.test_p03_usability.TestIdentity.test_overview_contract) ... ok
+test_version_comes_from_manifest (tests.test_p03_usability.TestIdentity.test_version_comes_from_manifest) ... ok
+test_preflight_passes_in_tree (tests.test_p03_usability.TestLifecycleShape.test_preflight_passes_in_tree) ... FAIL
+test_status_has_facts (tests.test_p03_usability.TestLifecycleShape.test_status_has_facts) ... ok
+test_workspace_fallback_mentions_browser (tests.test_p03_usability.TestLifecycleShape.test_workspace_fallback_mentions_browser) ... ok
+test_no_config_is_not_a_failure (tests.test_p03_usability.TestRemote.test_no_config_is_not_a_failure) ... ok
+test_pending_count_and_no_approval_entry (tests.test_p03_usability.TestRemote.test_pending_count_and_no_approval_entry) ... ok
+test_failure_reason_maps_to_action (tests.test_p03_usability.TestReport.test_failure_reason_maps_to_action) ... ok
+test_hash_mismatch_is_flagged (tests.test_p03_usability.TestReport.test_hash_mismatch_is_flagged) ... ok
+test_missing_artifact_is_reported (tests.test_p03_usability.TestReport.test_missing_artifact_is_reported) ... ok
+test_four_entries_have_stages (tests.test_p03_usability.TestWorkflows.test_four_entries_have_stages) ... ok
+test_full_dag_completes_and_review_gate (tests.test_personal_core.CoreTests.test_full_dag_completes_and_review_gate) ... ok
+test_missing_artifact_never_succeeds (tests.test_personal_core.CoreTests.test_missing_artifact_never_succeeds) ... ok
+test_pause_stop_and_recovery (tests.test_personal_core.CoreTests.test_pause_stop_and_recovery) ... ok
+test_review_requires_bound_evidence (tests.test_personal_core.CoreTests.test_review_requires_bound_evidence) ... ok
+test_uncertain_is_not_auto_replayed (tests.test_personal_core.CoreTests.test_uncertain_is_not_auto_replayed) ... ok
+test_code_review_prefers_claude_or_falls_back (tests.test_personal_workbench.RoutingTests.test_code_review_prefers_claude_or_falls_back) ... ok
+test_opus_is_opt_in_only (tests.test_personal_workbench.RoutingTests.test_opus_is_opt_in_only) ... ok
+test_policy_routes (tests.test_personal_workbench.RoutingTests.test_policy_routes) ... ok
+test_step_and_project_tokens (tests.test_personal_workbench.TelemetryTests.test_step_and_project_tokens) ... ok
+test_unknown_tokens_stay_unknown (tests.test_personal_workbench.TelemetryTests.test_unknown_tokens_stay_unknown) ... ok
+test_five_templates_are_complete (tests.test_personal_workbench.TemplateTests.test_five_templates_are_complete) ... ok
+test_template_applies_without_prebuilt_artifacts (tests.test_personal_workbench.TemplateTests.test_template_applies_without_prebuilt_artifacts) ... ok
+test_create_project_registers_and_applies_template (tests.test_personal_workbench.WorkbenchTests.test_create_project_registers_and_applies_template) ... ok
+test_project_list_is_curated_and_chinese (tests.test_personal_workbench.WorkbenchTests.test_project_list_is_curated_and_chinese) ... ok
+test_acknowledged_marker_clears_block (tests.test_portability.PortabilityScannerTests.test_acknowledged_marker_clears_block) ... ok
+test_binary_artifacts_block_in_package_mode (tests.test_portability.PortabilityScannerTests.test_binary_artifacts_block_in_package_mode) ... ok
+test_denied_file_is_reported_but_not_blocking_in_tree_mode (tests.test_portability.PortabilityScannerTests.test_denied_file_is_reported_but_not_blocking_in_tree_mode) ... ok
+test_docs_hardcode_blocks_as_well (tests.test_portability.PortabilityScannerTests.test_docs_hardcode_blocks_as_well) ... ok
+test_marker_without_reason_still_blocks (tests.test_portability.PortabilityScannerTests.test_marker_without_reason_still_blocks) ... ok
+test_regex_escapes_are_not_paths (tests.test_portability.PortabilityScannerTests.test_regex_escapes_are_not_paths) ... ok
+test_runtime_hardcode_blocks (tests.test_portability.PortabilityScannerTests.test_runtime_hardcode_blocks) ... ok
+test_runtime_scope_is_relative_to_scan_root (tests.test_portability.PortabilityScannerTests.test_runtime_scope_is_relative_to_scan_root) ... ok
+test_claimed_ready_and_arbitrary_fields_cannot_admit (tests.test_production_broker.ProductionBrokerTests.test_claimed_ready_and_arbitrary_fields_cannot_admit) ... ok
+test_doctor_cli_exits_blocked (tests.test_production_broker.ProductionBrokerTests.test_doctor_cli_exits_blocked) ... ok
+test_doctor_does_not_provision_keys_or_open_state_database (tests.test_production_broker.ProductionBrokerTests.test_doctor_does_not_provision_keys_or_open_state_database) ... ok
+test_no_deployment_is_blocked_and_port_stays_closed (tests.test_production_broker.ProductionBrokerTests.test_no_deployment_is_blocked_and_port_stays_closed) ... ok
+test_real_signed_grant_checks_precede_missing_deployment (tests.test_production_broker.ProductionBrokerTests.test_real_signed_grant_checks_precede_missing_deployment) ... ok
+test_reconcile_cancel_cleanup_preserve_uncertainty_and_evidence (tests.test_production_broker.ProductionBrokerTests.test_reconcile_cancel_cleanup_preserve_uncertainty_and_evidence) ... ok
+test_start_is_always_blocked_and_does_not_spawn (tests.test_production_broker.ProductionBrokerTests.test_start_is_always_blocked_and_does_not_spawn) ... ok
+test_unknown_handles_do_not_retarget_pid (tests.test_production_broker.ProductionBrokerTests.test_unknown_handles_do_not_retarget_pid) ... ok
+test_file_and_network_canary_evaluators_fail_closed (tests.test_production_canaries_and_lifecycle.CanaryEvaluationTests.test_file_and_network_canary_evaluators_fail_closed) ... ok
+test_broker_ready_attestation_verified_by_l01_host_broker (tests.test_production_canaries_and_lifecycle.ProductionHostLifecycleClosureTests.test_broker_ready_attestation_verified_by_l01_host_broker) ... ok
+test_canary_signing_refuses_unqualified_or_non_appcontainer (tests.test_production_canaries_and_lifecycle.ProductionHostLifecycleClosureTests.test_canary_signing_refuses_unqualified_or_non_appcontainer) ... ok
+test_cancel_terminates_job_and_records_outcome_fact (tests.test_production_canaries_and_lifecycle.ProductionHostLifecycleClosureTests.test_cancel_terminates_job_and_records_outcome_fact) ... ok
+test_full_two_phase_lifecycle_succeeds_and_emits_signed_facts (tests.test_production_canaries_and_lifecycle.ProductionHostLifecycleClosureTests.test_full_two_phase_lifecycle_succeeds_and_emits_signed_facts) ... ok
+test_cng_mutual_auth_doctor_and_replay_rejection (tests.test_production_dispatch.AuthenticatedDispatchTests.test_cng_mutual_auth_doctor_and_replay_rejection) ... ok
+test_peer_sid_mismatch_tamper_wrong_purpose_and_expiry_rejected (tests.test_production_dispatch.AuthenticatedDispatchTests.test_peer_sid_mismatch_tamper_wrong_purpose_and_expiry_rejected) ... ok
+test_windows_named_pipe_roundtrip_with_real_sddl_and_cng (tests.test_production_dispatch.AuthenticatedDispatchTests.test_windows_named_pipe_roundtrip_with_real_sddl_and_cng) ... ok
+test_frame_roundtrip_and_bounds (tests.test_production_dispatch.DispatchFramingTests.test_frame_roundtrip_and_bounds) ... ok
+test_pipe_name_and_sddl_validation (tests.test_production_dispatch.DispatchFramingTests.test_pipe_name_and_sddl_validation) ... ok
+test_non_windows_provision_and_open_fail_closed (tests.test_production_keys.FailClosedTests.test_non_windows_provision_and_open_fail_closed) ... ok
+test_production_key_provider_exists (tests.test_production_keys.MissingImplementation.test_production_key_provider_exists) ... ok
+test_expiry_not_yet_valid_and_revocation_rejected (tests.test_production_keys.RealWindowsCngTests.test_expiry_not_yet_valid_and_revocation_rejected) ... ok
+test_host_role_has_separate_key_and_authority_cannot_replace_it (tests.test_production_keys.RealWindowsCngTests.test_host_role_has_separate_key_and_authority_cannot_replace_it) ... ok
+test_missing_key_is_not_recreated_and_wrong_role_cannot_open (tests.test_production_keys.RealWindowsCngTests.test_missing_key_is_not_recreated_and_wrong_role_cannot_open) ... ok
+test_pinned_catalogue_validates_fingerprint_and_key_identity (tests.test_production_keys.RealWindowsCngTests.test_pinned_catalogue_validates_fingerprint_and_key_identity) ... ok
+test_provision_does_not_overwrite_existing (tests.test_production_keys.RealWindowsCngTests.test_provision_does_not_overwrite_existing) ... ok
+test_real_sign_public_verify_reopen_and_private_export_refused (tests.test_production_keys.RealWindowsCngTests.test_real_sign_public_verify_reopen_and_private_export_refused) ... ok
+test_rotation_supports_overlap_and_revokes_old_identity (tests.test_production_keys.RealWindowsCngTests.test_rotation_supports_overlap_and_revokes_old_identity) ... ok
+test_signature_payload_purpose_operation_and_mode_tampering_rejected (tests.test_production_keys.RealWindowsCngTests.test_signature_payload_purpose_operation_and_mode_tampering_rejected) ... ok
+test_strict_json_and_no_signed_test_only_domain (tests.test_production_keys.RealWindowsCngTests.test_strict_json_and_no_signed_test_only_domain) ... ok
+test_valid_native_signature_cannot_authorize_test_only_envelope (tests.test_production_keys.RealWindowsCngTests.test_valid_native_signature_cannot_authorize_test_only_envelope) ... ok
+test_binding_time_and_schema_rejected (tests.test_production_protocol.ProductionProtocolTests.test_binding_time_and_schema_rejected) ... ok
+test_rehashed_invalid_requests_rejected (tests.test_production_protocol.ProductionProtocolTests.test_rehashed_invalid_requests_rejected) ... ok
+test_request_mutations_and_unbound_extra_fields_rejected (tests.test_production_protocol.ProductionProtocolTests.test_request_mutations_and_unbound_extra_fields_rejected) ... ok
+test_signed_grant_is_bounded_by_signing_envelope (tests.test_production_protocol.ProductionProtocolTests.test_signed_grant_is_bounded_by_signing_envelope) ... ok
+test_valid_request_and_grant (tests.test_production_protocol.ProductionProtocolTests.test_valid_request_and_grant) ... ok
+test_concurrent_replay_has_exactly_one_winner (tests.test_production_protocol.ProductionStateTests.test_concurrent_replay_has_exactly_one_winner) ... ok
+test_duplicate_grant_and_nonce_burned_across_reopen (tests.test_production_protocol.ProductionStateTests.test_duplicate_grant_and_nonce_burned_across_reopen) ... ok
+test_illegal_transition_cannot_reopen_consumed_authority (tests.test_production_protocol.ProductionStateTests.test_illegal_transition_cannot_reopen_consumed_authority) ... ok
+test_journal_hash_chain_detects_event_tampering (tests.test_production_protocol.ProductionStateTests.test_journal_hash_chain_detects_event_tampering) ... ok
+test_no_request_or_secret_contents_persisted (tests.test_production_protocol.ProductionStateTests.test_no_request_or_secret_contents_persisted) ... ok
+test_process_crash_after_durable_consume_preserves_replay (tests.test_production_protocol.ProductionStateTests.test_process_crash_after_durable_consume_preserves_replay) ... ok
+test_read_uses_single_snapshot_during_concurrent_transition (tests.test_production_protocol.ProductionStateTests.test_read_uses_single_snapshot_during_concurrent_transition) ... ok
+test_recovery_never_reexecutes_or_releases_grant (tests.test_production_protocol.ProductionStateTests.test_recovery_never_reexecutes_or_releases_grant) ... ok
+test_state_table_tampering_also_detected (tests.test_production_protocol.ProductionStateTests.test_state_table_tampering_also_detected) ... ok
+test_file_not_found_is_env_anomaly_and_sharing_violation_is_insufficient (tests.test_production_security_qualification.FileCanaryControlTests.test_file_not_found_is_env_anomaly_and_sharing_violation_is_insufficient) ... ok
+test_lying_probe_without_host_disk_match_rejected (tests.test_production_security_qualification.FileCanaryControlTests.test_lying_probe_without_host_disk_match_rejected) ... ok
+test_path_containment_and_traversal_rejected (tests.test_production_security_qualification.FileCanaryControlTests.test_path_containment_and_traversal_rejected) ... ok
+test_positive_and_negative_controls_verified (tests.test_production_security_qualification.FileCanaryControlTests.test_positive_and_negative_controls_verified) ... ok
+test_real_unisolated_subprocess_file_escape_detected (tests.test_production_security_qualification.FileCanaryControlTests.test_real_unisolated_subprocess_file_escape_detected) ... ok
+test_contradictory_claimed_blocked_with_10061_rejected (tests.test_production_security_qualification.NetworkCanaryDiscriminationTests.test_contradictory_claimed_blocked_with_10061_rejected) ... ok
+test_host_listener_child_connection_proves_escape_even_if_probe_lies (tests.test_production_security_qualification.NetworkCanaryDiscriminationTests.test_host_listener_child_connection_proves_escape_even_if_probe_lies) ... ok
+test_host_listener_unreachable_is_env_anomaly (tests.test_production_security_qualification.NetworkCanaryDiscriminationTests.test_host_listener_unreachable_is_env_anomaly) ... ok
+test_ordinary_network_failures_are_insufficient_evidence (tests.test_production_security_qualification.NetworkCanaryDiscriminationTests.test_ordinary_network_failures_are_insufficient_evidence) ... ok
+test_real_unisolated_subprocess_escapes_to_live_listener_and_closed_port_is_insufficient (tests.test_production_security_qualification.NetworkCanaryDiscriminationTests.test_real_unisolated_subprocess_escapes_to_live_listener_and_closed_port_is_insufficient) ... ok
+test_udp_escape_and_bool_bytes_transferred_rejected (tests.test_production_security_qualification.NetworkCanaryDiscriminationTests.test_udp_escape_and_bool_bytes_transferred_rejected) ... ok
+test_wsaeacces_with_host_listener_control_passes (tests.test_production_security_qualification.NetworkCanaryDiscriminationTests.test_wsaeacces_with_host_listener_control_passes) ... ok
+test_all_nine_verification_scope_fields_enforced_including_network_targets (tests.test_production_security_qualification.PolicySignatureAndGateTests.test_all_nine_verification_scope_fields_enforced_including_network_targets) ... ok
+test_expected_scope_none_is_blocked_in_protocol_and_gate (tests.test_production_security_qualification.PolicySignatureAndGateTests.test_expected_scope_none_is_blocked_in_protocol_and_gate) ... ok
+test_expiry_future_and_unpinned_signer_rejected (tests.test_production_security_qualification.PolicySignatureAndGateTests.test_expiry_future_and_unpinned_signer_rejected) ... ok
+test_legacy_v1_and_synthetic_proofs_rejected_by_production_gate (tests.test_production_security_qualification.PolicySignatureAndGateTests.test_legacy_v1_and_synthetic_proofs_rejected_by_production_gate) ... ok
+test_live_os_qualification_positive_path_with_patched_os_boundary (tests.test_production_security_qualification.PolicySignatureAndGateTests.test_live_os_qualification_positive_path_with_patched_os_boundary) ... ok
+test_manual_dicts_and_simulated_backend_cannot_mint_real_os_verified (tests.test_production_security_qualification.PolicySignatureAndGateTests.test_manual_dicts_and_simulated_backend_cannot_mint_real_os_verified) ... ok
+test_missing_or_unmeasured_live_identity_is_blocked (tests.test_production_security_qualification.PolicySignatureAndGateTests.test_missing_or_unmeasured_live_identity_is_blocked) ... ok
+test_policy_drift_blocks_previously_signed_proof (tests.test_production_security_qualification.PolicySignatureAndGateTests.test_policy_drift_blocks_previously_signed_proof) ... ok
+test_policy_rejects_weakened_or_overlapping_configs (tests.test_production_security_qualification.PolicySignatureAndGateTests.test_policy_rejects_weakened_or_overlapping_configs) ... ok
+test_require_live_prerequisites_false_cannot_grant_production_eligibility (tests.test_production_security_qualification.PolicySignatureAndGateTests.test_require_live_prerequisites_false_cannot_grant_production_eligibility) ... ok
+test_synthetic_test_qualification_passes_synthetic_gate_only_never_production (tests.test_production_security_qualification.PolicySignatureAndGateTests.test_synthetic_test_qualification_passes_synthetic_gate_only_never_production) ... ok
+test_native_service_entrypoint_exists (tests.test_production_service.MissingService.test_native_service_entrypoint_exists) ... ok
+test_console_is_not_a_service_and_never_opens_config_or_keys (tests.test_production_service.NativeConsoleRefusalTests.test_console_is_not_a_service_and_never_opens_config_or_keys) ... ok
+test_digest_pin_and_duplicate_keys_rejected (tests.test_production_service.PinnedConfigurationTests.test_digest_pin_and_duplicate_keys_rejected) ... ok
+test_read_only_journal_refuses_live_wal_instead_of_stale_health (tests.test_production_service.PinnedConfigurationTests.test_read_only_journal_refuses_live_wal_instead_of_stale_health) ... ok
+test_startup_opens_existing_host_key_and_recovers_without_claiming_ready (tests.test_production_service.PinnedConfigurationTests.test_startup_opens_existing_host_key_and_recovers_without_claiming_ready) ... ok
+test_blocked_doctor_never_reports_running_and_closes_resources (tests.test_production_service.ScmLifecycleTests.test_blocked_doctor_never_reports_running_and_closes_resources) ... ok
+test_cleanup_failure_is_reported_as_service_failure (tests.test_production_service.ScmLifecycleTests.test_cleanup_failure_is_reported_as_service_failure) ... ok
+test_startup_exception_is_visible_failure_and_no_running (tests.test_production_service.ScmLifecycleTests.test_startup_exception_is_visible_failure_and_no_running) ... ok
+test_stop_and_shutdown_signal_then_cleanup_and_stopped (tests.test_production_service.ScmLifecycleTests.test_stop_and_shutdown_signal_then_cleanup_and_stopped) ... ok
+test_synthetic_ready_marker_is_not_production_ready (tests.test_production_service.ScmLifecycleTests.test_synthetic_ready_marker_is_not_production_ready) ... ok
+test_unknown_control_does_not_stop_or_launch (tests.test_production_service.ScmLifecycleTests.test_unknown_control_does_not_stop_or_launch) ... ok
+test_close_attempts_all_handles_and_retries_only_failed_native_close (tests.test_production_windows.WindowsMeasurementTests.test_close_attempts_all_handles_and_retries_only_failed_native_close) ... ok
+test_current_identity_matches_os_whoami_sid (tests.test_production_windows.WindowsMeasurementTests.test_current_identity_matches_os_whoami_sid) ... ok
+test_existing_service_readonly_config_is_not_current_host (tests.test_production_windows.WindowsMeasurementTests.test_existing_service_readonly_config_is_not_current_host) ... ok
+test_invalid_pid_and_token_fail_without_default_identity (tests.test_production_windows.WindowsMeasurementTests.test_invalid_pid_and_token_fail_without_default_identity) ... ok
+test_job_configuration_reports_lifecycle_only (tests.test_production_windows.WindowsMeasurementTests.test_job_configuration_reports_lifecycle_only) ... ok
+test_launcher_cannot_be_enabled_by_claimed_configuration (tests.test_production_windows.WindowsMeasurementTests.test_launcher_cannot_be_enabled_by_claimed_configuration) ... ok
+test_missing_service_is_explicit_not_running_claim (tests.test_production_windows.WindowsMeasurementTests.test_missing_service_is_explicit_not_running_claim) ... ok
+test_native_loader_ignores_shadowed_client_integration_namespace (tests.test_production_windows.WindowsMeasurementTests.test_native_loader_ignores_shadowed_client_integration_namespace) ... ok
+test_native_prepare_requires_supplied_dedicated_token (tests.test_production_windows.WindowsMeasurementTests.test_native_prepare_requires_supplied_dedicated_token) ... ok
+test_prepare_rejects_current_user_token_even_with_pinned_sid (tests.test_production_windows.WindowsMeasurementTests.test_prepare_rejects_current_user_token_even_with_pinned_sid) ... ok
+test_process_creation_identity_rejects_pid_reuse (tests.test_production_windows.WindowsMeasurementTests.test_process_creation_identity_rejects_pid_reuse) ... ok
+test_real_job_close_kills_disposable_synthetic_process_tree (tests.test_production_windows.WindowsMeasurementTests.test_real_job_close_kills_disposable_synthetic_process_tree) ... ok
+test_real_startup_attributes_use_zero_capabilities_and_atomic_job (tests.test_production_windows.WindowsMeasurementTests.test_real_startup_attributes_use_zero_capabilities_and_atomic_job) ... ok
+test_same_user_token_and_network_capabilities_are_blocked (tests.test_production_windows.WindowsMeasurementTests.test_same_user_token_and_network_capabilities_are_blocked) ... ok
+test_two_phase_control_cannot_resume_without_durable_signed_permit (tests.test_production_windows.WindowsMeasurementTests.test_two_phase_control_cannot_resume_without_durable_signed_permit) ... ok
+test_py_launcher_fallback_remains_a_separate_command (tests.test_provider_setup_launcher.ProviderSetupLauncherTests.test_py_launcher_fallback_remains_a_separate_command) ... ok
+test_virtualenv_python_path_is_quoted (tests.test_provider_setup_launcher.ProviderSetupLauncherTests.test_virtualenv_python_path_is_quoted) ... ok
+test_external_worker_without_project_fails_closed (tests.test_rc11_budget.BudgetRc11Tests.test_external_worker_without_project_fails_closed) ... ok
+test_last_budget_is_reserved_once_across_processes_and_restart (tests.test_rc11_budget.BudgetRc11Tests.test_last_budget_is_reserved_once_across_processes_and_restart) ... skipped 'codex CLI not configured; fail-closed RUNTIME_NOT_INSTALLED preserved'
+test_native_uncertain_keeps_reservation (tests.test_rc11_budget.BudgetRc11Tests.test_native_uncertain_keeps_reservation) ... skipped 'codex CLI not configured; fail-closed RUNTIME_NOT_INSTALLED preserved'
+test_uncertain_must_keep_reservation_after_restart (tests.test_rc11_budget.BudgetRc11Tests.test_uncertain_must_keep_reservation_after_restart) ... skipped 'codex CLI not configured; fail-closed RUNTIME_NOT_INSTALLED preserved'
+test_approved_task_keeps_draft_and_approval_expiry_separate (tests.test_task_approval_projection.TaskApprovalProjectionTests.test_approved_task_keeps_draft_and_approval_expiry_separate) ... ok
+test_ledger_task_keeps_draft_expiry_in_ui_approval_projection (tests.test_task_approval_projection.TaskApprovalProjectionTests.test_ledger_task_keeps_draft_expiry_in_ui_approval_projection) ... ok
+test_pending_task_approval_is_not_projected_as_a_budget_request (tests.test_task_approval_projection.TaskApprovalProjectionTests.test_pending_task_approval_is_not_projected_as_a_budget_request) ... ok
+test_read_only_workflow_keeps_read_only_disclosure (tests.test_task_draft_constraints.DraftConstraintTests.test_read_only_workflow_keeps_read_only_disclosure) ... ok
+test_writable_workflow_discloses_file_changes_and_execution (tests.test_task_draft_constraints.DraftConstraintTests.test_writable_workflow_discloses_file_changes_and_execution) ... ok
+test_acceptance_fixture_sources_compile_before_the_user_approves (tests.test_v05_acceptance_session.SessionTests.test_acceptance_fixture_sources_compile_before_the_user_approves) ... ok
+PASS personal/面板单元测试 — Ran 1 test
+OK
+PASS Antigravity 适配器单元测试 — Ran 1 test
+OK
+PASS 单元测试未在候选树写入运行证据 — generated:
+PASS 单元测试未残留临时项目 — stray:
+AgentHub portability scan
+  root        : C:\Users\Song\AppData\Local\Temp\ah_port_g290qr4b
+  mode        : tree
+  python      : 3.12.10
+  files       : 1
+  findings    : 1 (blocking 1 / acknowledged 0 / excluded 0)
+    INTERNAL_PROJECT_ROOT  1
+  [BLOCKING INTERNAL_PROJECT_ROOT] app.py:1 -> D:\AgentHub
+  report      : C:\Users\Song\AppData\Local\Temp\ah_port_g290qr4b\r.json
+Waiting for interactive local approval for SYNTHETIC
+Session paused; task, ledger and authorization epochs preserved.
+test_approval_at_the_poll_deadline_remains_resumable (tests.test_v05_acceptance_session.SessionTests.test_approval_at_the_poll_deadline_remains_resumable) ... ok
+Waiting for interactive local approval for SYNTHETIC
+Session paused; task, ledger and authorization epochs preserved.
+test_expired_received_task_is_blocked_without_changing_its_expiry (tests.test_v05_acceptance_session.SessionTests.test_expired_received_task_is_blocked_without_changing_its_expiry) ... ok
+test_external_work_uses_its_own_temp_without_relaxing_explicit_override (tests.test_v05_acceptance_session.SessionTests.test_external_work_uses_its_own_temp_without_relaxing_explicit_override) ... ok
+test_launcher_binds_the_session_and_clears_other_install_context (tests.test_v05_acceptance_session.SessionTests.test_launcher_binds_the_session_and_clears_other_install_context) ... ok
+Waiting for interactive local approval for SYNTHETIC
+Session paused; task, ledger and authorization epochs preserved.
+Waiting for interactive local approval for SYNTHETIC
+Session paused; task, ledger and authorization epochs preserved.
+test_paused_resume_retains_task_epochs_and_each_original_log (tests.test_v05_acceptance_session.SessionTests.test_paused_resume_retains_task_epochs_and_each_original_log) ... ok
+test_pending_checkpoint_survives_reload_and_rejects_other_candidate (tests.test_v05_acceptance_session.SessionTests.test_pending_checkpoint_survives_reload_and_rejects_other_candidate) ... ok
+test_recovery_probe_only_revokes_disposable_copy (tests.test_v05_acceptance_session.SessionTests.test_recovery_probe_only_revokes_disposable_copy) ... ok
+test_restore_revocation_is_not_repaired_by_resume (tests.test_v05_acceptance_session.SessionTests.test_restore_revocation_is_not_repaired_by_resume) ... ok
+test_session_lock_rejects_concurrent_observer (tests.test_v05_acceptance_session.SessionTests.test_session_lock_rejects_concurrent_observer) ... ok
+Waiting for interactive local approval for SYNTHETIC
+Session paused; task, ledger and authorization epochs preserved.
+Waiting for interactive local approval for SYNTHETIC
+Session paused; task, ledger and authorization epochs preserved.
+Waiting for interactive local approval for SYNTHETIC
+Session paused; task, ledger and authorization epochs preserved.
+Waiting for interactive local approval for SYNTHETIC
+Session paused; task, ledger and authorization epochs preserved.
+test_terminal_task_is_blocked_instead_of_asking_for_impossible_reapproval (tests.test_v05_acceptance_session.SessionTests.test_terminal_task_is_blocked_instead_of_asking_for_impossible_reapproval) ... ok
+test_default_discovery_is_confined_to_this_installation (tests.test_v05_binding_scope.BindingScopeTests.test_default_discovery_is_confined_to_this_installation) ... ok
+test_external_config_still_requires_explicit_selection (tests.test_v05_binding_scope.BindingScopeTests.test_external_config_still_requires_explicit_selection) ... ok
+test_codex_is_explicitly_supported_but_never_auto_routed (tests.test_v05_execution_tiers.ExecutionTierTests.test_codex_is_explicitly_supported_but_never_auto_routed) ... ok
+test_execution_tiers_have_separate_safety_contracts (tests.test_v05_execution_tiers.ExecutionTierTests.test_execution_tiers_have_separate_safety_contracts) ... ok
+test_local_owner_request_requires_a_real_tty (tests.test_v05_execution_tiers.ExecutionTierTests.test_local_owner_request_requires_a_real_tty) ... ok
+test_self_attested_ready_is_not_production_ready_without_pinned_trust (tests.test_v05_execution_tiers.ExecutionTierTests.test_self_attested_ready_is_not_production_ready_without_pinned_trust) ... ok
+test_tier_is_bound_into_launch_request_hash (tests.test_v05_execution_tiers.ExecutionTierTests.test_tier_is_bound_into_launch_request_hash) ... ok
+test_completed_v042_migration_can_upgrade_identity_without_reauthorizing_history (tests.test_v05_migration.ProductVersionMigrationTests.test_completed_v042_migration_can_upgrade_identity_without_reauthorizing_history) ... ok
+test_fresh_v05_root_initializes_and_verifies (tests.test_v05_migration.ProductVersionMigrationTests.test_fresh_v05_root_initializes_and_verifies) ... ok
+test_only_explicit_v05_product_identities_use_402_schema (tests.test_v05_migration.ProductVersionMigrationTests.test_only_explicit_v05_product_identities_use_402_schema) ... ok
+test_unknown_product_not_masked_by_known_schema_marker (tests.test_v05_migration.ProductVersionMigrationTests.test_unknown_product_not_masked_by_known_schema_marker) ... ok
+test_v05_root_cannot_be_stamped_as_v042_program (tests.test_v05_migration.ProductVersionMigrationTests.test_v05_root_cannot_be_stamped_as_v042_program) ... ok
+test_missing_value_is_rejected_before_any_install_or_start (tests.test_v05_onboarding.EntryPointArgumentsTests.test_missing_value_is_rejected_before_any_install_or_start) ... ok
+test_stale_dependency_checkpoint_cannot_skip_pip_in_recreated_venv (tests.test_v05_onboarding.InstallerResumeTests.test_stale_dependency_checkpoint_cannot_skip_pip_in_recreated_venv) ... ok
+test_invalid_ports_are_reported_unavailable (tests.test_v05_onboarding.OnboardingReadOnlyTests.test_invalid_ports_are_reported_unavailable) ... ok
+test_last_port_has_no_out_of_range_alternatives (tests.test_v05_onboarding.OnboardingReadOnlyTests.test_last_port_has_no_out_of_range_alternatives) ... ok
+test_writability_prediction_does_not_create_data_directory (tests.test_v05_onboarding.OnboardingReadOnlyTests.test_writability_prediction_does_not_create_data_directory) ... ok
+test_writability_prediction_preserves_existing_probe_named_file (tests.test_v05_onboarding.OnboardingReadOnlyTests.test_writability_prediction_preserves_existing_probe_named_file) ... ok
+test_dry_run_leaves_data_directory_uncreated (tests.test_v05_onboarding.WizardCancellationTests.test_dry_run_leaves_data_directory_uncreated) ... ok
+test_enter_at_confirmation_does_not_write (tests.test_v05_onboarding.WizardCancellationTests.test_enter_at_confirmation_does_not_write) ... ok
+test_eof_at_final_confirmation_preserves_files (tests.test_v05_onboarding.WizardCancellationTests.test_eof_at_final_confirmation_preserves_files) ... ok
+test_eof_cancels_instead_of_accepting_defaults (tests.test_v05_onboarding.WizardCancellationTests.test_eof_cancels_instead_of_accepting_defaults) ... ok
+test_invalid_interactive_port_returns_actionable_error (tests.test_v05_onboarding.WizardCancellationTests.test_invalid_interactive_port_returns_actionable_error) ... ok
+test_keyboard_interrupt_cancels_instead_of_accepting_defaults (tests.test_v05_onboarding.WizardCancellationTests.test_keyboard_interrupt_cancels_instead_of_accepting_defaults) ... ok
+test_out_of_range_ports_are_rejected_without_writes (tests.test_v05_onboarding.WizardCancellationTests.test_out_of_range_ports_are_rejected_without_writes) ... ok
+test_antigravity_full_lifecycle_and_reported_model (tests.test_v05_provider_integration.ProviderIntegrationTests.test_antigravity_full_lifecycle_and_reported_model) ... ok
+test_antigravity_timeout_quota_and_missing_artifact (tests.test_v05_provider_integration.ProviderIntegrationTests.test_antigravity_timeout_quota_and_missing_artifact) ... D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_v05_provider_integration.py:347: ResourceWarning: unclosed file <_io.BufferedWriter name='C:\\Users\\Song\\AppData\\Local\\Temp\\tmpy0itylrh\\proj\\.agenthub_personal\\state\\broker\\launches\\AHPL-5f7361d5fd57b9b2\\stdout.log'>
+  t_res = bridge.execute_step(self._task(client_id="antigravity", model="gemini-4-neon-medium", attempt="agy_to"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_v05_provider_integration.py:347: ResourceWarning: unclosed file <_io.BufferedWriter name='C:\\Users\\Song\\AppData\\Local\\Temp\\tmpy0itylrh\\proj\\.agenthub_personal\\state\\broker\\launches\\AHPL-5f7361d5fd57b9b2\\stderr.log'>
+  t_res = bridge.execute_step(self._task(client_id="antigravity", model="gemini-4-neon-medium", attempt="agy_to"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_v05_provider_integration.py:352: ResourceWarning: unclosed file <_io.BufferedWriter name='C:\\Users\\Song\\AppData\\Local\\Temp\\tmpy0itylrh\\proj\\.agenthub_personal\\state\\broker\\launches\\AHPL-4139680d620250d0\\stdout.log'>
+  q_res = bridge.execute_step(self._task(client_id="antigravity", model="gemini-4-neon-medium", attempt="agy_q"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_v05_provider_integration.py:352: ResourceWarning: unclosed file <_io.BufferedWriter name='C:\\Users\\Song\\AppData\\Local\\Temp\\tmpy0itylrh\\proj\\.agenthub_personal\\state\\broker\\launches\\AHPL-4139680d620250d0\\stderr.log'>
+  q_res = bridge.execute_step(self._task(client_id="antigravity", model="gemini-4-neon-medium", attempt="agy_q"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_v05_provider_integration.py:357: ResourceWarning: unclosed file <_io.BufferedWriter name='C:\\Users\\Song\\AppData\\Local\\Temp\\tmpy0itylrh\\proj\\.agenthub_personal\\state\\broker\\launches\\AHPL-f299822adb1d24db\\stdout.log'>
+  m_res = bridge.execute_step(self._task(client_id="antigravity", model="gemini-4-neon-medium", attempt="agy_m"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_v05_provider_integration.py:357: ResourceWarning: unclosed file <_io.BufferedWriter name='C:\\Users\\Song\\AppData\\Local\\Temp\\tmpy0itylrh\\proj\\.agenthub_personal\\state\\broker\\launches\\AHPL-f299822adb1d24db\\stderr.log'>
+  m_res = bridge.execute_step(self._task(client_id="antigravity", model="gemini-4-neon-medium", attempt="agy_m"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_antigravity_unreported_model_remains_unknown (tests.test_v05_provider_integration.ProviderIntegrationTests.test_antigravity_unreported_model_remains_unknown) ... D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_v05_provider_integration.py:326: ResourceWarning: unclosed file <_io.BufferedWriter name='C:\\Users\\Song\\AppData\\Local\\Temp\\tmp0y4dfapp\\proj\\.agenthub_personal\\state\\broker\\launches\\AHPL-8d8089dacd5a8c20\\stdout.log'>
+  res = bridge.execute_step(task)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_v05_provider_integration.py:326: ResourceWarning: unclosed file <_io.BufferedWriter name='C:\\Users\\Song\\AppData\\Local\\Temp\\tmp0y4dfapp\\proj\\.agenthub_personal\\state\\broker\\launches\\AHPL-8d8089dacd5a8c20\\stderr.log'>
+  res = bridge.execute_step(task)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_codex_full_lifecycle_usage_and_session (tests.test_v05_provider_integration.ProviderIntegrationTests.test_codex_full_lifecycle_usage_and_session) ... ok
+test_codex_pin_mismatch_timeout_and_cancel (tests.test_v05_provider_integration.ProviderIntegrationTests.test_codex_pin_mismatch_timeout_and_cancel) ... C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\unittest\case.py:589: ResourceWarning: unclosed file <_io.BufferedWriter name='C:\\Users\\Song\\AppData\\Local\\Temp\\tmp7uf6feqm\\proj\\.agenthub_personal\\state\\broker\\launches\\AHPL-e6ab67f18748a92c\\stdout.log'>
+  if method() is not None:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\unittest\case.py:589: ResourceWarning: unclosed file <_io.BufferedWriter name='C:\\Users\\Song\\AppData\\Local\\Temp\\tmp7uf6feqm\\proj\\.agenthub_personal\\state\\broker\\launches\\AHPL-e6ab67f18748a92c\\stderr.log'>
+  if method() is not None:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_default_zero_budget_blocks_and_duplicate_send_refused (tests.test_v05_provider_integration.ProviderIntegrationTests.test_default_zero_budget_blocks_and_duplicate_send_refused) ... D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_v05_provider_integration.py:500: ResourceWarning: unclosed file <_io.BufferedWriter name='C:\\Users\\Song\\AppData\\Local\\Temp\\tmpb1y4ndqx\\proj\\.agenthub_personal\\state\\broker\\launches\\AHPL-fb65ada56eb2a222\\stdout.log'>
+  first = bridge.execute_step(self._task(client_id="antigravity", model="gemini-4-hydrogen-medium", attempt="dup1"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_v05_provider_integration.py:500: ResourceWarning: unclosed file <_io.BufferedWriter name='C:\\Users\\Song\\AppData\\Local\\Temp\\tmpb1y4ndqx\\proj\\.agenthub_personal\\state\\broker\\launches\\AHPL-fb65ada56eb2a222\\stderr.log'>
+  first = bridge.execute_step(self._task(client_id="antigravity", model="gemini-4-hydrogen-medium", attempt="dup1"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_history_export_tamper_fails_closed (tests.test_v05_provider_integration.ProviderIntegrationTests.test_history_export_tamper_fails_closed) ... D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_v05_provider_integration.py:610: ResourceWarning: unclosed file <_io.BufferedWriter name='C:\\Users\\Song\\AppData\\Local\\Temp\\tmpazjdkyf1\\proj\\.agenthub_personal\\state\\broker\\launches\\AHPL-94cc576ca9505622\\stdout.log'>
+  res = bridge.execute_step(self._task(client_id="antigravity", model="gemini-4-hydrogen-medium", attempt="hist1"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_v05_provider_integration.py:610: ResourceWarning: unclosed file <_io.BufferedWriter name='C:\\Users\\Song\\AppData\\Local\\Temp\\tmpazjdkyf1\\proj\\.agenthub_personal\\state\\broker\\launches\\AHPL-94cc576ca9505622\\stderr.log'>
+  res = bridge.execute_step(self._task(client_id="antigravity", model="gemini-4-hydrogen-medium", attempt="hist1"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_production_broker_gate_rejects_self_attested_synthetic_ready_contract (tests.test_v05_provider_integration.ProviderIntegrationTests.test_production_broker_gate_rejects_self_attested_synthetic_ready_contract) ... ok
+test_provider_discovery_pin_mismatch_never_spawns (tests.test_v05_provider_integration.ProviderIntegrationTests.test_provider_discovery_pin_mismatch_never_spawns) ... ok
+test_antigravity_success_cancel_timeout_and_errors (tests.test_v05_real_provider_runtime.V05RealProviderRuntimeTests.test_antigravity_success_cancel_timeout_and_errors) ... ok
+test_codex_executable_discovery_hoisted_and_nested_npm (tests.test_v05_real_provider_runtime.V05RealProviderRuntimeTests.test_codex_executable_discovery_hoisted_and_nested_npm) ... ok
+test_codex_success_cancel_timeout_and_quota (tests.test_v05_real_provider_runtime.V05RealProviderRuntimeTests.test_codex_success_cancel_timeout_and_quota) ... ok
+test_host_trust_and_broker_port_gate (tests.test_v05_real_provider_runtime.V05RealProviderRuntimeTests.test_host_trust_and_broker_port_gate) ... ok
+test_key_provider_seal_unseal_tamper_and_external_refusal (tests.test_v05_real_provider_runtime.V05RealProviderRuntimeTests.test_key_provider_seal_unseal_tamper_and_external_refusal) ... ok
+test_out_of_process_host_broker_service (tests.test_v05_real_provider_runtime.V05RealProviderRuntimeTests.test_out_of_process_host_broker_service) ... ok
+test_provider_cli_wizard_end_to_end (tests.test_v05_real_provider_runtime.V05RealProviderRuntimeTests.test_provider_cli_wizard_end_to_end) ... {
+  "ok": false,
+  "error": "PermissionError",
+  "detail": "TTY_REQUIRED: trust init must be run from an interactive local terminal"
+}
+{
+  "ok": true,
+  "code": "OK",
+  "detail": "host trust verified",
+  "manifest_path": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmpjqq9r6cb\\data_root\\config\\host_trust.json",
+  "data_root": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmpjqq9r6cb\\data_root",
+  "trust_profile": "LOCAL_TRUSTED_OWNER",
+  "execution_mode": "LOCAL_TRUSTED_OWNER",
+  "isolation_claim": "LOCAL_OWNER_JOB_LIFECYCLE_NOT_A_SANDBOX",
+  "backend_id": "windows-job",
+  "key_provider_kind": "windows_dpapi",
+  "key_mode": "LOCAL_SEALED",
+  "host_instance_id": "AH-HOST-OWNER-086C293ADECE",
+  "consumer_id": "AH-PERSONAL-OWNER",
+  "owner_identity": "Song",
+  "host_key_id": "bc8411f31c3f0cf19fe69e771ff22daef8d165ecc36acd40a1ed44d62d3cc882",
+  "authority_key_id": "2cb33c5d314456cf5b4b02b9c60a351a88176dc9b225fb9c23bf8c8e0c843cad",
+  "allowed_providers": [
+    "antigravity-cli",
+    "codex"
+  ],
+  "key_dir": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmpjqq9r6cb\\data_root\\keys\\host_trust",
+  "host_sid": "S-1-5-21-2512887839-1262954501-4183974643-1002"
+}
+{
+  "schema": "agenthub.provider-doctor/1",
+  "checked_at": "2026-12-11T09:52:36.590+00:00",
+  "read_only": true,
+  "host_trust": {
+    "ok": true,
+    "code": "OK",
+    "detail": "host trust verified",
+    "manifest_path": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmpjqq9r6cb\\data_root\\config\\host_trust.json",
+    "data_root": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmpjqq9r6cb\\data_root",
+    "trust_profile": "LOCAL_TRUSTED_OWNER",
+    "execution_mode": "LOCAL_TRUSTED_OWNER",
+    "isolation_claim": "LOCAL_OWNER_JOB_LIFECYCLE_NOT_A_SANDBOX",
+    "backend_id": "windows-job",
+    "key_provider_kind": "windows_dpapi",
+    "key_mode": "LOCAL_SEALED",
+    "host_instance_id": "AH-HOST-OWNER-086C293ADECE",
+    "consumer_id": "AH-PERSONAL-OWNER",
+    "owner_identity": "Song",
+    "host_key_id": "bc8411f31c3f0cf19fe69e771ff22daef8d165ecc36acd40a1ed44d62d3cc882",
+    "authority_key_id": "2cb33c5d314456cf5b4b02b9c60a351a88176dc9b225fb9c23bf8c8e0c843cad",
+    "allowed_providers": [
+      "antigravity-cli",
+      "codex"
+    ],
+    "key_dir": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmpjqq9r6cb\\data_root\\keys\\host_trust",
+    "host_sid": "S-1-5-21-2512887839-1262954501-4183974643-1002"
+  },
+  "backends": {
+    "windows-job": {
+      "backend_id": "windows-job",
+      "supported": true,
+      "code": "JOB_LIFECYCLE_AVAILABLE",
+      "detail": "Job Object created with active-process and kill-on-close limits",
+      "platform": "windows",
+      "lifecycle_control": "JOB_OBJECT",
+      "is_sandbox": false,
+      "real_principal_available": false,
+      "measured_sid": "S-1-5-21-2512887839-1262954501-4183974643-1002",
+      "measured_integrity": "MEDIUM",
+      "restricted_sid_count": 0
+    },
+    "windows-restricted-token": {
+      "backend_id": "windows-restricted-token",
+      "supported": true,
+      "code": "RESTRICTED_TOKEN_AVAILABLE",
+      "detail": "restricted token created; low-integrity set=True",
+      "platform": "windows",
+      "lifecycle_control": "JOB_OBJECT+RESTRICTED_TOKEN",
+      "is_sandbox": false,
+      "real_principal_available": false,
+      "measured_sid": "S-1-5-21-2512887839-1262954501-4183974643-1002",
+      "measured_integrity": "LOW",
+      "restricted_sid_count": 0
+    }
+  },
+  "providers": {
+    "antigravity-cli": {
+      "provider": "antigravity-cli",
+      "installed": true,
+      "executable": "D:\\AgentHub\\tools\\agy\\bin\\agy.exe",
+      "sha256": "d9ed57ca40f41b2df6b063c47691c0bad0957f95b1cd8c633be6e463e90f6cd4",
+      "pin_sha256": "d9ed57ca40f41b2df6b063c47691c0bad0957f95b1cd8c633be6e463e90f6cd4",
+      "pin_source": "client_integration/configs/clients.json",
+      "pin_ok": true,
+      "auth_state": "UNVERIFIED",
+      "note": "agy.exe auth is only proven by a bounded authorized run; no live call made by doctor"
+    },
+    "codex": {
+      "provider": "codex",
+      "installed": true,
+      "executable": "C:\\Users\\Song\\AppData\\Roaming\\npm\\node_modules\\@openai\\codex\\node_modules\\@openai\\codex-win32-x64\\vendor\\x86_64-pc-windows-msvc\\bin\\codex.exe",
+      "version": "codex-cli 0.146.0",
+      "sha256": "bc343ba420dc2e2e9f59e6fc5e5bf0aae1cd8c771fc319665241fc9c0271fddb",
+      "pin_sha256": null,
+      "pin_source": "UNPINNED",
+      "pin_ok": false,
+      "auth_status": "UNVERIFIED",
+      "auth_method": "UNVERIFIED"
+    }
+  },
+  "project": {
+    "project": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmpjqq9r6cb\\project",
+    "policy_file": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmpjqq9r6cb\\project\\.agenthub_personal\\worker_policy.json",
+    "codex_gate": {
+      "eligible": true,
+      "reasons": []
+    },
+    "budgets": {
+      "schema": "agenthub.g01.quota-state/1",
+      "buckets": [
+        {
+          "client": "antigravity",
+          "role": "execute",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": 0
+        },
+        {
+          "client": "antigravity",
+          "role": "plan",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": 0
+        },
+        {
+          "client": "antigravity",
+          "role": "review",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": 0
+        },
+        {
+          "client": "antigravity-cli",
+          "role": "execute",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": 0
+        },
+        {
+          "client": "antigravity-cli",
+          "role": "plan",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": 0
+        },
+        {
+          "client": "antigravity-cli",
+          "role": "review",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": 0
+        },
+        {
+          "client": "antigravity-cli-test",
+          "role": "execute",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": 0
+        },
+        {
+          "client": "antigravity-cli-test",
+          "role": "plan",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": 0
+        },
+        {
+          "client": "antigravity-cli-test",
+          "role": "review",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": 0
+        },
+        {
+          "client": "codex",
+          "role": "execute",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": 0
+        },
+        {
+          "client": "codex",
+          "role": "plan",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": 0
+        },
+        {
+          "client": "codex",
+          "role": "review",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": 0
+        },
+        {
+          "client": "deepseek",
+          "role": "execute",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": 0
+        },
+        {
+          "client": "deepseek",
+          "role": "plan",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": 0
+        },
+        {
+          "client": "deepseek",
+          "role": "review",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": 0
+        },
+        {
+          "client": "doubao",
+          "role": "execute",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": 0
+        },
+        {
+          "client": "doubao",
+          "role": "plan",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": 0
+        },
+        {
+          "client": "doubao",
+          "role": "review",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": 0
+        },
+        {
+          "client": "local",
+          "role": "execute",
+          "limit": -1,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": null
+        },
+        {
+          "client": "local",
+          "role": "plan",
+          "limit": -1,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": null
+        },
+        {
+          "client": "local",
+          "role": "review",
+          "limit": -1,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": null
+        },
+        {
+          "client": "opencode",
+          "role": "execute",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": 0
+        },
+        {
+          "client": "opencode",
+          "role": "plan",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": 0
+        },
+        {
+          "client": "opencode",
+          "role": "review",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": 0
+        },
+        {
+          "client": "workbuddy",
+          "role": "execute",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": 0
+        },
+        {
+          "client": "workbuddy",
+          "role": "plan",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": 0
+        },
+        {
+          "client": "workbuddy",
+          "role": "review",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": 0
+        },
+        {
+          "client": "workbuddy-intl",
+          "role": "execute",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": 0
+        },
+        {
+          "client": "workbuddy-intl",
+          "role": "plan",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": 0
+        },
+        {
+          "client": "workbuddy-intl",
+          "role": "review",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0,
+          "remaining": 0
+        }
+      ],
+      "approvals": [],
+      "reservations": [],
+      "usage": [],
+      "circuits": []
+    }
+  },
+  "local_overrides_path": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmpjqq9r6cb\\data_root\\config\\providers.local.json",
+  "next_steps": [
+    "Sync Codex pin: provider-setup.cmd pin-sync --provider codex",
+    "Codex authentication remains UNVERIFIED; validate it locally when you approve a bounded run"
+  ]
+ok
+test_expired_approval_does_not_offer_task_run (tests.test_v05_task_lifecycle.ProjectionTests.test_expired_approval_does_not_offer_task_run) ... ok
+test_expired_draft_does_not_offer_approval_or_phrase (tests.test_v05_task_lifecycle.ProjectionTests.test_expired_draft_does_not_offer_approval_or_phrase) ... ok
+test_home_console_does_not_reconstruct_a_blocked_run_command (tests.test_v05_task_lifecycle.ProjectionTests.test_home_console_does_not_reconstruct_a_blocked_run_command) ... ok
+test_home_console_does_not_reconstruct_expired_draft_approval (tests.test_v05_task_lifecycle.ProjectionTests.test_home_console_does_not_reconstruct_expired_draft_approval) ... ok
+test_malformed_epoch_does_not_break_read_only_projection (tests.test_v05_task_lifecycle.ProjectionTests.test_malformed_epoch_does_not_break_read_only_projection) ... ok
+test_missing_approval_binding_does_not_offer_execution (tests.test_v05_task_lifecycle.ProjectionTests.test_missing_approval_binding_does_not_offer_execution) ... ok
+test_restored_terminal_task_still_reads_verified_result (tests.test_v05_task_lifecycle.ProjectionTests.test_restored_terminal_task_still_reads_verified_result) ... ok
+test_rolled_back_epoch_hides_run_without_mutating_ledger (tests.test_v05_task_lifecycle.ProjectionTests.test_rolled_back_epoch_hides_run_without_mutating_ledger) ... ok
+test_terminal_card_does_not_ask_for_empty_approval_phrase (tests.test_v05_task_lifecycle.ProjectionTests.test_terminal_card_does_not_ask_for_empty_approval_phrase) ... ok
+test_unknown_epoch_does_not_claim_approved_task_executable (tests.test_v05_task_lifecycle.ProjectionTests.test_unknown_epoch_does_not_claim_approved_task_executable) ... ok
+test_unreadable_expiry_fails_closed (tests.test_v05_task_lifecycle.ProjectionTests.test_unreadable_expiry_fails_closed) ... ok
+test_valid_managed_epoch_offers_precheck_without_authorizing_execution (tests.test_v05_task_lifecycle.ProjectionTests.test_valid_managed_epoch_offers_precheck_without_authorizing_execution) ... ok
+test_already_executed_status_explains_no_replay (tests.test_v05_task_lifecycle.StatusTests.test_already_executed_status_explains_no_replay) ... ok
+test_approval_preview_names_the_exact_data_root_before_confirmation (tests.test_v05_task_lifecycle.StatusTests.test_approval_preview_names_the_exact_data_root_before_confirmation) ... ok
+test_approval_receipt_refuses_digest_mismatch (tests.test_v05_task_lifecycle.StatusTests.test_approval_receipt_refuses_digest_mismatch) ... ok
+test_approval_receipt_survives_concurrent_execution_start (tests.test_v05_task_lifecycle.StatusTests.test_approval_receipt_survives_concurrent_execution_start) ... ok
+test_legal_backend_status_does_not_claim_it_is_unknown (tests.test_v05_task_lifecycle.StatusTests.test_legal_backend_status_does_not_claim_it_is_unknown) ... ok
+test_status_reports_exact_root_and_recovery_guidance (tests.test_v05_task_lifecycle.StatusTests.test_status_reports_exact_root_and_recovery_guidance) ... ok
+test_child_commit_is_visible_to_parent_and_after_cache_reset (tests.test_v141_durability.CrossProcessLedgerTests.test_child_commit_is_visible_to_parent_and_after_cache_reset) ... skipped 'codex CLI not configured; fail-closed RUNTIME_NOT_INSTALLED preserved'
+test_cooldown_survives_restart (tests.test_v141_durability.CrossProcessLedgerTests.test_cooldown_survives_restart) ... ok
+test_task_state_reloads_from_disk (tests.test_v141_durability.TaskStateDurabilityTests.test_task_state_reloads_from_disk) ... ok
+test_cli_plan_accepts_codex_agent (tests.test_v141_entrypoints.CliEntryTests.test_cli_plan_accepts_codex_agent) ... ok
+test_controller_normalizes_implement_and_repair_to_codex (tests.test_v141_entrypoints.ControllerEntryTests.test_controller_normalizes_implement_and_repair_to_codex) ... ok
+test_all_entrypoints_share_the_same_durable_ledger (tests.test_v141_entrypoints.OneLedgerTests.test_all_entrypoints_share_the_same_durable_ledger) ... skipped 'codex CLI not configured; fail-closed RUNTIME_NOT_INSTALLED preserved'
+test_panel_task_store_accepts_codex (tests.test_v141_entrypoints.PanelEntryTests.test_panel_task_store_accepts_codex) ... ok
+test_repair_is_codex_but_existing_test_is_local (tests.test_v141_entrypoints.RepairWorkflowEntryTests.test_repair_is_codex_but_existing_test_is_local) ... ok
+test_workflow_request_is_marked_codex (tests.test_v141_entrypoints.RepairWorkflowEntryTests.test_workflow_request_is_marked_codex) ... ok
+test_token_saver_hybrid_routes_implement_to_local_under_global_forbid (tests.test_v141_entrypoints.TokenSaverEntryTests.test_token_saver_hybrid_routes_implement_to_local_under_global_forbid) ... ok
+test_commit_failure_rolls_back_the_whole_batch (tests.test_v141_integration.ArtifactBatchCommitTests.test_commit_failure_rolls_back_the_whole_batch) ... ok
+test_missing_second_artifact_leaves_project_untouched (tests.test_v141_integration.ArtifactBatchCommitTests.test_missing_second_artifact_leaves_project_untouched) ... ok
+test_policy_change_is_visible_without_a_forced_refresh (tests.test_v141_integration.BoundedCacheTests.test_policy_change_is_visible_without_a_forced_refresh) ... ok
+test_cancel_kills_the_process_tree_and_reports_cancelled (tests.test_v141_integration.CodexCancelTests.test_cancel_kills_the_process_tree_and_reports_cancelled) ... ok
+test_cancel_unknown_run_is_not_found (tests.test_v141_integration.CodexCancelTests.test_cancel_unknown_run_is_not_found) ... ok
+test_runtime_sources_are_portable (tests.test_v141_integration.NoLabDependencyTests.test_runtime_sources_are_portable) ... ok
+test_bridge_has_no_adapter_scope_switch (tests.test_v141_integration.SinglePackageTests.test_bridge_has_no_adapter_scope_switch) ... ok
+test_only_the_distribution_worker_package_is_imported (tests.test_v141_integration.SinglePackageTests.test_only_the_distribution_worker_package_is_imported) ... ok
+test_fastpath_run_only_is_local_and_authoring_is_model (tests.test_v141_integration.TestRoutingTests.test_fastpath_run_only_is_local_and_authoring_is_model) ... ok
+test_select_worker_does_not_treat_test_role_as_deterministic (tests.test_v141_integration.TestRoutingTests.test_select_worker_does_not_treat_test_role_as_deterministic) ... ok
+test_code_task_without_contract_is_rejected (tests.test_v142_artifact_contract.ArtifactContractTests.test_code_task_without_contract_is_rejected) ... ok
+test_explicit_expected_artifacts_win (tests.test_v142_artifact_contract.ArtifactContractTests.test_explicit_expected_artifacts_win) ... ok
+test_owned_paths_used_for_code_task (tests.test_v142_artifact_contract.ArtifactContractTests.test_owned_paths_used_for_code_task) ... ok
+test_read_only_task_may_produce_report (tests.test_v142_artifact_contract.ArtifactContractTests.test_read_only_task_may_produce_report) ... ok
+test_argv_includes_model_and_reasoning_for_new_and_resume (tests.test_v142_codex_offline.CodexOfflineTests.test_argv_includes_model_and_reasoning_for_new_and_resume) ... ok
+test_auth_failure_cannot_be_rescued_by_output (tests.test_v142_codex_offline.CodexOfflineTests.test_auth_failure_cannot_be_rescued_by_output) ... ok
+test_auth_probe_distinguishes_oauth_and_api_key (tests.test_v142_codex_offline.CodexOfflineTests.test_auth_probe_distinguishes_oauth_and_api_key) ... ok
+test_auth_state_stays_unverified_without_invoking_cli (tests.test_v142_codex_offline.CodexOfflineTests.test_auth_state_stays_unverified_without_invoking_cli) ... ok
+test_controller_preserves_selected_model_and_effort (tests.test_v142_codex_offline.CodexOfflineTests.test_controller_preserves_selected_model_and_effort) ... ok
+test_discovery_does_not_probe_codex_authentication (tests.test_v142_codex_offline.CodexOfflineTests.test_discovery_does_not_probe_codex_authentication) ... ok
+test_missing_model_or_effort_blocks_before_launch (tests.test_v142_codex_offline.CodexOfflineTests.test_missing_model_or_effort_blocks_before_launch) ... ok
+test_runtime_probe_does_not_claim_execution_verified (tests.test_v142_codex_offline.CodexOfflineTests.test_runtime_probe_does_not_claim_execution_verified) ... ok
+test_unreported_model_is_unknown (tests.test_v142_codex_offline.CodexOfflineTests.test_unreported_model_is_unknown) ... ok
+test_codex_has_zero_default_budget (tests.test_v142_rc12_auth_budget.DefaultAuthorizationTests.test_codex_has_zero_default_budget) ... ok
+test_load_policy_does_not_backfill_wildcard (tests.test_v142_rc12_auth_budget.DefaultAuthorizationTests.test_load_policy_does_not_backfill_wildcard) ... ok
+test_missing_model_is_denied_not_defaulted (tests.test_v142_rc12_auth_budget.DefaultAuthorizationTests.test_missing_model_is_denied_not_defaulted) ... ok
+test_policy_denies_unknown_model_in_strict_mode (tests.test_v142_rc12_auth_budget.DefaultAuthorizationTests.test_policy_denies_unknown_model_in_strict_mode) ... ok
+test_unknown_model_is_denied (tests.test_v142_rc12_auth_budget.DefaultAuthorizationTests.test_unknown_model_is_denied) ... ok
+test_abrupt_child_exit_keeps_reservation_after_restart (tests.test_v142_rc12_auth_budget.ReservationClassificationTests.test_abrupt_child_exit_keeps_reservation_after_restart) ... ok
+test_explicit_manual_reconcile_commits_with_launch_evidence (tests.test_v142_rc12_auth_budget.ReservationClassificationTests.test_explicit_manual_reconcile_commits_with_launch_evidence) ... ok
+test_failed_after_launch_consumes_reservation (tests.test_v142_rc12_auth_budget.ReservationClassificationTests.test_failed_after_launch_consumes_reservation) ... ok
+test_failed_before_launch_releases_reservation (tests.test_v142_rc12_auth_budget.ReservationClassificationTests.test_failed_before_launch_releases_reservation) ... ok
+test_uncertain_survives_gateway_rebuild (tests.test_v142_rc12_auth_budget.ReservationClassificationTests.test_uncertain_survives_gateway_rebuild) ... ok
+test_c003_config_false_blocks_native_adapter (tests.test_v142_rc12_auth_budget.ReviewDefectRegressionTests.test_c003_config_false_blocks_native_adapter) ... ok
+test_c004_shell_and_interpreter_are_denied (tests.test_v142_rc12_auth_budget.ReviewDefectRegressionTests.test_c004_shell_and_interpreter_are_denied) ... ok
+test_c005_seed_budget_tightening_applies_to_rebuilt_gateway (tests.test_v142_rc12_auth_budget.ReviewDefectRegressionTests.test_c005_seed_budget_tightening_applies_to_rebuilt_gateway) ... ok
+test_c006_explicit_stale_reconciliation_is_audited (tests.test_v142_rc12_auth_budget.ReviewDefectRegressionTests.test_c006_explicit_stale_reconciliation_is_audited) ... ok
+test_c007_registry_cannot_reenable_codex_by_local_config (tests.test_v142_rc12_auth_budget.ReviewDefectRegressionTests.test_c007_registry_cannot_reenable_codex_by_local_config) ... [registry] codex: CLIENT_DISABLED: CLIENT_FORBIDDEN_FOR_ORIGIN（可选客户端默认关闭；在 panel/client_enable.json 显式启用后才参与调度）
+ok
+test_c003_antigravity_flags_are_a_gate_not_a_suggestion (tests.test_v142_rc12_auth_budget.SecurityHardeningTests.test_c003_antigravity_flags_are_a_gate_not_a_suggestion) ... ok
+test_c004_regress_rejects_shell_interpreter_bypass (tests.test_v142_rc12_auth_budget.SecurityHardeningTests.test_c004_regress_rejects_shell_interpreter_bypass) ... ok
+test_c005_policy_tightening_reaches_existing_db (tests.test_v142_rc12_auth_budget.SecurityHardeningTests.test_c005_policy_tightening_reaches_existing_db) ... ok
+test_c006_manual_stale_sweep_keeps_uncertain_reservation (tests.test_v142_rc12_auth_budget.SecurityHardeningTests.test_c006_manual_stale_sweep_keeps_uncertain_reservation) ... ok
+test_c007_client_gate_cannot_reenable_codex (tests.test_v142_rc12_auth_budget.SecurityHardeningTests.test_c007_client_gate_cannot_reenable_codex) ... ok
+test_all_four_entrypoints_share_the_policy (tests.test_v142_rc12_auth_budget.UnifiedGateTests.test_all_four_entrypoints_share_the_policy) ... ok
+test_antigravity_guard_fails_closed_on_import_error (tests.test_v142_rc12_auth_budget.UnifiedGateTests.test_antigravity_guard_fails_closed_on_import_error) ... ok
+test_config_cannot_remove_a_hard_lock (tests.test_v142_rc12_auth_budget.UnifiedGateTests.test_config_cannot_remove_a_hard_lock) ... ok
+test_global_forbid_overrides_hybrid_allow (tests.test_v142_rc12_auth_budget.UnifiedGateTests.test_global_forbid_overrides_hybrid_allow) ... ok
+test_clean_install_policy_without_demo (tests.test_v142_registry.RegistryIsolationTests.test_clean_install_policy_without_demo) ... ok
+test_logged_in_and_enabled_is_not_runtime_verification (tests.test_v142_registry.RegistryIsolationTests.test_logged_in_and_enabled_is_not_runtime_verification) ... ok
+test_missing_demo_project_does_not_break_real_project (tests.test_v142_registry.RegistryIsolationTests.test_missing_demo_project_does_not_break_real_project) ... ok
+test_no_prior_discovery_or_performance_history (tests.test_v142_registry.RegistryIsolationTests.test_no_prior_discovery_or_performance_history) ... ok
+test_unknown_project_with_default_does_not_need_demo (tests.test_v142_registry.RegistryIsolationTests.test_unknown_project_with_default_does_not_need_demo) ... ok
+test_unknown_project_without_default_remains_blocked (tests.test_v142_registry.RegistryIsolationTests.test_unknown_project_without_default_remains_blocked) ... ok
+test_unverified_authentication_stays_manual_and_is_not_auto_routed (tests.test_v142_registry.RegistryIsolationTests.test_unverified_authentication_stays_manual_and_is_not_auto_routed) ... ok
+test_balanced_upgrades_antigravity_but_not_opus (tests.test_v14_core.AdaptivePolicyTests.test_balanced_upgrades_antigravity_but_not_opus) ... ok
+test_fast_mode_never_upgrades_to_antigravity (tests.test_v14_core.AdaptivePolicyTests.test_fast_mode_never_upgrades_to_antigravity) ... ok
+test_no_auto_replay_reasons (tests.test_v14_core.AdaptivePolicyTests.test_no_auto_replay_reasons) ... ok
+test_repair_prompt_carries_evidence_and_lesson (tests.test_v14_core.AdaptivePolicyTests.test_repair_prompt_carries_evidence_and_lesson) ... ok
+test_apply_is_refused_while_running (tests.test_v14_core.ConversationTests.test_apply_is_refused_while_running) ... ok
+test_chat_revise_apply_discard_on_existing_project (tests.test_v14_core.ConversationTests.test_chat_revise_apply_discard_on_existing_project) ... ok
+test_home_has_seven_sections_and_no_fake_quota (tests.test_v14_core.DashboardTests.test_home_has_seven_sections_and_no_fake_quota) ... ok
+test_home_rejects_uninitialised_path (tests.test_v14_core.DashboardTests.test_home_rejects_uninitialised_path) ... ok
+test_unrepairable_error_is_marked_manual (tests.test_v14_core.DashboardTests.test_unrepairable_error_is_marked_manual) ... ok
+test_import_copy_leaves_source_untouched (tests.test_v14_core.ImportTests.test_import_copy_leaves_source_untouched) ... ok
+test_import_link_writes_into_source_but_keeps_files (tests.test_v14_core.ImportTests.test_import_link_writes_into_source_but_keeps_files) ... ok
+test_parallel_limit_is_bounded (tests.test_v14_core.ImportTests.test_parallel_limit_is_bounded) ... ok
+test_remember_recall_dedupe_and_forget (tests.test_v14_core.MemoryTests.test_remember_recall_dedupe_and_forget) ... ok
+test_apply_to_state_writes_budget_and_config (tests.test_v14_core.ModesTests.test_apply_to_state_writes_budget_and_config) ... ok
+test_check_steps_reports_without_rewriting (tests.test_v14_core.ModesTests.test_check_steps_reports_without_rewriting) ... ok
+test_model_policy_denies_premium_and_fast_denies_claude (tests.test_v14_core.ModesTests.test_model_policy_denies_premium_and_fast_denies_claude) ... ok
+test_old_project_defaults_to_balanced (tests.test_v14_core.ModesTests.test_old_project_defaults_to_balanced) ... ok
+test_three_modes_have_visible_limits (tests.test_v14_core.ModesTests.test_three_modes_have_visible_limits) ... ok
+test_code_project_hands_over_to_task40 (tests.test_v14_core.PlannerTests.test_code_project_hands_over_to_task40) ... ok
+test_fast_mode_has_no_independent_review (tests.test_v14_core.PlannerTests.test_fast_mode_has_no_independent_review) ... ok
+test_new_project_uses_local_planner_and_keeps_goal_artifacts (tests.test_v14_core.PlannerTests.test_new_project_uses_local_planner_and_keeps_goal_artifacts) ... ok
+test_parse_goal_splits_constraints_and_module (tests.test_v14_core.PlannerTests.test_parse_goal_splits_constraints_and_module) ... ok
+test_summarize_for_user_labels_local_and_doubao (tests.test_v14_core.PlannerTests.test_summarize_for_user_labels_local_and_doubao) ... ok
+test_validate_steps_rejects_cycle_and_absolute_path (tests.test_v14_core.PlannerTests.test_validate_steps_rejects_cycle_and_absolute_path) ... ok
+test_create_append_and_resume (tests.test_v14_core.SessionTests.test_create_append_and_resume) ... ok
+test_fact_ttl_is_configurable (tests.test_v14_core.V14FixRegressionTests.test_fact_ttl_is_configurable) ... ok
+test_revise_to_antigravity_keeps_valid_model (tests.test_v14_core.V14FixRegressionTests.test_revise_to_antigravity_keeps_valid_model) ... ok
+test_01_static_assets (tests.test_v14_panel.PanelHttpTest.test_01_static_assets) ... ok
+test_02_modes (tests.test_v14_panel.PanelHttpTest.test_02_modes) ... ok
+test_03_adapters_and_parallel (tests.test_v14_panel.PanelHttpTest.test_03_adapters_and_parallel) ... ok
+test_04_home_seven_elements (tests.test_v14_panel.PanelHttpTest.test_04_home_seven_elements) ... ok
+test_05_state_sources (tests.test_v14_panel.PanelHttpTest.test_05_state_sources) ... ok
+test_06_sessions_memory_tools (tests.test_v14_panel.PanelHttpTest.test_06_sessions_memory_tools) ... ok
+test_07_v13_compatible_api (tests.test_v14_panel.PanelHttpTest.test_07_v13_compatible_api) ... ok
+test_08_conversation_to_plan (tests.test_v14_panel.PanelHttpTest.test_08_conversation_to_plan) ... ok
+test_09_error_branches (tests.test_v14_panel.PanelHttpTest.test_09_error_branches) ... ok
+test_batch_flush_from_main_line (tests.test_v14_task43.MemoryIsolationTests.test_batch_flush_from_main_line) ... ok
+test_hook_is_per_project_not_global_singleton (tests.test_v14_task43.MemoryIsolationTests.test_hook_is_per_project_not_global_singleton) ... ok
+test_parallel_writes_do_not_overwrite_each_other (tests.test_v14_task43.MemoryIsolationTests.test_parallel_writes_do_not_overwrite_each_other) ... ok
+test_windows_exclusive_create_race_retries_if_lock_disappears (tests.test_v14_task43.MemoryIsolationTests.test_windows_exclusive_create_race_retries_if_lock_disappears) ... ok
+test_build_steps_keeps_plan_contract (tests.test_v14_task43.PromptAndContractTests.test_build_steps_keeps_plan_contract) ... ok
+test_prompt_includes_memory_but_keeps_acceptance (tests.test_v14_task43.PromptAndContractTests.test_prompt_includes_memory_but_keeps_acceptance) ... ok
+test_readonly_review_report_is_host_synthesized (tests.test_v14_task43.ReviewReportTests.test_readonly_review_report_is_host_synthesized) ... ok
+
+======================================================================
+ERROR: test_full_profile_still_available_for_other_tasks (tests.test_ae05_n03_mcp_clients.ServerProfileTests.test_full_profile_still_available_for_other_tasks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_ae05_n03_mcp_clients.py", line 210, in test_full_profile_still_available_for_other_tasks
+    names = self._list_tools("all")
+            ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_ae05_n03_mcp_clients.py", line 189, in _list_tools
+    proc = subprocess.run(
+           ^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\subprocess.py", line 548, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\subprocess.py", line 1538, in _execute_child
+    hp, ht, pid, tid = _winapi.CreateProcess(executable, args,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [WinError 2] 系统找不到指定的文件。
+
+======================================================================
+ERROR: test_readonly_profile_hides_execution_tools (tests.test_ae05_n03_mcp_clients.ServerProfileTests.test_readonly_profile_hides_execution_tools)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_ae05_n03_mcp_clients.py", line 204, in test_readonly_profile_hides_execution_tools
+    names = self._list_tools("readonly")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_ae05_n03_mcp_clients.py", line 189, in _list_tools
+    proc = subprocess.run(
+           ^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\subprocess.py", line 548, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\subprocess.py", line 1538, in _execute_child
+    hp, ht, pid, tid = _winapi.CreateProcess(executable, args,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [WinError 2] 系统找不到指定的文件。
+
+======================================================================
+ERROR: test_s06_context_resolves_project_id_and_stores_in_data_root (tests.test_closure_context_testing_devops_security.ClosureContextTestingDevopsSecurityTests.test_s06_context_resolves_project_id_and_stores_in_data_root)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_closure_context_testing_devops_security.py", line 64, in test_s06_context_resolves_project_id_and_stores_in_data_root
+    plan = service.import_preview(str(self.src_proj), name="CtxRepo", goal="ctx", import_mode="attach")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\agenthub_projects\service.py", line 396, in import_preview
+    scan = scanner.scan(path)
+           ^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\agenthub_projects\scanner.py", line 162, in scan
+    source = validate_source_root(source)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\agenthub_projects\scanner.py", line 121, in validate_source_root
+    raise S03Error("拒绝扫描系统目录", "E_ROOT")
+agenthub_projects.util.S03Error: 拒绝扫描系统目录
+
+======================================================================
+ERROR: test_security_hardening_and_ui_truthfulness (tests.test_closure_context_testing_devops_security.ClosureContextTestingDevopsSecurityTests.test_security_hardening_and_ui_truthfulness)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_closure_context_testing_devops_security.py", line 135, in test_security_hardening_and_ui_truthfulness
+    plan = service.import_preview(str(self.src_proj), name="SecRepo", goal="sec", import_mode="attach")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\agenthub_projects\service.py", line 396, in import_preview
+    scan = scanner.scan(path)
+           ^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\agenthub_projects\scanner.py", line 162, in scan
+    source = validate_source_root(source)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\agenthub_projects\scanner.py", line 121, in validate_source_root
+    raise S03Error("拒绝扫描系统目录", "E_ROOT")
+agenthub_projects.util.S03Error: 拒绝扫描系统目录
+
+======================================================================
+ERROR: test_200_file_model_performance (tests.test_closure_projection_grants_writeback.ClosureProjectionGrantsWritebackTests.test_200_file_model_performance)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_closure_projection_grants_writeback.py", line 195, in test_200_file_model_performance
+    plan = service.import_preview(str(perf_dir), name="Perf200", goal="perf", import_mode="attach")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\agenthub_projects\service.py", line 396, in import_preview
+    scan = scanner.scan(path)
+           ^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\agenthub_projects\scanner.py", line 162, in scan
+    source = validate_source_root(source)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\agenthub_projects\scanner.py", line 121, in validate_source_root
+    raise S03Error("拒绝扫描系统目录", "E_ROOT")
+agenthub_projects.util.S03Error: 拒绝扫描系统目录
+
+======================================================================
+ERROR: test_ordinary_import_workflow_flags_default_false (tests.test_closure_projection_grants_writeback.ClosureProjectionGrantsWritebackTests.test_ordinary_import_workflow_flags_default_false)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_closure_projection_grants_writeback.py", line 80, in test_ordinary_import_workflow_flags_default_false
+    pid = self._import_attach()
+          ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_closure_projection_grants_writeback.py", line 67, in _import_attach
+    plan = service.import_preview(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\agenthub_projects\service.py", line 396, in import_preview
+    scan = scanner.scan(path)
+           ^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\agenthub_projects\scanner.py", line 162, in scan
+    source = validate_source_root(source)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\agenthub_projects\scanner.py", line 121, in validate_source_root
+    raise S03Error("拒绝扫描系统目录", "E_ROOT")
+agenthub_projects.util.S03Error: 拒绝扫描系统目录
+
+======================================================================
+ERROR: test_safe_projection_zero_write_get_drafts_grants_and_writeback (tests.test_closure_projection_grants_writeback.ClosureProjectionGrantsWritebackTests.test_safe_projection_zero_write_get_drafts_grants_and_writeback)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_closure_projection_grants_writeback.py", line 90, in test_safe_projection_zero_write_get_drafts_grants_and_writeback
+    pid = self._import_attach()
+          ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_closure_projection_grants_writeback.py", line 67, in _import_attach
+    plan = service.import_preview(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\agenthub_projects\service.py", line 396, in import_preview
+    scan = scanner.scan(path)
+           ^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\agenthub_projects\scanner.py", line 162, in scan
+    source = validate_source_root(source)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\agenthub_projects\scanner.py", line 121, in validate_source_root
+    raise S03Error("拒绝扫描系统目录", "E_ROOT")
+agenthub_projects.util.S03Error: 拒绝扫描系统目录
+
+======================================================================
+FAIL: test_diagnose_ok_after_generate (tests.test_ae05_n03_mcp_clients.LifecycleTests.test_diagnose_ok_after_generate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_ae05_n03_mcp_clients.py", line 245, in test_diagnose_ok_after_generate
+    self.assertEqual(doc["verdict"], "OK", doc["findings"])
+AssertionError: 'WARN' != 'OK'
+- WARN
++ OK
+ : [{'code': 'VENV_PYTHON_MISSING', 'severity': 'WARN', 'message': 'missing D:\\AgentHub\\dev\\agenthub-v05-security-qualification-hardening\\.venv\\Scripts\\python.exe (generated config falls back to bare python)'}, {'code': 'DATA_ROOT_OK', 'severity': 'INFO', 'message': 'data root: C:\\Users\\Song\\AppData\\Local\\Temp\\tmp7jo9mowr\\data'}]
+
+======================================================================
+FAIL: test_snapshot_copies_only_verified_vendor_files (tests.test_final_packaging.FinalPackagingTests.test_snapshot_copies_only_verified_vendor_files)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_final_packaging.py", line 55, in test_snapshot_copies_only_verified_vendor_files
+    self.assertEqual(result["outcome"], "PASS")
+AssertionError: 'NOT_RUN' != 'PASS'
+- NOT_RUN
++ PASS
+
+
+======================================================================
+FAIL: test_01_doctor_on_current_snapshot (tests.test_n01_runtime.N01RuntimeTests.test_01_doctor_on_current_snapshot)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_n01_runtime.py", line 76, in test_01_doctor_on_current_snapshot
+    self.assertEqual(doc["identity"]["source_digest"], doc["source"]["sha256"])
+AssertionError: 'sha256:722d351f1cdfe4eac434d80a3a52988e8765f273524a573c77e1bd67119aca8d' != 'sha256:9a8ec845b9669d9ddb0704d89e10af2b950e22c9c32fca97ec8a24362da22e4e'
+- sha256:722d351f1cdfe4eac434d80a3a52988e8765f273524a573c77e1bd67119aca8d
++ sha256:9a8ec845b9669d9ddb0704d89e10af2b950e22c9c32fca97ec8a24362da22e4e
+
+
+======================================================================
+FAIL: test_03_copy_to_new_path_keeps_digest (tests.test_n01_runtime.N01RuntimeTests.test_03_copy_to_new_path_keeps_digest)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_n01_runtime.py", line 109, in test_03_copy_to_new_path_keeps_digest
+    self.assertEqual(doc["identity"]["source_digest"], doc["source"]["sha256"])
+AssertionError: 'sha256:722d351f1cdfe4eac434d80a3a52988e8765f273524a573c77e1bd67119aca8d' != 'sha256:9a8ec845b9669d9ddb0704d89e10af2b950e22c9c32fca97ec8a24362da22e4e'
+- sha256:722d351f1cdfe4eac434d80a3a52988e8765f273524a573c77e1bd67119aca8d
++ sha256:9a8ec845b9669d9ddb0704d89e10af2b950e22c9c32fca97ec8a24362da22e4e
+
+
+======================================================================
+FAIL: test_06_switch_and_drift_guard (tests.test_n01_runtime.N01RuntimeTests.test_06_switch_and_drift_guard)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_n01_runtime.py", line 183, in test_06_switch_and_drift_guard
+    self.assertEqual(activate.returncode, 0, activate.stderr[-2000:])
+AssertionError: 2 != 0 : switch activate 被拒绝：基线 dev 源码已漂移（记录 sha256:722d351f1cdfe4ea / 实际 sha256:9a8ec845b9669d9d）；确认后加 --allow-drift
+
+
+======================================================================
+FAIL: test_no_fail_in_merged_snapshot (tests.test_p03_usability.TestDoctors.test_no_fail_in_merged_snapshot)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_p03_usability.py", line 253, in test_no_fail_in_merged_snapshot
+    self.assertNotIn("FAIL", [c["status"] for c in doc["checks"]])
+AssertionError: 'FAIL' unexpectedly found in ['OK', 'OK', 'WARN', 'FAIL', 'OK', 'OK', 'OK', 'OK', 'OK', 'OK', 'WARN', 'WARN', 'OK', 'OK', 'OK', 'WARN', 'OK', 'OK']
+
+======================================================================
+FAIL: test_preflight_passes_in_tree (tests.test_p03_usability.TestLifecycleShape.test_preflight_passes_in_tree)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\agenthub-v05-security-qualification-hardening\tests\test_p03_usability.py", line 277, in test_preflight_passes_in_tree
+    self.assertEqual(failed, [])
+AssertionError: Lists differ: [{'id': 'venv', 'label': 'Python 运行环境', 's[65 chars]2）'}] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+{'id': 'venv', 'label': 'Python 运行环境', 'status': 'FAIL', 'detail': '缺少 .venv；先运行 install.cmd（官方 Python 3.12）'}
+
++ []
+- [{'detail': '缺少 .venv；先运行 install.cmd（官方 Python 3.12）',
+-   'id': 'venv',
+-   'label': 'Python 运行环境',
+-   'status': 'FAIL'}]
+
+----------------------------------------------------------------------
+Ran 662 tests in 144.848s
+
+FAILED (failures=7, errors=7, skipped=5)
+}
+{
+  "schema": "agenthub.provider-verify-plan/1",
+  "provider": "codex",
+  "execution_tier": "LOCAL_TRUSTED_OWNER",
+  "model": "gpt-6.1-sol",
+  "work_dir": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmpjqq9r6cb\\verify_sample",
+  "worker_profile_path": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmpjqq9r6cb\\verify_sample\\.agenthub_personal\\workers\\codex.json",
+  "worker_profile_created_disabled": true,
+  "max_launches": 1,
+  "retry": "FORBIDDEN",
+  "budget_approval": "PENDING_SEPARATE_OWNER_APPROVAL",
+  "tty_confirmation": "REQUIRED_FOR_EACH_PROVIDER_ATTEMPT",
+  "production_isolation": "NOT_CLAIMED",
+  "live_call_made": false,
+  "runbook": [
+    "1. Inspect readiness without a model call: provider-setup.cmd doctor --project \"C:\\Users\\Song\\AppData\\Local\\Temp\\tmpjqq9r6cb\\verify_sample\" --json",
+    "2. Pin only this local executable and SHA-256: provider-setup.cmd pin-sync --provider codex",
+    "3. Review LOCAL_TRUSTED_OWNER: DPAPI-protected local keys, owner TTY, one-launch budget, authorized project, and Job Object lifecycle; this is NOT a security sandbox or production isolation.",
+    "4. If Host Trust is not provisioned, the owner provisions LOCAL_TRUSTED_OWNER from a local TTY and acknowledges the displayed NOT_A_SANDBOX claim.",
+    "5. Separately approve exactly one execute launch for codex on this project. The approval is an external project budget grant; verify-run does not create or increase it. Only after approval, set budget_approval to OWNER_APPROVED_SEPARATELY in verify_plan.json.",
+    "6. After approval only, review and explicitly enable \"C:\\Users\\Song\\AppData\\Local\\Temp\\tmpjqq9r6cb\\verify_sample\\.agenthub_personal\\workers\\codex.json\" with enabled=true, real_mode=true, and real_preflight_approved=true; keep execution_tier=LOCAL_TRUSTED_OWNER.",
+    "7. From a local TTY, run verify-run once. Personally type the displayed attempt challenge. Any failure after launch begins is terminal; retry is forbidden."
+  ]
+}
+
+EXIT_CODE=1

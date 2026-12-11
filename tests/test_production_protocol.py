@@ -143,10 +143,10 @@ class ProductionStateTests(unittest.TestCase):
     def test_illegal_transition_cannot_reopen_consumed_authority(self):
         self.j.consume('g','n','a'*64,'l','h')
         with self.assertRaises(self.Error):
-            self.j.transition('l','READY')
-        self.j.transition('l','UNKNOWN')
+            self.j.transition('l','READY',expected_state='CONSUMED')
+        self.j.transition('l','UNKNOWN',expected_state='CONSUMED')
         with self.assertRaises(self.Error):
-            self.j.transition('l','RUNNING')
+            self.j.transition('l','RUNNING',expected_state='UNKNOWN')
 
     def test_no_request_or_secret_contents_persisted(self):
         self.j.consume('g','n','a'*64,'l','h')
@@ -170,7 +170,7 @@ class ProductionStateTests(unittest.TestCase):
                 nonlocal fired
                 if sql == 'SELECT * FROM launches' and not fired:
                     fired = True
-                    writer.transition('l','UNKNOWN')
+                    writer.transition('l','UNKNOWN',expected_state='CONSUMED')
                 return self.db.execute(sql,*args)
 
         @contextmanager

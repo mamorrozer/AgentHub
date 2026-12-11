@@ -19,7 +19,7 @@ class MissingService(unittest.TestCase):
 
 
 if importlib.util.find_spec("agenthub_host.service") is not None:
-    from agenthub_host.service import (ServiceController, ServiceStartupError,
+    from agenthub_host.service import (ServiceController, ServiceStartupError, RuntimeDependencies,
                                        ConfiguredRuntime, _ReadOnlyJournal,
                                        load_pinned_json, START_PENDING, RUNNING,
                                        STOP_PENDING, STOPPED)
@@ -99,7 +99,85 @@ if importlib.util.find_spec("agenthub_host.service") is not None:
             self.assertEqual(statuses[-1]["win32_exit_code"], 1066)
             self.assertIn("CLEANUP_FAILED", controller.last_report["blockers"])
 
+        def test_post_dispatch_doctor_can_block_before_service_running(self):
+            class Runtime(FakeRuntime):
+                def start_dispatch(self):
+                    self.dispatch_started = True
+                def doctor(self):
+                    return {"status": "BLOCKED", "supports_real_mode": False,
+                            "test_only": False, "blockers": ["PIPE_DIED_DURING_STARTUP"]}
+            runtime, statuses = Runtime(), []
+            controller = ServiceController(lambda: runtime, statuses.append)
+            controller.run()
+            self.assertNotIn(RUNNING, [status["state"] for status in statuses])
+            self.assertIn("PRODUCTION_STARTUP_BLOCKED_AFTER_DISPATCH",
+                          controller.last_report["blockers"])
+            self.assertTrue(runtime.closed)
+
     class PinnedConfigurationTests(unittest.TestCase):
+        def test_security_policy_and_scope_must_be_pinned_and_bound(self):
+            import hashlib
+            from agenthub_host.broker import Deployment
+            from agenthub_host.security_policy import DeploymentSecurityPolicy, VerificationScope
+            deployment = Deployment("host", "S-1-5-21-1", "S-1-5-21-2", "svc", "profile")
+            with tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                workspace = root / "workspace"
+                forbidden = root / "forbidden"
+                workspace.mkdir()
+                forbidden.mkdir()
+                policy = DeploymentSecurityPolicy.from_deployment(
+                    deployment, appcontainer_sid="S-1-15-2-123456",
+                    workspace_roots=[str(workspace)],
+                    forbidden_canary_roots=[str(forbidden)],
+                    allowed_executable_sha256s=["a" * 64],
+                    pinned_host_key_fingerprints=["b" * 64],
+                )
+                scope = VerificationScope.from_paths(
+                    workspace_dir=str(workspace),
+                    forbidden_path=str(forbidden / "secret.txt"),
+                    security_policy=policy, probe_executable_sha256="a" * 64,
+                )
+                policy_path, scope_path = root / "security-policy.json", root / "scope.json"
+                policy_bytes = json.dumps(policy.to_dict(), sort_keys=True).encode("utf-8")
+                scope_bytes = json.dumps(scope.to_dict(), sort_keys=True).encode("utf-8")
+                policy_path.write_bytes(policy_bytes)
+                scope_path.write_bytes(scope_bytes)
+                runtime = ConfiguredRuntime(SimpleNamespace(
+                    security_policy=str(policy_path),
+                    security_policy_sha256=hashlib.sha256(policy_bytes).hexdigest(),
+                    verification_scope=str(scope_path),
+                    verification_scope_sha256=hashlib.sha256(scope_bytes).hexdigest(),
+                ))
+                loaded_policy, loaded_scope = runtime._pinned_security_inputs(deployment)
+                self.assertEqual(loaded_policy.security_policy_sha256,
+                                 policy.security_policy_sha256)
+                self.assertEqual(loaded_scope.to_dict(), scope.to_dict())
+                policy_path.write_bytes(policy_bytes + b" ")
+                with self.assertRaisesRegex(ServiceStartupError, "DIGEST_MISMATCH"):
+                    runtime._pinned_security_inputs(deployment)
+
+        def test_missing_security_policy_pins_fail_before_key_open(self):
+            from agenthub_host.broker import Deployment
+            args = SimpleNamespace()
+            runtime = ConfiguredRuntime(args)
+            deployment = Deployment("host", "S-1-5-21-1", "S-1-5-21-2", "svc", "profile")
+            with self.assertRaisesRegex(ServiceStartupError,
+                                        "PINNED_SECURITY_POLICY_AND_SCOPE_REQUIRED"):
+                runtime._pinned_security_inputs(deployment)
+
+        def test_doctor_dispatch_readiness_tracks_live_listener(self):
+            runtime = ConfiguredRuntime(SimpleNamespace())
+            runtime.broker = MagicMock()
+            runtime.broker.doctor.side_effect = lambda: {
+                "status": "READY" if runtime.broker.dispatch_ready else "BLOCKED",
+                "supports_real_mode": runtime.broker.dispatch_ready,
+            }
+            runtime.dispatch_server = SimpleNamespace(ready=False)
+            self.assertEqual(runtime.doctor()["status"], "BLOCKED")
+            runtime.dispatch_server.ready = True
+            self.assertEqual(runtime.doctor()["status"], "READY")
+
         def test_digest_pin_and_duplicate_keys_rejected(self):
             import hashlib
             with tempfile.TemporaryDirectory() as directory:
@@ -131,6 +209,16 @@ if importlib.util.find_spec("agenthub_host.service") is not None:
             broker.service_instance = "new-instance"
             broker.doctor.return_value = {"status": "READY", "supports_real_mode": True,
                                            "blockers": []}
+            policy, scope = object(), object()
+            grant_provider = lambda: None
+            executor_token_provider = lambda: None
+            executable_pin_provider = lambda _: "0" * 64
+            dependencies = RuntimeDependencies(
+                external_replay_anchor=None,
+                grant_provider=grant_provider,
+                executor_token_provider=executor_token_provider,
+                executable_pin_provider=executable_pin_provider,
+            )
             with tempfile.TemporaryDirectory() as directory:
                 args.journal = str(Path(directory) / "existing.sqlite")
                 Path(args.journal).touch()
@@ -142,8 +230,10 @@ if importlib.util.find_spec("agenthub_host.service") is not None:
                      patch("agenthub_host.service.CngKeyProvider.open", return_value=key) as opened, \
                      patch("agenthub_host.service.CngKeyProvider.provision") as provisioned, \
                      patch("agenthub_host.service.ReplayJournal", return_value=journal), \
-                     patch("agenthub_host.service.ProductionHostBroker", return_value=broker):
-                    runtime = ConfiguredRuntime(args)
+                     patch.object(ConfiguredRuntime, "_pinned_security_inputs",
+                                  return_value=(policy, scope)), \
+                     patch("agenthub_host.service.ProductionHostBroker", return_value=broker) as broker_factory:
+                    runtime = ConfiguredRuntime(args, dependencies=dependencies)
                     try:
                         report = runtime.startup()
                     finally:
@@ -151,10 +241,18 @@ if importlib.util.find_spec("agenthub_host.service") is not None:
                     self.assertEqual(report["status"], "BLOCKED")
                     self.assertFalse(report["supports_real_mode"])
                     self.assertFalse(report["journal_recovery"]["automatic_retry_permitted"])
-                    self.assertIn("SERVICE_AUTHENTICATED_DISPATCH_NOT_IMPLEMENTED", report["blockers"])
+                    self.assertIn("AUTHENTICATED_DISPATCH_NOT_READY", report["blockers"])
                     opened.assert_called_once_with("host", KeyPurpose.HOST)
                     provisioned.assert_not_called()
                     journal.recover.assert_called_once_with("new-instance")
+                    self.assertIs(broker_factory.call_args.kwargs["grant_provider"],
+                                  grant_provider)
+                    self.assertIs(broker_factory.call_args.kwargs["executor_token_provider"],
+                                  executor_token_provider)
+                    self.assertIs(broker_factory.call_args.kwargs["executable_pin_provider"],
+                                  executable_pin_provider)
+                    self.assertIs(broker_factory.call_args.kwargs["security_policy"], policy)
+                    self.assertIs(broker_factory.call_args.kwargs["expected_scope"], scope)
                     key.close.assert_called_once()
 
         def test_read_only_journal_refuses_live_wal_instead_of_stale_health(self):

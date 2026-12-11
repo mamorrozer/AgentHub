@@ -31,6 +31,9 @@ ALLOWED_DISPATCH_ACTIONS = frozenset((
 ))
 MAX_FRAME_BYTES = 262144
 MAX_DISPATCH_LIFETIME = 60
+MAX_PIPE_IO_SECONDS = 30.0
+DEFAULT_PIPE_IO_SECONDS = 5.0
+_PIPE_RESPONSE_ACK = b"\x01"
 
 _PIPE_NAME_RE = re.compile(r"^\\\\\.\\pipe\\AgentHub\.ProductionHost\.[A-Za-z0-9_.-]{1,80}$")
 _SID_RE = re.compile(r"^S-1-\d+(?:-\d+)+$")
@@ -114,6 +117,7 @@ class AuthenticatedDispatchServer:
         authority_catalogue,
         expected_authority_sid: str | None = None,
         max_nonce_cache: int = 4096,
+        journal=None,
     ):
         self.broker = broker
         self.deployment = deployment
@@ -121,22 +125,20 @@ class AuthenticatedDispatchServer:
         self.authority_catalogue = authority_catalogue
         self.expected_authority_sid = expected_authority_sid
         self.max_nonce_cache = int(max_nonce_cache)
+        self.journal = journal if journal is not None else getattr(broker, "journal", None)
         self._lock = threading.RLock()
-        self._seen_nonces: dict[str, int] = {}
 
-    def _burn_nonce(self, nonce: str, expires_at: int, now: int) -> None:
-        with self._lock:
-            expired = [k for k, exp in self._seen_nonces.items() if exp <= now]
-            for k in expired:
-                del self._seen_nonces[k]
-            if nonce in self._seen_nonces:
-                raise SecurityError("DISPATCH_NONCE_REPLAYED")
-            if len(self._seen_nonces) >= self.max_nonce_cache:
-                oldest = min(self._seen_nonces, key=self._seen_nonces.get)
-                del self._seen_nonces[oldest]
-            self._seen_nonces[nonce] = expires_at
+    def _burn_nonce(self, nonce: str, expires_at: int, now: int, service_instance: str) -> None:
+        if self.journal is None:
+            raise StateError("DISPATCH_REPLAY_JOURNAL_REQUIRED")
+        try:
+            self.journal.burn_dispatch_nonce(
+                nonce, expires_at, service_instance or "doctor", now=now
+            )
+        except StateError as exc:
+            raise SecurityError(exc.code) from exc
 
-    def _dispatch_action(self, action: str, payload: dict):
+    def _dispatch_action(self, action: str, payload: dict, service_instance: str | None):
         if action == "doctor":
             challenge_nonce = payload.get("challenge_nonce")
             try:
@@ -144,17 +146,17 @@ class AuthenticatedDispatchServer:
             except TypeError:
                 return self.broker.doctor()
         if action == "prepare":
-            return self.broker.prepare(payload.get("request"))
+            return self.broker.prepare(payload.get("request"), service_instance=service_instance)
         if action == "start":
-            return self.broker.start(payload.get("prepared"))
+            return self.broker.start(payload.get("prepared"), service_instance=service_instance)
         if action == "poll":
-            return self.broker.poll(payload.get("handle"))
+            return self.broker.poll(payload.get("handle"), service_instance=service_instance)
         if action == "cancel":
-            return self.broker.cancel(payload.get("handle"))
+            return self.broker.cancel(payload.get("handle"), service_instance=service_instance)
         if action == "reconcile":
-            return self.broker.reconcile(payload.get("handle"))
+            return self.broker.reconcile(payload.get("handle"), service_instance=service_instance)
         if action == "cleanup":
-            return self.broker.cleanup(payload.get("handle"))
+            return self.broker.cleanup(payload.get("handle"), service_instance=service_instance)
         raise SecurityError("DISPATCH_ACTION_UNSUPPORTED")
 
     def handle_request_envelope(
@@ -173,6 +175,7 @@ class AuthenticatedDispatchServer:
             expected_purpose=KeyPurpose.AUTHORITY,
             expected_operation="dispatch-request",
             now=current,
+            max_lifetime=MAX_DISPATCH_LIFETIME,
         )
         if type(req) is not dict or set(req) != _REQUEST_FIELDS:
             raise SecurityError("DISPATCH_REQUEST_SCHEMA_INVALID")
@@ -186,6 +189,8 @@ class AuthenticatedDispatchServer:
         if req["host_instance"] != self.deployment.host_instance:
             raise SecurityError("DISPATCH_HOST_INSTANCE_MISMATCH")
         svc = req["service_instance"]
+        if action != "doctor" and (type(svc) is not str or not svc):
+            raise SecurityError("DISPATCH_SERVICE_INSTANCE_REQUIRED")
         if svc is not None and svc != getattr(self.broker, "service_instance", None):
             raise SecurityError("DISPATCH_SERVICE_INSTANCE_MISMATCH")
         if type(req["payload"]) is not dict:
@@ -201,10 +206,10 @@ class AuthenticatedDispatchServer:
         ):
             raise SecurityError("DISPATCH_REQUEST_EXPIRED")
 
-        self._burn_nonce(req["nonce"], expires, current)
+        self._burn_nonce(req["nonce"], expires, current, svc)
 
         try:
-            result = self._dispatch_action(action, req["payload"])
+            result = self._dispatch_action(action, req["payload"], svc)
             status = "OK"
             body = result if isinstance(result, dict) else {"result": result}
         except (SecurityError, WindowsHostBlocked, StateError, VerificationError, ValueError) as exc:
@@ -261,6 +266,8 @@ class AuthenticatedDispatchClient:
     ) -> dict:
         if action not in ALLOWED_DISPATCH_ACTIONS:
             raise SecurityError("DISPATCH_ACTION_UNSUPPORTED")
+        if action != "doctor" and (type(service_instance) is not str or not service_instance):
+            raise SecurityError("DISPATCH_SERVICE_INSTANCE_REQUIRED")
         current = int(time.time()) if now is None else int(now)
         request_id = "req-" + uuid.uuid4().hex
         nonce = uuid.uuid4().hex
@@ -289,6 +296,7 @@ class AuthenticatedDispatchClient:
             expected_purpose=KeyPurpose.HOST,
             expected_operation="dispatch-response",
             now=current,
+            max_lifetime=MAX_DISPATCH_LIFETIME,
         )
         if type(resp) is not dict or set(resp) != _RESPONSE_FIELDS:
             raise SecurityError("DISPATCH_RESPONSE_SCHEMA_INVALID")
@@ -315,9 +323,12 @@ def build_pipe_sddl(host_sid: str, authority_sid: str) -> str:
     for sid in (host_sid, authority_sid):
         if type(sid) is not str or not _SID_RE.fullmatch(sid):
             raise ValueError("invalid SID for pipe SDDL")
+    # FILE_GENERIC_READ | FILE_GENERIC_WRITE includes the named-pipe
+    # FILE_CREATE_PIPE_INSTANCE bit required by the server. No GENERIC_ALL.
+    server_mask = "0x0012019F"
     if host_sid == authority_sid:
-        return f"D:P(A;;GA;;;{host_sid})"
-    return f"D:P(A;;GA;;;{host_sid})(A;;GA;;;{authority_sid})"
+        return f"D:P(A;;{server_mask};;;{host_sid})"
+    return f"D:P(A;;{server_mask};;;{host_sid})(A;;GRGW;;;{authority_sid})"
 
 
 def validate_pipe_name(pipe_name: str) -> str:
@@ -331,6 +342,16 @@ class _SECURITY_ATTRIBUTES(ctypes.Structure):
         ("nLength", wintypes.DWORD),
         ("lpSecurityDescriptor", ctypes.c_void_p),
         ("bInheritHandle", wintypes.BOOL),
+    ]
+
+
+class _OVERLAPPED(ctypes.Structure):
+    _fields_ = [
+        ("Internal", ctypes.c_void_p),
+        ("InternalHigh", ctypes.c_void_p),
+        ("Offset", wintypes.DWORD),
+        ("OffsetHigh", wintypes.DWORD),
+        ("hEvent", wintypes.HANDLE),
     ]
 
 
@@ -368,6 +389,15 @@ def _pipe_win32():
         ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p,
     ]
     kernel32.WriteFile.restype = wintypes.BOOL
+    kernel32.CreateEventW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR]
+    kernel32.CreateEventW.restype = wintypes.HANDLE
+    kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    kernel32.WaitForSingleObject.restype = wintypes.DWORD
+    kernel32.GetOverlappedResult.argtypes = [wintypes.HANDLE, ctypes.POINTER(_OVERLAPPED),
+                                            ctypes.POINTER(wintypes.DWORD), wintypes.BOOL]
+    kernel32.GetOverlappedResult.restype = wintypes.BOOL
+    kernel32.CancelIoEx.argtypes = [wintypes.HANDLE, ctypes.POINTER(_OVERLAPPED)]
+    kernel32.CancelIoEx.restype = wintypes.BOOL
     kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
     kernel32.CloseHandle.restype = wintypes.BOOL
     kernel32.LocalFree.argtypes = [ctypes.c_void_p]
@@ -380,29 +410,129 @@ def _pipe_win32():
     return kernel32, advapi32
 
 
-def _read_exact_handle(kernel32, handle, count: int) -> bytes:
+def _validate_io_timeout(timeout_seconds):
+    if (type(timeout_seconds) not in (int, float) or timeout_seconds <= 0
+            or timeout_seconds > MAX_PIPE_IO_SECONDS):
+        raise ValueError("pipe I/O timeout must be within (0, 30] seconds")
+
+
+def _overlapped_io(kernel32, handle, buffer, count, *, write, deadline, stop_event=None):
+    event = kernel32.CreateEventW(None, True, False, None)
+    if not event:
+        raise ctypes.WinError(ctypes.get_last_error())
+    overlapped = _OVERLAPPED()
+    overlapped.hEvent = event
+    transferred = wintypes.DWORD()
+    try:
+        operation = kernel32.WriteFile if write else kernel32.ReadFile
+        ok = operation(handle, buffer, count, ctypes.byref(transferred), ctypes.byref(overlapped))
+        error = 0 if ok else ctypes.get_last_error()
+        if not ok and error != 997:  # ERROR_IO_PENDING
+            raise OSError(error, "pipe write failed" if write else "pipe read failed")
+        if not ok:
+            while True:
+                if stop_event is not None and stop_event.is_set():
+                    kernel32.CancelIoEx(handle, ctypes.byref(overlapped))
+                    if kernel32.WaitForSingleObject(event, 1000) != 0:
+                        raise SecurityError("DISPATCH_IO_CANCELLATION_UNCONFIRMED")
+                    raise SecurityError("DISPATCH_IO_CANCELLED")
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    kernel32.CancelIoEx(handle, ctypes.byref(overlapped))
+                    if kernel32.WaitForSingleObject(event, 1000) != 0:
+                        raise SecurityError("DISPATCH_IO_CANCELLATION_UNCONFIRMED")
+                    raise SecurityError("DISPATCH_IO_TIMEOUT")
+                wait_ms = max(1, min(50, int(remaining * 1000)))
+                wait = kernel32.WaitForSingleObject(event, wait_ms)
+                if wait == 0:
+                    break
+                if wait == 0xFFFFFFFF:
+                    raise ctypes.WinError(ctypes.get_last_error())
+            if not kernel32.GetOverlappedResult(handle, ctypes.byref(overlapped),
+                                                ctypes.byref(transferred), False):
+                err = ctypes.get_last_error()
+                if err == 995 and stop_event is not None and stop_event.is_set():
+                    raise SecurityError("DISPATCH_IO_CANCELLED")
+                raise OSError(err, "overlapped pipe operation failed")
+        if transferred.value <= 0:
+            raise SecurityError("DISPATCH_FRAME_TRUNCATED")
+        return int(transferred.value)
+    finally:
+        kernel32.CloseHandle(event)
+
+
+def _read_exact_handle(kernel32, handle, count: int, *, timeout_seconds=DEFAULT_PIPE_IO_SECONDS,
+                       stop_event=None) -> bytes:
+    _validate_io_timeout(timeout_seconds)
+    deadline = time.monotonic() + float(timeout_seconds)
     buf = bytearray()
     while len(buf) < count:
         chunk_size = count - len(buf)
         chunk = ctypes.create_string_buffer(chunk_size)
-        read_n = wintypes.DWORD()
-        ok = kernel32.ReadFile(handle, chunk, chunk_size, ctypes.byref(read_n), None)
-        if not ok or read_n.value == 0:
+        try:
+            read_n = _overlapped_io(kernel32, handle, chunk, chunk_size, write=False,
+                                    deadline=deadline, stop_event=stop_event)
+        except OSError as exc:
+            if getattr(exc, "winerror", None) in (109, 232):  # broken/no data
+                raise SecurityError("DISPATCH_FRAME_TRUNCATED") from exc
+            raise
+        if read_n == 0:
             raise SecurityError("DISPATCH_FRAME_TRUNCATED")
-        buf.extend(chunk.raw[:read_n.value])
+        buf.extend(chunk.raw[:read_n])
     return bytes(buf)
 
 
-def _write_all_handle(kernel32, handle, data: bytes) -> None:
+def _write_all_handle(kernel32, handle, data: bytes, *, timeout_seconds=DEFAULT_PIPE_IO_SECONDS,
+                      stop_event=None) -> None:
+    _validate_io_timeout(timeout_seconds)
+    deadline = time.monotonic() + float(timeout_seconds)
     view = memoryview(data)
     offset = 0
     while offset < len(data):
-        written = wintypes.DWORD()
-        chunk = bytes(view[offset:])
-        ok = kernel32.WriteFile(handle, chunk, len(chunk), ctypes.byref(written), None)
-        if not ok or written.value == 0:
-            raise OSError(ctypes.get_last_error(), "WriteFile(pipe) failed")
-        offset += written.value
+        chunk = ctypes.create_string_buffer(bytes(view[offset:]))
+        written = _overlapped_io(kernel32, handle, chunk, len(chunk) - 1,
+                                 write=True, deadline=deadline, stop_event=stop_event)
+        offset += written
+
+
+def _connect_pipe(kernel32, handle, *, stop_event):
+    event = kernel32.CreateEventW(None, True, False, None)
+    if not event:
+        raise ctypes.WinError(ctypes.get_last_error())
+    overlapped = _OVERLAPPED()
+    overlapped.hEvent = event
+    try:
+        connected = kernel32.ConnectNamedPipe(handle, ctypes.byref(overlapped))
+        if connected:
+            return True
+        error = ctypes.get_last_error()
+        if error == 535:  # ERROR_PIPE_CONNECTED
+            return True
+        if error != 997:  # ERROR_IO_PENDING
+            if stop_event.is_set() and error == 995:
+                return False
+            raise ctypes.WinError(error)
+        while True:
+            if stop_event.is_set():
+                kernel32.CancelIoEx(handle, ctypes.byref(overlapped))
+                if kernel32.WaitForSingleObject(event, 1000) != 0:
+                    raise TimeoutError("Named Pipe connect cancellation was not confirmed")
+                return False
+            wait = kernel32.WaitForSingleObject(event, 50)
+            if wait == 0:
+                break
+            if wait == 0xFFFFFFFF:
+                raise ctypes.WinError(ctypes.get_last_error())
+        transferred = wintypes.DWORD()
+        if kernel32.GetOverlappedResult(handle, ctypes.byref(overlapped),
+                                        ctypes.byref(transferred), False):
+            return True
+        error = ctypes.get_last_error()
+        if stop_event.is_set() and error == 995:
+            return False
+        raise ctypes.WinError(error)
+    finally:
+        kernel32.CloseHandle(event)
 
 
 class WindowsNamedPipeServer:
@@ -421,10 +551,20 @@ class WindowsNamedPipeServer:
         self.host_sid = host_sid
         self.authority_sid = authority_sid
         self.sddl = build_pipe_sddl(host_sid, authority_sid)
+        self.io_timeout = DEFAULT_PIPE_IO_SECONDS
+        self.shutdown_timeout = 3.0
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
         self._ready_event = threading.Event()
         self._startup_error: BaseException | None = None
+        self._active_handle = None
+        self._active_lock = threading.RLock()
+
+    @property
+    def ready(self):
+        return bool(self._ready_event.is_set() and self._startup_error is None
+                    and self._thread is not None and self._thread.is_alive()
+                    and not self._stop_event.is_set())
 
     def _create_pipe(self, kernel32, advapi32, *, first_instance: bool):
         sd = ctypes.c_void_p()
@@ -434,7 +574,7 @@ class WindowsNamedPipeServer:
             raise ctypes.WinError(ctypes.get_last_error())
         try:
             sa = _SECURITY_ATTRIBUTES(ctypes.sizeof(_SECURITY_ATTRIBUTES), sd, False)
-            open_mode = 0x00000003  # PIPE_ACCESS_DUPLEX
+            open_mode = 0x00000003 | 0x40000000  # DUPLEX | FILE_FLAG_OVERLAPPED
             if first_instance:
                 open_mode |= 0x00080000  # FILE_FLAG_FIRST_PIPE_INSTANCE
             pipe_mode = 0x00000000 | 0x00000008  # PIPE_TYPE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS
@@ -456,18 +596,28 @@ class WindowsNamedPipeServer:
         peer = measure_process(int(client_pid.value))
         if peer["sid"] != self.authority_sid:
             raise SecurityError("DISPATCH_PEER_SID_MISMATCH")
-        req_env = read_frame(lambda n: _read_exact_handle(kernel32, pipe_handle, n))
+        req_env = read_frame(lambda n: _read_exact_handle(
+            kernel32, pipe_handle, n, timeout_seconds=self.io_timeout,
+            stop_event=self._stop_event))
         resp_env = self.handler.handle_request_envelope(req_env, peer_sid=peer["sid"])
-        write_frame(lambda data: _write_all_handle(kernel32, pipe_handle, data), resp_env)
-        kernel32.FlushFileBuffers(pipe_handle)
+        write_frame(lambda data: _write_all_handle(
+            kernel32, pipe_handle, data, timeout_seconds=self.io_timeout,
+            stop_event=self._stop_event), resp_env)
+        # Disconnecting a byte-mode pipe discards unread response bytes. Wait
+        # for a one-byte client acknowledgment under the same bounded I/O rule.
+        ack = _read_exact_handle(kernel32, pipe_handle, 1,
+                                 timeout_seconds=self.io_timeout,
+                                 stop_event=self._stop_event)
+        if ack != _PIPE_RESPONSE_ACK:
+            raise SecurityError("DISPATCH_RESPONSE_ACK_INVALID")
 
     def serve_once(self) -> bool:
         kernel32, advapi32 = _pipe_win32()
         pipe_handle = self._create_pipe(kernel32, advapi32, first_instance=True)
         try:
-            connected = kernel32.ConnectNamedPipe(pipe_handle, None)
-            if not connected and ctypes.get_last_error() != 535:  # ERROR_PIPE_CONNECTED
-                raise ctypes.WinError(ctypes.get_last_error())
+            connected = _connect_pipe(kernel32, pipe_handle, stop_event=self._stop_event)
+            if not connected:
+                return False
             try:
                 if self._stop_event.is_set():
                     return False
@@ -486,14 +636,14 @@ class WindowsNamedPipeServer:
             self._startup_error = exc
             self._ready_event.set()
             return
+        with self._active_lock:
+            self._active_handle = pipe_handle
         self._ready_event.set()
         try:
             while not self._stop_event.is_set():
-                connected = kernel32.ConnectNamedPipe(pipe_handle, None)
-                if not connected and ctypes.get_last_error() != 535:
-                    if self._stop_event.is_set():
-                        break
-                    raise ctypes.WinError(ctypes.get_last_error())
+                connected = _connect_pipe(kernel32, pipe_handle, stop_event=self._stop_event)
+                if not connected:
+                    break
                 try:
                     if self._stop_event.is_set():
                         break
@@ -504,7 +654,11 @@ class WindowsNamedPipeServer:
                 finally:
                     kernel32.DisconnectNamedPipe(pipe_handle)
         finally:
-            kernel32.CloseHandle(pipe_handle)
+            try:
+                kernel32.CloseHandle(pipe_handle)
+            finally:
+                with self._active_lock:
+                    self._active_handle = None
 
     def start(self, timeout: float = 5.0) -> None:
         if self._thread is not None and self._thread.is_alive():
@@ -515,32 +669,42 @@ class WindowsNamedPipeServer:
         self._thread = threading.Thread(target=self._serve_loop, daemon=True)
         self._thread.start()
         if not self._ready_event.wait(timeout):
+            self.stop(timeout=min(timeout, self.shutdown_timeout))
             raise TimeoutError("WindowsNamedPipeServer failed to start")
         if self._startup_error is not None:
             raise self._startup_error
 
-    def stop(self, timeout: float = 3.0) -> None:
+    def stop(self, timeout: float | None = None) -> None:
+        timeout = self.shutdown_timeout if timeout is None else float(timeout)
+        _validate_io_timeout(timeout)
         self._stop_event.set()
-        if self._thread is not None and self._thread.is_alive():
-            # Wake blocking ConnectNamedPipe with a brief dummy client connect.
+        with self._active_lock:
+            active = self._active_handle
+        cancel_error = None
+        if active:
             try:
                 kernel32, _ = _pipe_win32()
-                handle = kernel32.CreateFileW(
-                    self.pipe_name, 0xC0000000, 0, None, 3,
-                    0x00100000 | 0x00010000, None,
-                )
-                if handle and handle != wintypes.HANDLE(-1).value:
-                    kernel32.CloseHandle(handle)
-            except Exception:
-                pass
+                if not kernel32.CancelIoEx(active, None):
+                    error = ctypes.get_last_error()
+                    if error not in (6, 1168):  # closed handle or no pending I/O
+                        cancel_error = ctypes.WinError(error)
+            except OSError as exc:
+                cancel_error = exc
+        if self._thread is not None and self._thread.is_alive():
             self._thread.join(timeout)
+            if self._thread.is_alive():
+                raise TimeoutError("DISPATCH_STOP_TIMEOUT")
+        if cancel_error is not None:
+            raise WindowsHostBlocked("DISPATCH_IO_CANCEL_FAILED", str(cancel_error)) from cancel_error
 
 
 class WindowsNamedPipeClient:
     """Connect to a local Windows Named Pipe with SECURITY_IDENTIFICATION."""
 
-    def __init__(self, pipe_name: str):
+    def __init__(self, pipe_name: str, *, io_timeout=DEFAULT_PIPE_IO_SECONDS):
         self.pipe_name = validate_pipe_name(pipe_name)
+        _validate_io_timeout(io_timeout)
+        self.io_timeout = float(io_timeout)
 
     def send(self, raw_frame: bytes) -> bytes:
         kernel32, _ = _pipe_win32()
@@ -548,13 +712,16 @@ class WindowsNamedPipeClient:
         # SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION (0x00100000 | 0x00010000)
         handle = kernel32.CreateFileW(
             self.pipe_name, 0xC0000000, 0, None, 3,
-            0x00100000 | 0x00010000, None,
+            0x00100000 | 0x00010000 | 0x40000000, None,
         )
         if handle == wintypes.HANDLE(-1).value or not handle:
             raise ctypes.WinError(ctypes.get_last_error())
         try:
-            _write_all_handle(kernel32, handle, raw_frame)
-            resp = read_frame(lambda n: _read_exact_handle(kernel32, handle, n))
+            _write_all_handle(kernel32, handle, raw_frame, timeout_seconds=self.io_timeout)
+            resp = read_frame(lambda n: _read_exact_handle(
+                kernel32, handle, n, timeout_seconds=self.io_timeout))
+            _write_all_handle(kernel32, handle, _PIPE_RESPONSE_ACK,
+                              timeout_seconds=self.io_timeout)
             return encode_frame(resp)
         finally:
             kernel32.CloseHandle(handle)

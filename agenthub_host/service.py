@@ -1,4 +1,4 @@
-"""Native Windows SCM lifecycle; no network, named-pipe, stdin or launch endpoint.
+"""Native Windows SCM lifecycle and authenticated local dispatch endpoint.
 
 The current production broker is blocked. A blocked doctor is a failed service
 startup, never SERVICE_RUNNING. Service installation and account/configuration
@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 from contextlib import contextmanager
 import ctypes
+from dataclasses import dataclass
 import hashlib
 import json
 import os
@@ -20,6 +21,7 @@ import threading
 
 from .broker import Deployment, ProductionHostBroker
 from .keys import CngKeyProvider, KeyPurpose, TrustCatalogue
+from .security_policy import DeploymentSecurityPolicy, VerificationScope
 from .state import ReplayJournal
 from .windows import measure_current_process
 
@@ -61,8 +63,11 @@ def load_pinned_json(path, expected_sha256):
 
 
 class _ReadOnlyJournal(ReplayJournal):
-    def __init__(self, path):
+    def __init__(self, path, *, anchor=None, anchor_catalogue=None, journal_id=None):
         self.path = Path(path).resolve(strict=True)
+        self.anchor = anchor
+        self.anchor_catalogue = anchor_catalogue
+        self.journal_id = journal_id
         if not self.path.is_file():
             raise ServiceStartupError("EXISTING_HOST_JOURNAL_REQUIRED")
         wal = Path(str(self.path) + "-wal")
@@ -83,17 +88,39 @@ class _ReadOnlyJournal(ReplayJournal):
 
 class ConfiguredRuntime:
     """Opens only explicitly named keys and existing state; no provisioning."""
-    def __init__(self, args, *, read_only=False):
+    def __init__(self, args, *, read_only=False, dependencies=None):
         self.args, self.read_only = args, read_only
+        self.dependencies = dependencies or RuntimeDependencies()
         self.key = None
         self.broker = None
         self.dispatch_server = None
+        self.journal = None
+
+    def _pinned_security_inputs(self, deployment):
+        args = self.args
+        policy_path = getattr(args, "security_policy", None)
+        policy_sha = getattr(args, "security_policy_sha256", None)
+        scope_path = getattr(args, "verification_scope", None)
+        scope_sha = getattr(args, "verification_scope_sha256", None)
+        if not all((policy_path, policy_sha, scope_path, scope_sha)):
+            raise ServiceStartupError("PINNED_SECURITY_POLICY_AND_SCOPE_REQUIRED")
+        try:
+            policy = DeploymentSecurityPolicy.from_dict(load_pinned_json(policy_path, policy_sha))
+            scope = VerificationScope.from_dict(load_pinned_json(scope_path, scope_sha))
+        except (ValueError, TypeError) as exc:
+            raise ServiceStartupError("PINNED_SECURITY_CONFIGURATION_INVALID") from exc
+        if not policy.matches_deployment(deployment):
+            raise ServiceStartupError("PINNED_SECURITY_POLICY_DEPLOYMENT_MISMATCH")
+        if not scope.matches_policy(policy)[0]:
+            raise ServiceStartupError("PINNED_VERIFICATION_SCOPE_POLICY_MISMATCH")
+        return policy, scope
 
     def startup(self):
         args = self.args
         deployment = Deployment.from_dict(load_pinned_json(args.deployment, args.deployment_sha256))
         if deployment.service_name != args.service_name:
             raise ServiceStartupError("PINNED_SERVICE_NAME_MISMATCH")
+        security_policy, expected_scope = self._pinned_security_inputs(deployment)
         current = measure_current_process()
         if current["sid"] != deployment.host_sid or current["token_type"] != "PRIMARY":
             raise ServiceStartupError("PINNED_HOST_TOKEN_MISMATCH")
@@ -110,7 +137,19 @@ class ConfiguredRuntime:
             raise ServiceStartupError("PINNED_HOST_KEY_MISMATCH")
         if not Path(args.journal).is_file():
             raise ServiceStartupError("EXISTING_HOST_JOURNAL_REQUIRED")
-        journal = _ReadOnlyJournal(args.journal) if self.read_only else ReplayJournal(args.journal)
+        anchor = self.dependencies.external_replay_anchor
+        anchor_catalogue = self.dependencies.external_replay_anchor_catalogue
+        if self.read_only:
+            journal = _ReadOnlyJournal(args.journal, anchor=anchor,
+                                       anchor_catalogue=anchor_catalogue,
+                                       journal_id=deployment.host_instance if anchor else None)
+        else:
+            journal = ReplayJournal(
+                args.journal, anchor=anchor,
+                anchor_catalogue=anchor_catalogue,
+                journal_id=deployment.host_instance if anchor else None,
+            )
+        self.journal = journal
         if not journal.audit()["valid"]:
             raise ServiceStartupError("HOST_JOURNAL_INTEGRITY_FAILED")
 
@@ -137,40 +176,49 @@ class ConfiguredRuntime:
             host_key=self.key,
             authority_catalogue=catalogue,
             host_catalogue=host_catalogue,
+            grant_provider=self.dependencies.grant_provider,
+            executor_token_provider=self.dependencies.executor_token_provider,
+            executable_pin_provider=self.dependencies.executable_pin_provider,
             canary_proof_provider=(lambda: canary_proof) if canary_proof is not None else None,
-            dispatch_ready=bool(dispatch_pipe and authority_sid),
+            dispatch_ready=False,
             journal=journal,
+            security_policy=security_policy,
+            expected_scope=expected_scope,
         )
         recovered = [] if self.read_only else journal.recover(self.broker.service_instance)
-        report = self.broker.doctor()
-
-        if not dispatch_pipe:
-            # A lifecycle entrypoint is not a dispatch transport. Do not silently
-            # remove this blocker when another broker layer gains a READY branch.
-            report["status"] = "BLOCKED"
-            report["supports_real_mode"] = False
-            report["blockers"] = list(dict.fromkeys(report.get("blockers", []) +
-                                                    ["SERVICE_AUTHENTICATED_DISPATCH_NOT_IMPLEMENTED"]))
-        elif not self.read_only:
+        if dispatch_pipe and not self.read_only:
             if not authority_sid or not re.fullmatch(r"S-1-\d+(?:-\d+)+", authority_sid):
                 raise ServiceStartupError("PINNED_AUTHORITY_SID_REQUIRED")
             from .dispatch import AuthenticatedDispatchServer, WindowsNamedPipeServer
             dispatch_handler = AuthenticatedDispatchServer(
-                self.broker,
-                deployment=deployment,
-                host_key=self.key,
-                authority_catalogue=catalogue,
-                expected_authority_sid=authority_sid,
+                self.broker, deployment=deployment, host_key=self.key,
+                authority_catalogue=catalogue, expected_authority_sid=authority_sid,
+                journal=journal,
             )
             self.dispatch_server = WindowsNamedPipeServer(
-                dispatch_pipe,
-                dispatch_handler,
-                host_sid=deployment.host_sid,
-                authority_sid=authority_sid,
+                dispatch_pipe, dispatch_handler,
+                host_sid=deployment.host_sid, authority_sid=authority_sid,
             )
 
+        # Open IPC only after every other production prerequisite is satisfied.
+        # Re-run Doctor against the live listener before any READY result.
+        report = self.broker.doctor()
+        blockers = list(report.get("blockers", []))
+        if (not self.read_only and self.dispatch_server is not None
+                and blockers == ["AUTHENTICATED_HOST_IPC_NOT_IMPLEMENTED"]):
+            self.start_dispatch()
+            report = self.doctor()
+        if not (self.dispatch_server is not None and self.dispatch_server.ready):
+            report["status"] = "BLOCKED"
+            report["supports_real_mode"] = False
+            report["blockers"] = list(dict.fromkeys(
+                report.get("blockers", []) + ["AUTHENTICATED_DISPATCH_NOT_READY"]
+            ))
+
         report["service_entrypoint"] = "NATIVE_SCM_IMPLEMENTED_DEPLOYMENT_NOT_VERIFIED"
-        report["journal_recovery"] = {"mode": "READ_ONLY" if self.read_only else "JOURNAL_ONLY",
+        report["journal_recovery"] = {"mode": "READ_ONLY" if self.read_only else
+                                      ("EXTERNAL_ANCHORED" if journal.production_anchored
+                                       else "LOCAL_FAIL_CLOSED"),
                                       "unknown_launch_ids": recovered,
                                       "process_cleanup_verified": False,
                                       "automatic_retry_permitted": False}
@@ -179,6 +227,18 @@ class ConfiguredRuntime:
     def start_dispatch(self):
         if self.dispatch_server is not None:
             self.dispatch_server.start()
+            if not self.dispatch_server.ready:
+                self.broker.dispatch_ready = False
+                raise ServiceStartupError("AUTHENTICATED_DISPATCH_NOT_READY")
+            self.broker.dispatch_ready = True
+
+    def doctor(self):
+        if self.broker is None:
+            raise ServiceStartupError("SERVICE_RUNTIME_NOT_STARTED")
+        self.broker.dispatch_ready = bool(
+            self.dispatch_server is not None and self.dispatch_server.ready
+        )
+        return self.broker.doctor()
 
     def close(self):
         try:
@@ -237,6 +297,14 @@ class ServiceController:
                 raise ServiceStartupError("PRODUCTION_STARTUP_BLOCKED")
             if hasattr(runtime, "start_dispatch"):
                 runtime.start_dispatch()
+                doctor = getattr(runtime, "doctor", None)
+                if callable(doctor):
+                    report = doctor()
+                    self.last_report = report
+                    if (type(report) is not dict or report.get("status") != "READY"
+                            or report.get("supports_real_mode") is not True
+                            or report.get("test_only") is not False):
+                        raise ServiceStartupError("PRODUCTION_STARTUP_BLOCKED_AFTER_DISPATCH")
             with self._lock:
                 if not self.stop_event.is_set():
                     self._status(RUNNING)
@@ -362,6 +430,10 @@ def main(argv=None):
     parser.add_argument("--host-trust-sha256", default=None)
     parser.add_argument("--canary-proof", default=None)
     parser.add_argument("--canary-proof-sha256", default=None)
+    parser.add_argument("--security-policy", default=None)
+    parser.add_argument("--security-policy-sha256", default=None)
+    parser.add_argument("--verification-scope", default=None)
+    parser.add_argument("--verification-scope-sha256", default=None)
     args = parser.parse_args(argv)
     try:
         if args.operation == "run":
@@ -382,6 +454,21 @@ def main(argv=None):
         code = 2
     print(json.dumps(result, sort_keys=True, ensure_ascii=False))
     return code
+
+
+@dataclass(frozen=True)
+class RuntimeDependencies:
+    """Trusted deployment adapters injected by a reviewed service composition root.
+
+    The standalone CLI supplies none. Production composition must provide an
+    independently pinned replay anchor, Authority grant channel, Executor token
+    provider, and executable hash pin provider.
+    """
+    external_replay_anchor: object | None = None
+    external_replay_anchor_catalogue: TrustCatalogue | None = None
+    grant_provider: object | None = None
+    executor_token_provider: object | None = None
+    executable_pin_provider: object | None = None
 
 
 if __name__ == "__main__":
