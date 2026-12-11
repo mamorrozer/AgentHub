@@ -1,0 +1,89 @@
+{
+  "schema": "agenthub.security-qualification-result/1",
+  "task_id": "AGENTHUB-V05-A",
+  "title": "Production Host Security Boundary & Isolation Qualification Hardening",
+  "baseline": {
+    "source_repo": "D:\\AgentHub\\dev\\agenthub-v05-integration-20261210",
+    "branch": "feat/v05-production-host-closure-20261210",
+    "commit": "c74ffc13c40a6972255ceee80488d8fbecc3c69f"
+  },
+  "delivery": {
+    "worktree": "D:\\AgentHub\\dev\\agenthub-v05-security-qualification-hardening",
+    "branch": "feat/v05-security-qualification-hardening",
+    "code_commit": "dece0b6567be483f20a0210df6a1da1ea0a79f6d"
+  },
+  "status_breakdown": {
+    "IMPLEMENTED": [
+      "agenthub_host/security_policy.py (DeploymentSecurityPolicy, VerificationScope, CanaryQualificationGate, ProbeVerdict, EvidenceTier, QualificationStatus, OS error classifiers, path containment)",
+      "agenthub_host/canaries.py (LoopbackCanaryListener positive/negative control, positive/negative file controls with host disk verification, IsolationCanaryQualifier, REAL vs SYNTHETIC signing separation)",
+      "agenthub_host/protocol.py (canary-qualification/2 vs synthetic-canary-qualification/2, legacy v1 rejection, policy_binding/verification_scope/evidence/observation strict validation)",
+      "tests/test_production_security_qualification.py",
+      "tests/test_production_canaries_and_lifecycle.py"
+    ],
+    "SYNTHETIC_PASS": [
+      "Production Host & Security Qualification suite: 88/88 PASS (0 fail, 0 error, 0 skip)",
+      "Core Security Regression suite: 44/44 PASS (0 fail, 0 error, 0 skip)",
+      "Simulated AppContainer end-to-end IsolationCanaryQualifier pipeline"
+    ],
+    "REAL_VERIFIED": [
+      "Windows CNG ECDSA P-256 non-exportable key provisioning, signing, verification, and policy-pinned signer enforcement (disposable test keys)",
+      "LoopbackCanaryListener host-side positive control and un-isolated subprocess TCP escape detection",
+      "Un-isolated subprocess file escape detection (read + sibling creation)",
+      "Default ProductionHostBroker().doctor() & CLI `python -B -m agenthub_host doctor` fail-closed BLOCKED (exit 2)"
+    ],
+    "BLOCKED": [
+      "Full Production Host READY admission (requires dedicated executor account/token, preprovisioned AppContainer profile, and AgentHubProductionHost SCM service)",
+      "Codex-owned module integration (windows.py, broker.py, dispatch.py, service.py, l01/host_broker.py) pending coordinator merge via CODEX_INTERFACE_CONTRACT.md"
+    ],
+    "NOT_RUN": [
+      "Live OS-enforced AppContainer canary execution under an independent Windows executor account and SCM service"
+    ]
+  },
+  "tests": {
+    "production_host_and_security_qualification": {
+      "run": 88,
+      "pass": 88,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "core_security_regressions": {
+      "run": 44,
+      "pass": 44,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "default_doctor_cli": {
+      "exit_code": 2,
+      "status": "BLOCKED",
+      "supports_real_mode": false
+    },
+    "raw_log": "docs/security_qualification/RAW_TEST_LOG.txt"
+  },
+  "modified_files": [
+    "agenthub_host/canaries.py",
+    "agenthub_host/protocol.py",
+    "tests/test_production_canaries_and_lifecycle.py"
+  ],
+  "added_files": [
+    "agenthub_host/security_policy.py",
+    "tests/test_production_security_qualification.py",
+    "docs/security_qualification/ARCHITECTURE_AND_THREAT_MODEL.md",
+    "docs/security_qualification/ACCEPTANCE_AND_TEST_MATRIX.md",
+    "docs/security_qualification/CODEX_INTERFACE_CONTRACT.md",
+    "docs/security_qualification/RAW_TEST_LOG.txt",
+    "docs/security_qualification/RESULT.json"
+  ],
+  "untouched_codex_files": [
+    "agenthub_host/broker.py",
+    "agenthub_host/windows.py",
+    "agenthub_host/state.py",
+    "agenthub_host/dispatch.py",
+    "agenthub_host/service.py",
+    "agenthub_host/keys.py",
+    "l01/host_broker.py"
+  ],
+  "real_os_isolation_verified": false,
+  "publishable": false
+}

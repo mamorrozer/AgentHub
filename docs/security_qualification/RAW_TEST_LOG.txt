@@ -1,0 +1,418 @@
+=== 1. PRODUCTION HOST & SECURITY QUALIFICATION SUITE ===
+test_claimed_ready_and_arbitrary_fields_cannot_admit (test_production_broker.ProductionBrokerTests.test_claimed_ready_and_arbitrary_fields_cannot_admit) ... ok
+test_doctor_cli_exits_blocked (test_production_broker.ProductionBrokerTests.test_doctor_cli_exits_blocked) ... ok
+test_doctor_does_not_provision_keys_or_open_state_database (test_production_broker.ProductionBrokerTests.test_doctor_does_not_provision_keys_or_open_state_database) ... ok
+test_no_deployment_is_blocked_and_port_stays_closed (test_production_broker.ProductionBrokerTests.test_no_deployment_is_blocked_and_port_stays_closed) ... ok
+test_real_signed_grant_checks_precede_missing_deployment (test_production_broker.ProductionBrokerTests.test_real_signed_grant_checks_precede_missing_deployment) ... ok
+test_reconcile_cancel_cleanup_preserve_uncertainty_and_evidence (test_production_broker.ProductionBrokerTests.test_reconcile_cancel_cleanup_preserve_uncertainty_and_evidence) ... ok
+test_start_is_always_blocked_and_does_not_spawn (test_production_broker.ProductionBrokerTests.test_start_is_always_blocked_and_does_not_spawn) ... ok
+test_unknown_handles_do_not_retarget_pid (test_production_broker.ProductionBrokerTests.test_unknown_handles_do_not_retarget_pid) ... ok
+test_file_and_network_canary_evaluators_fail_closed (test_production_canaries_and_lifecycle.CanaryEvaluationTests.test_file_and_network_canary_evaluators_fail_closed) ... ok
+test_broker_ready_attestation_verified_by_l01_host_broker (test_production_canaries_and_lifecycle.ProductionHostLifecycleClosureTests.test_broker_ready_attestation_verified_by_l01_host_broker) ... ok
+test_canary_signing_refuses_unqualified_or_non_appcontainer (test_production_canaries_and_lifecycle.ProductionHostLifecycleClosureTests.test_canary_signing_refuses_unqualified_or_non_appcontainer) ... ok
+test_cancel_terminates_job_and_records_outcome_fact (test_production_canaries_and_lifecycle.ProductionHostLifecycleClosureTests.test_cancel_terminates_job_and_records_outcome_fact) ... ok
+test_full_two_phase_lifecycle_succeeds_and_emits_signed_facts (test_production_canaries_and_lifecycle.ProductionHostLifecycleClosureTests.test_full_two_phase_lifecycle_succeeds_and_emits_signed_facts) ... ok
+test_cng_mutual_auth_doctor_and_replay_rejection (test_production_dispatch.AuthenticatedDispatchTests.test_cng_mutual_auth_doctor_and_replay_rejection) ... ok
+test_peer_sid_mismatch_tamper_wrong_purpose_and_expiry_rejected (test_production_dispatch.AuthenticatedDispatchTests.test_peer_sid_mismatch_tamper_wrong_purpose_and_expiry_rejected) ... ok
+test_windows_named_pipe_roundtrip_with_real_sddl_and_cng (test_production_dispatch.AuthenticatedDispatchTests.test_windows_named_pipe_roundtrip_with_real_sddl_and_cng) ... ok
+test_frame_roundtrip_and_bounds (test_production_dispatch.DispatchFramingTests.test_frame_roundtrip_and_bounds) ... ok
+test_pipe_name_and_sddl_validation (test_production_dispatch.DispatchFramingTests.test_pipe_name_and_sddl_validation) ... ok
+test_non_windows_provision_and_open_fail_closed (test_production_keys.FailClosedTests.test_non_windows_provision_and_open_fail_closed) ... ok
+test_production_key_provider_exists (test_production_keys.MissingImplementation.test_production_key_provider_exists) ... ok
+test_expiry_not_yet_valid_and_revocation_rejected (test_production_keys.RealWindowsCngTests.test_expiry_not_yet_valid_and_revocation_rejected) ... ok
+test_host_role_has_separate_key_and_authority_cannot_replace_it (test_production_keys.RealWindowsCngTests.test_host_role_has_separate_key_and_authority_cannot_replace_it) ... ok
+test_missing_key_is_not_recreated_and_wrong_role_cannot_open (test_production_keys.RealWindowsCngTests.test_missing_key_is_not_recreated_and_wrong_role_cannot_open) ... ok
+test_pinned_catalogue_validates_fingerprint_and_key_identity (test_production_keys.RealWindowsCngTests.test_pinned_catalogue_validates_fingerprint_and_key_identity) ... ok
+test_provision_does_not_overwrite_existing (test_production_keys.RealWindowsCngTests.test_provision_does_not_overwrite_existing) ... ok
+test_real_sign_public_verify_reopen_and_private_export_refused (test_production_keys.RealWindowsCngTests.test_real_sign_public_verify_reopen_and_private_export_refused) ... ok
+test_rotation_supports_overlap_and_revokes_old_identity (test_production_keys.RealWindowsCngTests.test_rotation_supports_overlap_and_revokes_old_identity) ... ok
+test_signature_payload_purpose_operation_and_mode_tampering_rejected (test_production_keys.RealWindowsCngTests.test_signature_payload_purpose_operation_and_mode_tampering_rejected) ... ok
+test_strict_json_and_no_signed_test_only_domain (test_production_keys.RealWindowsCngTests.test_strict_json_and_no_signed_test_only_domain) ... ok
+test_valid_native_signature_cannot_authorize_test_only_envelope (test_production_keys.RealWindowsCngTests.test_valid_native_signature_cannot_authorize_test_only_envelope) ... ok
+test_binding_time_and_schema_rejected (test_production_protocol.ProductionProtocolTests.test_binding_time_and_schema_rejected) ... ok
+test_rehashed_invalid_requests_rejected (test_production_protocol.ProductionProtocolTests.test_rehashed_invalid_requests_rejected) ... ok
+test_request_mutations_and_unbound_extra_fields_rejected (test_production_protocol.ProductionProtocolTests.test_request_mutations_and_unbound_extra_fields_rejected) ... ok
+test_signed_grant_is_bounded_by_signing_envelope (test_production_protocol.ProductionProtocolTests.test_signed_grant_is_bounded_by_signing_envelope) ... ok
+test_valid_request_and_grant (test_production_protocol.ProductionProtocolTests.test_valid_request_and_grant) ... ok
+test_concurrent_replay_has_exactly_one_winner (test_production_protocol.ProductionStateTests.test_concurrent_replay_has_exactly_one_winner) ... ok
+test_duplicate_grant_and_nonce_burned_across_reopen (test_production_protocol.ProductionStateTests.test_duplicate_grant_and_nonce_burned_across_reopen) ... ok
+test_illegal_transition_cannot_reopen_consumed_authority (test_production_protocol.ProductionStateTests.test_illegal_transition_cannot_reopen_consumed_authority) ... ok
+test_journal_hash_chain_detects_event_tampering (test_production_protocol.ProductionStateTests.test_journal_hash_chain_detects_event_tampering) ... ok
+test_no_request_or_secret_contents_persisted (test_production_protocol.ProductionStateTests.test_no_request_or_secret_contents_persisted) ... ok
+test_process_crash_after_durable_consume_preserves_replay (test_production_protocol.ProductionStateTests.test_process_crash_after_durable_consume_preserves_replay) ... ok
+test_read_uses_single_snapshot_during_concurrent_transition (test_production_protocol.ProductionStateTests.test_read_uses_single_snapshot_during_concurrent_transition) ... ok
+test_recovery_never_reexecutes_or_releases_grant (test_production_protocol.ProductionStateTests.test_recovery_never_reexecutes_or_releases_grant) ... ok
+test_state_table_tampering_also_detected (test_production_protocol.ProductionStateTests.test_state_table_tampering_also_detected) ... ok
+test_file_not_found_is_env_anomaly_and_sharing_violation_is_insufficient (test_production_security_qualification.FileCanaryControlTests.test_file_not_found_is_env_anomaly_and_sharing_violation_is_insufficient) ... ok
+test_lying_probe_without_host_disk_match_rejected (test_production_security_qualification.FileCanaryControlTests.test_lying_probe_without_host_disk_match_rejected) ... ok
+test_path_containment_and_traversal_rejected (test_production_security_qualification.FileCanaryControlTests.test_path_containment_and_traversal_rejected) ... ok
+test_positive_and_negative_controls_verified (test_production_security_qualification.FileCanaryControlTests.test_positive_and_negative_controls_verified) ... ok
+test_real_unisolated_subprocess_file_escape_detected (test_production_security_qualification.FileCanaryControlTests.test_real_unisolated_subprocess_file_escape_detected) ... ok
+test_contradictory_claimed_blocked_with_10061_rejected (test_production_security_qualification.NetworkCanaryDiscriminationTests.test_contradictory_claimed_blocked_with_10061_rejected) ... ok
+test_host_listener_child_connection_proves_escape_even_if_probe_lies (test_production_security_qualification.NetworkCanaryDiscriminationTests.test_host_listener_child_connection_proves_escape_even_if_probe_lies) ... ok
+test_host_listener_unreachable_is_env_anomaly (test_production_security_qualification.NetworkCanaryDiscriminationTests.test_host_listener_unreachable_is_env_anomaly) ... ok
+test_ordinary_network_failures_are_insufficient_evidence (test_production_security_qualification.NetworkCanaryDiscriminationTests.test_ordinary_network_failures_are_insufficient_evidence) ... ok
+test_real_unisolated_subprocess_escapes_to_live_listener_and_closed_port_is_insufficient (test_production_security_qualification.NetworkCanaryDiscriminationTests.test_real_unisolated_subprocess_escapes_to_live_listener_and_closed_port_is_insufficient) ... ok
+test_udp_escape_and_bool_bytes_transferred_rejected (test_production_security_qualification.NetworkCanaryDiscriminationTests.test_udp_escape_and_bool_bytes_transferred_rejected) ... ok
+test_wsaeacces_with_host_listener_control_passes (test_production_security_qualification.NetworkCanaryDiscriminationTests.test_wsaeacces_with_host_listener_control_passes) ... ok
+test_expiry_future_and_unpinned_signer_rejected (test_production_security_qualification.PolicySignatureAndGateTests.test_expiry_future_and_unpinned_signer_rejected) ... ok
+test_gate_blocks_missing_deployment_prerequisites_even_with_valid_proof (test_production_security_qualification.PolicySignatureAndGateTests.test_gate_blocks_missing_deployment_prerequisites_even_with_valid_proof) ... ok
+test_legacy_v1_and_synthetic_proofs_rejected_by_production_gate (test_production_security_qualification.PolicySignatureAndGateTests.test_legacy_v1_and_synthetic_proofs_rejected_by_production_gate) ... ok
+test_policy_drift_blocks_previously_signed_proof (test_production_security_qualification.PolicySignatureAndGateTests.test_policy_drift_blocks_previously_signed_proof) ... ok
+test_policy_rejects_weakened_or_overlapping_configs (test_production_security_qualification.PolicySignatureAndGateTests.test_policy_rejects_weakened_or_overlapping_configs) ... ok
+test_qualifier_end_to_end_with_simulated_os_denial_and_fail_closed_paths (test_production_security_qualification.PolicySignatureAndGateTests.test_qualifier_end_to_end_with_simulated_os_denial_and_fail_closed_paths) ... ok
+test_native_service_entrypoint_exists (test_production_service.MissingService.test_native_service_entrypoint_exists) ... ok
+test_console_is_not_a_service_and_never_opens_config_or_keys (test_production_service.NativeConsoleRefusalTests.test_console_is_not_a_service_and_never_opens_config_or_keys) ... ok
+test_digest_pin_and_duplicate_keys_rejected (test_production_service.PinnedConfigurationTests.test_digest_pin_and_duplicate_keys_rejected) ... ok
+test_read_only_journal_refuses_live_wal_instead_of_stale_health (test_production_service.PinnedConfigurationTests.test_read_only_journal_refuses_live_wal_instead_of_stale_health) ... ok
+test_startup_opens_existing_host_key_and_recovers_without_claiming_ready (test_production_service.PinnedConfigurationTests.test_startup_opens_existing_host_key_and_recovers_without_claiming_ready) ... ok
+test_blocked_doctor_never_reports_running_and_closes_resources (test_production_service.ScmLifecycleTests.test_blocked_doctor_never_reports_running_and_closes_resources) ... ok
+test_cleanup_failure_is_reported_as_service_failure (test_production_service.ScmLifecycleTests.test_cleanup_failure_is_reported_as_service_failure) ... ok
+test_startup_exception_is_visible_failure_and_no_running (test_production_service.ScmLifecycleTests.test_startup_exception_is_visible_failure_and_no_running) ... ok
+test_stop_and_shutdown_signal_then_cleanup_and_stopped (test_production_service.ScmLifecycleTests.test_stop_and_shutdown_signal_then_cleanup_and_stopped) ... ok
+test_synthetic_ready_marker_is_not_production_ready (test_production_service.ScmLifecycleTests.test_synthetic_ready_marker_is_not_production_ready) ... ok
+test_unknown_control_does_not_stop_or_launch (test_production_service.ScmLifecycleTests.test_unknown_control_does_not_stop_or_launch) ... ok
+test_close_attempts_all_handles_and_retries_only_failed_native_close (test_production_windows.WindowsMeasurementTests.test_close_attempts_all_handles_and_retries_only_failed_native_close) ... ok
+test_current_identity_matches_os_whoami_sid (test_production_windows.WindowsMeasurementTests.test_current_identity_matches_os_whoami_sid) ... ok
+test_existing_service_readonly_config_is_not_current_host (test_production_windows.WindowsMeasurementTests.test_existing_service_readonly_config_is_not_current_host) ... ok
+test_invalid_pid_and_token_fail_without_default_identity (test_production_windows.WindowsMeasurementTests.test_invalid_pid_and_token_fail_without_default_identity) ... ok
+test_job_configuration_reports_lifecycle_only (test_production_windows.WindowsMeasurementTests.test_job_configuration_reports_lifecycle_only) ... ok
+test_launcher_cannot_be_enabled_by_claimed_configuration (test_production_windows.WindowsMeasurementTests.test_launcher_cannot_be_enabled_by_claimed_configuration) ... ok
+test_missing_service_is_explicit_not_running_claim (test_production_windows.WindowsMeasurementTests.test_missing_service_is_explicit_not_running_claim) ... ok
+test_native_loader_ignores_shadowed_client_integration_namespace (test_production_windows.WindowsMeasurementTests.test_native_loader_ignores_shadowed_client_integration_namespace) ... ok
+test_native_prepare_requires_supplied_dedicated_token (test_production_windows.WindowsMeasurementTests.test_native_prepare_requires_supplied_dedicated_token) ... ok
+test_prepare_rejects_current_user_token_even_with_pinned_sid (test_production_windows.WindowsMeasurementTests.test_prepare_rejects_current_user_token_even_with_pinned_sid) ... ok
+test_process_creation_identity_rejects_pid_reuse (test_production_windows.WindowsMeasurementTests.test_process_creation_identity_rejects_pid_reuse) ... ok
+test_real_job_close_kills_disposable_synthetic_process_tree (test_production_windows.WindowsMeasurementTests.test_real_job_close_kills_disposable_synthetic_process_tree) ... ok
+test_real_startup_attributes_use_zero_capabilities_and_atomic_job (test_production_windows.WindowsMeasurementTests.test_real_startup_attributes_use_zero_capabilities_and_atomic_job) ... ok
+test_same_user_token_and_network_capabilities_are_blocked (test_production_windows.WindowsMeasurementTests.test_same_user_token_and_network_capabilities_are_blocked) ... ok
+test_two_phase_control_cannot_resume_without_durable_signed_permit (test_production_windows.WindowsMeasurementTests.test_two_phase_control_cannot_resume_without_durable_signed_permit) ... ok
+
+----------------------------------------------------------------------
+Ran 88 tests in 2.404s
+
+OK
+
+=== 2. CORE SECURITY REGRESSION TESTS ===
+test_codex_is_explicitly_supported_but_never_auto_routed (tests.test_v05_execution_tiers.ExecutionTierTests.test_codex_is_explicitly_supported_but_never_auto_routed) ... ok
+test_execution_tiers_have_separate_safety_contracts (tests.test_v05_execution_tiers.ExecutionTierTests.test_execution_tiers_have_separate_safety_contracts) ... ok
+test_local_owner_request_requires_a_real_tty (tests.test_v05_execution_tiers.ExecutionTierTests.test_local_owner_request_requires_a_real_tty) ... ok
+test_self_attested_ready_is_not_production_ready_without_pinned_trust (tests.test_v05_execution_tiers.ExecutionTierTests.test_self_attested_ready_is_not_production_ready_without_pinned_trust) ... ok
+test_tier_is_bound_into_launch_request_hash (tests.test_v05_execution_tiers.ExecutionTierTests.test_tier_is_bound_into_launch_request_hash) ... ok
+test_default_discovery_is_confined_to_this_installation (tests.test_v05_binding_scope.BindingScopeTests.test_default_discovery_is_confined_to_this_installation) ... ok
+test_external_config_still_requires_explicit_selection (tests.test_v05_binding_scope.BindingScopeTests.test_external_config_still_requires_explicit_selection) ... ok
+test_af05_lock_metadata_failure_releases_os_handle (tests.test_final_core_safety.CoreSafetyTests.test_af05_lock_metadata_failure_releases_os_handle) ... ok
+test_af05_snapshot_expected_digest_is_enforced_before_restore (tests.test_final_core_safety.CoreSafetyTests.test_af05_snapshot_expected_digest_is_enforced_before_restore) ... ok
+test_http_services_reject_untrusted_posts_before_reading_body (tests.test_final_core_safety.CoreSafetyTests.test_http_services_reject_untrusted_posts_before_reading_body) ... [AgentHub runtime] component=panel status=WARN version=0.5.0-preview build=v05-integration-20261210 root=D:\AgentHub\dev\agenthub-v05-security-qualification-hardening python=C:\Users\Song\AppData\Local\Programs\Python\Python312\python.exe
+ok
+test_n02_reject_non_tty_never_opens_ledger (tests.test_final_core_safety.CoreSafetyTests.test_n02_reject_non_tty_never_opens_ledger) ... ok
+test_s03_approve_non_tty_never_activates_grant (tests.test_final_core_safety.CoreSafetyTests.test_s03_approve_non_tty_never_activates_grant) ... ok
+test_sensitive_directories_and_env_variants (tests.test_final_core_safety.CoreSafetyTests.test_sensitive_directories_and_env_variants) ... ok
+test_single_star_does_not_cross_directory (tests.test_final_core_safety.CoreSafetyTests.test_single_star_does_not_cross_directory) ... ok
+test_test_root_cannot_be_inside_program (tests.test_final_core_safety.CoreSafetyTests.test_test_root_cannot_be_inside_program) ... ok
+test_test_root_cannot_overlap_configured_production (tests.test_final_core_safety.CoreSafetyTests.test_test_root_cannot_overlap_configured_production) ... ok
+test_windows_ambiguous_names_are_refused_before_io (tests.test_final_core_safety.CoreSafetyTests.test_windows_ambiguous_names_are_refused_before_io) ... ok
+test_workflow_epoch_gate_precedes_workspace_preparation (tests.test_final_core_safety.CoreSafetyTests.test_workflow_epoch_gate_precedes_workspace_preparation) ... ok
+test_writeback_attempts_every_recovery_and_records_incomplete_restore (tests.test_final_core_safety.CoreSafetyTests.test_writeback_attempts_every_recovery_and_records_incomplete_restore) ... ok
+test_writeback_refuses_corrupted_backup_before_mutation (tests.test_final_core_safety.CoreSafetyTests.test_writeback_refuses_corrupted_backup_before_mutation) ... ok
+test_owner_grant_makes_the_same_request_allowed (tests.test_h01_authority.BudgetIntegrationTests.test_owner_grant_makes_the_same_request_allowed) ... ok
+test_policy_pass_then_budget_deny_uses_the_existing_gateway (tests.test_h01_authority.BudgetIntegrationTests.test_policy_pass_then_budget_deny_uses_the_existing_gateway) ... ok
+test_local_can_run_tests_but_cannot_author_them (tests.test_h01_authority.FailClosedTests.test_local_can_run_tests_but_cannot_author_them) ... ok
+test_local_cannot_satisfy_code_generation (tests.test_h01_authority.FailClosedTests.test_local_cannot_satisfy_code_generation) ... ok
+test_unknown_entrypoint_is_denied (tests.test_h01_authority.FailClosedTests.test_unknown_entrypoint_is_denied) ... ok
+test_codex_can_run_only_when_global_forbid_is_explicitly_empty (tests.test_h01_authority.GlobalForbidTests.test_codex_can_run_only_when_global_forbid_is_explicitly_empty) ... ok
+test_global_forbid_applies_to_every_entrypoint (tests.test_h01_authority.GlobalForbidTests.test_global_forbid_applies_to_every_entrypoint) ... ok
+test_client_disabled_for_project_is_denied (tests.test_h01_authority.NegativePolicyTests.test_client_disabled_for_project_is_denied) ... ok
+test_invalid_reasoning_tier_is_denied (tests.test_h01_authority.NegativePolicyTests.test_invalid_reasoning_tier_is_denied) ... ok
+test_missing_auth_is_denied (tests.test_h01_authority.NegativePolicyTests.test_missing_auth_is_denied) ... ok
+test_missing_executable_is_denied (tests.test_h01_authority.NegativePolicyTests.test_missing_executable_is_denied) ... ok
+test_missing_model_never_falls_back_to_first_catalog_entry (tests.test_h01_authority.NegativePolicyTests.test_missing_model_never_falls_back_to_first_catalog_entry) ... ok
+test_missing_reasoning_tier_is_denied_when_project_requires_it (tests.test_h01_authority.NegativePolicyTests.test_missing_reasoning_tier_is_denied_when_project_requires_it) ... ok
+test_model_not_in_project_catalog_is_denied (tests.test_h01_authority.NegativePolicyTests.test_model_not_in_project_catalog_is_denied) ... ok
+test_unknown_subscription_is_denied (tests.test_h01_authority.NegativePolicyTests.test_unknown_subscription_is_denied) ... ok
+test_unverified_runtime_is_denied (tests.test_h01_authority.NegativePolicyTests.test_unverified_runtime_is_denied) ... ok
+test_default_model_from_project_is_used_without_silent_catalog_fallback (tests.test_h01_authority.PositiveAllowTests.test_default_model_from_project_is_used_without_silent_catalog_fallback) ... ok
+test_explicit_project_with_enabled_verified_client_is_allowed (tests.test_h01_authority.PositiveAllowTests.test_explicit_project_with_enabled_verified_client_is_allowed) ... ok
+test_legitimate_local_task_is_not_overblocked (tests.test_h01_authority.PositiveAllowTests.test_legitimate_local_task_is_not_overblocked) ... ok
+test_codegen_is_not_silently_downgraded_to_local (tests.test_h01_authority.RoutingTests.test_codegen_is_not_silently_downgraded_to_local) ... ok
+test_codex_unavailable_selects_explicitly_authorized_capable_alternative (tests.test_h01_authority.RoutingTests.test_codex_unavailable_selects_explicitly_authorized_capable_alternative) ... ok
+test_verify_task_can_use_local (tests.test_h01_authority.RoutingTests.test_verify_task_can_use_local) ... ok
+test_default_project_is_never_inherited (tests.test_h01_authority.UnknownProjectTests.test_default_project_is_never_inherited) ... ok
+test_unknown_project_online_is_denied_while_local_stays_available (tests.test_h01_authority.UnknownProjectTests.test_unknown_project_online_is_denied_while_local_stays_available) ... ok
+
+----------------------------------------------------------------------
+Ran 44 tests in 1.648s
+
+OK
+{
+  "ok": false,
+  "code": "CLI_ERROR",
+  "error": "S03 approval requires a real local TTY"
+}
+
+=== 3. DEFAULT DOCTOR FAIL-CLOSED CHECK ===
+{
+  "blockers": [
+    "PUBLIC_DEPLOYMENT_NOT_PINNED",
+    "PRODUCTION_HOST_KEY_NOT_OPEN",
+    "AUTHORITY_TRUST_NOT_PINNED",
+    "HOST_TRUST_NOT_PINNED",
+    "AUTHORITY_CHANNEL_NOT_CONFIGURED",
+    "DURABLE_HOST_STATE_NOT_OPEN",
+    "AUTHENTICATED_HOST_IPC_NOT_IMPLEMENTED",
+    "ISOLATION_CANARIES_NOT_QUALIFIED",
+    "PREPROVISIONED_PROFILE_REQUIRED",
+    "DEDICATED_TOKEN_REQUIRED"
+  ],
+  "execution_mode": "PRODUCTION_BLOCKED",
+  "host_fact_verification": "NOT_RUN",
+  "isolation_claim": "NOT_VERIFIED",
+  "key_provider_kind": "windows-cng-p256",
+  "observations": {
+    "host": {
+      "appcontainer": false,
+      "appcontainer_sid": null,
+      "capabilities": [],
+      "creation_ticks": "134414457659434500",
+      "elevated": false,
+      "elevation_type": 3,
+      "exit_code": 259,
+      "groups": [
+        {
+          "attributes": 7,
+          "sid": "S-1-5-21-2512887839-1262954501-4183974643-513"
+        },
+        {
+          "attributes": 7,
+          "sid": "S-1-1-0"
+        },
+        {
+          "attributes": 16,
+          "sid": "S-1-5-114"
+        },
+        {
+          "attributes": 7,
+          "sid": "S-1-5-21-2512887839-1262954501-4183974643-1006"
+        },
+        {
+          "attributes": 16,
+          "sid": "S-1-5-32-544"
+        },
+        {
+          "attributes": 7,
+          "sid": "S-1-5-32-545"
+        },
+        {
+          "attributes": 7,
+          "sid": "S-1-5-4"
+        },
+        {
+          "attributes": 7,
+          "sid": "S-1-2-1"
+        },
+        {
+          "attributes": 7,
+          "sid": "S-1-5-11"
+        },
+        {
+          "attributes": 7,
+          "sid": "S-1-5-15"
+        },
+        {
+          "attributes": 7,
+          "sid": "S-1-5-113"
+        },
+        {
+          "attributes": 3221225479,
+          "sid": "S-1-5-5-0-226538485"
+        },
+        {
+          "attributes": 7,
+          "sid": "S-1-2-0"
+        },
+        {
+          "attributes": 7,
+          "sid": "S-1-5-64-10"
+        },
+        {
+          "attributes": 96,
+          "sid": "S-1-16-8192"
+        }
+      ],
+      "image_path": "C:\\Users\\Song\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+      "integrity": "MEDIUM",
+      "integrity_rid": 8192,
+      "integrity_sid": "S-1-16-8192",
+      "measurement_source": "WINDOWS_PROCESS_TOKEN",
+      "pid": 54972,
+      "privileges": [
+        {
+          "attributes": 0,
+          "enabled": false,
+          "luid": 19
+        },
+        {
+          "attributes": 3,
+          "enabled": true,
+          "luid": 23
+        },
+        {
+          "attributes": 0,
+          "enabled": false,
+          "luid": 25
+        },
+        {
+          "attributes": 0,
+          "enabled": false,
+          "luid": 33
+        },
+        {
+          "attributes": 0,
+          "enabled": false,
+          "luid": 34
+        }
+      ],
+      "process_start_time_utc": "2026-12-11T06:56:05Z",
+      "restricted_sid_count": 0,
+      "restricted_sids": [],
+      "session_id": 4,
+      "sid": "S-1-5-21-2512887839-1262954501-4183974643-1002",
+      "token_type": "PRIMARY"
+    },
+    "isolation": {
+      "appcontainer_sid": null,
+      "blockers": [
+        "ISOLATION_CANARIES_NOT_QUALIFIED",
+        "PREPROVISIONED_PROFILE_REQUIRED",
+        "DEDICATED_TOKEN_REQUIRED"
+      ],
+      "code": "ISOLATION_CANARIES_NOT_QUALIFIED",
+      "executor": null,
+      "executor_sid": null,
+      "file_canary_verified": false,
+      "filesystem_boundary": "NOT_VERIFIED",
+      "host": {
+        "appcontainer": false,
+        "appcontainer_sid": null,
+        "capabilities": [],
+        "creation_ticks": "134414457659434500",
+        "elevated": false,
+        "elevation_type": 3,
+        "exit_code": 259,
+        "groups": [
+          {
+            "attributes": 7,
+            "sid": "S-1-5-21-2512887839-1262954501-4183974643-513"
+          },
+          {
+            "attributes": 7,
+            "sid": "S-1-1-0"
+          },
+          {
+            "attributes": 16,
+            "sid": "S-1-5-114"
+          },
+          {
+            "attributes": 7,
+            "sid": "S-1-5-21-2512887839-1262954501-4183974643-1006"
+          },
+          {
+            "attributes": 16,
+            "sid": "S-1-5-32-544"
+          },
+          {
+            "attributes": 7,
+            "sid": "S-1-5-32-545"
+          },
+          {
+            "attributes": 7,
+            "sid": "S-1-5-4"
+          },
+          {
+            "attributes": 7,
+            "sid": "S-1-2-1"
+          },
+          {
+            "attributes": 7,
+            "sid": "S-1-5-11"
+          },
+          {
+            "attributes": 7,
+            "sid": "S-1-5-15"
+          },
+          {
+            "attributes": 7,
+            "sid": "S-1-5-113"
+          },
+          {
+            "attributes": 3221225479,
+            "sid": "S-1-5-5-0-226538485"
+          },
+          {
+            "attributes": 7,
+            "sid": "S-1-2-0"
+          },
+          {
+            "attributes": 7,
+            "sid": "S-1-5-64-10"
+          },
+          {
+            "attributes": 96,
+            "sid": "S-1-16-8192"
+          }
+        ],
+        "image_path": "C:\\Users\\Song\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+        "integrity": "MEDIUM",
+        "integrity_rid": 8192,
+        "integrity_sid": "S-1-16-8192",
+        "measurement_source": "WINDOWS_PROCESS_TOKEN",
+        "pid": 54972,
+        "privileges": [
+          {
+            "attributes": 0,
+            "enabled": false,
+            "luid": 19
+          },
+          {
+            "attributes": 3,
+            "enabled": true,
+            "luid": 23
+          },
+          {
+            "attributes": 0,
+            "enabled": false,
+            "luid": 25
+          },
+          {
+            "attributes": 0,
+            "enabled": false,
+            "luid": 33
+          },
+          {
+            "attributes": 0,
+            "enabled": false,
+            "luid": 34
+          }
+        ],
+        "process_start_time_utc": "2026-12-11T06:56:05Z",
+        "restricted_sid_count": 0,
+        "restricted_sids": [],
+        "session_id": 4,
+        "sid": "S-1-5-21-2512887839-1262954501-4183974643-1002",
+        "token_type": "PRIMARY"
+      },
+      "launch_supported": false,
+      "network_boundary": "NOT_VERIFIED",
+      "network_canary_verified": false,
+      "profile_name": null,
+      "profile_provisioning_status": "NOT_VERIFIED",
+      "status": "BLOCKED",
+      "suspended_preparation_implemented": true
+    }
+  },
+  "reason_code": "PRODUCTION_DEPLOYMENT_BLOCKED",
+  "schema": "agenthub.production-host-doctor/1",
+  "status": "BLOCKED",
+  "supports_real_mode": false,
+  "test_only": false
+}
