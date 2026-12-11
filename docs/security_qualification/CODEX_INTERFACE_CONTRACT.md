@@ -27,13 +27,14 @@ This document specifies interface changes and security fixes discovered during `
 
 ## 2. `agenthub_host/broker.py`
 
-### Finding 2.1: Integrate `DeploymentSecurityPolicy` and `CanaryQualificationGate`
+### Finding 2.1: Integrate `DeploymentSecurityPolicy`, `VerificationScope`, and `CanaryQualificationGate`
 - **Proposed Contract Change**:
-  1. Add optional `security_policy: DeploymentSecurityPolicy | None = None` to `ProductionHostBroker.__init__`.
-  2. In `doctor()`, require `security_policy` (when production admission is sought) and pass `security_policy` + live `host_sid`/`executor_sid`/`appcontainer_sid` into `CanaryQualificationGate.evaluate(...)`.
+  1. Add optional `security_policy: DeploymentSecurityPolicy | None = None` and `expected_scope: VerificationScope | None = None` to `ProductionHostBroker.__init__`.
+  2. In `doctor()`, require `security_policy` and `expected_scope` (non-`None`), acquire the live `executor_token_handle`, and call `CanaryQualificationGate.evaluate(canary_proof, host_catalogue=self.host_catalogue, security_policy=self.security_policy, expected_scope=self.expected_scope, executor_token_handle=token_handle, now=current_time)`. Never pass `require_live_prerequisites=False` or config-string SIDs.
   3. Verify `self.host_key.public_identity()["fingerprint"]` is in `self.host_catalogue` and in `security_policy.pinned_host_key_fingerprints`.
-  4. Pin the verified `canary_proof` digest from `prepare()` into `self._active[launch_id]` and verify `start()` uses the same non-expired proof (or re-evaluates via `CanaryQualificationGate`).
+  4. Pin the verified `canary_proof` digest from `prepare()` into `self._active[launch_id]` and verify `start()` uses the same non-expired proof with `expected_scope` and `security_policy`.
   5. Add `security_policy_sha256` and `canary_qualification_id` to `ready_attestation` payload when `security_policy` is configured.
+  6. Keep `KeyPurpose.HOST` CNG key provisioning strictly restricted to the dedicated Host service account (`host_sid`), never accessible to worker/executor accounts or test harnesses.
 
 ---
 

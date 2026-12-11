@@ -1,4 +1,4 @@
-=== 1. PRODUCTION HOST & SECURITY QUALIFICATION SUITE ===
+=== 1. PRODUCTION HOST & A2 SECURITY QUALIFICATION SUITE ===
 test_claimed_ready_and_arbitrary_fields_cannot_admit (test_production_broker.ProductionBrokerTests.test_claimed_ready_and_arbitrary_fields_cannot_admit) ... ok
 test_doctor_cli_exits_blocked (test_production_broker.ProductionBrokerTests.test_doctor_cli_exits_blocked) ... ok
 test_doctor_does_not_provision_keys_or_open_state_database (test_production_broker.ProductionBrokerTests.test_doctor_does_not_provision_keys_or_open_state_database) ... ok
@@ -55,12 +55,17 @@ test_ordinary_network_failures_are_insufficient_evidence (test_production_securi
 test_real_unisolated_subprocess_escapes_to_live_listener_and_closed_port_is_insufficient (test_production_security_qualification.NetworkCanaryDiscriminationTests.test_real_unisolated_subprocess_escapes_to_live_listener_and_closed_port_is_insufficient) ... ok
 test_udp_escape_and_bool_bytes_transferred_rejected (test_production_security_qualification.NetworkCanaryDiscriminationTests.test_udp_escape_and_bool_bytes_transferred_rejected) ... ok
 test_wsaeacces_with_host_listener_control_passes (test_production_security_qualification.NetworkCanaryDiscriminationTests.test_wsaeacces_with_host_listener_control_passes) ... ok
+test_all_nine_verification_scope_fields_enforced_including_network_targets (test_production_security_qualification.PolicySignatureAndGateTests.test_all_nine_verification_scope_fields_enforced_including_network_targets) ... ok
+test_expected_scope_none_is_blocked_in_protocol_and_gate (test_production_security_qualification.PolicySignatureAndGateTests.test_expected_scope_none_is_blocked_in_protocol_and_gate) ... ok
 test_expiry_future_and_unpinned_signer_rejected (test_production_security_qualification.PolicySignatureAndGateTests.test_expiry_future_and_unpinned_signer_rejected) ... ok
-test_gate_blocks_missing_deployment_prerequisites_even_with_valid_proof (test_production_security_qualification.PolicySignatureAndGateTests.test_gate_blocks_missing_deployment_prerequisites_even_with_valid_proof) ... ok
 test_legacy_v1_and_synthetic_proofs_rejected_by_production_gate (test_production_security_qualification.PolicySignatureAndGateTests.test_legacy_v1_and_synthetic_proofs_rejected_by_production_gate) ... ok
+test_live_os_qualification_positive_path_with_patched_os_boundary (test_production_security_qualification.PolicySignatureAndGateTests.test_live_os_qualification_positive_path_with_patched_os_boundary) ... ok
+test_manual_dicts_and_simulated_backend_cannot_mint_real_os_verified (test_production_security_qualification.PolicySignatureAndGateTests.test_manual_dicts_and_simulated_backend_cannot_mint_real_os_verified) ... ok
+test_missing_or_unmeasured_live_identity_is_blocked (test_production_security_qualification.PolicySignatureAndGateTests.test_missing_or_unmeasured_live_identity_is_blocked) ... ok
 test_policy_drift_blocks_previously_signed_proof (test_production_security_qualification.PolicySignatureAndGateTests.test_policy_drift_blocks_previously_signed_proof) ... ok
 test_policy_rejects_weakened_or_overlapping_configs (test_production_security_qualification.PolicySignatureAndGateTests.test_policy_rejects_weakened_or_overlapping_configs) ... ok
-test_qualifier_end_to_end_with_simulated_os_denial_and_fail_closed_paths (test_production_security_qualification.PolicySignatureAndGateTests.test_qualifier_end_to_end_with_simulated_os_denial_and_fail_closed_paths) ... ok
+test_require_live_prerequisites_false_cannot_grant_production_eligibility (test_production_security_qualification.PolicySignatureAndGateTests.test_require_live_prerequisites_false_cannot_grant_production_eligibility) ... ok
+test_synthetic_test_qualification_passes_synthetic_gate_only_never_production (test_production_security_qualification.PolicySignatureAndGateTests.test_synthetic_test_qualification_passes_synthetic_gate_only_never_production) ... ok
 test_native_service_entrypoint_exists (test_production_service.MissingService.test_native_service_entrypoint_exists) ... ok
 test_console_is_not_a_service_and_never_opens_config_or_keys (test_production_service.NativeConsoleRefusalTests.test_console_is_not_a_service_and_never_opens_config_or_keys) ... ok
 test_digest_pin_and_duplicate_keys_rejected (test_production_service.PinnedConfigurationTests.test_digest_pin_and_duplicate_keys_rejected) ... ok
@@ -89,7 +94,7 @@ test_same_user_token_and_network_capabilities_are_blocked (test_production_windo
 test_two_phase_control_cannot_resume_without_durable_signed_permit (test_production_windows.WindowsMeasurementTests.test_two_phase_control_cannot_resume_without_durable_signed_permit) ... ok
 
 ----------------------------------------------------------------------
-Ran 88 tests in 2.404s
+Ran 93 tests in 2.661s
 
 OK
 
@@ -141,7 +146,7 @@ test_default_project_is_never_inherited (tests.test_h01_authority.UnknownProject
 test_unknown_project_online_is_denied_while_local_stays_available (tests.test_h01_authority.UnknownProjectTests.test_unknown_project_online_is_denied_while_local_stays_available) ... ok
 
 ----------------------------------------------------------------------
-Ran 44 tests in 1.648s
+Ran 44 tests in 1.751s
 
 OK
 {
@@ -173,7 +178,7 @@ OK
       "appcontainer": false,
       "appcontainer_sid": null,
       "capabilities": [],
-      "creation_ticks": "134414457659434500",
+      "creation_ticks": "134414520486121211",
       "elevated": false,
       "elevation_type": 3,
       "exit_code": 259,
@@ -244,7 +249,7 @@ OK
       "integrity_rid": 8192,
       "integrity_sid": "S-1-16-8192",
       "measurement_source": "WINDOWS_PROCESS_TOKEN",
-      "pid": 54972,
+      "pid": 2084,
       "privileges": [
         {
           "attributes": 0,
@@ -272,7 +277,7 @@ OK
           "luid": 34
         }
       ],
-      "process_start_time_utc": "2026-12-11T06:56:05Z",
+      "process_start_time_utc": "2026-12-11T08:40:48Z",
       "restricted_sid_count": 0,
       "restricted_sids": [],
       "session_id": 4,
@@ -295,7 +300,7 @@ OK
         "appcontainer": false,
         "appcontainer_sid": null,
         "capabilities": [],
-        "creation_ticks": "134414457659434500",
+        "creation_ticks": "134414520486121211",
         "elevated": false,
         "elevation_type": 3,
         "exit_code": 259,
@@ -366,7 +371,7 @@ OK
         "integrity_rid": 8192,
         "integrity_sid": "S-1-16-8192",
         "measurement_source": "WINDOWS_PROCESS_TOKEN",
-        "pid": 54972,
+        "pid": 2084,
         "privileges": [
           {
             "attributes": 0,
@@ -394,7 +399,7 @@ OK
             "luid": 34
           }
         ],
-        "process_start_time_utc": "2026-12-11T06:56:05Z",
+        "process_start_time_utc": "2026-12-11T08:40:48Z",
         "restricted_sid_count": 0,
         "restricted_sids": [],
         "session_id": 4,

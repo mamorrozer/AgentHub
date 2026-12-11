@@ -1,7 +1,7 @@
 {
   "schema": "agenthub.security-qualification-result/1",
-  "task_id": "AGENTHUB-V05-A",
-  "title": "Production Host Security Boundary & Isolation Qualification Hardening",
+  "task_id": "AGENTHUB-V05-A2",
+  "title": "Production Qualification Gate Security Hardening (Follow-up to AGENTHUB-V05-A)",
   "baseline": {
     "source_repo": "D:\\AgentHub\\dev\\agenthub-v05-integration-20261210",
     "branch": "feat/v05-production-host-closure-20261210",
@@ -10,25 +10,28 @@
   "delivery": {
     "worktree": "D:\\AgentHub\\dev\\agenthub-v05-security-qualification-hardening",
     "branch": "feat/v05-security-qualification-hardening",
-    "code_commit": "dece0b6567be483f20a0210df6a1da1ea0a79f6d"
+    "preserved_a1_commits": [
+      "dece0b6567be483f20a0210df6a1da1ea0a79f6d",
+      "670a5470367b5e6b8c59bd78c19ecdb7bc6b3517"
+    ],
+    "a2_code_commit": "7d1a1ae384d113f632382e9d4ce161b6c812c62c"
   },
   "status_breakdown": {
     "IMPLEMENTED": [
-      "agenthub_host/security_policy.py (DeploymentSecurityPolicy, VerificationScope, CanaryQualificationGate, ProbeVerdict, EvidenceTier, QualificationStatus, OS error classifiers, path containment)",
-      "agenthub_host/canaries.py (LoopbackCanaryListener positive/negative control, positive/negative file controls with host disk verification, IsolationCanaryQualifier, REAL vs SYNTHETIC signing separation)",
-      "agenthub_host/protocol.py (canary-qualification/2 vs synthetic-canary-qualification/2, legacy v1 rejection, policy_binding/verification_scope/evidence/observation strict validation)",
-      "tests/test_production_security_qualification.py",
-      "tests/test_production_canaries_and_lifecycle.py"
+      "P0-1: Removed live-prerequisite bypass in CanaryQualificationGate.evaluate() (require_live_prerequisites=False and config-string SID spoofing fail closed; live OS identity measured via windows.py)",
+      "P0-2: Restricted REAL_OS_VERIFIED production signing to IsolationCanaryQualifier.qualify() over WindowsIsolationBackend + _SuspendedControl with execution_provenance validation; direct raw-dict sign_canary_qualification() blocked",
+      "P1: Mandatory non-None expected_scope with strict 9-field VerificationScope.compare() (paths, executable SHA-256, loopback/external/UDP targets, os_platform, probe_protocol_version)",
+      "A2 regression & counterexample tests in tests/test_production_security_qualification.py and tests/test_production_canaries_and_lifecycle.py"
     ],
     "SYNTHETIC_PASS": [
-      "Production Host & Security Qualification suite: 88/88 PASS (0 fail, 0 error, 0 skip)",
+      "Production Host & A2 Security Qualification suite: 93/93 PASS (0 fail, 0 error, 0 skip)",
       "Core Security Regression suite: 44/44 PASS (0 fail, 0 error, 0 skip)",
-      "Simulated AppContainer end-to-end IsolationCanaryQualifier pipeline"
+      "A2 positive-path IsolationCanaryQualifier.qualify() -> CanaryQualificationGate.evaluate() verified with patched Windows OS boundary"
     ],
     "REAL_VERIFIED": [
       "Windows CNG ECDSA P-256 non-exportable key provisioning, signing, verification, and policy-pinned signer enforcement (disposable test keys)",
-      "LoopbackCanaryListener host-side positive control and un-isolated subprocess TCP escape detection",
-      "Un-isolated subprocess file escape detection (read + sibling creation)",
+      "Real Windows current-process token measurement blocks same-user executor token in CanaryQualificationGate.evaluate()",
+      "LoopbackCanaryListener host-side positive control and un-isolated subprocess TCP/file escape detection",
       "Default ProductionHostBroker().doctor() & CLI `python -B -m agenthub_host doctor` fail-closed BLOCKED (exit 2)"
     ],
     "BLOCKED": [
@@ -41,8 +44,8 @@
   },
   "tests": {
     "production_host_and_security_qualification": {
-      "run": 88,
-      "pass": 88,
+      "run": 93,
+      "pass": 93,
       "failures": 0,
       "errors": 0,
       "skipped": 0
@@ -64,10 +67,8 @@
   "modified_files": [
     "agenthub_host/canaries.py",
     "agenthub_host/protocol.py",
-    "tests/test_production_canaries_and_lifecycle.py"
-  ],
-  "added_files": [
     "agenthub_host/security_policy.py",
+    "tests/test_production_canaries_and_lifecycle.py",
     "tests/test_production_security_qualification.py",
     "docs/security_qualification/ARCHITECTURE_AND_THREAT_MODEL.md",
     "docs/security_qualification/ACCEPTANCE_AND_TEST_MATRIX.md",
