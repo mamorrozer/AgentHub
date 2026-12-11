@@ -140,9 +140,9 @@ CANARY_QUALIFICATION_FIELDS = frozenset((
     'schema', 'qualification_id', 'evidence_tier', 'test_only',
     'host_instance', 'host_sid', 'executor_sid', 'appcontainer_sid',
     'profile_name', 'policy_sha256', 'security_policy_sha256',
-    'policy_binding', 'verification_scope', 'file_canary', 'network_canary',
-    'file_canary_passed', 'network_canary_passed', 'observation',
-    'issued_at', 'expires_at',
+    'policy_binding', 'verification_scope', 'execution_provenance',
+    'file_canary', 'network_canary', 'file_canary_passed',
+    'network_canary_passed', 'observation', 'issued_at', 'expires_at',
 ))
 
 LAUNCH_FACT_SCHEMA = 'agenthub.production-launch-fact/1'
@@ -236,19 +236,104 @@ def _validate_policy_binding(
     return policy_binding
 
 
-def _validate_verification_scope(scope_dict, *, expected_scope=None, security_policy=None):
+def _validate_verification_scope(
+    scope_dict,
+    *,
+    expected_scope,
+    require_expected_scope: bool = True,
+    security_policy=None,
+):
     from .security_policy import VerificationScope
+    if require_expected_scope and expected_scope is None:
+        raise SecurityError('CANARY_SCOPE_REQUIRED')
     try:
         scope = VerificationScope.from_dict(scope_dict)
     except (ValueError, TypeError, KeyError):
         raise SecurityError('CANARY_SCOPE_INVALID') from None
     if expected_scope is not None:
-        expected_dict = expected_scope.to_dict() if isinstance(expected_scope, VerificationScope) else expected_scope
-        _require(scope.to_dict() == expected_dict, 'CANARY_SCOPE_MISMATCH')
+        if isinstance(expected_scope, VerificationScope):
+            expected_obj = expected_scope
+        else:
+            try:
+                expected_obj = VerificationScope.from_dict(expected_scope)
+            except (ValueError, TypeError, KeyError):
+                raise SecurityError('CANARY_SCOPE_INVALID') from None
+        ok_cmp, _ = scope.compare(expected_obj)
+        _require(ok_cmp, 'CANARY_SCOPE_MISMATCH')
     if security_policy is not None:
         ok, _ = scope.matches_policy(security_policy)
         _require(ok, 'CANARY_SCOPE_MISMATCH')
     return scope
+
+
+def _validate_execution_provenance(provenance, *, expected_qualifier_mode, observation):
+    from .security_policy import (
+        EXECUTION_PROVENANCE_SCHEMA,
+        QUALIFIER_MODE_LIVE_WINDOWS,
+        QUALIFIER_MODE_SYNTHETIC,
+    )
+    expected_fields = frozenset((
+        'schema', 'qualifier_mode', 'backend_id',
+        'host_measurement_source', 'executor_token_measurement_source',
+        'child_measurement_source', 'host_pid', 'host_creation_ticks',
+        'child_pid', 'child_creation_ticks',
+        'loopback_listener_verified', 'host_disk_verified',
+    ))
+    _require(type(provenance) is dict and set(provenance) == expected_fields,
+             'CANARY_PROVENANCE_INVALID')
+    _require(provenance['schema'] == EXECUTION_PROVENANCE_SCHEMA,
+             'CANARY_PROVENANCE_INVALID')
+    mode = provenance['qualifier_mode']
+    if expected_qualifier_mode == QUALIFIER_MODE_LIVE_WINDOWS:
+        if mode == QUALIFIER_MODE_SYNTHETIC:
+            raise SecurityError('CANARY_SYNTHETIC_NOT_PRODUCTION')
+        _require(mode == QUALIFIER_MODE_LIVE_WINDOWS, 'CANARY_PROVENANCE_INVALID')
+        _require(
+            provenance['backend_id'] == 'windows-appcontainer'
+            and provenance['host_measurement_source'] == 'WINDOWS_PROCESS_TOKEN'
+            and provenance['executor_token_measurement_source'] == 'WINDOWS_TOKEN_HANDLE'
+            and provenance['child_measurement_source'] == 'WINDOWS_PROCESS_TOKEN',
+            'CANARY_PROVENANCE_INVALID',
+        )
+        host_pid = provenance['host_pid']
+        child_pid = provenance['child_pid']
+        _require(
+            type(host_pid) is int and 0 < host_pid <= 0xFFFFFFFF
+            and type(child_pid) is int and 0 < child_pid <= 0xFFFFFFFF
+            and host_pid != child_pid
+            and child_pid == observation.get('pid'),
+            'CANARY_PROVENANCE_INVALID',
+        )
+        host_ticks = provenance['host_creation_ticks']
+        child_ticks = provenance['child_creation_ticks']
+        _require(
+            type(host_ticks) is str and host_ticks.isdigit() and int(host_ticks) > 0
+            and type(child_ticks) is str and child_ticks.isdigit() and int(child_ticks) > 0
+            and host_ticks != child_ticks
+            and child_ticks == str(observation.get('creation_ticks')),
+            'CANARY_PROVENANCE_INVALID',
+        )
+        _require(
+            provenance['loopback_listener_verified'] is True
+            and provenance['host_disk_verified'] is True,
+            'CANARY_PROVENANCE_INVALID',
+        )
+    else:
+        _require(mode == expected_qualifier_mode, 'CANARY_PROVENANCE_INVALID')
+        _require(
+            _nonempty_str(provenance['backend_id'], 64)
+            and _nonempty_str(provenance['host_measurement_source'], 64)
+            and _nonempty_str(provenance['executor_token_measurement_source'], 64)
+            and _nonempty_str(provenance['child_measurement_source'], 64)
+            and type(provenance['host_pid']) is int and provenance['host_pid'] > 0
+            and type(provenance['child_pid']) is int and provenance['child_pid'] > 0
+            and type(provenance['host_creation_ticks']) is str and bool(provenance['host_creation_ticks'])
+            and type(provenance['child_creation_ticks']) is str and bool(provenance['child_creation_ticks'])
+            and type(provenance['loopback_listener_verified']) is bool
+            and type(provenance['host_disk_verified']) is bool,
+            'CANARY_PROVENANCE_INVALID',
+        )
+    return provenance
 
 
 def _validate_file_canary_evidence(file_canary):
@@ -378,6 +463,7 @@ def _validate_canary_payload_common(
     expected_schema,
     expected_evidence_tier,
     expected_test_only,
+    expected_qualifier_mode,
     host_instance,
     host_sid,
     executor_sid,
@@ -448,6 +534,7 @@ def _validate_canary_payload_common(
     scope = _validate_verification_scope(
         payload['verification_scope'],
         expected_scope=expected_scope,
+        require_expected_scope=True,
         security_policy=security_policy,
     )
 
@@ -470,6 +557,11 @@ def _validate_canary_payload_common(
         max_integrity_rid=policy_binding['max_integrity_rid'],
         probe_executable_sha256=scope.probe_executable_sha256,
     )
+    _validate_execution_provenance(
+        payload['execution_provenance'],
+        expected_qualifier_mode=expected_qualifier_mode,
+        observation=payload['observation'],
+    )
     return payload
 
 
@@ -487,12 +579,13 @@ def validate_canary_qualification_payload(
     expected_security_policy_sha256=None,
     expected_scope=None,
 ):
-    from .security_policy import EvidenceTier
+    from .security_policy import EvidenceTier, QUALIFIER_MODE_LIVE_WINDOWS
     return _validate_canary_payload_common(
         payload,
         expected_schema=CANARY_QUALIFICATION_SCHEMA,
         expected_evidence_tier=EvidenceTier.REAL_OS_VERIFIED.value,
         expected_test_only=False,
+        expected_qualifier_mode=QUALIFIER_MODE_LIVE_WINDOWS,
         host_instance=host_instance,
         host_sid=host_sid,
         executor_sid=executor_sid,
@@ -568,12 +661,13 @@ def validate_synthetic_canary_qualification_payload(
     expected_security_policy_sha256=None,
     expected_scope=None,
 ):
-    from .security_policy import EvidenceTier
+    from .security_policy import EvidenceTier, QUALIFIER_MODE_SYNTHETIC
     return _validate_canary_payload_common(
         payload,
         expected_schema=SYNTHETIC_CANARY_QUALIFICATION_SCHEMA,
         expected_evidence_tier=EvidenceTier.SYNTHETIC_TEST.value,
         expected_test_only=True,
+        expected_qualifier_mode=QUALIFIER_MODE_SYNTHETIC,
         host_instance=host_instance,
         host_sid=host_sid,
         executor_sid=executor_sid,

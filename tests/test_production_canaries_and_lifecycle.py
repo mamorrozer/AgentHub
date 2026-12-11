@@ -28,6 +28,7 @@ from agenthub_host.protocol import (
     verify_canary_qualification,
     verify_launch_fact,
     verify_outcome_fact,
+    verify_synthetic_canary_qualification,
 )
 from agenthub_host.security_policy import (
     DeploymentSecurityPolicy,
@@ -274,7 +275,7 @@ class ProductionHostLifecycleClosureTests(unittest.TestCase):
             "job_kill_on_close": True,
             "executable_sha256": self.probe_exe_sha,
         }
-        self.canary_proof = sign_canary_qualification(
+        self.canary_proof = sign_synthetic_canary_qualification(
             self.host_key,
             deployment=self.deployment,
             security_policy=self.security_policy,
@@ -301,7 +302,7 @@ class ProductionHostLifecycleClosureTests(unittest.TestCase):
         class ControlledBackend:
             def preflight(self, *, profile_name=None, token_handle=None, capabilities=(),
                           canary_proof=None, host_catalogue=None, deployment=None, now=None):
-                verify_canary_qualification(
+                verify_synthetic_canary_qualification(
                     canary_proof,
                     host_catalogue,
                     host_instance=deployment.host_instance,
@@ -310,6 +311,8 @@ class ProductionHostLifecycleClosureTests(unittest.TestCase):
                     appcontainer_sid=parent.app_sid,
                     profile_name=deployment.profile_name,
                     policy_sha256=deployment.policy_sha256,
+                    security_policy=parent.security_policy,
+                    expected_scope=parent.verification_scope,
                     now=now,
                 )
                 return {
@@ -351,7 +354,7 @@ class ProductionHostLifecycleClosureTests(unittest.TestCase):
                     launch_id=launch_id,
                 )
                 control = _SuspendedControl(info, job, obs, launch_id=launch_id)
-                # Override _do_resume check only for same-user test token SID mismatch
+                # Override _do_resume and synthetic resume check only for same-user lifecycle test harness
                 def test_do_resume():
                     prev = control._native.kernel32.ResumeThread(control._thread)
                     assert prev != 0xFFFFFFFF
@@ -359,7 +362,29 @@ class ProductionHostLifecycleClosureTests(unittest.TestCase):
                     control._observation["process_state"] = "RUNNING"
                     control._observation["started"] = True
                     return control.observation
+
+                def test_synthetic_resume(*, fact_envelope=None, catalogue=None, journal=None, now=None,
+                                         canary_proof=None, host_instance=None):
+                    from agenthub_host.keys import KeyPurpose, verify_envelope
+                    verify_envelope(fact_envelope, catalogue, expected_purpose=KeyPurpose.HOST,
+                                    expected_operation="resume-permit", now=now)
+                    verify_synthetic_canary_qualification(
+                        canary_proof,
+                        catalogue,
+                        host_instance=host_instance,
+                        host_sid=parent.deployment.host_sid,
+                        executor_sid=parent.deployment.executor_sid,
+                        appcontainer_sid=parent.app_sid,
+                        profile_name=parent.deployment.profile_name,
+                        policy_sha256=parent.deployment.policy_sha256,
+                        security_policy=parent.security_policy,
+                        expected_scope=parent.verification_scope,
+                        now=now,
+                    )
+                    return test_do_resume()
+
                 control._do_resume = test_do_resume
+                control.resume = test_synthetic_resume
                 return control
 
         return ControlledBackend()
@@ -382,8 +407,22 @@ class ProductionHostLifecycleClosureTests(unittest.TestCase):
         )
 
     def test_canary_signing_refuses_unqualified_or_non_appcontainer(self):
-        with self.assertRaises(CanaryError):
+        # Direct raw-dict production signing is unconditionally refused.
+        with self.assertRaises(CanaryError) as direct_err:
             sign_canary_qualification(
+                self.host_key,
+                deployment=self.deployment,
+                security_policy=self.security_policy,
+                verification_scope=self.verification_scope,
+                appcontainer_sid=self.app_sid,
+                file_canary=self.valid_file_canary,
+                network_canary=self.valid_net_canary,
+                observation=self.valid_obs,
+            )
+        self.assertEqual(direct_err.exception.code, "REAL_QUALIFICATION_REQUIRES_LIVE_OS_QUALIFIER")
+
+        with self.assertRaises(CanaryError):
+            sign_synthetic_canary_qualification(
                 self.host_key,
                 deployment=self.deployment,
                 security_policy=self.security_policy,
@@ -394,7 +433,7 @@ class ProductionHostLifecycleClosureTests(unittest.TestCase):
                 observation=self.valid_obs,
             )
         with self.assertRaises(CanaryError):
-            sign_canary_qualification(
+            sign_synthetic_canary_qualification(
                 self.host_key,
                 deployment=self.deployment,
                 security_policy=self.security_policy,
@@ -404,21 +443,9 @@ class ProductionHostLifecycleClosureTests(unittest.TestCase):
                 network_canary=self.valid_net_canary,
                 observation={**self.valid_obs, "appcontainer": False},
             )
-        synthetic = sign_synthetic_canary_qualification(
-            self.host_key,
-            deployment=self.deployment,
-            security_policy=self.security_policy,
-            verification_scope=self.verification_scope,
-            appcontainer_sid=self.app_sid,
-            file_canary=self.valid_file_canary,
-            network_canary=self.valid_net_canary,
-            observation=self.valid_obs,
-            issued_at=self.now - 10,
-            expires_at=self.now + 3590,
-        )
         with self.assertRaises(SecurityError) as caught:
             verify_canary_qualification(
-                synthetic,
+                self.canary_proof,
                 self.host_cat,
                 host_instance=self.deployment.host_instance,
                 host_sid=self.deployment.host_sid,
@@ -427,6 +454,7 @@ class ProductionHostLifecycleClosureTests(unittest.TestCase):
                 profile_name=self.deployment.profile_name,
                 policy_sha256=self.deployment.policy_sha256,
                 security_policy=self.security_policy,
+                expected_scope=self.verification_scope,
                 now=self.now,
             )
         self.assertEqual(caught.exception.code, "CANARY_SYNTHETIC_NOT_PRODUCTION")

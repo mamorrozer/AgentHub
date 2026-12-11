@@ -34,8 +34,11 @@ from .protocol import (
     validate_synthetic_canary_qualification_payload,
 )
 from .security_policy import (
+    EXECUTION_PROVENANCE_SCHEMA,
     FILE_OS_POLICY_DENIED_WINERRORS,
     NETWORK_OS_POLICY_DENIED_WINERRORS,
+    QUALIFIER_MODE_LIVE_WINDOWS,
+    QUALIFIER_MODE_SYNTHETIC,
     DeploymentSecurityPolicy,
     EvidenceTier,
     ProbeVerdict,
@@ -45,7 +48,14 @@ from .security_policy import (
     normalize_windows_path,
     paths_overlap,
 )
-from .windows import WindowsHostBlocked, derive_appcontainer_sid
+from .windows import (
+    WindowsHostBlocked,
+    WindowsIsolationBackend,
+    _SuspendedControl,
+    derive_appcontainer_sid,
+    measure_current_process,
+    measure_token,
+)
 
 
 class CanaryError(WindowsHostBlocked):
@@ -675,6 +685,7 @@ def _build_qualification_payload(
     deployment,
     security_policy: DeploymentSecurityPolicy,
     verification_scope: VerificationScope,
+    execution_provenance: dict,
     appcontainer_sid: str,
     file_canary: dict,
     network_canary: dict,
@@ -728,6 +739,7 @@ def _build_qualification_payload(
         "security_policy_sha256": security_policy.security_policy_sha256,
         "policy_binding": security_policy.policy_binding(),
         "verification_scope": verification_scope.to_dict(),
+        "execution_provenance": dict(execution_provenance),
         "file_canary": dict(file_canary),
         "network_canary": dict(network_canary),
         "file_canary_passed": True,
@@ -739,12 +751,13 @@ def _build_qualification_payload(
     return payload, now, exp
 
 
-def sign_canary_qualification(
+def _sign_live_os_canary_qualification(
     host_key,
     *,
     deployment,
     security_policy: DeploymentSecurityPolicy,
     verification_scope: VerificationScope,
+    execution_provenance: dict,
     appcontainer_sid: str,
     file_canary: dict,
     network_canary: dict,
@@ -753,7 +766,7 @@ def sign_canary_qualification(
     expires_at: int | None = None,
     ttl_seconds: int | None = None,
 ) -> dict:
-    """Sign a production REAL_OS_VERIFIED canary-qualification envelope after fail-closed validation."""
+    """Internal signer invoked ONLY by IsolationCanaryQualifier.qualify() after live OS execution."""
     payload, now, exp = _build_qualification_payload(
         host_key,
         schema=CANARY_QUALIFICATION_SCHEMA,
@@ -762,6 +775,7 @@ def sign_canary_qualification(
         deployment=deployment,
         security_policy=security_policy,
         verification_scope=verification_scope,
+        execution_provenance=execution_provenance,
         appcontainer_sid=appcontainer_sid,
         file_canary=file_canary,
         network_canary=network_canary,
@@ -793,6 +807,20 @@ def sign_canary_qualification(
     )
 
 
+def sign_canary_qualification(*_args, **_kwargs) -> dict:
+    """Refuse direct raw-dict production signing; use IsolationCanaryQualifier.qualify() or sign_synthetic_canary_qualification()."""
+    raise CanaryError(
+        "REAL_QUALIFICATION_REQUIRES_LIVE_OS_QUALIFIER",
+        {
+            "detail": (
+                "Production REAL_OS_VERIFIED proofs can only be issued by "
+                "IsolationCanaryQualifier.qualify() executing over WindowsIsolationBackend; "
+                "use sign_synthetic_canary_qualification() for synthetic tests."
+            )
+        },
+    )
+
+
 def sign_synthetic_canary_qualification(
     host_key,
     *,
@@ -806,8 +834,30 @@ def sign_synthetic_canary_qualification(
     issued_at: int | None = None,
     expires_at: int | None = None,
     ttl_seconds: int | None = None,
+    execution_provenance: dict | None = None,
 ) -> dict:
     """Sign an explicitly marked SYNTHETIC_TEST canary qualification (never accepted for production)."""
+    if execution_provenance is None:
+        obs_pid = observation.get("pid") if isinstance(observation, dict) else 0
+        obs_ticks = str(observation.get("creation_ticks", "0")) if isinstance(observation, dict) else "0"
+        execution_provenance = {
+            "schema": EXECUTION_PROVENANCE_SCHEMA,
+            "qualifier_mode": QUALIFIER_MODE_SYNTHETIC,
+            "backend_id": "synthetic-test-harness",
+            "host_measurement_source": "SYNTHETIC",
+            "executor_token_measurement_source": "SYNTHETIC",
+            "child_measurement_source": "SYNTHETIC",
+            "host_pid": int(os.getpid()),
+            "host_creation_ticks": "1",
+            "child_pid": obs_pid if type(obs_pid) is int and obs_pid > 0 else 1,
+            "child_creation_ticks": obs_ticks if obs_ticks else "1",
+            "loopback_listener_verified": bool(
+                isinstance(network_canary, dict) and network_canary.get("host_listener_control_reachable") is True
+            ),
+            "host_disk_verified": bool(
+                isinstance(file_canary, dict) and file_canary.get("host_write_verified") is True
+            ),
+        }
     payload, now, exp = _build_qualification_payload(
         host_key,
         schema=SYNTHETIC_CANARY_QUALIFICATION_SCHEMA,
@@ -816,6 +866,7 @@ def sign_synthetic_canary_qualification(
         deployment=deployment,
         security_policy=security_policy,
         verification_scope=verification_scope,
+        execution_provenance=execution_provenance,
         appcontainer_sid=appcontainer_sid,
         file_canary=file_canary,
         network_canary=network_canary,
@@ -852,44 +903,23 @@ class IsolationCanaryQualifier:
 
     def __init__(self, isolation_backend=None):
         if isolation_backend is None:
-            from .windows import WindowsIsolationBackend
             isolation_backend = WindowsIsolationBackend()
         self.isolation_backend = isolation_backend
 
-    def qualify(
+    def _run_probes(
         self,
         *,
-        host_key,
         deployment,
         security_policy: DeploymentSecurityPolicy,
         token_handle,
+        app_sid: str,
         python_exe: str,
         executable_sha256: str,
         workspace_dir: str,
         forbidden_path: str,
-        timeout_seconds: float = 15.0,
-    ) -> dict:
-        """Run controlled file + network probes in a zero-capability AppContainer and sign proof."""
-        if token_handle is None:
-            raise CanaryError("DEDICATED_TOKEN_REQUIRED")
-        if not isinstance(security_policy, DeploymentSecurityPolicy):
-            raise CanaryError("SECURITY_POLICY_REQUIRED")
-        if not security_policy.matches_deployment(deployment):
-            raise CanaryError("CANARY_POLICY_MISMATCH")
-        if not os.path.isfile(forbidden_path):
-            raise CanaryError("FORBIDDEN_CANARY_TARGET_MISSING")
-
-        app_sid = derive_appcontainer_sid(deployment.profile_name)
-        if app_sid != security_policy.appcontainer_sid:
-            raise CanaryError("APPCONTAINER_SID_MISMATCH")
-
-        try:
-            identity = host_key.public_identity()
-        except Exception as exc:
-            raise CanaryError("HOST_KEY_UNAVAILABLE") from exc
-        if identity.get("fingerprint") not in security_policy.pinned_host_key_fingerprints:
-            raise CanaryError("HOST_KEY_NOT_PINNED_IN_POLICY")
-
+        timeout_seconds: float,
+        require_real_control: bool,
+    ) -> tuple[VerificationScope, dict, dict, dict]:
         file_spec = build_file_canary_probe_spec(workspace_dir, forbidden_path)
         with open(file_spec["forbidden_path"], "rb") as source:
             before_sha = hashlib.sha256(source.read()).hexdigest()
@@ -934,6 +964,8 @@ class IsolationCanaryQualifier:
                     capture_output=True,
                 )
                 try:
+                    if require_real_control and not isinstance(control, _SuspendedControl):
+                        raise CanaryError("REAL_WINDOWS_CONTROL_REQUIRED")
                     obs = control.resume_canary_probe()
                     deadline = time.monotonic() + float(timeout_seconds)
                     poll = control.poll()
@@ -991,7 +1023,158 @@ class IsolationCanaryQualifier:
             host_listener_child_connections=listener_snap["child_connections_accepted"],
             host_listener_child_bytes=listener_snap["child_bytes_received"],
         )
-        return sign_canary_qualification(
+        return scope, file_eval, net_eval, obs
+
+    def qualify(
+        self,
+        *,
+        host_key,
+        deployment,
+        security_policy: DeploymentSecurityPolicy,
+        token_handle,
+        python_exe: str,
+        executable_sha256: str,
+        workspace_dir: str,
+        forbidden_path: str,
+        timeout_seconds: float = 15.0,
+    ) -> dict:
+        """Run controlled file + network probes in a REAL zero-capability AppContainer and sign proof."""
+        if type(self.isolation_backend) is not WindowsIsolationBackend:
+            raise CanaryError("REAL_WINDOWS_ISOLATION_BACKEND_REQUIRED")
+        if token_handle is None:
+            raise CanaryError("DEDICATED_TOKEN_REQUIRED")
+        if not isinstance(security_policy, DeploymentSecurityPolicy):
+            raise CanaryError("SECURITY_POLICY_REQUIRED")
+        if not security_policy.matches_deployment(deployment):
+            raise CanaryError("CANARY_POLICY_MISMATCH")
+        if not os.path.isfile(forbidden_path):
+            raise CanaryError("FORBIDDEN_CANARY_TARGET_MISSING")
+
+        try:
+            host_obs = measure_current_process()
+        except (OSError, WindowsHostBlocked, ValueError, TypeError) as exc:
+            raise CanaryError("LIVE_HOST_IDENTITY_UNMEASURED") from exc
+        if (
+            type(host_obs) is not dict
+            or host_obs.get("measurement_source") != "WINDOWS_PROCESS_TOKEN"
+            or host_obs.get("token_type") != "PRIMARY"
+            or host_obs.get("sid") != deployment.host_sid
+        ):
+            raise CanaryError("LIVE_HOST_SID_MISMATCH")
+
+        try:
+            exec_obs = measure_token(token_handle)
+        except (OSError, WindowsHostBlocked, ValueError, TypeError) as exc:
+            raise CanaryError("LIVE_EXECUTOR_TOKEN_UNMEASURED") from exc
+        if (
+            type(exec_obs) is not dict
+            or exec_obs.get("measurement_source") != "WINDOWS_TOKEN_HANDLE"
+            or exec_obs.get("token_type") != "PRIMARY"
+            or exec_obs.get("appcontainer") is not False
+            or exec_obs.get("elevated") is not False
+            or type(exec_obs.get("integrity_rid")) is not int
+            or exec_obs["integrity_rid"] > 0x2000
+            or exec_obs.get("sid") != deployment.executor_sid
+            or exec_obs.get("sid") == host_obs.get("sid")
+        ):
+            raise CanaryError("LIVE_EXECUTOR_TOKEN_INVALID")
+
+        app_sid = derive_appcontainer_sid(deployment.profile_name)
+        if app_sid != security_policy.appcontainer_sid:
+            raise CanaryError("APPCONTAINER_SID_MISMATCH")
+
+        try:
+            identity = host_key.public_identity()
+        except Exception as exc:
+            raise CanaryError("HOST_KEY_UNAVAILABLE") from exc
+        if identity.get("fingerprint") not in security_policy.pinned_host_key_fingerprints:
+            raise CanaryError("HOST_KEY_NOT_PINNED_IN_POLICY")
+
+        scope, file_eval, net_eval, obs = self._run_probes(
+            deployment=deployment,
+            security_policy=security_policy,
+            token_handle=token_handle,
+            app_sid=app_sid,
+            python_exe=python_exe,
+            executable_sha256=executable_sha256,
+            workspace_dir=workspace_dir,
+            forbidden_path=forbidden_path,
+            timeout_seconds=timeout_seconds,
+            require_real_control=True,
+        )
+        if (
+            type(obs) is not dict
+            or obs.get("pid") == host_obs.get("pid")
+            or str(obs.get("creation_ticks")) == str(host_obs.get("creation_ticks"))
+        ):
+            raise CanaryError("ISOLATION_CANARIES_NOT_QUALIFIED", {"reason": "child_process_not_distinct"})
+
+        provenance = {
+            "schema": EXECUTION_PROVENANCE_SCHEMA,
+            "qualifier_mode": QUALIFIER_MODE_LIVE_WINDOWS,
+            "backend_id": self.isolation_backend.backend_id,
+            "host_measurement_source": host_obs["measurement_source"],
+            "executor_token_measurement_source": exec_obs["measurement_source"],
+            "child_measurement_source": obs.get("measurement_source"),
+            "host_pid": int(host_obs["pid"]),
+            "host_creation_ticks": str(host_obs["creation_ticks"]),
+            "child_pid": int(obs["pid"]),
+            "child_creation_ticks": str(obs["creation_ticks"]),
+            "loopback_listener_verified": net_eval.get("host_listener_control_reachable") is True,
+            "host_disk_verified": file_eval.get("host_write_verified") is True,
+        }
+        return _sign_live_os_canary_qualification(
+            host_key,
+            deployment=deployment,
+            security_policy=security_policy,
+            verification_scope=scope,
+            execution_provenance=provenance,
+            appcontainer_sid=app_sid,
+            file_canary=file_eval,
+            network_canary=net_eval,
+            observation=obs,
+        )
+
+    def qualify_synthetic(
+        self,
+        *,
+        host_key,
+        deployment,
+        security_policy: DeploymentSecurityPolicy,
+        token_handle,
+        python_exe: str,
+        executable_sha256: str,
+        workspace_dir: str,
+        forbidden_path: str,
+        timeout_seconds: float = 15.0,
+    ) -> dict:
+        """Run canary probes against a synthetic/test backend and sign SYNTHETIC_TEST proof only."""
+        if token_handle is None:
+            raise CanaryError("DEDICATED_TOKEN_REQUIRED")
+        if not isinstance(security_policy, DeploymentSecurityPolicy):
+            raise CanaryError("SECURITY_POLICY_REQUIRED")
+        if not security_policy.matches_deployment(deployment):
+            raise CanaryError("CANARY_POLICY_MISMATCH")
+        if not os.path.isfile(forbidden_path):
+            raise CanaryError("FORBIDDEN_CANARY_TARGET_MISSING")
+
+        app_sid = derive_appcontainer_sid(deployment.profile_name)
+        if app_sid != security_policy.appcontainer_sid:
+            raise CanaryError("APPCONTAINER_SID_MISMATCH")
+
+        scope, file_eval, net_eval, obs = self._run_probes(
+            deployment=deployment,
+            security_policy=security_policy,
+            token_handle=token_handle,
+            app_sid=app_sid,
+            python_exe=python_exe,
+            executable_sha256=executable_sha256,
+            workspace_dir=workspace_dir,
+            forbidden_path=forbidden_path,
+            timeout_seconds=timeout_seconds,
+            require_real_control=False,
+        )
+        return sign_synthetic_canary_qualification(
             host_key,
             deployment=deployment,
             security_policy=security_policy,

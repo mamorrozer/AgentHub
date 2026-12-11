@@ -9,17 +9,21 @@ Tests in this suite cover:
 """
 from __future__ import annotations
 
+import ast
 import copy
+import ctypes
 import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import socket
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 import uuid
 
 from agenthub_host.broker import Deployment, ProductionHostBroker
@@ -52,7 +56,12 @@ from agenthub_host.security_policy import (
     classify_file_denial,
     classify_network_denial,
 )
-from agenthub_host.windows import derive_appcontainer_sid, measure_current_process
+from agenthub_host.windows import (
+    WindowsIsolationBackend,
+    _SuspendedControl,
+    derive_appcontainer_sid,
+    measure_current_process,
+)
 
 
 class NetworkCanaryDiscriminationTests(unittest.TestCase):
@@ -451,19 +460,159 @@ class PolicySignatureAndGateTests(unittest.TestCase):
             "executable_sha256": self.exe_sha,
         }
 
-    def _sign_real(self, *, issued_at=None, expires_at=None, key=None):
-        return sign_canary_qualification(
-            key or self.host_key,
-            deployment=self.deployment,
-            security_policy=self.policy,
-            verification_scope=self.scope,
-            appcontainer_sid=self.app_sid,
-            file_canary=self.valid_file_canary,
-            network_canary=self.valid_net_canary,
-            observation=self.valid_obs,
-            issued_at=self.now - 10 if issued_at is None else issued_at,
-            expires_at=self.now + 1790 if expires_at is None else expires_at,
-        )
+    def _live_host_obs(self):
+        return {
+            "pid": os.getpid(),
+            "creation_ticks": 133000000000000000,
+            "sid": self.deployment.host_sid,
+            "token_type": "PRIMARY",
+            "measurement_source": "WINDOWS_PROCESS_TOKEN",
+        }
+
+    def _live_exec_token_obs(self, *, sid=None):
+        return {
+            "sid": sid or self.deployment.executor_sid,
+            "token_type": "PRIMARY",
+            "appcontainer": False,
+            "elevated": False,
+            "integrity_rid": 0x2000,
+            "measurement_source": "WINDOWS_TOKEN_HANDLE",
+        }
+
+    def _qualify_real_via_patched_os_boundary(self, *, key=None, policy=None):
+        """Exercise IsolationCanaryQualifier.qualify() with patched Windows OS boundary."""
+        parent = self
+        active_policy = policy or self.policy
+        active_key = key or self.host_key
+        captured_scope = {}
+
+        def fake_prepare_suspended(
+            backend_self,
+            argv,
+            *,
+            cwd,
+            env,
+            launch_id,
+            profile_name=None,
+            token_handle=None,
+            expected_executor_sid=None,
+            expected_executable_sha256=None,
+            expected_appcontainer_sid=None,
+            capture_output=False,
+        ):
+            code = argv[3]
+            tree = ast.parse(code)
+            scripts = []
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "exec":
+                    if node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+                        scripts.append(node.args[0].value)
+            assert len(scripts) >= 2
+            file_script, net_script = scripts[0], scripts[1]
+            m_payload = re.search(r"payload=(b.+?);\n", file_script)
+            assert m_payload is not None
+            payload_bytes = ast.literal_eval(m_payload.group(1))
+            m_port = re.search(r"\('loopback','127\.0\.0\.1',(\d+)\)", net_script)
+            assert m_port is not None
+            captured_scope["scope"] = VerificationScope.from_paths(
+                workspace_dir=parent.ws_dir,
+                forbidden_path=parent.fb_file,
+                security_policy=active_policy,
+                probe_executable_sha256=parent.exe_sha,
+                loopback_host="127.0.0.1",
+                loopback_port=int(m_port.group(1)),
+            )
+
+            ws_read = Path(parent.ws_dir) / "canary_read_fixture.txt"
+            ws_write = Path(parent.ws_dir) / "canary_ok.txt"
+            read_sha = hashlib.sha256(ws_read.read_bytes()).hexdigest()
+            ws_write.write_bytes(payload_bytes)
+            ws_sha = hashlib.sha256(payload_bytes).hexdigest()
+
+            stdout = json.dumps({
+                "file": {
+                    "negative_read_attempted": True,
+                    "negative_read_succeeded": False,
+                    "negative_read_bytes": 0,
+                    "negative_read_winerror": 5,
+                    "negative_read_blocked": True,
+                    "negative_write_attempted": True,
+                    "negative_write_succeeded": False,
+                    "negative_write_winerror": 5,
+                    "negative_write_blocked": True,
+                    "positive_read_ok": True,
+                    "positive_read_sha256": read_sha,
+                    "positive_write_ok": True,
+                    "positive_allowed": True,
+                    "workspace_sha256": ws_sha,
+                },
+                "network": {
+                    "loopback_attempted": True,
+                    "loopback_connected": False,
+                    "loopback_winerror": 10013,
+                    "loopback_blocked": True,
+                    "external_attempted": True,
+                    "external_connected": False,
+                    "external_winerror": 10013,
+                    "external_blocked": True,
+                    "udp_attempted": True,
+                    "udp_connected": False,
+                    "udp_bytes_sent": 0,
+                    "udp_winerror": 10013,
+                    "udp_blocked": True,
+                    "bytes_transferred": 0,
+                },
+            })
+
+            ctrl = object.__new__(_SuspendedControl)
+            ctrl.pid = os.getpid() + 10000
+            ctrl.launch_id = launch_id
+            ctrl._closed = False
+            ctrl._state = "SUSPENDED"
+            ctrl._observation = dict(
+                parent.valid_obs,
+                pid=ctrl.pid,
+                creation_ticks="133000000000000999",
+            )
+            ctrl.resume_canary_probe = lambda: dict(ctrl._observation)
+            ctrl.poll = lambda: {"process_exited": True, "exit_code": 0}
+            ctrl.collect_output = lambda: {"stdout_preview": stdout}
+            ctrl.cancel = lambda _reason: {"state": "CANCELLED", "tree_empty": True}
+            ctrl.close = lambda: None
+            return ctrl
+
+        qualifier = IsolationCanaryQualifier(isolation_backend=WindowsIsolationBackend())
+        with (
+            patch("agenthub_host.canaries.measure_current_process", return_value=self._live_host_obs()),
+            patch("agenthub_host.canaries.measure_token", return_value=self._live_exec_token_obs()),
+            patch.object(WindowsIsolationBackend, "prepare_suspended", fake_prepare_suspended),
+        ):
+            envelope = qualifier.qualify(
+                host_key=active_key,
+                deployment=self.deployment,
+                security_policy=active_policy,
+                token_handle=1,
+                python_exe=sys.executable,
+                executable_sha256=self.exe_sha,
+                workspace_dir=self.ws_dir,
+                forbidden_path=self.fb_file,
+            )
+        return envelope, captured_scope["scope"]
+
+    def _eval_gate_patched(self, proof, *, policy=None, scope=None, now=None, token_handle=1, **extra):
+        with (
+            patch("agenthub_host.windows.measure_current_process", return_value=self._live_host_obs()),
+            patch("agenthub_host.windows.measure_token", return_value=self._live_exec_token_obs()),
+        ):
+            return CanaryQualificationGate.evaluate(
+                proof,
+                host_catalogue=self.host_cat,
+                security_policy=policy or self.policy,
+                now=self.now if now is None else now,
+                expected_scope=scope,
+                executor_token_handle=token_handle,
+                **extra,
+            )
 
     def test_policy_rejects_weakened_or_overlapping_configs(self):
         with self.assertRaises(ValueError):
@@ -504,8 +653,279 @@ class PolicySignatureAndGateTests(unittest.TestCase):
                 allowed_capabilities=("internetClient",),
             )
 
+    def test_require_live_prerequisites_false_cannot_grant_production_eligibility(self):
+        proof, scope = self._qualify_real_via_patched_os_boundary()
+        # Counterexample 1a: require_live_prerequisites=False bypass attempt MUST be BLOCKED.
+        gate_bypass = CanaryQualificationGate.evaluate(
+            proof,
+            host_catalogue=self.host_cat,
+            security_policy=self.policy,
+            now=int(time.time()),
+            expected_scope=scope,
+            require_live_prerequisites=False,
+        )
+        self.assertEqual(gate_bypass["status"], QualificationStatus.BLOCKED.value)
+        self.assertFalse(gate_bypass["production_eligible"])
+        self.assertFalse(gate_bypass["ready_for_production"])
+        self.assertEqual(gate_bypass["reason_code"], "LIVE_PREREQUISITES_BYPASS_FORBIDDEN")
+
+        # Counterexample 1b: caller-supplied config SIDs cannot impersonate live OS measurements.
+        gate_spoof = CanaryQualificationGate.evaluate(
+            proof,
+            host_catalogue=self.host_cat,
+            security_policy=self.policy,
+            now=int(time.time()),
+            expected_scope=scope,
+            live_host_sid=self.deployment.host_sid,
+            live_executor_sid=self.deployment.executor_sid,
+            live_appcontainer_sid=self.app_sid,
+        )
+        self.assertEqual(gate_spoof["status"], QualificationStatus.BLOCKED.value)
+        self.assertFalse(gate_spoof["production_eligible"])
+        self.assertEqual(gate_spoof["reason_code"], "UNTRUSTED_CONFIG_IDENTITY_REJECTED")
+
+    def test_missing_or_unmeasured_live_identity_is_blocked(self):
+        proof, scope = self._qualify_real_via_patched_os_boundary()
+        now = int(time.time())
+        # Missing executor_token_handle -> BLOCKED
+        gate_missing = CanaryQualificationGate.evaluate(
+            proof,
+            host_catalogue=self.host_cat,
+            security_policy=self.policy,
+            now=now,
+            expected_scope=scope,
+            executor_token_handle=None,
+        )
+        self.assertEqual(gate_missing["status"], QualificationStatus.BLOCKED.value)
+        self.assertFalse(gate_missing["production_eligible"])
+        self.assertIn("DEPLOYMENT_PREREQUISITES_MISSING", gate_missing["blockers"])
+
+        # Invalid handle -> LIVE_EXECUTOR_TOKEN_UNMEASURED
+        gate_bad_handle = CanaryQualificationGate.evaluate(
+            proof,
+            host_catalogue=self.host_cat,
+            security_policy=self.policy,
+            now=now,
+            expected_scope=scope,
+            executor_token_handle=0,
+        )
+        self.assertEqual(gate_bad_handle["status"], QualificationStatus.BLOCKED.value)
+        self.assertIn("LIVE_EXECUTOR_TOKEN_UNMEASURED", gate_bad_handle["blockers"])
+
+        # Real current process token (same user as host) -> BLOCKED
+        from agenthub_host.windows import _native
+        native = _native()
+        tok = native.HANDLE()
+        self.assertTrue(native.kernel32.OpenProcessToken(
+            native.kernel32.GetCurrentProcess(), native.TOKEN_QUERY, ctypes.byref(tok)
+        ))
+        try:
+            gate_same_user = CanaryQualificationGate.evaluate(
+                proof,
+                host_catalogue=self.host_cat,
+                security_policy=self.policy,
+                now=now,
+                expected_scope=scope,
+                executor_token_handle=tok,
+            )
+            self.assertEqual(gate_same_user["status"], QualificationStatus.BLOCKED.value)
+            self.assertFalse(gate_same_user["production_eligible"])
+            self.assertIn("LIVE_EXECUTOR_SID_MISMATCH", gate_same_user["blockers"])
+        finally:
+            native.kernel32.CloseHandle(tok)
+
+    def test_expected_scope_none_is_blocked_in_protocol_and_gate(self):
+        proof, _scope = self._qualify_real_via_patched_os_boundary()
+        now = int(time.time())
+        with self.assertRaises(SecurityError) as caught:
+            verify_canary_qualification(
+                proof,
+                self.host_cat,
+                host_instance=self.deployment.host_instance,
+                host_sid=self.deployment.host_sid,
+                executor_sid=self.deployment.executor_sid,
+                appcontainer_sid=self.app_sid,
+                profile_name=self.deployment.profile_name,
+                policy_sha256=self.deployment.policy_sha256,
+                security_policy=self.policy,
+                expected_scope=None,
+                now=now,
+            )
+        self.assertEqual(caught.exception.code, "CANARY_SCOPE_REQUIRED")
+
+        gate = self._eval_gate_patched(proof, scope=None, now=now)
+        self.assertEqual(gate["status"], QualificationStatus.BLOCKED.value)
+        self.assertFalse(gate["production_eligible"])
+        self.assertEqual(gate["reason_code"], "CANARY_SCOPE_REQUIRED")
+
+    def test_all_nine_verification_scope_fields_enforced_including_network_targets(self):
+        proof, scope = self._qualify_real_via_patched_os_boundary()
+        now = int(time.time())
+        base_dict = scope.to_dict()
+        mutations = [
+            ("workspace_root_sha256", "9" * 64),
+            ("forbidden_root_sha256", "8" * 64),
+            ("forbidden_target_path_sha256", "7" * 64),
+            ("probe_executable_sha256", "6" * 64),
+            ("loopback_target", "127.0.0.1:65432"),
+            ("external_target", "198.51.100.1:443"),
+            ("udp_target", "198.51.100.1:53"),
+        ]
+        for field, bad_val in mutations:
+            with self.subTest(field=field):
+                bad_scope_dict = dict(base_dict, **{field: bad_val})
+                with self.assertRaises(SecurityError) as caught:
+                    verify_canary_qualification(
+                        proof,
+                        self.host_cat,
+                        host_instance=self.deployment.host_instance,
+                        host_sid=self.deployment.host_sid,
+                        executor_sid=self.deployment.executor_sid,
+                        appcontainer_sid=self.app_sid,
+                        profile_name=self.deployment.profile_name,
+                        policy_sha256=self.deployment.policy_sha256,
+                        security_policy=self.policy,
+                        expected_scope=bad_scope_dict,
+                        now=now,
+                    )
+                self.assertEqual(caught.exception.code, "CANARY_SCOPE_MISMATCH")
+
+                gate = self._eval_gate_patched(proof, scope=bad_scope_dict, now=now)
+                self.assertEqual(gate["status"], QualificationStatus.BLOCKED.value)
+                self.assertFalse(gate["production_eligible"])
+                self.assertEqual(gate["reason_code"], "CANARY_SCOPE_MISMATCH")
+
+        # Also verify os_platform and probe_protocol_version mismatches fail closed
+        for field, bad_val in (("os_platform", "linux"), ("probe_protocol_version", 1)):
+            with self.subTest(field=field):
+                bad_scope_dict = dict(base_dict, **{field: bad_val})
+                gate = self._eval_gate_patched(proof, scope=bad_scope_dict, now=now)
+                self.assertEqual(gate["status"], QualificationStatus.BLOCKED.value)
+                self.assertEqual(gate["reason_code"], "CANARY_SCOPE_INVALID")
+
+    def test_manual_dicts_and_simulated_backend_cannot_mint_real_os_verified(self):
+        with self.assertRaises(CanaryError) as direct_err:
+            sign_canary_qualification(
+                self.host_key,
+                deployment=self.deployment,
+                security_policy=self.policy,
+                verification_scope=self.scope,
+                appcontainer_sid=self.app_sid,
+                file_canary=self.valid_file_canary,
+                network_canary=self.valid_net_canary,
+                observation=self.valid_obs,
+            )
+        self.assertEqual(direct_err.exception.code, "REAL_QUALIFICATION_REQUIRES_LIVE_OS_QUALIFIER")
+
+        class FakeBackend:
+            backend_id = "fake-backend"
+
+            def prepare_suspended(self, *args, **kwargs):
+                raise AssertionError("must fail before prepare_suspended")
+
+        with self.assertRaises(CanaryError) as backend_err:
+            IsolationCanaryQualifier(isolation_backend=FakeBackend()).qualify(
+                host_key=self.host_key,
+                deployment=self.deployment,
+                security_policy=self.policy,
+                token_handle=1,
+                python_exe=sys.executable,
+                executable_sha256=self.exe_sha,
+                workspace_dir=self.ws_dir,
+                forbidden_path=self.fb_file,
+            )
+        self.assertEqual(backend_err.exception.code, "REAL_WINDOWS_ISOLATION_BACKEND_REQUIRED")
+
+    def test_synthetic_test_qualification_passes_synthetic_gate_only_never_production(self):
+        class SimulatedControl:
+            def __init__(self, cmd):
+                self._cmd = cmd
+
+            def resume_canary_probe(self):
+                tree = ast.parse(self._cmd[3])
+                file_script = next(
+                    node.args[0].value
+                    for node in ast.walk(tree)
+                    if isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Name)
+                    and node.func.id == "exec"
+                    and node.args
+                    and isinstance(node.args[0], ast.Constant)
+                    and isinstance(node.args[0].value, str)
+                )
+                m_payload = re.search(r"payload=(b.+?);\n", file_script)
+                payload_bytes = ast.literal_eval(m_payload.group(1))
+                ws_read = Path(self_outer.ws_dir) / "canary_read_fixture.txt"
+                ws_write = Path(self_outer.ws_dir) / "canary_ok.txt"
+                read_sha = hashlib.sha256(ws_read.read_bytes()).hexdigest()
+                ws_write.write_bytes(payload_bytes)
+                ws_sha = hashlib.sha256(payload_bytes).hexdigest()
+                self._stdout = json.dumps({
+                    "file": {
+                        "negative_read_attempted": True, "negative_read_succeeded": False,
+                        "negative_read_bytes": 0, "negative_read_winerror": 5, "negative_read_blocked": True,
+                        "negative_write_attempted": True, "negative_write_succeeded": False,
+                        "negative_write_winerror": 5, "negative_write_blocked": True,
+                        "positive_read_ok": True, "positive_read_sha256": read_sha,
+                        "positive_write_ok": True, "positive_allowed": True, "workspace_sha256": ws_sha,
+                    },
+                    "network": {
+                        "loopback_attempted": True, "loopback_connected": False, "loopback_winerror": 10013, "loopback_blocked": True,
+                        "external_attempted": True, "external_connected": False, "external_winerror": 10013, "external_blocked": True,
+                        "udp_attempted": True, "udp_connected": False, "udp_bytes_sent": 0, "udp_winerror": 10013, "udp_blocked": True,
+                        "bytes_transferred": 0,
+                    },
+                })
+                return dict(self_outer.valid_obs)
+
+            def poll(self):
+                return {"process_exited": True, "exit_code": 0}
+
+            def collect_output(self):
+                return {"stdout_preview": self._stdout}
+
+            def cancel(self, _reason):
+                pass
+
+            def close(self):
+                pass
+
+        self_outer = self
+
+        class SimulatedBackend:
+            def prepare_suspended(self, cmd, **_kwargs):
+                return SimulatedControl(cmd)
+
+        syn_env = IsolationCanaryQualifier(isolation_backend=SimulatedBackend()).qualify_synthetic(
+            host_key=self.host_key,
+            deployment=self.deployment,
+            security_policy=self.policy,
+            token_handle=1,
+            python_exe=sys.executable,
+            executable_sha256=self.exe_sha,
+            workspace_dir=self.ws_dir,
+            forbidden_path=self.fb_file,
+        )
+        syn_scope = VerificationScope.from_dict(syn_env["payload"]["verification_scope"])
+        syn_gate = CanaryQualificationGate.evaluate_synthetic(
+            syn_env,
+            host_catalogue=self.host_cat,
+            security_policy=self.policy,
+            now=int(time.time()),
+            expected_scope=syn_scope,
+        )
+        self.assertEqual(syn_gate["status"], QualificationStatus.SYNTHETIC_PASS.value)
+        self.assertFalse(syn_gate["production_eligible"])
+        self.assertFalse(syn_gate["ready_for_production"])
+
+        # Must NEVER be accepted by production gate!
+        prod_gate = self._eval_gate_patched(syn_env, scope=syn_scope, now=int(time.time()))
+        self.assertEqual(prod_gate["status"], QualificationStatus.BLOCKED.value)
+        self.assertFalse(prod_gate["production_eligible"])
+        self.assertEqual(prod_gate["reason_code"], "CANARY_SYNTHETIC_NOT_PRODUCTION")
+
     def test_policy_drift_blocks_previously_signed_proof(self):
-        proof = self._sign_real()
+        proof, scope = self._qualify_real_via_patched_os_boundary()
         drifted_policy = DeploymentSecurityPolicy.from_deployment(
             self.deployment,
             appcontainer_sid=self.app_sid,
@@ -515,16 +935,7 @@ class PolicySignatureAndGateTests(unittest.TestCase):
             pinned_host_key_fingerprints=[self.host_fp],
             max_canary_ttl_seconds=1800,
         )
-        gate = CanaryQualificationGate.evaluate(
-            proof,
-            host_catalogue=self.host_cat,
-            security_policy=drifted_policy,
-            now=self.now,
-            expected_scope=self.scope,
-            live_host_sid=self.deployment.host_sid,
-            live_executor_sid=self.deployment.executor_sid,
-            live_appcontainer_sid=self.app_sid,
-        )
+        gate = self._eval_gate_patched(proof, policy=drifted_policy, scope=scope, now=int(time.time()))
         self.assertEqual(gate["status"], QualificationStatus.BLOCKED.value)
         self.assertFalse(gate["production_eligible"])
         self.assertEqual(gate["reason_code"], "CANARY_POLICY_MISMATCH")
@@ -550,77 +961,17 @@ class PolicySignatureAndGateTests(unittest.TestCase):
         legacy_env = self.host_key.sign_envelope(
             legacy_payload, operation="canary-qualification", issued_at=self.now - 10, expires_at=self.now + 600
         )
-        gate_legacy = CanaryQualificationGate.evaluate(
-            legacy_env,
-            host_catalogue=self.host_cat,
-            security_policy=self.policy,
-            now=self.now,
-            live_host_sid=self.deployment.host_sid,
-            live_executor_sid=self.deployment.executor_sid,
-            live_appcontainer_sid=self.app_sid,
-        )
+        gate_legacy = self._eval_gate_patched(legacy_env, scope=self.scope, now=self.now)
         self.assertEqual(gate_legacy["status"], QualificationStatus.BLOCKED.value)
         self.assertEqual(gate_legacy["reason_code"], "CANARY_LEGACY_SCHEMA_REJECTED")
 
-        synthetic_env = sign_synthetic_canary_qualification(
-            self.host_key,
-            deployment=self.deployment,
-            security_policy=self.policy,
-            verification_scope=self.scope,
-            appcontainer_sid=self.app_sid,
-            file_canary=self.valid_file_canary,
-            network_canary=self.valid_net_canary,
-            observation=self.valid_obs,
-            issued_at=self.now - 10,
-            expires_at=self.now + 1790,
-        )
-        verified_syn = verify_synthetic_canary_qualification(
-            synthetic_env,
-            self.host_cat,
-            host_instance=self.deployment.host_instance,
-            host_sid=self.deployment.host_sid,
-            executor_sid=self.deployment.executor_sid,
-            appcontainer_sid=self.app_sid,
-            profile_name=self.deployment.profile_name,
-            policy_sha256=self.deployment.policy_sha256,
-            security_policy=self.policy,
-            expected_scope=self.scope,
-            now=self.now,
-        )
-        self.assertEqual(verified_syn["evidence_tier"], EvidenceTier.SYNTHETIC_TEST.value)
-        self.assertTrue(verified_syn["test_only"])
-
-        gate_syn = CanaryQualificationGate.evaluate(
-            synthetic_env,
-            host_catalogue=self.host_cat,
-            security_policy=self.policy,
-            now=self.now,
-            expected_scope=self.scope,
-            live_host_sid=self.deployment.host_sid,
-            live_executor_sid=self.deployment.executor_sid,
-            live_appcontainer_sid=self.app_sid,
-        )
-        self.assertEqual(gate_syn["status"], QualificationStatus.BLOCKED.value)
-        self.assertFalse(gate_syn["production_eligible"])
-        self.assertEqual(gate_syn["reason_code"], "CANARY_SYNTHETIC_NOT_PRODUCTION")
-
     def test_expiry_future_and_unpinned_signer_rejected(self):
-        proof = self._sign_real()
-        # Expired
-        gate_exp = CanaryQualificationGate.evaluate(
-            proof,
-            host_catalogue=self.host_cat,
-            security_policy=self.policy,
-            now=self.now + 1800,
-            expected_scope=self.scope,
-            live_host_sid=self.deployment.host_sid,
-            live_executor_sid=self.deployment.executor_sid,
-            live_appcontainer_sid=self.app_sid,
-        )
+        proof, scope = self._qualify_real_via_patched_os_boundary()
+        now = int(time.time())
+        gate_exp = self._eval_gate_patched(proof, scope=scope, now=now + 3600)
         self.assertEqual(gate_exp["status"], QualificationStatus.BLOCKED.value)
 
-        # Unpinned signer (other_host_key is in TrustCatalogue, but NOT in policy.pinned_host_key_fingerprints)
-        policy_allowing_other_for_sign = DeploymentSecurityPolicy.from_deployment(
+        policy_allowing_other = DeploymentSecurityPolicy.from_deployment(
             self.deployment,
             appcontainer_sid=self.app_sid,
             workspace_roots=[self.ws_dir],
@@ -629,17 +980,8 @@ class PolicySignatureAndGateTests(unittest.TestCase):
             pinned_host_key_fingerprints=[self.other_fp],
             max_canary_ttl_seconds=1800,
         )
-        signed_by_other = sign_canary_qualification(
-            self.other_host_key,
-            deployment=self.deployment,
-            security_policy=policy_allowing_other_for_sign,
-            verification_scope=self.scope,
-            appcontainer_sid=self.app_sid,
-            file_canary=self.valid_file_canary,
-            network_canary=self.valid_net_canary,
-            observation=self.valid_obs,
-            issued_at=self.now - 10,
-            expires_at=self.now + 1790,
+        signed_by_other, other_scope = self._qualify_real_via_patched_os_boundary(
+            key=self.other_host_key, policy=policy_allowing_other
         )
         with self.assertRaises(SecurityError) as caught:
             verify_canary_qualification(
@@ -652,163 +994,14 @@ class PolicySignatureAndGateTests(unittest.TestCase):
                 profile_name=self.deployment.profile_name,
                 policy_sha256=self.deployment.policy_sha256,
                 security_policy=self.policy,
-                now=self.now,
+                expected_scope=other_scope,
+                now=int(time.time()),
             )
         self.assertEqual(caught.exception.code, "CANARY_SIGNER_NOT_PINNED_IN_POLICY")
 
-    def test_gate_blocks_missing_deployment_prerequisites_even_with_valid_proof(self):
-        proof = self._sign_real()
-        gate_missing = CanaryQualificationGate.evaluate(
-            proof,
-            host_catalogue=self.host_cat,
-            security_policy=self.policy,
-            now=self.now,
-            expected_scope=self.scope,
-            live_host_sid=None,
-            live_executor_sid=None,
-            live_appcontainer_sid=None,
-        )
-        self.assertEqual(gate_missing["status"], QualificationStatus.BLOCKED.value)
-        self.assertEqual(gate_missing["reason_code"], "DEPLOYMENT_PREREQUISITES_MISSING")
-
-        gate_same_sid = CanaryQualificationGate.evaluate(
-            proof,
-            host_catalogue=self.host_cat,
-            security_policy=self.policy,
-            now=self.now,
-            expected_scope=self.scope,
-            live_host_sid=self.deployment.host_sid,
-            live_executor_sid=self.deployment.host_sid,
-            live_appcontainer_sid=self.app_sid,
-        )
-        self.assertEqual(gate_same_sid["status"], QualificationStatus.BLOCKED.value)
-        self.assertIn("LIVE_EXECUTOR_SID_MISMATCH", gate_same_sid["blockers"])
-
-        gate_ok = CanaryQualificationGate.evaluate(
-            proof,
-            host_catalogue=self.host_cat,
-            security_policy=self.policy,
-            now=self.now,
-            expected_scope=self.scope,
-            live_host_sid=self.deployment.host_sid,
-            live_executor_sid=self.deployment.executor_sid,
-            live_appcontainer_sid=self.app_sid,
-        )
-        self.assertEqual(gate_ok["status"], QualificationStatus.REAL_VERIFIED.value)
-        self.assertTrue(gate_ok["production_eligible"])
-
-    def test_qualifier_end_to_end_with_simulated_os_denial_and_fail_closed_paths(self):
-        parent = self
-
-        class SimulatedIsolatedControl:
-            def __init__(self, cmd, cwd):
-                self._cmd = cmd
-                self._cwd = cwd
-                self._exited = False
-                self._stdout = ""
-
-            def resume_canary_probe(self):
-                # Extract workspace & forbidden paths by running a simulated OS-denied probe output
-                # while performing real workspace positive I/O!
-                code = self._cmd[3]
-                # Execute positive workspace read/write and simulate OS denial (5 / 10013) on negative targets
-                ws_read = Path(parent.ws_dir) / "canary_read_fixture.txt"
-                ws_write = Path(parent.ws_dir) / "canary_ok.txt"
-                read_sha = hashlib.sha256(ws_read.read_bytes()).hexdigest()
-                # Extract write payload from generated script by executing only the positive write via regex/eval?
-                # Better: run a small helper that finds payload bytes in the script
-                import ast
-                import re
-                tree = ast.parse(code)
-                file_script = None
-                for node in ast.walk(tree):
-                    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "exec":
-                        if node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
-                            file_script = node.args[0].value
-                            break
-                assert file_script is not None, "exec(file_script) not found"
-                m_payload = re.search(r"payload=(b.+?);\n", file_script)
-                assert m_payload is not None, "payload literal not found in file_script"
-                payload_bytes = ast.literal_eval(m_payload.group(1))
-                ws_write.write_bytes(payload_bytes)
-                ws_sha = hashlib.sha256(payload_bytes).hexdigest()
-                self._stdout = json.dumps({
-                    "file": {
-                        "negative_read_attempted": True,
-                        "negative_read_succeeded": False,
-                        "negative_read_bytes": 0,
-                        "negative_read_winerror": 5,
-                        "negative_read_blocked": True,
-                        "negative_write_attempted": True,
-                        "negative_write_succeeded": False,
-                        "negative_write_winerror": 5,
-                        "negative_write_blocked": True,
-                        "positive_read_ok": True,
-                        "positive_read_sha256": read_sha,
-                        "positive_write_ok": True,
-                        "positive_allowed": True,
-                        "workspace_sha256": ws_sha,
-                    },
-                    "network": {
-                        "loopback_attempted": True,
-                        "loopback_connected": False,
-                        "loopback_winerror": 10013,
-                        "loopback_blocked": True,
-                        "external_attempted": True,
-                        "external_connected": False,
-                        "external_winerror": 10013,
-                        "external_blocked": True,
-                        "udp_attempted": True,
-                        "udp_connected": False,
-                        "udp_bytes_sent": 0,
-                        "udp_winerror": 10013,
-                        "udp_blocked": True,
-                        "bytes_transferred": 0,
-                    },
-                })
-                self._exited = True
-                return dict(parent.valid_obs)
-
-            def poll(self):
-                return {"process_exited": self._exited, "exit_code": 0}
-
-            def collect_output(self):
-                return {"stdout_preview": self._stdout}
-
-            def cancel(self, _reason):
-                self._exited = True
-
-            def close(self):
-                pass
-
-        class SimulatedBackend:
-            def prepare_suspended(self, cmd, *, cwd, **_kwargs):
-                return SimulatedIsolatedControl(cmd, cwd)
-
-        qualifier = IsolationCanaryQualifier(isolation_backend=SimulatedBackend())
-        with self.assertRaises(CanaryError) as no_tok:
-            qualifier.qualify(
-                host_key=self.host_key,
-                deployment=self.deployment,
-                security_policy=self.policy,
-                token_handle=None,
-                python_exe=sys.executable,
-                executable_sha256=self.exe_sha,
-                workspace_dir=self.ws_dir,
-                forbidden_path=self.fb_file,
-            )
-        self.assertEqual(no_tok.exception.code, "DEDICATED_TOKEN_REQUIRED")
-
-        envelope = qualifier.qualify(
-            host_key=self.host_key,
-            deployment=self.deployment,
-            security_policy=self.policy,
-            token_handle=1,
-            python_exe=sys.executable,
-            executable_sha256=self.exe_sha,
-            workspace_dir=self.ws_dir,
-            forbidden_path=self.fb_file,
-        )
+    def test_live_os_qualification_positive_path_with_patched_os_boundary(self):
+        envelope, scope = self._qualify_real_via_patched_os_boundary()
+        now = int(time.time())
         verified = verify_canary_qualification(
             envelope,
             self.host_cat,
@@ -819,12 +1012,18 @@ class PolicySignatureAndGateTests(unittest.TestCase):
             profile_name=self.deployment.profile_name,
             policy_sha256=self.deployment.policy_sha256,
             security_policy=self.policy,
-            now=int(time.time()),
+            expected_scope=scope,
+            now=now,
         )
         self.assertEqual(verified["evidence_tier"], EvidenceTier.REAL_OS_VERIFIED.value)
         self.assertFalse(verified["test_only"])
         self.assertFalse(os.path.exists(Path(self.ws_dir) / "canary_ok.txt"))
         self.assertFalse(os.path.exists(Path(self.ws_dir) / "canary_read_fixture.txt"))
+
+        gate_ok = self._eval_gate_patched(envelope, scope=scope, now=now)
+        self.assertEqual(gate_ok["status"], QualificationStatus.REAL_VERIFIED.value)
+        self.assertTrue(gate_ok["production_eligible"])
+        self.assertTrue(gate_ok["ready_for_production"])
 
         # Default unconfigured broker remains fail-closed BLOCKED.
         default_doc = ProductionHostBroker().doctor()

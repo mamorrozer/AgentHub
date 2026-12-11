@@ -19,6 +19,9 @@ from typing import Any
 
 SECURITY_POLICY_SCHEMA = "agenthub.production-security-policy/1"
 VERIFICATION_SCOPE_SCHEMA = "agenthub.canary-verification-scope/1"
+EXECUTION_PROVENANCE_SCHEMA = "agenthub.canary-execution-provenance/1"
+QUALIFIER_MODE_LIVE_WINDOWS = "LIVE_WINDOWS_APPCONTAINER"
+QUALIFIER_MODE_SYNTHETIC = "SYNTHETIC_TEST_HARNESS"
 PROBE_PROTOCOL_VERSION = 2
 
 ISOLATION_MODE_APPCONTAINER_ZERO_CAP = "WINDOWS_APPCONTAINER_ZERO_CAP"
@@ -561,9 +564,62 @@ class VerificationScope:
             mismatches.append("PROBE_EXECUTABLE_NOT_ALLOWED_BY_POLICY")
         return len(mismatches) == 0, mismatches
 
+    def compare(self, other: "VerificationScope") -> tuple[bool, list[str]]:
+        """Compare all 9 scope fields strictly (paths, executable, network targets, platform, version)."""
+        if not isinstance(other, VerificationScope):
+            return False, ["SCOPE_OBJECT_INVALID"]
+        checks = (
+            ("workspace_root_sha256", "SCOPE_WORKSPACE_ROOT_MISMATCH"),
+            ("forbidden_root_sha256", "SCOPE_FORBIDDEN_ROOT_MISMATCH"),
+            ("forbidden_target_path_sha256", "SCOPE_FORBIDDEN_TARGET_MISMATCH"),
+            ("probe_executable_sha256", "SCOPE_PROBE_EXECUTABLE_MISMATCH"),
+            ("loopback_target", "SCOPE_LOOPBACK_TARGET_MISMATCH"),
+            ("external_target", "SCOPE_EXTERNAL_TARGET_MISMATCH"),
+            ("udp_target", "SCOPE_UDP_TARGET_MISMATCH"),
+            ("os_platform", "SCOPE_OS_PLATFORM_MISMATCH"),
+            ("probe_protocol_version", "SCOPE_PROTOCOL_VERSION_MISMATCH"),
+        )
+        mismatches = [code for field_name, code in checks if getattr(self, field_name) != getattr(other, field_name)]
+        return len(mismatches) == 0, mismatches
+
 
 class CanaryQualificationGate:
-    """Fail-closed admission gate binding live deployment state, policy, scope, and signed proof."""
+    """Fail-closed admission gate binding live OS identity measurements, policy, scope, and signed proof."""
+
+    @staticmethod
+    def _blocked(
+        reason_code: str,
+        blockers: list[str],
+        *,
+        security_policy: DeploymentSecurityPolicy | None = None,
+        canary_proof: Any = None,
+    ) -> dict[str, Any]:
+        evidence_tier = (
+            canary_proof.get("payload", {}).get("evidence_tier")
+            if isinstance(canary_proof, dict) and isinstance(canary_proof.get("payload"), dict)
+            else None
+        )
+        return {
+            "status": QualificationStatus.BLOCKED.value,
+            "production_eligible": False,
+            "ready_for_production": False,
+            "evidence_tier": evidence_tier,
+            "reason_code": reason_code,
+            "blockers": list(dict.fromkeys(blockers)),
+            "qualification_id": None,
+            "deployment_policy_sha256": (
+                security_policy.deployment_policy_sha256
+                if isinstance(security_policy, DeploymentSecurityPolicy)
+                else None
+            ),
+            "security_policy_sha256": (
+                security_policy.security_policy_sha256
+                if isinstance(security_policy, DeploymentSecurityPolicy)
+                else None
+            ),
+            "expires_at": None,
+            "remaining_ttl_seconds": 0,
+        }
 
     @staticmethod
     def evaluate(
@@ -573,63 +629,208 @@ class CanaryQualificationGate:
         security_policy: DeploymentSecurityPolicy,
         now: int,
         expected_scope: VerificationScope | None = None,
+        executor_token_handle: Any = None,
+        # Deprecated / forbidden bypass arguments retained only to fail closed loudly:
         live_host_sid: str | None = None,
         live_executor_sid: str | None = None,
         live_appcontainer_sid: str | None = None,
         require_live_prerequisites: bool = True,
     ) -> dict[str, Any]:
-        blockers: list[str] = []
         if not isinstance(security_policy, DeploymentSecurityPolicy):
-            return {
-                "status": QualificationStatus.BLOCKED.value,
-                "production_eligible": False,
-                "ready_for_production": False,
-                "evidence_tier": None,
-                "reason_code": "SECURITY_POLICY_REQUIRED",
-                "blockers": ["SECURITY_POLICY_REQUIRED"],
-                "qualification_id": None,
-                "deployment_policy_sha256": None,
-                "security_policy_sha256": None,
-                "expires_at": None,
-                "remaining_ttl_seconds": 0,
-            }
+            return CanaryQualificationGate._blocked(
+                "SECURITY_POLICY_REQUIRED",
+                ["SECURITY_POLICY_REQUIRED"],
+            )
+        if require_live_prerequisites is not True:
+            return CanaryQualificationGate._blocked(
+                "LIVE_PREREQUISITES_BYPASS_FORBIDDEN",
+                ["LIVE_PREREQUISITES_BYPASS_FORBIDDEN"],
+                security_policy=security_policy,
+                canary_proof=canary_proof,
+            )
+        if live_host_sid is not None or live_executor_sid is not None or live_appcontainer_sid is not None:
+            return CanaryQualificationGate._blocked(
+                "UNTRUSTED_CONFIG_IDENTITY_REJECTED",
+                ["UNTRUSTED_CONFIG_IDENTITY_REJECTED"],
+                security_policy=security_policy,
+                canary_proof=canary_proof,
+            )
 
-        if require_live_prerequisites:
-            if not live_host_sid or not live_executor_sid or not live_appcontainer_sid:
-                blockers.append("DEPLOYMENT_PREREQUISITES_MISSING")
-            else:
-                if live_host_sid != security_policy.host_sid:
-                    blockers.append("LIVE_HOST_SID_MISMATCH")
-                if live_executor_sid != security_policy.executor_sid:
+        if expected_scope is None:
+            return CanaryQualificationGate._blocked(
+                "CANARY_SCOPE_REQUIRED",
+                ["CANARY_SCOPE_REQUIRED"],
+                security_policy=security_policy,
+                canary_proof=canary_proof,
+            )
+        if not isinstance(expected_scope, VerificationScope):
+            try:
+                expected_scope = VerificationScope.from_dict(expected_scope)
+            except (ValueError, TypeError, KeyError):
+                return CanaryQualificationGate._blocked(
+                    "CANARY_SCOPE_INVALID",
+                    ["CANARY_SCOPE_INVALID"],
+                    security_policy=security_policy,
+                    canary_proof=canary_proof,
+                )
+
+        from .windows import (
+            WindowsHostBlocked,
+            derive_appcontainer_sid,
+            measure_current_process,
+            measure_token,
+        )
+
+        blockers: list[str] = []
+        host_obs: dict[str, Any] | None = None
+        exec_obs: dict[str, Any] | None = None
+        derived_app_sid: str | None = None
+
+        try:
+            host_obs = measure_current_process()
+            ticks = host_obs.get("creation_ticks") if type(host_obs) is dict else None
+            valid_ticks = (type(ticks) is int and ticks > 0) or (
+                type(ticks) is str and ticks.isdigit() and int(ticks) > 0
+            )
+            if (
+                type(host_obs) is not dict
+                or host_obs.get("measurement_source") != "WINDOWS_PROCESS_TOKEN"
+                or host_obs.get("token_type") != "PRIMARY"
+                or type(host_obs.get("pid")) is not int
+                or host_obs["pid"] <= 0
+                or not valid_ticks
+            ):
+                blockers.append("LIVE_HOST_IDENTITY_UNMEASURED")
+            elif host_obs.get("sid") != security_policy.host_sid:
+                blockers.append("LIVE_HOST_SID_MISMATCH")
+        except (OSError, WindowsHostBlocked, ValueError, TypeError):
+            blockers.append("LIVE_HOST_IDENTITY_UNMEASURED")
+
+        if executor_token_handle is None:
+            blockers.append("DEPLOYMENT_PREREQUISITES_MISSING")
+        else:
+            try:
+                exec_obs = measure_token(executor_token_handle)
+                if (
+                    type(exec_obs) is not dict
+                    or exec_obs.get("measurement_source") != "WINDOWS_TOKEN_HANDLE"
+                    or exec_obs.get("token_type") != "PRIMARY"
+                    or exec_obs.get("appcontainer") is not False
+                    or exec_obs.get("elevated") is not False
+                    or type(exec_obs.get("integrity_rid")) is not int
+                    or exec_obs["integrity_rid"] > 0x2000
+                ):
+                    blockers.append("LIVE_EXECUTOR_TOKEN_INVALID")
+                elif exec_obs.get("sid") != security_policy.executor_sid:
                     blockers.append("LIVE_EXECUTOR_SID_MISMATCH")
-                if live_host_sid == live_executor_sid:
+                elif host_obs is not None and exec_obs.get("sid") == host_obs.get("sid"):
                     blockers.append("LIVE_PRINCIPAL_SEPARATION_MISSING")
-                if live_appcontainer_sid != security_policy.appcontainer_sid:
-                    blockers.append("LIVE_APPCONTAINER_SID_MISMATCH")
+            except (OSError, WindowsHostBlocked, ValueError, TypeError):
+                blockers.append("LIVE_EXECUTOR_TOKEN_UNMEASURED")
+
+        try:
+            derived_app_sid = derive_appcontainer_sid(security_policy.profile_name)
+            if derived_app_sid != security_policy.appcontainer_sid:
+                blockers.append("LIVE_APPCONTAINER_SID_MISMATCH")
+        except (OSError, WindowsHostBlocked, ValueError, TypeError):
+            blockers.append("LIVE_APPCONTAINER_SID_UNMEASURED")
 
         if canary_proof is None:
             blockers.append("ISOLATION_CANARIES_NOT_QUALIFIED")
 
         if blockers:
-            return {
-                "status": QualificationStatus.BLOCKED.value,
-                "production_eligible": False,
-                "ready_for_production": False,
-                "evidence_tier": None,
-                "reason_code": blockers[0],
-                "blockers": list(dict.fromkeys(blockers)),
-                "qualification_id": None,
-                "deployment_policy_sha256": security_policy.deployment_policy_sha256,
-                "security_policy_sha256": security_policy.security_policy_sha256,
-                "expires_at": None,
-                "remaining_ttl_seconds": 0,
-            }
+            return CanaryQualificationGate._blocked(
+                blockers[0],
+                blockers,
+                security_policy=security_policy,
+                canary_proof=canary_proof,
+            )
 
         from .keys import VerificationError
         from .protocol import SecurityError, verify_canary_qualification
 
         try:
             payload = verify_canary_qualification(
+                canary_proof,
+                host_catalogue,
+                host_instance=security_policy.host_instance,
+                host_sid=host_obs["sid"],
+                executor_sid=exec_obs["sid"],
+                appcontainer_sid=derived_app_sid,
+                profile_name=security_policy.profile_name,
+                policy_sha256=security_policy.deployment_policy_sha256,
+                security_policy=security_policy,
+                expected_scope=expected_scope,
+                now=now,
+            )
+        except (SecurityError, VerificationError, ValueError, TypeError) as exc:
+            code = getattr(exc, "code", None) or "CANARY_QUALIFICATION_INVALID"
+            return CanaryQualificationGate._blocked(
+                code,
+                [code],
+                security_policy=security_policy,
+                canary_proof=canary_proof,
+            )
+
+        expires_at = int(payload["expires_at"])
+        return {
+            "status": QualificationStatus.REAL_VERIFIED.value,
+            "production_eligible": True,
+            "ready_for_production": True,
+            "evidence_tier": EvidenceTier.REAL_OS_VERIFIED.value,
+            "reason_code": "OK",
+            "blockers": [],
+            "qualification_id": payload["qualification_id"],
+            "deployment_policy_sha256": security_policy.deployment_policy_sha256,
+            "security_policy_sha256": security_policy.security_policy_sha256,
+            "expires_at": expires_at,
+            "remaining_ttl_seconds": max(0, expires_at - int(now)),
+        }
+
+    @staticmethod
+    def evaluate_synthetic(
+        canary_proof: Any,
+        *,
+        host_catalogue: Any,
+        security_policy: DeploymentSecurityPolicy,
+        now: int,
+        expected_scope: VerificationScope | None,
+    ) -> dict[str, Any]:
+        """Verify synthetic test evidence; NEVER returns production_eligible=True."""
+        if not isinstance(security_policy, DeploymentSecurityPolicy):
+            return CanaryQualificationGate._blocked(
+                "SECURITY_POLICY_REQUIRED",
+                ["SECURITY_POLICY_REQUIRED"],
+            )
+        if expected_scope is None:
+            return CanaryQualificationGate._blocked(
+                "CANARY_SCOPE_REQUIRED",
+                ["CANARY_SCOPE_REQUIRED"],
+                security_policy=security_policy,
+                canary_proof=canary_proof,
+            )
+        if not isinstance(expected_scope, VerificationScope):
+            try:
+                expected_scope = VerificationScope.from_dict(expected_scope)
+            except (ValueError, TypeError, KeyError):
+                return CanaryQualificationGate._blocked(
+                    "CANARY_SCOPE_INVALID",
+                    ["CANARY_SCOPE_INVALID"],
+                    security_policy=security_policy,
+                    canary_proof=canary_proof,
+                )
+        if canary_proof is None:
+            return CanaryQualificationGate._blocked(
+                "ISOLATION_CANARIES_NOT_QUALIFIED",
+                ["ISOLATION_CANARIES_NOT_QUALIFIED"],
+                security_policy=security_policy,
+            )
+
+        from .keys import VerificationError
+        from .protocol import SecurityError, verify_synthetic_canary_qualification
+
+        try:
+            payload = verify_synthetic_canary_qualification(
                 canary_proof,
                 host_catalogue,
                 host_instance=security_policy.host_instance,
@@ -644,31 +845,20 @@ class CanaryQualificationGate:
             )
         except (SecurityError, VerificationError, ValueError, TypeError) as exc:
             code = getattr(exc, "code", None) or "CANARY_QUALIFICATION_INVALID"
-            return {
-                "status": QualificationStatus.BLOCKED.value,
-                "production_eligible": False,
-                "ready_for_production": False,
-                "evidence_tier": (
-                    canary_proof.get("payload", {}).get("evidence_tier")
-                    if isinstance(canary_proof, dict) and isinstance(canary_proof.get("payload"), dict)
-                    else None
-                ),
-                "reason_code": code,
-                "blockers": [code],
-                "qualification_id": None,
-                "deployment_policy_sha256": security_policy.deployment_policy_sha256,
-                "security_policy_sha256": security_policy.security_policy_sha256,
-                "expires_at": None,
-                "remaining_ttl_seconds": 0,
-            }
+            return CanaryQualificationGate._blocked(
+                code,
+                [code],
+                security_policy=security_policy,
+                canary_proof=canary_proof,
+            )
 
         expires_at = int(payload["expires_at"])
         return {
-            "status": QualificationStatus.REAL_VERIFIED.value,
-            "production_eligible": True,
-            "ready_for_production": True,
-            "evidence_tier": EvidenceTier.REAL_OS_VERIFIED.value,
-            "reason_code": "OK",
+            "status": QualificationStatus.SYNTHETIC_PASS.value,
+            "production_eligible": False,
+            "ready_for_production": False,
+            "evidence_tier": EvidenceTier.SYNTHETIC_TEST.value,
+            "reason_code": "SYNTHETIC_OK",
             "blockers": [],
             "qualification_id": payload["qualification_id"],
             "deployment_policy_sha256": security_policy.deployment_policy_sha256,
