@@ -27,19 +27,16 @@
 
 Codex 使用 codex、gpt-6.1-sol 和独立的 ..\codex-check。先核实账户可用的模型和认证方式。两个计划默认均禁用。本人按真实验证计划分别审批后才能进入 verify-run。等待上限为 120 秒。看到 verification_attempt.json 后禁止重放，即使中断或未生成报告也应先对账。结果要求宿主启动记录、任务身份、实际模型、额度恰好扣一次、发布和复核散列全部匹配。输出必须为 OK，可带一个行尾换行。
 
-### Antigravity 主力标准接入命令（无 Codex 环境）
+### Antigravity 主力日常极简流程（R7 签名租约模式）
 
-无模型探针（`l01.runtime_probe`）已写入 `<data_root>/evidence/runtime/`（程序目录保持只读）。在本地交互式终端可直接使用正式子命令依次完成授权与检查：
+首次安装只需确认一次 `quickstart`；之后在真实工程目录直接运行 `run`（同一工程 8 小时租约与预算内无需重复输入 `RUN ... att-...` 挑战码）：
 
 ~~~powershell
-.\provider-setup.cmd trust init --profile local-owner --yes-ack LOCAL_OWNER_JOB_LIFECYCLE_NOT_A_SANDBOX
-.\provider-setup.cmd pin-sync --provider antigravity-cli
-.\provider-setup.cmd probe --provider antigravity-cli --approved-by owner --json
-.\provider-setup.cmd verify-plan --provider antigravity-cli --model gemini-4-hydrogen-medium --work ..\agy-check --json
-.\provider-setup.cmd project-authorize --project ..\agy-check --provider antigravity-cli --model gemini-4-hydrogen-medium --grant-launches 1 --enable-verify-plan --json
-.\provider-setup.cmd verify-check --provider antigravity-cli --model gemini-4-hydrogen-medium --work ..\agy-check --json
-.\provider-setup.cmd verify-run --provider antigravity-cli --model gemini-4-hydrogen-medium --work ..\agy-check --confirm-live-budget --json
+.\provider-setup.cmd quickstart --provider antigravity-cli
+.\provider-setup.cmd run --project <工程路径> --model gemini-4-hydrogen-medium --input <相对路径> --expected-artifact <相对路径> --prompt "<任务描述>" --json
 ~~~
+
+如需手动单步诊断，仍可使用完整子命令（`trust init` → `pin-sync` → `probe` → `verify-plan` → `project-authorize` → `verify-check` → `verify-run`）；`runtime_probe` 证据保存在 `<data_root>/evidence/runtime/`。
 
 ## 回归
 

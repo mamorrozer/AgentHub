@@ -354,8 +354,8 @@ def cmd_project_authorize(args) -> dict[str, Any]:
     if not project.is_dir():
         raise FileNotFoundError(f"project directory does not exist: {project}")
     grant_launches = int(args.grant_launches)
-    if not 0 <= grant_launches <= 5:
-        raise ValueError("grant_launches must be between 0 and 5")
+    if not 0 <= grant_launches <= 50:
+        raise ValueError("grant_launches must be between 0 and 50")
 
     client_key = "antigravity" if args.provider == "antigravity-cli" else "codex"
     models = list(dict.fromkeys(str(m).strip() for m in (args.model or []) if str(m).strip()))
@@ -439,6 +439,297 @@ def cmd_project_authorize(args) -> dict[str, Any]:
         "verify_plan_enabled": bool(args.enable_verify_plan),
         "model_requests": 0,
         "live_call_made": False,
+    }
+
+
+def cmd_quickstart(args) -> dict[str, Any]:
+    _require_interactive_console(args, "quickstart")
+    provider = getattr(args, "provider", "antigravity-cli") or "antigravity-cli"
+    trust = verify_host_trust()
+    info = _discover_antigravity_readonly() if provider == "antigravity-cli" else _discover_codex_readonly()
+    client_key = "antigravity" if provider == "antigravity-cli" else "codex"
+    from l01 import runtime_probe
+    probe_valid = bool(
+        info.get("installed")
+        and info.get("pin_ok")
+        and runtime_probe.valid(client_key, info.get("executable"), expected_sha256=info.get("sha256"))
+    )
+
+    pending: list[str] = []
+    if not trust.get("ok"):
+        pending.append("1. Provision LOCAL_TRUSTED_OWNER Host Trust (NOT a security sandbox)")
+    if not info.get("pin_ok"):
+        pending.append(f"2. Pin {provider} executable ({info.get('executable') or 'not found'})")
+    if not probe_valid:
+        pending.append(f"3. Record no-model runtime version probe for {provider}")
+
+    if pending and not getattr(args, "yes", False) and not _is_test_harness(args):
+        print("AgentHub quickstart will perform:", file=sys.stderr)
+        for line in pending:
+            print(f"  {line}", file=sys.stderr)
+        ans = input("Proceed? (y/N): ").strip().lower()
+        if ans not in ("y", "yes"):
+            raise PermissionError("OWNER_ABORTED: quickstart cancelled by owner")
+
+    steps_run: list[str] = []
+    if not trust.get("ok"):
+        backend = "windows-job" if os.name == "nt" else "posix-process-group"
+        trust = provision_local_owner_trust(
+            backend=backend,
+            allowed_providers=["antigravity-cli", "codex"],
+            acknowledgement=expected_acknowledgement(backend),
+        )
+        steps_run.append("trust_init")
+
+    info = _discover_antigravity_readonly() if provider == "antigravity-cli" else _discover_codex_readonly()
+    if not info.get("installed") or not info.get("executable") or not info.get("sha256"):
+        return {
+            "schema": "agenthub.provider-quickstart/1",
+            "ok": False,
+            "code": "EXECUTABLE_NOT_FOUND",
+            "provider": provider,
+            "steps_run": steps_run,
+            "model_requests": 0,
+        }
+    if not info.get("pin_ok"):
+        save_provider_override(provider, {
+            "executable": info["executable"],
+            "executable_sha256": info["sha256"],
+            **({"client_version": info.get("version")} if info.get("version") else {}),
+        })
+        steps_run.append("pin_sync")
+        info = _discover_antigravity_readonly() if provider == "antigravity-cli" else _discover_codex_readonly()
+
+    if not runtime_probe.valid(client_key, info.get("executable"), expected_sha256=info.get("sha256")):
+        doc = runtime_probe.probe(
+            client_key,
+            str(info["executable"]),
+            approved_by="owner",
+            expected_sha256=info.get("sha256"),
+        )
+        if not doc.get("ok"):
+            return dict(doc, schema="agenthub.provider-quickstart/1", provider=provider, steps_run=steps_run)
+        runtime_probe.record(doc)
+        steps_run.append("runtime_probe")
+
+    return {
+        "schema": "agenthub.provider-quickstart/1",
+        "ok": True,
+        "provider": provider,
+        "steps_run": steps_run,
+        "host_trust_ok": bool(trust.get("ok")),
+        "pin_ok": bool(info.get("pin_ok")),
+        "runtime_probe_valid": True,
+        "model_requests": 0,
+    }
+
+
+def cmd_lease(args) -> dict[str, Any]:
+    from . import owner_lease
+    if args.lease_cmd == "status":
+        return {"schema": "agenthub.owner-lease-status/1", "ok": True, "leases": owner_lease.list_leases()}
+    _require_interactive_console(args, f"lease {args.lease_cmd}")
+    if args.lease_cmd == "grant":
+        lease = owner_lease.grant_lease(args.project, providers=[args.provider], hours=int(args.hours))
+        return {"schema": "agenthub.owner-lease-grant/1", "ok": True, "lease": lease}
+    if args.lease_cmd == "revoke":
+        res = owner_lease.revoke_lease(args.project)
+        return dict(res, schema="agenthub.owner-lease-revoke/1")
+    raise ValueError(f"unknown lease subcommand: {args.lease_cmd}")
+
+
+def _resolve_project_inputs(project: Path, relpaths: list[str] | None) -> list[dict[str, str]]:
+    entries: list[dict[str, str]] = []
+    for raw in relpaths or []:
+        rel = str(raw or "").strip().replace("\\", "/")
+        if not rel or Path(rel).is_absolute():
+            raise ValueError(f"INPUT_INVALID: input must be relative to project: {raw!r}")
+        target = (project / rel).resolve()
+        try:
+            target.relative_to(project)
+        except ValueError as exc:
+            raise ValueError(f"INPUT_INVALID: input escapes project root: {raw!r}") from exc
+        if not target.is_file():
+            raise FileNotFoundError(f"input file does not exist: {target}")
+        entries.append({"path": rel, "sha256": sha256_file(target)})
+    return entries
+
+
+def cmd_run(args) -> dict[str, Any]:
+    from . import owner_lease
+    from l01 import bridge, runtime_probe
+    from personal import authorization, quota
+
+    project = Path(args.project).resolve()
+    if not project.is_dir():
+        raise FileNotFoundError(f"project directory does not exist: {project}")
+    timeout = int(args.timeout)
+    if not 1 <= timeout <= 300:
+        raise ValueError("timeout must be between 1 and 300 seconds")
+    grant_launches = int(args.grant_launches)
+    if not 1 <= grant_launches <= 50:
+        raise ValueError("grant_launches must be between 1 and 50")
+    hours = int(args.hours)
+    if not 1 <= hours <= 24:
+        raise ValueError("hours must be between 1 and 24")
+
+    provider = args.provider
+    client_key = "antigravity" if provider == "antigravity-cli" else "codex"
+    model = str(args.model or "").strip()
+    allowed_models = _catalog_models_for(provider, client_key)
+    if model not in allowed_models:
+        raise ValueError(f"MODEL_NOT_IN_CATALOG: {model}")
+
+    trust = verify_host_trust(provider=provider)
+    info = _discover_antigravity_readonly() if provider == "antigravity-cli" else _discover_codex_readonly()
+    probe_ok = bool(
+        info.get("installed")
+        and info.get("pin_ok")
+        and runtime_probe.valid(client_key, info.get("executable"), expected_sha256=info.get("sha256"))
+    )
+    if not trust.get("ok") or not info.get("pin_ok") or not probe_ok:
+        return {
+            "schema": "agenthub.provider-run/1",
+            "status": "BLOCKED",
+            "reason_code": "QUICKSTART_REQUIRED",
+            "reason_detail": "Run 'provider-setup.cmd quickstart' once first (Host Trust / pin / runtime probe missing).",
+            "requested_model": model,
+            "model_requests": 0,
+        }
+
+    policy_path = project / ".agenthub_personal" / "worker_policy.json"
+    worker_path = project / ".agenthub_personal" / "workers" / f"{client_key}.json"
+    pol_info = authorization.load_project_policy(project)
+    pol_block = (pol_info.get("block") or {}).get(client_key) or {}
+    policy_ok = bool(
+        pol_info.get("known")
+        and (pol_info.get("block") or {}).get("enabled") is True
+        and pol_block.get("enabled") is True
+        and model in (pol_block.get("models") or [])
+    )
+    worker_doc = {}
+    if worker_path.is_file():
+        try:
+            worker_doc = json.loads(worker_path.read_text(encoding="utf-8-sig"))
+        except ValueError:
+            worker_doc = {}
+    worker_ok = bool(
+        worker_doc.get("enabled") is True
+        and worker_doc.get("real_mode") is True
+        and worker_doc.get("real_preflight_approved") is True
+        and worker_doc.get("execution_tier") == "LOCAL_TRUSTED_OWNER"
+    )
+    lease_ok = owner_lease.verify_active_lease(cwd=project, provider=provider) is not None
+    b_info = verification.budget(project, provider)
+    rem = b_info.get("remaining")
+    budget_ok = isinstance(rem, int) and rem >= 1
+
+    if not (policy_ok and worker_ok and lease_ok and budget_ok):
+        _require_interactive_console(args, "run")
+        if not getattr(args, "yes", False) and not _is_test_harness(args):
+            print(
+                f"Authorize '{project}' for {provider} ({model}) with {hours}h session lease and {grant_launches} launches?",
+                file=sys.stderr,
+            )
+            ans = input("Proceed? (y/N): ").strip().lower()
+            if ans not in ("y", "yes"):
+                raise PermissionError("OWNER_ABORTED: run authorization cancelled by owner")
+
+        if not policy_ok:
+            existing_doc: dict[str, Any] = {}
+            if policy_path.is_file():
+                try:
+                    loaded = json.loads(policy_path.read_text(encoding="utf-8-sig"))
+                    if isinstance(loaded, dict):
+                        existing_doc = loaded
+                except ValueError:
+                    existing_doc = {}
+            projects_map = dict(existing_doc.get("projects") or {})
+            proj_block = dict(projects_map.get(project.name) or {})
+            proj_block["enabled"] = True
+            default_models = [model]
+            if client_key == "antigravity":
+                for m in ("gemini-4-hydrogen-medium", "gemini-4-neon-medium", "claude-sonnet-5-5-medium", "gemini-4-hydrogen-high"):
+                    if m in allowed_models and m not in default_models:
+                        default_models.append(m)
+            proj_block[client_key] = {
+                "enabled": True,
+                "auth_status": "logged_in",
+                "subscription_status": "available",
+                "models": default_models,
+                **({"reasoning_efforts": ["low", "medium", "high"]} if client_key == "codex" else {}),
+            }
+            projects_map[project.name] = proj_block
+            existing_doc["projects"] = projects_map
+            atomic_write_json(policy_path, existing_doc)
+
+        if not worker_ok:
+            new_worker = dict(worker_doc) if isinstance(worker_doc, dict) else {}
+            new_worker.update({
+                "schema": "agenthub.worker-profile/1",
+                "enabled": True,
+                "test_only": False,
+                "execution_tier": "LOCAL_TRUSTED_OWNER",
+                "real_mode": True,
+                "real_preflight_approved": True,
+                "model": model,
+                "timeout_seconds": timeout,
+                "retry_policy": "FORBIDDEN",
+            })
+            if client_key == "antigravity":
+                new_worker.setdefault("mode", "accept-edits")
+                new_worker.setdefault("output_format", "stream-json")
+                new_worker.setdefault("allow_file_tools", True)
+            atomic_write_json(worker_path, new_worker)
+
+        if not lease_ok:
+            owner_lease.grant_lease(project, providers=[provider], hours=hours)
+
+        if not budget_ok:
+            quota.grant(str(project), provider, "execute", grant_launches)
+
+    inputs = _resolve_project_inputs(project, getattr(args, "input", None))
+    run_token = secrets.token_hex(8)
+    request = {
+        "project": str(project),
+        "task_id": f"v05-run-{client_key}-{run_token}",
+        "leader_task_id": f"v05-run-{client_key}-{run_token}",
+        "plan_id": f"v05-run-{client_key}",
+        "step_id": "run-step-01",
+        "run_id": f"v05-run-{client_key}-{run_token}",
+        "attempt": 1,
+        "attempt_id": f"att-{run_token}",
+        "agent": client_key,
+        "client_id": provider,
+        "model": model,
+        "reasoning_effort": getattr(args, "effort", None),
+        "role": "execute",
+        "origin": "cli",
+        "entrypoint": "cli",
+        "execution_tier": "LOCAL_TRUSTED_OWNER",
+        "budget": {"unit": "launches", "max_launches": 1},
+        "retry_policy": "FORBIDDEN",
+        "prompt": str(args.prompt),
+        "inputs": inputs,
+        "expected_artifacts": list(args.expected_artifact),
+        "timeout_seconds": timeout,
+    }
+    result = bridge.execute_step(request)
+    after = verification.budget(project, provider)
+    return {
+        "schema": "agenthub.provider-run/1",
+        "status": result.get("status"),
+        "reason_code": result.get("reason_code"),
+        "reason_detail": result.get("reason_detail") or result.get("detail") or result.get("error"),
+        "attempt_id": request["attempt_id"],
+        "run_id": request["run_id"],
+        "requested_model": model,
+        "reported_model": result.get("reported_model") or "UNKNOWN",
+        "model_match": result.get("model_match"),
+        "usage": result.get("usage"),
+        "artifacts": result.get("artifacts") or [],
+        "budget_after": after,
+        "production_eligible": False,
     }
 
 
@@ -732,6 +1023,42 @@ def main(argv: list[str] | None = None) -> int:
     p_auth.add_argument("--test-harness", action="store_true")
     p_auth.add_argument("--json", action="store_true")
 
+    p_qs = sub.add_parser("quickstart", help="One-time setup: Host Trust + pin-sync + runtime probe")
+    p_qs.add_argument("--provider", default="antigravity-cli", choices=["antigravity-cli", "codex"])
+    p_qs.add_argument("--yes", action="store_true")
+    p_qs.add_argument("--test-harness", action="store_true")
+    p_qs.add_argument("--json", action="store_true")
+
+    p_lease = sub.add_parser("lease", help="Manage Ed25519-signed owner session leases")
+    lease_sub = p_lease.add_subparsers(dest="lease_cmd", required=True)
+    p_lg = lease_sub.add_parser("grant", help="Grant a time-bounded project lease")
+    p_lg.add_argument("--project", required=True)
+    p_lg.add_argument("--provider", default="antigravity-cli", choices=["antigravity-cli", "codex"])
+    p_lg.add_argument("--hours", type=int, default=8)
+    p_lg.add_argument("--test-harness", action="store_true")
+    p_lg.add_argument("--json", action="store_true")
+    p_ls = lease_sub.add_parser("status", help="List leases (read-only)")
+    p_ls.add_argument("--json", action="store_true")
+    p_lr = lease_sub.add_parser("revoke", help="Revoke lease(s)")
+    p_lr.add_argument("--project")
+    p_lr.add_argument("--test-harness", action="store_true")
+    p_lr.add_argument("--json", action="store_true")
+
+    p_exec = sub.add_parser("run", help="Run a real task on a project using signed session lease")
+    p_exec.add_argument("--project", required=True)
+    p_exec.add_argument("--prompt", required=True)
+    p_exec.add_argument("--expected-artifact", action="append", required=True)
+    p_exec.add_argument("--input", action="append")
+    p_exec.add_argument("--provider", default="antigravity-cli", choices=["antigravity-cli", "codex"])
+    p_exec.add_argument("--model", default="gemini-4-hydrogen-medium")
+    p_exec.add_argument("--effort", default=None)
+    p_exec.add_argument("--grant-launches", type=int, default=10)
+    p_exec.add_argument("--hours", type=int, default=8)
+    p_exec.add_argument("--timeout", type=int, default=180)
+    p_exec.add_argument("--yes", action="store_true")
+    p_exec.add_argument("--test-harness", action="store_true")
+    p_exec.add_argument("--json", action="store_true")
+
     args = parser.parse_args(argv)
     try:
         if args.command == "doctor":
@@ -744,6 +1071,12 @@ def main(argv: list[str] | None = None) -> int:
             out = cmd_probe(args)
         elif args.command == "project-authorize":
             out = cmd_project_authorize(args)
+        elif args.command == "quickstart":
+            out = cmd_quickstart(args)
+        elif args.command == "lease":
+            out = cmd_lease(args)
+        elif args.command == "run":
+            out = cmd_run(args)
         elif args.command == "verify-plan":
             out = cmd_verify_plan(args)
         elif args.command == "verify-check":
@@ -763,7 +1096,7 @@ def main(argv: list[str] | None = None) -> int:
     print(json.dumps(out, ensure_ascii=False, indent=2))
     if args.command == "verify-check" and out["blockers"]:
         return 2
-    if args.command == "verify-run" and out.get("status") != "RESULT_READY":
+    if args.command in ("verify-run", "run") and out.get("status") != "RESULT_READY":
         return 1
     if out.get("ok") is False:
         return 2

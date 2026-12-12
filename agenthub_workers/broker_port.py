@@ -263,6 +263,13 @@ class HostLaunchBrokerPort:
         digest = request.get("request_sha256")
         if digest in self._owner_tty_confirmed:
             return
+        from .owner_lease import verify_active_lease
+        if verify_active_lease(
+            cwd=request.get("cwd"),
+            provider=request.get("client_id") or request.get("adapter_id"),
+        ) is not None:
+            self._owner_tty_confirmed.add(digest)
+            return
         if not sys.stdin.isatty():
             raise BrokerError("TTY_REQUIRED",
                               "LOCAL_TRUSTED_OWNER requires a real interactive TTY")
