@@ -19,9 +19,12 @@ spec.loader.exec_module(fixtures)
 
 class ProductVersionMigrationTests(unittest.TestCase):
     def test_only_explicit_v05_product_identities_use_402_schema(self):
-        for raw in ('0.5.0-preview', '0.5.0-preview-candidate', 'v0.5.0-preview'):
+        for raw in (
+            '0.5.0-preview', '0.5.0-preview-candidate', 'v0.5.0-preview',
+            '0.5.1-preview', '0.5.1-preview-candidate', 'v0.5.1-preview-candidate',
+        ):
             self.assertEqual(versions.normalize(raw), versions.TARGET, raw)
-        for raw in ('0.5.1-preview', '0.5.0.99', '0.6.0-preview', '9.0.0'):
+        for raw in ('0.5.2-preview', '0.5.0.99', '0.6.0-preview', '9.0.0'):
             self.assertIsNone(versions.normalize(raw), raw)
         self.assertEqual(versions.TARGET, 'v0.4.2')
         self.assertEqual(versions.epoch(versions.TARGET), 402)
@@ -36,6 +39,20 @@ class ProductVersionMigrationTests(unittest.TestCase):
                 result = api.upgrade({'data_root':str(root), 'app_root':str(app), 'mode':'apply'})
                 self.assertTrue(result['ok'], result)
                 self.assertTrue(api.upgrade({'data_root':str(root), 'mode':'verify'})['ok'])
+            self.assertEqual(fsutil.read_json(root / '.ahmig/data_epoch.json')['epoch'], 402)
+
+    def test_fresh_v051_root_initializes_and_verifies(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, app = Path(tmp) / 'data', Path(tmp) / 'app'
+            root.mkdir(); app.mkdir()
+            identity = {'version': '0.5.1-preview-candidate', 'build_id': 'v051-test'}
+            fsutil.atomic_write_json(root / 'data_root.meta.json', identity)
+            fsutil.atomic_write_json(app / 'VERSION.json', identity)
+            with patch.dict(os.environ, {'AGENTHUB_DATA_DIR': str(root)}):
+                result = api.upgrade({'data_root': str(root), 'app_root': str(app), 'mode': 'apply'})
+                self.assertTrue(result['ok'], result)
+                verified = api.upgrade({'data_root': str(root), 'app_root': str(app), 'mode': 'verify'})
+                self.assertTrue(verified['ok'], verified)
             self.assertEqual(fsutil.read_json(root / '.ahmig/data_epoch.json')['epoch'], 402)
 
     def test_unknown_product_not_masked_by_known_schema_marker(self):

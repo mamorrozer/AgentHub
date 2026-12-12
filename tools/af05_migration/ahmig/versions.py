@@ -60,9 +60,15 @@ _ALIASES = [
 
 _VERSION_RE = re.compile(r"v?(\d+)\.(\d+)(?:\.(\d+))?(?:-([A-Za-z0-9._-]+))?")
 
-# Product releases may retain the same on-disk migration schema.  Keep this
-# allowlist exact: a future 0.5.1/0.6 root must be reviewed rather than guessed.
-COMPATIBLE_PRODUCTS = {"0.5.0-preview": TARGET, "0.5.0-preview-candidate": TARGET}
+# Product releases may retain the same on-disk migration schema. Keep this
+# allowlist exact: v0.5.1 was reviewed as a host-lifecycle-only update with no
+# data-schema change; v0.5.2/v0.6 remain unknown until separately reviewed.
+COMPATIBLE_PRODUCTS = {
+    "0.5.0-preview": TARGET,
+    "0.5.0-preview-candidate": TARGET,
+    "0.5.1-preview": TARGET,
+    "0.5.1-preview-candidate": TARGET,
+}
 
 
 def product_core(raw: str | None) -> tuple[int, int, int] | None:

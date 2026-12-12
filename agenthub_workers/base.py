@@ -67,6 +67,8 @@ class BaseWorkerAdapter:
                 broker,
                 trust_catalogue=self.config.get("_production_trust_catalogue"),
                 deployment=self.config.get("_production_deployment"),
+                security_policy=self.config.get("_production_security_policy"),
+                expected_scope=self.config.get("_production_expected_scope"),
             )
         except BrokerError as exc:
             self._broker_error = exc

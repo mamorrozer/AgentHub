@@ -164,6 +164,10 @@ def verify_workspace_with_broker(
     test_command: list[str],
     expected_artifacts: list[dict[str, Any]],
     timeout_seconds: int = 30,
+    trust_catalogue: Any = None,
+    deployment: Any = None,
+    security_policy: Any = None,
+    expected_scope: Any = None,
 ) -> dict[str, Any]:
     """Execute a verification script (e.g. unittest) through the real Launch Broker."""
     from agenthub_workers.broker_port import HostLaunchBrokerPort, build_launch_request
@@ -171,7 +175,13 @@ def verify_workspace_with_broker(
     from agenthub_workers.manifest import collect_artifacts, normalize_expected_artifacts
 
     normalized_expected = normalize_expected_artifacts(expected_artifacts)
-    port = HostLaunchBrokerPort(broker)
+    port = HostLaunchBrokerPort(
+        broker,
+        trust_catalogue=trust_catalogue,
+        deployment=deployment,
+        security_policy=security_policy,
+        expected_scope=expected_scope,
+    )
     task = {
         "task_id": task_id,
         "leader_task_id": task_id,

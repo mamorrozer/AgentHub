@@ -695,16 +695,46 @@ class ProductionHostBroker:
                     'state': 'NOT_STARTED' if verified else 'UNKNOWN',
                     'cancel_verified': verified, 'tree_empty': verified,
                     'retry_permitted': False}
+
+        transition_error = None
         if entry['state'] == 'RUNNING':
-            self.journal.transition(entry['launch_id'], 'CANCELLING', expected_state='RUNNING')
-            entry['state'] = 'CANCELLING'
-        if entry['state'] != 'CANCELLING':
+            try:
+                self.journal.transition(
+                    entry['launch_id'], 'CANCELLING', expected_state='RUNNING'
+                )
+            except Exception as exc:
+                # Durable state failure must not prevent killing an already-running
+                # process tree. Keep the journal's last known state for UNKNOWN
+                # reconciliation, but proceed with the OS-level cancellation.
+                transition_error = exc
+            else:
+                entry['state'] = 'CANCELLING'
+
+        if entry['state'] not in {'RUNNING', 'CANCELLING'}:
             return {'launch_id': entry['launch_id'], 'state': entry['state'],
                     'cancel_verified': False, 'retry_permitted': False}
         try:
             result = entry['control'].cancel(terminal_state)
             if result.get('process_exited') is not True or result.get('tree_empty') is not True:
                 raise WindowsHostBlocked('JOB_CLEANUP_NOT_CONFIRMED')
+
+            if transition_error is not None:
+                # The process tree is gone, but no terminal outcome can be
+                # committed from RUNNING without first persisting CANCELLING.
+                # Record UNKNOWN if possible; recovery also treats in-flight
+                # RUNNING records as UNKNOWN after a host restart.
+                self._mark_unknown(entry['launch_id'], 'RUNNING')
+                entry['state'] = 'UNKNOWN'
+                return {
+                    'launch_id': entry['launch_id'], 'state': 'UNKNOWN',
+                    'cancel_verified': True, 'tree_empty': True,
+                    'reason_code': 'CANCELLING_STATE_PERSISTENCE_FAILED',
+                    'persistence_error_code': getattr(
+                        transition_error, 'code', type(transition_error).__name__
+                    ),
+                    'retry_permitted': False,
+                }
+
             fact = self._finalize_entry(
                 entry, terminal_state, exit_code=result.get('exit_code'),
                 tree_empty=True, now=current_time,
@@ -713,13 +743,13 @@ class ProductionHostBroker:
                     'cancel_verified': True, 'tree_empty': True,
                     'outcome_fact': fact, 'retry_permitted': False}
         except Exception as exc:
-            self._mark_unknown(entry['launch_id'], entry['state'])
+            expected_state = entry['state']
+            self._mark_unknown(entry['launch_id'], expected_state)
             entry['state'] = 'UNKNOWN'
             return {'launch_id': entry['launch_id'], 'state': 'UNKNOWN',
                     'cancel_verified': False, 'tree_empty': False,
                     'reason_code': getattr(exc, 'code', type(exc).__name__),
                     'retry_permitted': False}
-
     def poll(self, handle, *, service_instance=None, now=None):
         self._require_service_instance(service_instance)
         current_time = int(time.time()) if now is None else int(now)

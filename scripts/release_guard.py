@@ -71,6 +71,9 @@ EXCLUDE_REL_DIRS = {
     "tools/browser/logs", "tools/browser/evidence", "tools/browser/uploads",
     "tools/browser/var",
     ".github", "tools/browser/node_modules/.bin",
+    # Internal host-lifecycle qualification logs remain in the repository but
+    # are not product documentation and may contain machine-specific paths.
+    "docs/host_lifecycle_evidence",
 }
 
 EXCLUDE_FILE_NAMES = {
@@ -96,6 +99,10 @@ DENY_PATHS = {
     "docs/PORTABILITY_REPORT.md",
     "docs/P02_CORRECTIONS.md",
     "docs/Q01_DEPLOYMENT.md",
+    "docs/PRODUCTION_HOST_LIFECYCLE_TEST_REPORT.md",
+    "docs/security_qualification/RAW_TEST_LOG.txt",
+    "docs/security_qualification/RESULT.json",
+    "RESULT.json",
     "tools/browser/REPORT_K06.md",
     "tools/l03/REPORT_L03.md",
     "tools/local_bridge/K07_REPORT.md",
@@ -147,6 +154,14 @@ DENY_REASONS = {
         ("internal_report", "P02 correction log is internal process material"),
     "docs/Q01_DEPLOYMENT.md":
         ("internal_report", "Q01 deployment note is internal process material"),
+    "docs/PRODUCTION_HOST_LIFECYCLE_TEST_REPORT.md":
+        ("internal_report", "host lifecycle qualification report is internal evidence, not product documentation"),
+    "docs/security_qualification/RAW_TEST_LOG.txt":
+        ("test_runtime", "raw security qualification log contains machine-specific runtime paths"),
+    "docs/security_qualification/RESULT.json":
+        ("internal_report", "generated security qualification result is internal evidence"),
+    "RESULT.json":
+        ("internal_report", "generated host lifecycle delivery report contains local worktree paths"),
     "tools/browser/REPORT_K06.md":
         ("internal_report", "K06 module report is internal process material"),
     "tools/l03/REPORT_L03.md":

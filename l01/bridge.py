@@ -135,7 +135,8 @@ def _evidence_dir(project: Path, task: dict) -> Path:
 
 
 def _resolve_broker(project: Path, *, tier: ExecutionTier, broker=None,
-                    trust_catalogue=None, deployment=None, trust_context=None):
+                    trust_catalogue=None, deployment=None, security_policy=None,
+                    expected_scope=None, trust_context=None):
     if tier is ExecutionTier.TEST_ONLY:
         if broker is not None:
             return broker, {"ready": False, "test_only": True, "code": "TEST_ONLY_BROKER", "proof": None}
@@ -197,6 +198,8 @@ def _resolve_broker(project: Path, *, tier: ExecutionTier, broker=None,
         broker,
         trust_catalogue=trust_catalogue,
         deployment=deployment,
+        security_policy=security_policy,
+        expected_scope=expected_scope,
         expected_nonce=secrets.token_urlsafe(32),
     )
     if not report.get("ready"):
@@ -361,7 +364,8 @@ def _project_inputs(project: Path, inputs) -> list:
 
 
 def _prepare_config_and_adapter(request: dict, *, broker=None, require_gate: bool = True,
-                                trust_catalogue=None, deployment=None):
+                                trust_catalogue=None, deployment=None,
+                                security_policy=None, expected_scope=None):
     task = dict(request)
     task.setdefault("inputs", [])
     key = registry.canonical(str(task.get("client_id") or task.get("agent") or ""))
@@ -412,7 +416,8 @@ def _prepare_config_and_adapter(request: dict, *, broker=None, require_gate: boo
             config.get("host_trust_data_root"), provider=key)
     broker_obj, broker_report = _resolve_broker(
         project, tier=tier, broker=broker, trust_catalogue=trust_catalogue,
-        deployment=deployment, trust_context=trust_context)
+        deployment=deployment, security_policy=security_policy,
+        expected_scope=expected_scope, trust_context=trust_context)
     if broker_obj is None:
         return task, key, spec, project, config, test_only, None, broker_report, None
     state_root = Path(config.get("state_root") or (
@@ -420,6 +425,8 @@ def _prepare_config_and_adapter(request: dict, *, broker=None, require_gate: boo
     state_root.mkdir(parents=True, exist_ok=True)
     config["_production_trust_catalogue"] = trust_catalogue
     config["_production_deployment"] = deployment
+    config["_production_security_policy"] = security_policy
+    config["_production_expected_scope"] = expected_scope
     gate = None
     if require_gate:
         runtime = _runtime(config, key, test_only=test_only)
@@ -433,7 +440,8 @@ def _prepare_config_and_adapter(request: dict, *, broker=None, require_gate: boo
 
 
 def doctor(project: str | Path, client_id: str, *, broker=None,
-           trust_catalogue=None, deployment=None) -> dict:
+           trust_catalogue=None, deployment=None, security_policy=None,
+           expected_scope=None) -> dict:
     """Run read-only discovery + Host Broker + adapter doctor without model requests."""
     project_dir = Path(project).resolve()
     key = registry.canonical(client_id)
@@ -457,7 +465,8 @@ def doctor(project: str | Path, client_id: str, *, broker=None,
             config.get("host_trust_data_root"), provider=key)
     broker_obj, broker_report = _resolve_broker(
         project_dir, tier=tier, broker=broker, trust_catalogue=trust_catalogue,
-        deployment=deployment, trust_context=trust_context)
+        deployment=deployment, security_policy=security_policy,
+        expected_scope=expected_scope, trust_context=trust_context)
 
     discovery_report = None
     if key == "antigravity":
@@ -495,6 +504,8 @@ def doctor(project: str | Path, client_id: str, *, broker=None,
     state_root.mkdir(parents=True, exist_ok=True)
     config["_production_trust_catalogue"] = trust_catalogue
     config["_production_deployment"] = deployment
+    config["_production_security_policy"] = security_policy
+    config["_production_expected_scope"] = expected_scope
     adapter = _adapter(key, config, broker_obj, state_root, None)
     adapter_doc = adapter.doctor()
     return {
@@ -510,10 +521,14 @@ def doctor(project: str | Path, client_id: str, *, broker=None,
     }
 
 
-def prepare_step(request: dict, *, broker=None, trust_catalogue=None, deployment=None) -> dict:
+def prepare_step(
+    request: dict, *, broker=None, trust_catalogue=None, deployment=None,
+    security_policy=None, expected_scope=None,
+) -> dict:
     task, _key, _spec, _project_dir, _cfg, test_only, broker_obj, broker_report, pair = _prepare_config_and_adapter(
         request, broker=broker, require_gate=False,
         trust_catalogue=trust_catalogue, deployment=deployment,
+        security_policy=security_policy, expected_scope=expected_scope,
     )
     if broker_obj is None or pair is None:
         return _public_result(
@@ -527,10 +542,14 @@ def prepare_step(request: dict, *, broker=None, trust_catalogue=None, deployment
     return adapter.prepare(task)
 
 
-def start_step(request: dict, *, broker=None, trust_catalogue=None, deployment=None) -> dict:
+def start_step(
+    request: dict, *, broker=None, trust_catalogue=None, deployment=None,
+    security_policy=None, expected_scope=None,
+) -> dict:
     task, _key, _spec, _project_dir, _cfg, test_only, broker_obj, broker_report, pair = _prepare_config_and_adapter(
         request, broker=broker, require_gate=False,
         trust_catalogue=trust_catalogue, deployment=deployment,
+        security_policy=security_policy, expected_scope=expected_scope,
     )
     if broker_obj is None or pair is None:
         return _public_result(
@@ -544,10 +563,14 @@ def start_step(request: dict, *, broker=None, trust_catalogue=None, deployment=N
     return adapter.start(task)
 
 
-def poll_step(request: dict, *, broker=None, trust_catalogue=None, deployment=None) -> dict:
+def poll_step(
+    request: dict, *, broker=None, trust_catalogue=None, deployment=None,
+    security_policy=None, expected_scope=None,
+) -> dict:
     task, _key, _spec, _project_dir, _cfg, test_only, broker_obj, broker_report, pair = _prepare_config_and_adapter(
         request, broker=broker, require_gate=False,
         trust_catalogue=trust_catalogue, deployment=deployment,
+        security_policy=security_policy, expected_scope=expected_scope,
     )
     if broker_obj is None or pair is None:
         return _public_result(
@@ -561,10 +584,14 @@ def poll_step(request: dict, *, broker=None, trust_catalogue=None, deployment=No
     return adapter.poll(task)
 
 
-def cancel_step(request: dict, *, broker=None, trust_catalogue=None, deployment=None) -> dict:
+def cancel_step(
+    request: dict, *, broker=None, trust_catalogue=None, deployment=None,
+    security_policy=None, expected_scope=None,
+) -> dict:
     task, _key, _spec, _project_dir, _cfg, test_only, broker_obj, broker_report, pair = _prepare_config_and_adapter(
         request, broker=broker, require_gate=False,
         trust_catalogue=trust_catalogue, deployment=deployment,
+        security_policy=security_policy, expected_scope=expected_scope,
     )
     if broker_obj is None or pair is None:
         return _public_result(
@@ -579,10 +606,12 @@ def cancel_step(request: dict, *, broker=None, trust_catalogue=None, deployment=
 
 
 def reconcile_step(request: dict, *, actor: str, note: str, broker=None,
-                   trust_catalogue=None, deployment=None) -> dict:
+                   trust_catalogue=None, deployment=None, security_policy=None,
+                   expected_scope=None) -> dict:
     task, _key, _spec, _project_dir, _cfg, test_only, broker_obj, broker_report, pair = _prepare_config_and_adapter(
         request, broker=broker, require_gate=False,
         trust_catalogue=trust_catalogue, deployment=deployment,
+        security_policy=security_policy, expected_scope=expected_scope,
     )
     if broker_obj is None or pair is None:
         return _public_result(
@@ -596,10 +625,14 @@ def reconcile_step(request: dict, *, actor: str, note: str, broker=None,
     return adapter.reconcile(task, actor=actor, note=note)
 
 
-def cleanup_step(request: dict, *, broker=None, trust_catalogue=None, deployment=None) -> dict:
+def cleanup_step(
+    request: dict, *, broker=None, trust_catalogue=None, deployment=None,
+    security_policy=None, expected_scope=None,
+) -> dict:
     task, _key, _spec, _project_dir, _cfg, test_only, broker_obj, broker_report, pair = _prepare_config_and_adapter(
         request, broker=broker, require_gate=False,
         trust_catalogue=trust_catalogue, deployment=deployment,
+        security_policy=security_policy, expected_scope=expected_scope,
     )
     if broker_obj is None or pair is None:
         return _public_result(
@@ -614,7 +647,8 @@ def cleanup_step(request: dict, *, broker=None, trust_catalogue=None, deployment
 
 
 def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
-                 trust_catalogue=None, deployment=None) -> dict:
+                 trust_catalogue=None, deployment=None, security_policy=None,
+                 expected_scope=None) -> dict:
     """Execute one full L01 worker step through authorization, Host Broker, and delivery."""
     task = dict(request)
     task.setdefault("inputs", [])
@@ -696,6 +730,7 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
     broker_obj, broker_report = _resolve_broker(
         project, tier=tier, broker=broker,
         trust_catalogue=trust_catalogue, deployment=deployment,
+        security_policy=security_policy, expected_scope=expected_scope,
         trust_context=trust_context,
     )
     if broker_obj is None:
@@ -768,6 +803,8 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
     config["execution_tier"] = tier.value
     config["_production_trust_catalogue"] = trust_catalogue
     config["_production_deployment"] = deployment
+    config["_production_security_policy"] = security_policy
+    config["_production_expected_scope"] = expected_scope
     config["model"] = model
     if effort:
         config["reasoning_effort"] = effort

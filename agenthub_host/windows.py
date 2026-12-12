@@ -564,13 +564,23 @@ class _SuspendedControl:
             raise WindowsHostBlocked("SUSPENDED_CHILD_ISOLATION_MISMATCH")
 
     def _do_resume(self):
-        prev = self._native.kernel32.ResumeThread(self._thread)
-        if prev == 0xFFFFFFFF:
-            raise WindowsHostBlocked("RESUME_THREAD_FAILED")
         try:
+            prev = self._native.kernel32.ResumeThread(self._thread)
+            if prev == 0xFFFFFFFF:
+                raise WindowsHostBlocked("RESUME_THREAD_FAILED")
+            # ResumeThread returns the previous suspend count. Exactly one means
+            # this call transitioned the process from suspended to runnable.
+            # Zero means it was already runnable; >1 means it remains suspended.
+            if prev != 1:
+                raise WindowsHostBlocked(
+                    "RESUME_THREAD_SUSPEND_COUNT_MISMATCH",
+                    {"previous_suspend_count": int(prev)},
+                )
             measured = _measure_process_handle(self._process, self.pid)
             inside = wintypes.BOOL()
-            if not self._native.kernel32.IsProcessInJob(self._process, self._job, ctypes.byref(inside)):
+            if not self._native.kernel32.IsProcessInJob(
+                self._process, self._job, ctypes.byref(inside)
+            ):
                 raise _error("IsProcessInJob(post-resume)")
             expected = self._observation
             identity_matches = (
@@ -584,7 +594,7 @@ class _SuspendedControl:
                 and measured.get("capabilities") == []
                 and measured.get("elevated") is False
                 and measured.get("integrity_rid", 0x7FFFFFFF) <= 0x1000
-                and inside.value is True
+                and inside.value != 0
             )
             if not identity_matches:
                 raise WindowsHostBlocked("SUSPENDED_CHILD_ISOLATION_MISMATCH")

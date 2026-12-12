@@ -325,5 +325,34 @@ class ProductionBrokerReliabilityTests(unittest.TestCase):
         self.assertNotIn("outcome_fact", self.journal.get_facts(launch_id))
 
 
+    def test_timeout_kills_job_even_when_cancelling_transition_fails(self):
+        control = FakeControl()
+        broker, control = self.make_running(
+            control=control, timeout=0.01, started=time.monotonic() - 1
+        )
+        original_transition = self.journal.transition
+
+        def fail_cancelling_transition(launch_id, state, **kwargs):
+            if state == "CANCELLING":
+                raise RuntimeError("injected CANCELLING journal failure")
+            return original_transition(launch_id, state, **kwargs)
+
+        with patch.object(
+            self.journal, "transition", side_effect=fail_cancelling_transition
+        ):
+            result = broker.poll(
+                {"launch_id": "launch-1"},
+                service_instance=broker.service_instance, now=100,
+            )
+
+        self.assertEqual(control.cancel_calls, ["TIMEOUT"])
+        self.assertEqual(result["state"], "UNKNOWN")
+        self.assertTrue(result["cancel_verified"])
+        self.assertTrue(result["tree_empty"])
+        self.assertEqual(
+            result["reason_code"], "CANCELLING_STATE_PERSISTENCE_FAILED"
+        )
+        self.assertFalse(result["retry_permitted"])
+        self.assertEqual(self.journal.get("launch-1")["state"], "UNKNOWN")
 if __name__ == "__main__":
     unittest.main()

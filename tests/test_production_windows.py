@@ -251,7 +251,7 @@ class WindowsMeasurementTests(unittest.TestCase):
     def test_resume_identity_drift_cleans_the_job_before_reporting_failure(self):
         api = self.api()
         native = SimpleNamespace(kernel32=SimpleNamespace(
-            ResumeThread=lambda _thread: 0,
+            ResumeThread=lambda _thread: 1,
             IsProcessInJob=lambda *_args: 1,
         ))
         expected = {"pid": 41, "creation_ticks": "100", "sid": "S-1-5-21-1",
@@ -274,6 +274,59 @@ class WindowsMeasurementTests(unittest.TestCase):
             self.assertEqual(caught.exception.code, "SUSPENDED_CHILD_ISOLATION_MISMATCH")
             self.assertEqual(cleanup_reasons, ["POST_RESUME_IDENTITY_FAILURE"])
 
+    def test_resume_accepts_native_bool_integer_and_requires_single_suspend_count(self):
+        api = self.api()
+        expected = {
+            "pid": 41, "creation_ticks": "100", "sid": "S-1-5-21-1",
+            "image_path": r"C:\probe.exe", "appcontainer": True,
+            "appcontainer_sid": "S-1-15-2-1", "capabilities": [],
+            "elevated": False, "integrity_rid": 0x1000,
+            "host_sid": "S-1-5-21-2", "profile_name": "test",
+            "job_assigned": True, "job_kill_on_close": True,
+        }
+        measured = dict(expected)
+
+        def is_in_job(_process, _job, pointer):
+            ctypes.cast(pointer, ctypes.POINTER(ctypes.c_long)).contents.value = 1
+            return 1
+
+        native = SimpleNamespace(kernel32=SimpleNamespace(
+            ResumeThread=lambda _thread: 1,
+            IsProcessInJob=is_in_job,
+        ))
+        with patch.object(api, "_native", return_value=native), \
+             patch.object(api, "_measure_process_handle", return_value=measured):
+            control = api._SuspendedControl(
+                SimpleNamespace(hProcess=10, hThread=11, dwProcessId=41),
+                12, expected, launch_id="resume-native-bool")
+            control.cancel = lambda _reason: self.fail("successful resume must not cancel")
+            observation = control._do_resume()
+        self.assertEqual(control._state, "RUNNING")
+        self.assertTrue(observation["started"])
+
+        for previous_count, expected_code in (
+            (0, "RESUME_THREAD_SUSPEND_COUNT_MISMATCH"),
+            (2, "RESUME_THREAD_SUSPEND_COUNT_MISMATCH"),
+            (0xFFFFFFFF, "RESUME_THREAD_FAILED"),
+        ):
+            with self.subTest(previous_count=previous_count):
+                native = SimpleNamespace(kernel32=SimpleNamespace(
+                    ResumeThread=lambda _thread, value=previous_count: value,
+                ))
+                with patch.object(api, "_native", return_value=native):
+                    control = api._SuspendedControl(
+                        SimpleNamespace(hProcess=10, hThread=11, dwProcessId=41),
+                        12, expected, launch_id="resume-count-" + str(previous_count))
+                cancelled = []
+                control.cancel = lambda reason: (
+                    cancelled.append(reason) or
+                    {"process_exited": True, "tree_empty": True}
+                )
+                with self.assertRaises(api.WindowsHostBlocked) as caught:
+                    control._do_resume()
+                self.assertEqual(caught.exception.code, expected_code)
+                self.assertEqual(cancelled, ["POST_RESUME_IDENTITY_FAILURE"])
+                self.assertEqual(control._state, "SUSPENDED")
     def test_job_cleanup_timeout_never_reports_tree_empty(self):
         api = self.api()
         native = SimpleNamespace(

@@ -95,7 +95,8 @@ def build_launch_request(
 
 
 class HostLaunchBrokerPort:
-    def __init__(self, broker, *, trust_catalogue=None, deployment=None):
+    def __init__(self, broker, *, trust_catalogue=None, deployment=None,
+                 security_policy=None, expected_scope=None):
         if broker is None:
             raise BrokerError("LAUNCH_BROKER_UNAVAILABLE", "no broker injected")
         if getattr(broker, "is_host_broker", False) is not True:
@@ -106,6 +107,8 @@ class HostLaunchBrokerPort:
         self.name = type(broker).__name__
         self.trust_catalogue = trust_catalogue
         self.deployment = deployment
+        self.security_policy = security_policy
+        self.expected_scope = expected_scope
         if not hasattr(broker, "_agenthub_prepared_requests"):
             broker._agenthub_prepared_requests = {}
         if not hasattr(broker, "_agenthub_owner_tty_confirmed"):
@@ -151,6 +154,8 @@ class HostLaunchBrokerPort:
             self.broker,
             trust_catalogue=self.trust_catalogue,
             deployment=self.deployment,
+            security_policy=self.security_policy,
+            expected_scope=self.expected_scope,
             expected_nonce=nonce,
         )
 

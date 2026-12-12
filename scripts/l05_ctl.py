@@ -230,16 +230,22 @@ def _listening_pids(port: int) -> set[int]:
     if os.name != "nt":
         return set()
     try:
+        # netstat uses the Windows console code page. Parse its ASCII protocol
+        # fields as bytes so Python UTF-8 mode cannot turn a decode error into
+        # an empty listener set (and an unsafe "port is free" result).
         out = subprocess.run(["netstat", "-ano", "-p", "TCP"], capture_output=True,
-                             text=True, timeout=8).stdout or ""
+                             timeout=8).stdout or b""
     except Exception:  # noqa: BLE001
         return set()
+    if isinstance(out, str):
+        out = out.encode("ascii", errors="replace")
     found = set()
+    port_bytes = str(port).encode("ascii")
     for line in out.splitlines():
         parts = line.split()
-        if len(parts) < 5 or "LISTENING" not in parts:
+        if len(parts) < 5 or b"LISTENING" not in parts:
             continue
-        if parts[1].rsplit(":", 1)[-1] == str(port):
+        if parts[1].rsplit(b":", 1)[-1] == port_bytes:
             try:
                 found.add(int(parts[-1]))
             except ValueError:

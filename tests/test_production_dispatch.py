@@ -1,7 +1,9 @@
 """Tests for authenticated Production Host dispatch and Windows Named Pipe transport."""
 from __future__ import annotations
 
+import ctypes
 import os
+import threading
 from pathlib import Path
 import struct
 import tempfile
@@ -16,6 +18,8 @@ from agenthub_host.dispatch import (
     MAX_FRAME_BYTES,
     WindowsNamedPipeClient,
     WindowsNamedPipeServer,
+    _connect_pipe,
+    _overlapped_io,
     build_pipe_sddl,
     decode_frame,
     encode_frame,
@@ -258,6 +262,89 @@ class AuthenticatedDispatchTests(unittest.TestCase):
         self.assertFalse(serving_thread.is_alive())
         self.assertFalse(pipe_server.ready)
 
+
+@unittest.skipUnless(os.name == "nt", "ctypes Win32 APIs required")
+class OverlappedCancellationTests(unittest.TestCase):
+    def _fake_kernel(self):
+        test = self
+
+        class FakeKernel:
+            def __init__(self):
+                self.closed = []
+                self.completion_calls = 0
+
+            def CreateEventW(self, *_args):
+                return 101
+
+            def WriteFile(self, *_args):
+                return False
+
+            def ConnectNamedPipe(self, *_args):
+                return False
+
+            def CancelIoEx(self, *_args):
+                return True
+
+            def GetOverlappedResult(self, _handle, _overlapped, _transferred, wait):
+                test.assertTrue(wait)
+                test.assertNotIn(101, self.closed)
+                self.completion_calls += 1
+                return False
+
+            def WaitForSingleObject(self, *_args):
+                test.fail("cancellation drain must use GetOverlappedResult(wait=True)")
+
+            def CloseHandle(self, handle):
+                self.closed.append(handle)
+                return True
+
+        return FakeKernel()
+
+    def test_timeout_waits_for_cancel_completion_before_releasing_event(self):
+        from unittest.mock import patch
+
+        kernel = self._fake_kernel()
+        buffer = ctypes.create_string_buffer(b"x")
+        with patch("agenthub_host.dispatch.ctypes.get_last_error",
+                   side_effect=[997, 996, 995]):
+            with self.assertRaises(SecurityError) as caught:
+                _overlapped_io(
+                    kernel, 202, buffer, 1, write=True,
+                    deadline=time.monotonic() - 1,
+                )
+        self.assertEqual(caught.exception.code, "DISPATCH_IO_TIMEOUT")
+        self.assertEqual(kernel.completion_calls, 2)
+        self.assertEqual(kernel.closed, [101])
+
+    def test_stop_cancels_pending_pipe_io_and_drains_before_event_close(self):
+        from unittest.mock import patch
+
+        kernel = self._fake_kernel()
+        buffer = ctypes.create_string_buffer(b"x")
+        stop_event = threading.Event()
+        stop_event.set()
+        with patch("agenthub_host.dispatch.ctypes.get_last_error",
+                   side_effect=[997, 995]):
+            with self.assertRaises(SecurityError) as caught:
+                _overlapped_io(
+                    kernel, 202, buffer, 1, write=True,
+                    deadline=time.monotonic() + 10, stop_event=stop_event,
+                )
+        self.assertEqual(caught.exception.code, "DISPATCH_IO_CANCELLED")
+        self.assertEqual(kernel.completion_calls, 1)
+        self.assertEqual(kernel.closed, [101])
+
+    def test_connect_stop_drains_pending_connect_before_event_close(self):
+        from unittest.mock import patch
+
+        kernel = self._fake_kernel()
+        stop_event = threading.Event()
+        stop_event.set()
+        with patch("agenthub_host.dispatch.ctypes.get_last_error",
+                   side_effect=[997, 995]):
+            self.assertFalse(_connect_pipe(kernel, 202, stop_event=stop_event))
+        self.assertEqual(kernel.completion_calls, 1)
+        self.assertEqual(kernel.closed, [101])
 
 if __name__ == "__main__":
     unittest.main()

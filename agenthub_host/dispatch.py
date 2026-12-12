@@ -416,6 +416,25 @@ def _validate_io_timeout(timeout_seconds):
         raise ValueError("pipe I/O timeout must be within (0, 30] seconds")
 
 
+def _cancel_overlapped_and_wait(kernel32, handle, overlapped, transferred):
+    """Request cancellation and retain every OVERLAPPED resource until completion.
+
+    CancelIoEx is asynchronous. GetOverlappedResult(wait=True) is the completion
+    barrier: only after it returns (successfully or with the completed I/O error)
+    may the event, OVERLAPPED structure, and caller-owned buffer be released.
+    """
+    kernel32.CancelIoEx(handle, ctypes.byref(overlapped))
+    while True:
+        if kernel32.GetOverlappedResult(
+            handle, ctypes.byref(overlapped), ctypes.byref(transferred), True
+        ):
+            return None
+        error = ctypes.get_last_error()
+        if error == 996:  # ERROR_IO_INCOMPLETE; remain the owner and wait again.
+            continue
+        return error
+
+
 def _overlapped_io(kernel32, handle, buffer, count, *, write, deadline, stop_event=None):
     event = kernel32.CreateEventW(None, True, False, None)
     if not event:
@@ -432,22 +451,20 @@ def _overlapped_io(kernel32, handle, buffer, count, *, write, deadline, stop_eve
         if not ok:
             while True:
                 if stop_event is not None and stop_event.is_set():
-                    kernel32.CancelIoEx(handle, ctypes.byref(overlapped))
-                    if kernel32.WaitForSingleObject(event, 1000) != 0:
-                        raise SecurityError("DISPATCH_IO_CANCELLATION_UNCONFIRMED")
+                    _cancel_overlapped_and_wait(kernel32, handle, overlapped, transferred)
                     raise SecurityError("DISPATCH_IO_CANCELLED")
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
-                    kernel32.CancelIoEx(handle, ctypes.byref(overlapped))
-                    if kernel32.WaitForSingleObject(event, 1000) != 0:
-                        raise SecurityError("DISPATCH_IO_CANCELLATION_UNCONFIRMED")
+                    _cancel_overlapped_and_wait(kernel32, handle, overlapped, transferred)
                     raise SecurityError("DISPATCH_IO_TIMEOUT")
                 wait_ms = max(1, min(50, int(remaining * 1000)))
                 wait = kernel32.WaitForSingleObject(event, wait_ms)
                 if wait == 0:
                     break
                 if wait == 0xFFFFFFFF:
-                    raise ctypes.WinError(ctypes.get_last_error())
+                    wait_error = ctypes.get_last_error()
+                    _cancel_overlapped_and_wait(kernel32, handle, overlapped, transferred)
+                    raise ctypes.WinError(wait_error)
             if not kernel32.GetOverlappedResult(handle, ctypes.byref(overlapped),
                                                 ctypes.byref(transferred), False):
                 err = ctypes.get_last_error()
@@ -458,8 +475,9 @@ def _overlapped_io(kernel32, handle, buffer, count, *, write, deadline, stop_eve
             raise SecurityError("DISPATCH_FRAME_TRUNCATED")
         return int(transferred.value)
     finally:
+        # Every pending operation has crossed GetOverlappedResult's completion
+        # barrier before this event is released.
         kernel32.CloseHandle(event)
-
 
 def _read_exact_handle(kernel32, handle, count: int, *, timeout_seconds=DEFAULT_PIPE_IO_SECONDS,
                        stop_event=None) -> bytes:
@@ -501,6 +519,7 @@ def _connect_pipe(kernel32, handle, *, stop_event):
         raise ctypes.WinError(ctypes.get_last_error())
     overlapped = _OVERLAPPED()
     overlapped.hEvent = event
+    transferred = wintypes.DWORD()
     try:
         connected = kernel32.ConnectNamedPipe(handle, ctypes.byref(overlapped))
         if connected:
@@ -514,16 +533,15 @@ def _connect_pipe(kernel32, handle, *, stop_event):
             raise ctypes.WinError(error)
         while True:
             if stop_event.is_set():
-                kernel32.CancelIoEx(handle, ctypes.byref(overlapped))
-                if kernel32.WaitForSingleObject(event, 1000) != 0:
-                    raise TimeoutError("Named Pipe connect cancellation was not confirmed")
+                _cancel_overlapped_and_wait(kernel32, handle, overlapped, transferred)
                 return False
             wait = kernel32.WaitForSingleObject(event, 50)
             if wait == 0:
                 break
             if wait == 0xFFFFFFFF:
-                raise ctypes.WinError(ctypes.get_last_error())
-        transferred = wintypes.DWORD()
+                wait_error = ctypes.get_last_error()
+                _cancel_overlapped_and_wait(kernel32, handle, overlapped, transferred)
+                raise ctypes.WinError(wait_error)
         if kernel32.GetOverlappedResult(handle, ctypes.byref(overlapped),
                                         ctypes.byref(transferred), False):
             return True
@@ -532,8 +550,8 @@ def _connect_pipe(kernel32, handle, *, stop_event):
             return False
         raise ctypes.WinError(error)
     finally:
+        # Do not release the event or OVERLAPPED while ConnectNamedPipe is pending.
         kernel32.CloseHandle(event)
-
 
 class WindowsNamedPipeServer:
     """Single-instance local Windows Named Pipe server with SDDL + peer-SID checks."""

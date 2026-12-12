@@ -49,6 +49,26 @@ class FirstRunAF05InitializationTests(unittest.TestCase):
         self.assertTrue(verified["ok"], verified)
         self.assertEqual(verified["authorization_gate"]["denied"], 0)
 
+    def test_fresh_v051_candidate_data_root_gets_authorization_epoch(self):
+        version = json.loads((self.app / "VERSION.json").read_text(encoding="utf-8"))
+        version.update({
+            "version": "0.5.1-preview-candidate",
+            "build_id": "v051-first-run-test",
+        })
+        (self.app / "VERSION.json").write_text(
+            json.dumps(version, ensure_ascii=False), encoding="utf-8")
+
+        result = first_run.write_config(
+            self.app, client="local", mode="offline", data_root=str(self.data_root))
+
+        self.assertTrue(result["ok"], result)
+        marker = self.data_root / ".ahmig" / "authorization_epoch.json"
+        self.assertTrue(marker.is_file(), "v0.5.1 fresh setup left task authorization fail-closed")
+        verified = upgrade({"mode": "verify", "data_root": str(self.data_root),
+                            "app_root": str(self.app)})
+        self.assertTrue(verified["ok"], verified)
+        self.assertEqual(verified["authorization_gate"]["denied"], 0)
+
     def test_existing_data_root_is_not_initialized_or_rewritten(self):
         self.data_root.mkdir()
         sentinel = self.data_root / "owner-data.txt"
