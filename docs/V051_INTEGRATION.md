@@ -27,6 +27,20 @@
 
 Codex 使用 codex、gpt-6.1-sol 和独立的 ..\codex-check。先核实账户可用的模型和认证方式。两个计划默认均禁用。本人按真实验证计划分别审批后才能进入 verify-run。等待上限为 120 秒。看到 verification_attempt.json 后禁止重放，即使中断或未生成报告也应先对账。结果要求宿主启动记录、任务身份、实际模型、额度恰好扣一次、发布和复核散列全部匹配。输出必须为 OK，可带一个行尾换行。
 
+### Antigravity 主力标准接入命令（无 Codex 环境）
+
+无模型探针（`l01.runtime_probe`）已写入 `<data_root>/evidence/runtime/`（程序目录保持只读）。在本地交互式终端可直接使用正式子命令依次完成授权与检查：
+
+~~~powershell
+.\provider-setup.cmd trust init --profile local-owner --yes-ack LOCAL_OWNER_JOB_LIFECYCLE_NOT_A_SANDBOX
+.\provider-setup.cmd pin-sync --provider antigravity-cli
+.\provider-setup.cmd probe --provider antigravity-cli --approved-by owner --json
+.\provider-setup.cmd verify-plan --provider antigravity-cli --model gemini-4-hydrogen-medium --work ..\agy-check --json
+.\provider-setup.cmd project-authorize --project ..\agy-check --provider antigravity-cli --model gemini-4-hydrogen-medium --grant-launches 1 --enable-verify-plan --json
+.\provider-setup.cmd verify-check --provider antigravity-cli --model gemini-4-hydrogen-medium --work ..\agy-check --json
+.\provider-setup.cmd verify-run --provider antigravity-cli --model gemini-4-hydrogen-medium --work ..\agy-check --confirm-live-budget --json
+~~~
+
 ## 回归
 
 在准备好离线依赖与浏览器缓存的 Windows Python 3.12 环境运行 scripts/run_acceptance_tests.py --work runtime/v051-check。使用新目录。该套件包含客户端集成和页面模拟测试。独立安装验收另用 scripts/accept_candidate.py。恢复验收会话后，执行成功的报告会清理旧的待审批提示。

@@ -3,6 +3,16 @@
   "updated_at": "2026-12-02",
   "default_project": "agenthub",
   "defaults": {
+    "antigravity": {
+      "enabled": false,
+      "subscription_status": "unknown",
+      "timeout_seconds": 300,
+      "routing_profiles": {
+        "implement": "gemini-4-hydrogen-medium",
+        "review": "claude-sonnet-5-5-medium",
+        "repair": "gemini-4-hydrogen-high"
+      }
+    },
     "codex": {
       "enabled": false,
       "subscription_status": "unknown",
@@ -26,7 +36,13 @@
   "projects": {
     "agenthub": {
       "project_id": "agenthub-personal",
-      "preferred_clients": ["codex", "local"],
+      "preferred_clients": ["antigravity", "local"],
+      "antigravity": {
+        "enabled": false,
+        "enabled_by": "owner opt-in; use provider-setup.cmd project-authorize for real projects",
+        "subscription_status": "unknown",
+        "timeout_seconds": 300
+      },
       "codex": {
         "enabled": false,
         "enabled_by": "install wizard; enable only after the owner confirms the Codex subscription",

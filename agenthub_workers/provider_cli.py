@@ -185,6 +185,17 @@ def cmd_doctor(args) -> dict[str, Any]:
             "budgets": budgets,
         }
 
+    agy_probe_valid = False
+    if agy["installed"] and agy["pin_ok"]:
+        try:
+            from l01 import runtime_probe
+            agy_probe_valid = bool(
+                runtime_probe.valid("antigravity", agy["executable"], expected_sha256=agy["sha256"])
+            )
+        except Exception:
+            agy_probe_valid = False
+    agy["runtime_probe_valid"] = agy_probe_valid
+
     next_steps: list[str] = []
     if not trust.get("ok"):
         next_steps.append(
@@ -193,6 +204,8 @@ def cmd_doctor(args) -> dict[str, Any]:
         )
     if agy["installed"] and not agy["pin_ok"]:
         next_steps.append("Sync Antigravity pin: provider-setup.cmd pin-sync --provider antigravity-cli")
+    elif agy["installed"] and agy["pin_ok"] and not agy_probe_valid:
+        next_steps.append("Record Antigravity runtime probe: provider-setup.cmd probe --provider antigravity-cli")
     if codex["installed"] and not codex["pin_ok"]:
         next_steps.append("Sync Codex pin: provider-setup.cmd pin-sync --provider codex")
     if codex["installed"] and codex["auth_status"] == "UNVERIFIED":
@@ -270,6 +283,159 @@ def cmd_pin_sync(args) -> dict[str, Any]:
         else:
             updated["codex"] = {"skipped": True, "reason": "CODEX_CLI_NOT_INSTALLED"}
     return {"schema": "agenthub.pin-sync/1", "updated": updated}
+
+
+def cmd_probe(args) -> dict[str, Any]:
+    _require_interactive_console(args, "probe")
+    if args.provider == "antigravity-cli":
+        info = _discover_antigravity_readonly()
+        client_key = "antigravity"
+    else:
+        info = _discover_codex_readonly()
+        client_key = "codex"
+    if not info.get("installed") or not info.get("executable"):
+        return {
+            "schema": "agenthub.provider-probe/1",
+            "ok": False,
+            "code": "EXECUTABLE_NOT_FOUND",
+            "provider": args.provider,
+            "client": client_key,
+            "model_requests": 0,
+        }
+    if not info.get("pin_ok"):
+        return {
+            "schema": "agenthub.provider-probe/1",
+            "ok": False,
+            "code": "OWNER_PIN_REQUIRED",
+            "detail": "run pin-sync after verifying executable source",
+            "provider": args.provider,
+            "client": client_key,
+            "executable": info.get("executable"),
+            "model_requests": 0,
+        }
+    from l01 import runtime_probe
+    doc = runtime_probe.probe(
+        client_key,
+        str(info["executable"]),
+        approved_by=args.approved_by,
+        expected_sha256=info.get("sha256"),
+    )
+    if not doc.get("ok"):
+        return dict(doc, schema="agenthub.provider-probe/1", provider=args.provider)
+    path = runtime_probe.record(doc)
+    return {
+        "schema": "agenthub.provider-probe/1",
+        "ok": True,
+        "provider": args.provider,
+        "client": client_key,
+        "executable": doc["executable"],
+        "executable_sha256": doc["executable_sha256"],
+        "version_parsed": doc.get("version_parsed"),
+        "model_requests": 0,
+        "path": str(path),
+    }
+
+
+def _catalog_models_for(provider: str, client_key: str) -> set[str]:
+    quota_path = ROOT / "config" / "quota_policy.json"
+    quota_doc = json.loads(quota_path.read_text(encoding="utf-8-sig"))
+    catalog = quota_doc.get("model_catalog") or {}
+    allowed: set[str] = set()
+    for key in (provider, client_key):
+        items = catalog.get(key)
+        if isinstance(items, list):
+            allowed.update(str(m).strip() for m in items if str(m).strip())
+    return allowed
+
+
+def cmd_project_authorize(args) -> dict[str, Any]:
+    _require_interactive_console(args, "project-authorize")
+    project = Path(args.project).resolve()
+    if not project.is_dir():
+        raise FileNotFoundError(f"project directory does not exist: {project}")
+    grant_launches = int(args.grant_launches)
+    if not 0 <= grant_launches <= 5:
+        raise ValueError("grant_launches must be between 0 and 5")
+
+    client_key = "antigravity" if args.provider == "antigravity-cli" else "codex"
+    models = list(dict.fromkeys(str(m).strip() for m in (args.model or []) if str(m).strip()))
+    if not models:
+        raise ValueError("at least one --model is required")
+    allowed_models = _catalog_models_for(args.provider, client_key)
+    unknown = [m for m in models if m not in allowed_models]
+    if unknown:
+        raise ValueError(f"MODEL_NOT_IN_CATALOG: {unknown}")
+
+    if client_key == "codex" and args.enable_verify_plan:
+        if args.auth_mode not in ("chatgpt_oauth", "api_key", "third_party_provider"):
+            raise ValueError("AUTH_MODE_REQUIRED: codex requires --auth-mode when enabling verify_plan")
+
+    policy_dir = project / ".agenthub_personal"
+    policy_dir.mkdir(parents=True, exist_ok=True)
+    policy_path = policy_dir / "worker_policy.json"
+    existing_doc: dict[str, Any] = {}
+    if policy_path.is_file():
+        loaded = json.loads(policy_path.read_text(encoding="utf-8-sig"))
+        if isinstance(loaded, dict):
+            existing_doc = loaded
+    projects_map = dict(existing_doc.get("projects") or {})
+    proj_block = dict(projects_map.get(project.name) or {})
+    proj_block["enabled"] = True
+    client_block: dict[str, Any] = {
+        "enabled": True,
+        "auth_status": "logged_in",
+        "subscription_status": "available",
+        "models": models,
+    }
+    if client_key == "codex":
+        client_block["reasoning_efforts"] = ["low", "medium", "high"]
+    proj_block[client_key] = client_block
+    projects_map[project.name] = proj_block
+    existing_doc["projects"] = projects_map
+    atomic_write_json(policy_path, existing_doc)
+
+    budget_summary = None
+    if grant_launches > 0:
+        from personal import quota
+        budget_summary = quota.grant(str(project), args.provider, "execute", grant_launches)
+
+    if args.enable_verify_plan:
+        plan_path = project / "verify_plan.json"
+        if not plan_path.is_file():
+            raise FileNotFoundError(f"VERIFICATION_PLAN_REQUIRED: missing {plan_path}")
+        plan = json.loads(plan_path.read_text(encoding="utf-8-sig"))
+        err = verification.binding_error(project, plan, args.provider, models[0])
+        if err:
+            raise ValueError(err)
+        plan["budget_approval"] = "OWNER_APPROVED_SEPARATELY"
+        atomic_write_json(plan_path, plan)
+
+        worker_path = policy_dir / "workers" / f"{client_key}.json"
+        if not worker_path.is_file():
+            raise FileNotFoundError(f"missing worker profile: {worker_path}")
+        worker_doc = json.loads(worker_path.read_text(encoding="utf-8-sig"))
+        worker_doc["enabled"] = True
+        worker_doc["real_mode"] = True
+        worker_doc["real_preflight_approved"] = True
+        worker_doc["execution_tier"] = "LOCAL_TRUSTED_OWNER"
+        worker_doc["retry_policy"] = "FORBIDDEN"
+        if client_key == "codex" and args.auth_mode:
+            worker_doc["auth_mode"] = args.auth_mode
+        atomic_write_json(worker_path, worker_doc)
+
+    return {
+        "schema": "agenthub.project-authorize/1",
+        "ok": True,
+        "project": str(project),
+        "provider": args.provider,
+        "models": models,
+        "policy_path": str(policy_path),
+        "granted_launches": grant_launches,
+        "budget": budget_summary.get("budget") if isinstance(budget_summary, dict) else None,
+        "verify_plan_enabled": bool(args.enable_verify_plan),
+        "model_requests": 0,
+        "live_call_made": False,
+    }
 
 
 def cmd_verify_plan(args) -> dict[str, Any]:
@@ -539,6 +705,22 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--test-harness", action="store_true")
     p_run.add_argument("--json", action="store_true")
 
+    p_probe = sub.add_parser("probe", help="Record no-model runtime version probe in data_root")
+    p_probe.add_argument("--provider", required=True, choices=["antigravity-cli", "codex"])
+    p_probe.add_argument("--approved-by", default="owner")
+    p_probe.add_argument("--test-harness", action="store_true")
+    p_probe.add_argument("--json", action="store_true")
+
+    p_auth = sub.add_parser("project-authorize", help="Owner-authorize one project and optional 1-launch budget")
+    p_auth.add_argument("--project", required=True)
+    p_auth.add_argument("--provider", required=True, choices=["antigravity-cli", "codex"])
+    p_auth.add_argument("--model", action="append", required=True)
+    p_auth.add_argument("--grant-launches", type=int, default=0)
+    p_auth.add_argument("--auth-mode", choices=["chatgpt_oauth", "api_key", "third_party_provider"])
+    p_auth.add_argument("--enable-verify-plan", action="store_true")
+    p_auth.add_argument("--test-harness", action="store_true")
+    p_auth.add_argument("--json", action="store_true")
+
     args = parser.parse_args(argv)
     try:
         if args.command == "doctor":
@@ -547,6 +729,10 @@ def main(argv: list[str] | None = None) -> int:
             out = cmd_trust_init(args)
         elif args.command == "pin-sync":
             out = cmd_pin_sync(args)
+        elif args.command == "probe":
+            out = cmd_probe(args)
+        elif args.command == "project-authorize":
+            out = cmd_project_authorize(args)
         elif args.command == "verify-plan":
             out = cmd_verify_plan(args)
         elif args.command == "verify-check":
@@ -566,6 +752,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if args.command == "verify-run" and out.get("status") != "RESULT_READY":
         return 1
+    if out.get("ok") is False:
+        return 2
     return 0
 
 

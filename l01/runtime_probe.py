@@ -96,8 +96,34 @@ def probe(client: str, executable: str, *, approved_by: str, timeout: float = 15
     return document
 
 
+def _evidence_dir() -> Path:
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    try:
+        import agenthub_data_root
+        resolved = agenthub_data_root.resolve("runtime_probe")
+        if resolved is not None:
+            return Path(resolved) / "evidence" / "runtime"
+    except Exception:
+        pass
+    return EVIDENCE
+
+
+def evidence_path(client: str, *, for_write: bool = False) -> Path:
+    name = "%s.json" % client
+    primary = _evidence_dir() / name
+    if for_write:
+        return primary
+    if primary.is_file():
+        return primary
+    legacy = EVIDENCE / name
+    if legacy.is_file():
+        return legacy
+    return primary
+
+
 def record(document: dict, out: Path | None = None) -> Path:
-    path = Path(out) if out else EVIDENCE / ("%s.json" % document["client"])
+    path = Path(out) if out else evidence_path(document["client"], for_write=True)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n",
@@ -108,7 +134,7 @@ def record(document: dict, out: Path | None = None) -> Path:
 
 def load(client: str) -> dict:
     try:
-        return json.loads((EVIDENCE / ("%s.json" % client)).read_text(encoding="utf-8-sig"))
+        return json.loads(evidence_path(client, for_write=False).read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return {}
 

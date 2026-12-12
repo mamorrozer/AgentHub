@@ -1,8 +1,8 @@
 {
-  "baseline_id": "d1663ec",
-  "baseline_label": "v0.5.1 R3 offline closure",
-  "build_id": "v051-agy-primary-20261212-r4",
-  "built_at": "2026-12-12T11:39:22.449616+00:00",
+  "baseline_id": "b49db63",
+  "baseline_label": "v0.5.1 R4 agy discovery fix",
+  "build_id": "v051-agy-primary-20261212-r5",
+  "built_at": "2026-12-12T11:51:04.644250+00:00",
   "channel": "preview",
   "compatibility": {
     "peer_rule": "release 渠道要求 build_id 完全一致；dev/preview 允许同版本不同构建并给出 WARN",
@@ -50,7 +50,7 @@
       "version_source": null
     },
     "l01": {
-      "digest": "sha256:cc23af82b88248a6d394a6f6f5ced50ef3d5607ba44548a58e8d2326537696f0",
+      "digest": "sha256:4bf9ae2a8d737f761adb999363187593b60ad1f33723bbad58e17114e30d3972",
       "entry": "l01/bootstrap.py",
       "files": 18,
       "kind": "python",
@@ -220,8 +220,8 @@
   "python_requires": ">=3.12,<3.13",
   "python_tested": "3.12.10",
   "schema": "agenthub.release/1",
-  "source_digest": "sha256:cd83f7f4d61960fb4ddc18e9d658f8e9c9a18886df22a7caddb1b94cf0d06759",
-  "source_file_count": 1526,
+  "source_digest": "sha256:74670475d0d8987a598c51f02aa460ea42debf71d05715983949f8b87ed15a1a",
+  "source_file_count": 1528,
   "source_origin": "AgentHub_v0.3.0-dev",
   "version": "0.5.1-preview-candidate"
 }

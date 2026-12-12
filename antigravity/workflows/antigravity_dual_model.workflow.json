@@ -1,0 +1,30 @@
+{
+  "schema": "agenthub.antigravity.workflow/1",
+  "name": "antigravity_dual_model",
+  "description": "Codex-free Antigravity-primary dual-model collaboration: Gemini implementation -> Claude cross-family independent review -> deterministic local build and test verification.",
+  "codex_required": false,
+  "paid_overage_enabled": false,
+  "retry": "FORBIDDEN",
+  "stages": [
+    {
+      "id": "implement",
+      "role": "implement",
+      "provider": "antigravity-cli",
+      "model": "gemini-4-hydrogen-medium",
+      "fallback_models": ["gemini-4-neon-medium", "gemini-4-hydrogen-high"]
+    },
+    {
+      "id": "independent_review",
+      "role": "review",
+      "provider": "antigravity-cli",
+      "model": "claude-sonnet-5-5-medium",
+      "fallback_models": ["claude-sonnet-5-5-high", "gemini-4-neon-high"]
+    },
+    {
+      "id": "verify",
+      "role": "verify",
+      "provider": "local",
+      "command_hint": "Verify-Uart.ps1 / make test"
+    }
+  ]
+}

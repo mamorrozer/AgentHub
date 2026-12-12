@@ -197,7 +197,7 @@ def load() -> dict:
             "ok": bool(probe.get("ok")),
             "model_requests": int(probe.get("model_requests") or 0),
             "executable_sha256": probe.get("executable_sha256"),
-            "source": _cite(runtime_probe.EVIDENCE / ("%s.json" % client_id)),
+            "source": _cite(runtime_probe.evidence_path(client_id, for_write=False)),
         }
         entry["runtime_verified"] = runtime_probe.valid(client_id)
         accepted = acceptance_verify.load(client_id)
