@@ -25,16 +25,28 @@
     ],
     "antigravity": [
       "gemini-4-hydrogen-medium",
+      "gemini-4-hydrogen-high",
+      "gemini-4-hydrogen-low",
       "gemini-4-neon-medium",
       "gemini-4-neon-high",
+      "gemini-4-neon-low",
       "gemini-4-carbon-medium",
+      "claude-sonnet-5-5-medium",
+      "claude-sonnet-5-5-high",
+      "claude-opus-5-5-medium",
       "client-default"
     ],
     "antigravity-cli": [
       "gemini-4-hydrogen-medium",
+      "gemini-4-hydrogen-high",
+      "gemini-4-hydrogen-low",
       "gemini-4-neon-medium",
       "gemini-4-neon-high",
+      "gemini-4-neon-low",
       "gemini-4-carbon-medium",
+      "claude-sonnet-5-5-medium",
+      "claude-sonnet-5-5-high",
+      "claude-opus-5-5-medium",
       "client-default"
     ],
     "codex": [

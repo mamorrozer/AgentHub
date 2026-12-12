@@ -1,8 +1,8 @@
 {
-  "baseline_id": "ff127b3",
-  "baseline_label": "v0.5.1 post-R2 host log fix",
-  "build_id": "v051-offline-20261212-r3",
-  "built_at": "2026-12-12T04:45:20.419141+00:00",
+  "baseline_id": "d1663ec",
+  "baseline_label": "v0.5.1 R3 offline closure",
+  "build_id": "v051-agy-primary-20261212-r4",
+  "built_at": "2026-12-12T11:39:22.449616+00:00",
   "channel": "preview",
   "compatibility": {
     "peer_rule": "release 渠道要求 build_id 完全一致；dev/preview 允许同版本不同构建并给出 WARN",
@@ -220,7 +220,7 @@
   "python_requires": ">=3.12,<3.13",
   "python_tested": "3.12.10",
   "schema": "agenthub.release/1",
-  "source_digest": "sha256:6a04ba5e34f9e94b10a277f0813bbdc158fe3eca4144ae37a72e0cef9620e8c9",
+  "source_digest": "sha256:cd83f7f4d61960fb4ddc18e9d658f8e9c9a18886df22a7caddb1b94cf0d06759",
   "source_file_count": 1526,
   "source_origin": "AgentHub_v0.3.0-dev",
   "version": "0.5.1-preview-candidate"

@@ -71,3 +71,37 @@ class ClientDiscoveryTests(unittest.TestCase):
                     self.assertFalse(status["version_ok"])
                     self.assertEqual(status["code"], "VERSION_MISMATCH")
                     self.assertEqual(probe.call_count, 1)
+
+    def test_locate_agy_cli_prefers_localappdata_over_stale_ancestor_tools(self):
+        import shutil
+        from antigravity_worker import discovery
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td).resolve()
+            stale_ancestor = root / "workspace" / "tools" / "agy" / "bin" / "agy.exe"
+            stale_ancestor.parent.mkdir(parents=True)
+            stale_ancestor.write_bytes(b"stale")
+
+            official_user = root / "localappdata" / "agy" / "bin" / "agy.exe"
+            official_user.parent.mkdir(parents=True)
+            official_user.write_bytes(b"official")
+
+            nested_file = root / "workspace" / "personal" / "install" / "app" / "antigravity" / "src" / "antigravity_worker" / "discovery.py"
+            nested_file.parent.mkdir(parents=True)
+            nested_file.write_text("# stub\n", encoding="utf-8")
+            app_bundled = root / "workspace" / "personal" / "install" / "app" / "tools" / "agy" / "bin" / "agy.exe"
+
+            with patch.dict(os.environ, {"LOCALAPPDATA": str(root / "localappdata"), "AGENTHUB_AGY_EXE": "", "PATH": ""}), \
+                    patch.object(shutil, "which", return_value=None), \
+                    patch("agenthub_workers.provider_config.get_provider_override", return_value={}), \
+                    patch.object(discovery, "__file__", str(nested_file)), \
+                    patch.object(discovery, "DEFAULT_STANDALONE_AGY", app_bundled):
+                self.assertEqual(discovery.locate_agy_cli(), official_user.resolve())
+
+                app_bundled.parent.mkdir(parents=True)
+                app_bundled.write_bytes(b"bundled")
+                self.assertEqual(discovery.locate_agy_cli(), app_bundled.resolve())
+
+                app_bundled.unlink()
+                official_user.unlink()
+                self.assertEqual(discovery.locate_agy_cli(), stale_ancestor.resolve())

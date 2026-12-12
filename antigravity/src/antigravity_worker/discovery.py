@@ -89,10 +89,9 @@ def locate_agy_cli() -> Path | None:
             candidates.append(Path(str(local_cfg["executable"])))
     except Exception:
         pass
-    # Prefer a copy bundled inside this AgentHub root or sibling workspace tools/
-    here = Path(__file__).resolve()
-    for parent in list(here.parents)[:7]:
-        candidates.append(parent / "tools" / "agy" / "bin" / "agy.exe")
+    # Prefer a copy bundled inside this app root before PATH / user-level install,
+    # and only fall back to ancestor workspace tools/ last so a stale repo-level
+    # binary does not shadow the user's official %LOCALAPPDATA%\agy\bin\agy.exe.
     candidates.append(DEFAULT_STANDALONE_AGY)
     on_path = shutil.which("agy")
     if on_path:
@@ -100,6 +99,9 @@ def locate_agy_cli() -> Path | None:
     localappdata = os.environ.get("LOCALAPPDATA", "").strip()
     if localappdata:
         candidates.append(Path(localappdata) / "agy" / "bin" / "agy.exe")
+    here = Path(__file__).resolve()
+    for parent in list(here.parents)[:7]:
+        candidates.append(parent / "tools" / "agy" / "bin" / "agy.exe")
 
     for cand in candidates:
         try:
