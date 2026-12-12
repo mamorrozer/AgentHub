@@ -104,3 +104,42 @@ test("installed testing studio queries the mounted testing API", async () => {
     return { json: { ok: true, data: { targets: [], runs: [] } } };
   });
 });
+
+test("draft tracking waits for the correct ledger and only reads status", async () => {
+  let reads = 0;
+  const writes = [];
+  const source = "n02-test", tid = "N02-TC-T1";
+  await testPage(async page => {
+    await page.goto("http://agenthub.test/index.html?view=tasks");
+    await page.locator('[data-act="new-draft"]').first().click();
+    await page.locator("#draftGoal").fill("检查草稿");
+    await page.locator('[data-act="draft-preview"]').click();
+    await page.locator('[data-act="draft-write"]').click();
+    const track = page.locator("#draftTrack");
+    await track.click();
+    await page.locator("#draftTrackStatus").getByText(/未能读取/).waitFor();
+    await track.click();
+    await page.locator("#draftTrackStatus").getByText(/暂时无法确认/).waitFor();
+    await track.click();
+    await page.waitForURL("**/task_center.html?*");
+    assert.equal(new URL(page.url()).searchParams.get("task"), source + "::" + tid);
+    assert.deepEqual(writes, ["draft-compose", "draft-write"]);
+  }, (url, req) => {
+    if (url.pathname === "/api/taskcenter/form") return {json: {sources: [
+      {id: source, state: "ok", projects: [{id: "prj", name: "Test", state: "ok"}]}]}};
+    if (url.pathname === "/api/taskcenter/action") {
+      const name = req.postDataJSON().action;
+      writes.push(name);
+      return {json: name === "draft-compose" ? {check: {ok: true}, draft: {task_id: tid}}
+        : {result: {written: true, path: "inbox/test"}}};
+    }
+    if (url.pathname === "/api/taskcenter/task") {
+      assert.equal(req.method(), "GET");
+      assert.equal(url.searchParams.get("task_id"), tid);
+      assert.equal(url.searchParams.get("source"), source);
+      if (++reads === 1) return {status: 404, json: {error: "pending"}};
+      return {json: {source: {id: source}, task: {task_id: tid, state: "RECEIVED"},
+        ledger: {state: reads === 2 ? "APPROVED" : "RECEIVED"}}};
+    }
+  });
+});

@@ -528,13 +528,39 @@ async function writeDraftToInbox() {
     _pendingDraft = null;
     const message = result.duplicate ? "草稿已在 N02 草稿箱中" : "草稿已写入 N02 草稿箱";
     toast(message);
-    if (box) {
-      box.innerHTML = `<div class="panel">
-        <div class="row wrap">${truthBadge("live", message)}</div>
-        <div class="code mt-s">${esc(`agenthub-admin.cmd task-scan\nagenthub-admin.cmd task-approve ${tid}\nagenthub-admin.cmd task-run ${tid}`)}</div>
-      </div>`;
-    }
-    $("#modalFoot").innerHTML = `<button class="btn btn-primary" data-act="close-modal">完成</button>`;
+    const source = _pendingDraftSource;
+    const scan = "agenthub-admin.cmd task-scan";
+    box.innerHTML = `<div class="panel">
+      <div class="row wrap">${truthBadge("live", message)} <code>${esc(tid)}</code></div>
+      <p>在当前安装目录的 Windows 终端运行登记命令，再点击「跟踪此任务」。已登记的任务可直接跟踪。</p>
+      <div class="row wrap"><code>${scan}</code>
+        <button type="button" class="btn" data-copy="${encodeURIComponent(scan)}">复制登记命令</button></div>
+      <p role="status" id="draftTrackStatus">审批和执行仍需本人在终端完成。</p>
+    </div>`;
+    $("#modalFoot").innerHTML = `<button type="button" class="btn" data-act="close-modal">关闭</button>
+      <button type="button" class="btn btn-primary" id="draftTrack">跟踪此任务</button>`;
+    const track = $("#draftTrack");
+    const status = $("#draftTrackStatus");
+    track.addEventListener("click", async () => {
+      if (track.disabled) return;
+      track.disabled = true;
+      status.textContent = "正在核对任务登记状态…";
+      try {
+        const query = new URLSearchParams({source, task_id: tid});
+        const doc = await api.getJSON("/api/taskcenter/task?" + query);
+        if (!track.isConnected || !$("#modal").open) return;
+        if (doc.source?.id !== source || doc.task?.task_id !== tid || !doc.ledger?.state || doc.ledger.state !== doc.task.state) {
+          status.textContent = "暂时无法确认登记状态，请核对终端输出后重试。";
+          return;
+        }
+        const target = new URLSearchParams({source, task: source + "::" + tid});
+        window.location.assign("/task_center.html?" + target);
+      } catch (err) {
+        status.textContent = "未能读取任务，请确认登记成功后重试。" + (err.code || "");
+      } finally {
+        track.disabled = false;
+      }
+    });
     await load(false);
   } catch (err) {
     if (box.isConnected) box.innerHTML = `<div class="dangerbox">${esc(err.code || "WRITE_FAILED")} · ${esc(err.message)}</div>`;
