@@ -17,6 +17,15 @@ from run_acceptance_tests import acceptance_temp
 
 
 class SessionTests(unittest.TestCase):
+    def test_verified_success_clears_stale_pause_instructions(self):
+        report = {"observed_task_state": "RECEIVED", "task_execution": "NOT_RUN",
+                  "next_step": "approve", "executable": {"code": "APPROVAL_REQUIRED"},
+                  "task_approval": "PASS", "real_providers": "NOT_RUN"}
+        candidate._record_successful_task(report)
+        self.assertEqual(report, {"observed_task_state": "SUCCEEDED",
+                                 "task_execution": "PASS", "task_approval": "PASS",
+                                 "real_providers": "NOT_RUN"})
+
     def test_approval_at_the_poll_deadline_remains_resumable(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)

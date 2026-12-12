@@ -185,20 +185,25 @@ class TestPersonalLocalPolicy(unittest.TestCase):
         self.assertFalse(handoffs["workbuddy-acp"]["automatic_dispatch"])
 
 
+class FixtureBroker(Task27HostBrokerBridge):
+    """Use the TASK27 process backend only for synthetic requests."""
+    test_only = True
+
+
 class TestRealBrokerLifecycle(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="ah30-test-")
         self.base = Path(self.tmp.name)
         self.script = self.base / "deterministic_client.py"
         self.script.write_text(CLIENT_SOURCE, encoding="utf-8")
-        self.bridge = Task27HostBrokerBridge(
+        self.bridge = FixtureBroker(
             root=self.base / "bridge", state_root=self.base / "state")
         self.config = {
             "executable": sys.executable,
             "executable_sha256": sha256_file(Path(sys.executable)),
-            "enabled": True, "real_preflight_approved": True,
+            "enabled": True, "preflight_approved": True,
             "model": "deterministic/local",
-            "real_mode": True, "timeout_seconds": 20, "max_launches": 1,
+            "test_only": True, "real_mode": False, "timeout_seconds": 20, "max_launches": 1,
         }
 
     def tearDown(self):
@@ -223,6 +228,10 @@ class TestRealBrokerLifecycle(unittest.TestCase):
                           poll_interval=0.25)
         self.assertEqual(result["final_status"], "RESULT_READY", result)
         self.assertTrue(result["start"]["data"]["launch"]["host_fact_verified"])
+        launch = result["start"]["data"]["launch"]
+        self.assertIs(launch["test_only"], True)
+        self.assertEqual(launch["execution_tier"], "TEST_ONLY")
+        self.assertIs(launch["production_eligible"], False)
         summary = collect_summary(result)
         self.assertTrue(summary["artifacts"])
         self.assertTrue(all(a["verified"] for a in summary["artifacts"]))

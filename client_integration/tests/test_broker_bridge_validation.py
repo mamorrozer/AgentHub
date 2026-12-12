@@ -31,6 +31,8 @@ class TestPrepareValidation(unittest.TestCase):
     def _request(self, **overrides):
         request = {
             "schema": "agenthub.launch-request/1",
+            "execution_tier": "TEST_ONLY", "execution_mode": "TEST_ONLY",
+            "test_only": True, "real_mode": False, "production_eligible": False,
             "argv": [str(self.exe), "--flag"],
             "cwd": str(self.cwd),
             "env": {},
@@ -62,6 +64,13 @@ class TestPrepareValidation(unittest.TestCase):
     def test_wrong_schema_refused(self):
         self._assert_refused(self._request(schema="agenthub.launch-request/2"),
                              detail="wrong launch request schema")
+
+    def test_missing_or_elevated_tier_refused(self):
+        missing = self._request()
+        del missing["execution_tier"]
+        for request in (missing, self._request(execution_tier="REAL_LOW_PRIVILEGE"),
+                        self._request(production_eligible=True)):
+            self._assert_refused(request, reason_code="EXECUTION_TIER_MISMATCH")
 
     def test_argv_not_list_refused(self):
         self._assert_refused(self._request(argv="not-a-list"),

@@ -186,6 +186,14 @@ def isolated_recovery_probe(live: Path, destination: Path) -> dict:
     return result
 
 
+def _record_successful_task(report):
+    """Discard pause-only hints after the ledger and result have been verified."""
+    report["task_execution"] = "PASS"
+    report["observed_task_state"] = "SUCCEEDED"
+    report.pop("next_step", None)
+    report.pop("executable", None)
+
+
 def accept(archive: Path, work: Path, *, full_tests: bool, port: int | None,
            approval_window: int = 0, browser_exe: Path | None = None,
            resume: bool = False, prepare: bool = False) -> dict:
@@ -530,7 +538,7 @@ if __name__ == '__main__':
                     checks["business_flow"] = {"outcome": "PASS", "task_id": task_id,
                                                "state": "SUCCEEDED", "attempts": 1,
                                                "result_sha256": result["sha256"]}
-                    report["task_execution"] = "PASS"
+                    _record_successful_task(report)
                     session['report'] = report
                     save_session(work, session)
                     refuse("task_run_replay", "agenthub-admin.cmd", "task-run", task_id,

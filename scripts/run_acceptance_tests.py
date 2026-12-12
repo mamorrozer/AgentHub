@@ -238,6 +238,7 @@ def run(work: Path, *, temp_override: Path | None = None, external_work: bool = 
         ("key_subset", ROOT, py + ["-m", "unittest", "tests.test_ae04_execution_history",
           "tests.test_c3_fixes", "tests.test_af01r3_consistency", "tests.test_af01r3_console_kind", "-v"], "unittest"),
         ("full_unit", ROOT, py + ["-m", "unittest", "discover", "-s", "tests", "-t", ".", "-v"], "unittest"),
+        ("clients", ROOT, py + ["-m", "unittest", "discover", "-s", "client_integration/tests", "-v"], "unittest"),
         ("antigravity", ROOT, py + ["antigravity/tests/run_tests.py"], "unittest"),
         ("af05_recovery", ROOT / "tools/af05_migration", py + ["tests/recovery_tests.py"], "unittest"),
         ("af05_integration", ROOT / "tools/af05_migration", py + ["tests/product_integration.py", "--product", str(ROOT)], "unittest"),

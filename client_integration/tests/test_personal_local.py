@@ -169,21 +169,25 @@ class TestCreatePersonalLocalAdapter(unittest.TestCase):
 
 class TestUnavailableHandoffs(unittest.TestCase):
     def test_real_config_keeps_explicit_human_handoffs(self):
-        handoffs = pl.unavailable_handoffs(pl.load_clients())
-        # TASK33 delivered: the disabled Antigravity path is now the official
-        # agy CLI and is no longer a human handoff (V1.3/V1.4 made it first-class),
-        # so only WorkBuddy and Codex remain explicit manual handoffs.
-        self.assertEqual(set(handoffs), {"workbuddy-acp", "codex"})
+        config = pl.load_clients()
+        handoffs = pl.unavailable_handoffs(config)
+        self.assertEqual(set(handoffs), {
+            "workbuddy-acp", "workbuddy-intl", "antigravity-local",
+            "antigravity-local-claude", "antigravity-cli", "antigravity-cli-test",
+            "antigravity-cli-complex", "antigravity-cli-review",
+        })
+        for entry in handoffs.values():
+            self.assertIs(entry["automatic_dispatch"], False)
         self.assertEqual(handoffs["workbuddy-acp"], {
             "reason_code": "ACP_INITIALIZE_UNPROVEN",
             "handoff": "workbuddy-manual",
             "automatic_dispatch": False,
         })
-        self.assertEqual(handoffs["codex"], {
-            "reason_code": "DISABLED_BY_TASK",
-            "handoff": "manual_review",
-            "automatic_dispatch": False,
-        })
+        codex = config["clients"]["codex"]
+        self.assertIs(codex["enabled"], True)
+        for key in ("auto_dispatch_candidate", "real_mode", "real_preflight_approved"):
+            self.assertIs(codex[key], False)
+        self.assertEqual(codex["reason_code"], "OWNER_APPROVAL_REQUIRED")
 
     def test_default_reason_and_handoff(self):
         clients = {"clients": {"mystery": {"adapter_kind": "mystery", "enabled": False}}}

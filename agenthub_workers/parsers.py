@@ -7,6 +7,7 @@ success into RESULT_READY; artifact verification is a separate operation.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 from .stdio import JsonlDecoder, StreamProtocolError, decode_jsonl_text, extract_json_objects
 
@@ -127,7 +128,8 @@ def parse_opencode_stream(stdout_text, *, expected_session=None, expected_model=
 
 
 def parse_doubao_stdout(stdout_text, *, expected_session=None, expected_model=None,
-                        expected_task_id=None):
+                        expected_task_id=None, allow_file_tools=False, expected_cwd=None):
+    """Optional post-hoc inspection of a reported artifact write. Never runs tools."""
     objects = list(extract_json_objects(stdout_text or ""))
     if not objects:
         return _error("INVALID_JSON", "Doubao stdout contained no JSON object")
@@ -148,11 +150,29 @@ def parse_doubao_stdout(stdout_text, *, expected_session=None, expected_model=No
     session = str(session)
     if expected_session is not None and session != str(expected_session):
         return _error("SESSION_MISMATCH", "session ID differs from the prepared session")
-    tool_calls = final.get("tool_calls")
-    if tool_calls is None:
-        tool_calls = final.get("toolCalls")
-    if tool_calls not in (None, [], {}):
-        return _error("UNEXPECTED_TOOL_EVENT", "Doubao emitted tool calls")
+    reports = [final[key] for key in ("tool_calls", "toolCalls")
+               if final.get(key) not in (None, [], {})]
+    tool_calls = reports[0] if reports else []
+    if reports:
+        if (allow_file_tools is not True or len(reports) != 1
+                or not isinstance(tool_calls, list) or len(tool_calls) != 1):
+            return _error("UNEXPECTED_TOOL_EVENT", "Doubao emitted tool calls")
+        call = tool_calls[0]
+        if not isinstance(call, dict) or call.get("name") != "Write":
+            return _error("UNEXPECTED_TOOL_EVENT", "Only an artifact Write may be reported")
+        args = call.get("input")
+        raw = args.get("file_path") if isinstance(args, dict) else None
+        try:
+            root = Path(expected_cwd)
+            target = Path(raw)
+            if not root.is_absolute() or not root.is_dir() or not target.is_absolute():
+                raise ValueError
+            root = root.resolve(strict=True)
+            expected = root / "outputs" / "artifact.json"
+            if ".." in target.parts or target != expected or target.resolve() != expected:
+                raise ValueError
+        except (TypeError, ValueError, OSError, RuntimeError):
+            return _error("TOOL_SCOPE_VIOLATION", "Expected a write to outputs/artifact.json")
     payload = final.get("result")
     if isinstance(payload, dict):
         text = payload.get("content")
@@ -180,6 +200,7 @@ def parse_doubao_stdout(stdout_text, *, expected_session=None, expected_model=No
         "usage": usage if isinstance(usage, dict) else None,
         "client_report": {
             "protocol": "doubao-json",
+            **({"tool_calls": tool_calls} if reports else {}),
             "subtype": subtype,
             "is_error": final.get("is_error"),
             "duration_ms": final.get("duration_ms"),

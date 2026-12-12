@@ -113,6 +113,22 @@ class TestDoubaoParser(unittest.TestCase):
             self._assert_rejected(text, "TOOL_SCOPE_VIOLATION",
                                   allow_file_tools=True, expected_cwd=str(work))
 
+    def test_report_only_rejects_ambiguous_or_other_destinations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            def write(path):
+                return [{"name": "Write", "input": {"file_path": str(path)}}]
+            allowed = write(root / "outputs" / "artifact.json")
+            self._assert_rejected(_doubao(tool_calls=[], toolCalls=allowed),
+                                  "UNEXPECTED_TOOL_EVENT")
+            options = dict(allow_file_tools=True, expected_cwd=tmp)
+            self._assert_rejected(_doubao(tool_calls=allowed, toolCalls=allowed),
+                                  "UNEXPECTED_TOOL_EVENT", **options)
+            for path in ("outputs/artifact.json", root / "other.json",
+                         root / "sub" / ".." / "outputs" / "artifact.json"):
+                self._assert_rejected(_doubao(tool_calls=write(path)),
+                                      "TOOL_SCOPE_VIOLATION", **options)
+
     def test_scoped_tool_call_accepted(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp) / "work"
