@@ -267,6 +267,48 @@ class ProviderIntegrationTests(unittest.TestCase):
             req["reasoning_effort"] = effort
         return req
 
+    def _check_plan_io(self, provider, client, model):
+        from agenthub_workers import provider_verification as checks
+        source = self.project / checks.SOURCE
+        source.parent.mkdir()
+        source.write_bytes(checks.SAMPLE.encode())
+        self._allow_project_and_budget(client, limit=1)
+        if provider == "codex":
+            self._allow_project_and_budget("codex", limit=1)
+        # This fixture fails unless the approved input actually reached cwd.
+        stub = _STUB_WORKER_PY.replace("cwd = Path.cwd()", """cwd = Path.cwd()
+assert (cwd / "inputs/sample_math.py").read_bytes() == %r
+(cwd / 'outputs').mkdir(exist_ok=True)
+(cwd / 'outputs/verify_note.txt').write_bytes(b'OK')
+""" % source.read_bytes())
+        self.stub_py.write_text(stub, encoding="utf8")
+        self._write_worker_profile(provider, {
+            "enabled": True, "test_only": True, "preflight_approved": True,
+            "executable": self.py_exe, "executable_sha256": self.py_sha,
+            "argv_prefix": [str(self.stub_py)], "model": model,
+            "auth_mode": "chatgpt_oauth", "subscription_status": "available",
+            "login_verified": True, "timeout_seconds": 15,
+        })
+        task = self._task(client_id=client, model=model, attempt="plan", effort="low")
+        task.update(origin="cli", entrypoint="cli", prompt=checks.PROMPT,
+                    inputs=[{"path": checks.SOURCE, "sha256": checks.SOURCE_HASH}],
+                    expected_artifacts=[checks.OUTPUT])
+        with patch.dict(os.environ, {"AH_TEST_PROVIDER": provider, "AH_TEST_MODE": "ok",
+                                     "AH_TEST_REPORT_MODEL": model}):
+            result = bridge.execute_step(task, auto_cleanup=True)
+        self.assertEqual(result["status"], "RESULT_READY", result)
+        self.assertEqual((self.project / checks.OUTPUT).read_bytes(), b"OK")
+        self.assertTrue(result["test_only"])
+        self.assertEqual(result["quota_settlement"]["action"], "consume")
+        self.assertTrue(history.verify_export(self.project, task["task_id"])["ok"])
+        self.assertEqual(checks.verify_result(self.project, task, result), "LAUNCH_EVIDENCE_UNVERIFIED")
+
+    def test_codex_plan_io_offline(self):
+        self._check_plan_io("codex", "codex-deep", "gpt-6.1-sol")
+
+    def test_antigravity_plan_io_offline(self):
+        self._check_plan_io("antigravity", "antigravity-cli", "gemini-4-hydrogen-medium")
+
     # 1. Antigravity / Gemini CLI lifecycle via l01/bridge.py
     def test_antigravity_full_lifecycle_and_reported_model(self):
         self._allow_project_and_budget("antigravity-cli", limit=3)

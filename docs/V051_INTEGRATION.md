@@ -16,6 +16,17 @@
 
 在安装目录运行 provider-setup.cmd doctor --json。installed 与 pin_ok 表示二进制发现及散列匹配，登录状态仍需验证。仅在核对来源和版本后使用交互式 pin-sync。不要把凭据写进工程。宿主信任、模型额度及单次调用按 [真实验证计划](V05_REAL_VALIDATION_PLAN.md) 单独确认。本地所有者模式没有文件或网络沙箱保证。生产隔离资格仍为 BLOCKED。
 
+## 单次接入检查
+
+在独立安装目录运行以下命令。每个模型使用单独的新目录。第二条可重复执行，只读检查计划、输入、宿主、策略、运行时、文件指纹和本地额度。退出码 2 表示仍有阻断项。PREFLIGHT_ONLY 仅表明静态检查通过，无法证明登录或远端额度。
+
+~~~powershell
+.\provider-setup.cmd verify-plan --provider antigravity-cli --model gemini-4-hydrogen-medium --work ..\agy-check --json
+.\provider-setup.cmd verify-check --provider antigravity-cli --model gemini-4-hydrogen-medium --work ..\agy-check --json
+~~~
+
+Codex 使用 codex、gpt-6.1-sol 和独立的 ..\codex-check。先核实账户可用的模型和认证方式。两个计划默认均禁用。本人按真实验证计划分别审批后才能进入 verify-run。等待上限为 120 秒。看到 verification_attempt.json 后禁止重放，即使中断或未生成报告也应先对账。结果要求宿主启动记录、任务身份、实际模型、额度恰好扣一次、发布和复核散列全部匹配。输出必须为 OK，可带一个行尾换行。
+
 ## 回归
 
 在准备好离线依赖与浏览器缓存的 Windows Python 3.12 环境运行 scripts/run_acceptance_tests.py --work runtime/v051-check。使用新目录。该套件包含客户端集成和页面模拟测试。独立安装验收另用 scripts/accept_candidate.py。恢复验收会话后，执行成功的报告会清理旧的待审批提示。

@@ -30,6 +30,7 @@ for _p in (str(ROOT), str(ROOT / "src"), str(ROOT / "client_integration" / "src"
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+from . import provider_verification as verification
 from .host_trust import (  # noqa: E402
     BACKEND_ACKS,
     expected_acknowledgement,
@@ -173,19 +174,7 @@ def cmd_doctor(args) -> dict[str, Any]:
         from agenthub_ext import config as ext_cfg
         worker_proj = str(policy_doc.get("default_project") or "agenthub")
         codex_gate = ext_cfg.codex_gate(policy_doc, worker_proj)
-        budgets: dict[str, Any] = {}
-        try:
-            from personal import quota
-            snap = quota.snapshot(proj)
-            if isinstance(snap, dict) and isinstance(snap.get("budgets"), dict):
-                budgets = {
-                    "antigravity-cli": snap["budgets"].get("antigravity-cli"),
-                    "codex": snap["budgets"].get("codex"),
-                }
-            else:
-                budgets = snap
-        except Exception as exc:
-            budgets = {"error": str(exc)}
+        budgets = {key: verification.budget(proj, key) for key in ("antigravity-cli", "codex")}
         project_status = {
             "project": str(proj),
             "policy_file": str(policy_file),
@@ -285,13 +274,15 @@ def cmd_pin_sync(args) -> dict[str, Any]:
 
 def cmd_verify_plan(args) -> dict[str, Any]:
     work = Path(args.work).resolve()
-    (work / "src").mkdir(parents=True, exist_ok=True)
+    if work.exists() and (not work.is_dir() or any(work.iterdir())):
+        raise ValueError("VERIFICATION_WORK_NOT_EMPTY: use a new directory for each plan")
+    (work / "src").mkdir(parents=True, exist_ok=False)
     (work / "tests").mkdir(parents=True, exist_ok=True)
     personal_dir = work / ".agenthub_personal"
     personal_dir.mkdir(parents=True, exist_ok=True)
 
     (work / "src" / "sample_math.py").write_text(
-        "def add(a: int, b: int) -> int:\n    return a + b\n",
+        verification.SAMPLE,
         encoding="utf-8",
         newline="\n",
     )
@@ -324,6 +315,11 @@ def cmd_verify_plan(args) -> dict[str, Any]:
     runbook = [
         f"1. Inspect readiness without a model call: provider-setup.cmd doctor --project \"{work}\" --json",
         f"2. Pin only this local executable and SHA-256: provider-setup.cmd pin-sync --provider {args.provider}",
+        f"2a. Inspect all blockers with provider-setup.cmd verify-check --provider {args.provider} "
+        f'--model {args.model} --work "{work}" --json. No model is launched.',
+        f"2b. After owner review, record the separate runtime version probe for {provider_key}. "
+        "Configure the exact local worker_policy.json project entry, authentication and subscription. "
+        "Do not infer authorization or quota from discovery.",
         "3. Review LOCAL_TRUSTED_OWNER: DPAPI-protected local keys, owner TTY, one-launch budget, "
         "authorized project, and Job Object lifecycle; this is NOT a security sandbox or production isolation.",
         "4. If Host Trust is not provisioned, the owner provisions LOCAL_TRUSTED_OWNER from a local TTY "
@@ -344,6 +340,8 @@ def cmd_verify_plan(args) -> dict[str, Any]:
         "work_dir": str(work),
         "worker_profile_path": str(profile_path),
         "worker_profile_created_disabled": profile_created,
+        "input_sha256": verification.SOURCE_HASH,
+        "expected_output": verification.OUTPUT,
         "max_launches": 1,
         "retry": "FORBIDDEN",
         "budget_approval": "PENDING_SEPARATE_OWNER_APPROVAL",
@@ -357,7 +355,11 @@ def cmd_verify_plan(args) -> dict[str, Any]:
 
 
 def cmd_verify_run(args) -> dict[str, Any]:
+    if getattr(args, "test_harness", False) or os.environ.get("AGENTHUB_DATA_ROOT_MODE") == "test":
+        raise PermissionError("REAL_VERIFICATION_FORBIDDEN_IN_TEST_MODE")
     _require_interactive_console(args, "verify-run")
+    if not 1 <= args.timeout <= 120:
+        raise ValueError("timeout must be between 1 and 120 seconds")
     if not args.confirm_live_budget:
         raise PermissionError("CONFIRM_LIVE_BUDGET_REQUIRED: pass --confirm-live-budget to authorize 1 launch")
     work = Path(args.work).resolve()
@@ -370,12 +372,10 @@ def cmd_verify_run(args) -> dict[str, Any]:
                 "reason_code": "VERIFICATION_PLAN_REQUIRED",
                 "detail": "create and review verify_plan.json before a bounded run"}
     plan = json.loads(plan_path.read_text(encoding="utf-8"))
-    if (plan.get("provider") != args.provider or plan.get("model") != args.model
-            or plan.get("execution_tier") != "LOCAL_TRUSTED_OWNER"
-            or plan.get("max_launches") != 1 or plan.get("retry") != "FORBIDDEN"):
+    error = verification.binding_error(work, plan, args.provider, args.model)
+    if error:
         return {"schema": "agenthub.provider-verify-report/1", "status": "BLOCKED",
-                "reason_code": "VERIFICATION_PLAN_MISMATCH",
-                "detail": "provider, model, tier, one-launch limit, or retry policy differs from the reviewed plan"}
+                "reason_code": error}
     if plan.get("budget_approval") != "OWNER_APPROVED_SEPARATELY":
         return {"schema": "agenthub.provider-verify-report/1", "status": "BLOCKED",
                 "reason_code": "USER_BUDGET_REQUIRED",
@@ -410,6 +410,10 @@ def cmd_verify_run(args) -> dict[str, Any]:
             "detail": trust.get("detail") or "LOCAL_TRUSTED_OWNER Host Trust is not verified",
         }
 
+    check = verification.inspect(work, args.provider, args.model, args.effort)
+    if check["blockers"]:
+        return {"schema": "agenthub.provider-verify-report/1", "status": "BLOCKED",
+                "reason_code": check["blockers"][0], "preflight": check}
     from l01 import bridge
     run_token = secrets.token_hex(8)
     provider_key = "antigravity" if args.provider == "antigravity-cli" else "codex"
@@ -427,36 +431,65 @@ def cmd_verify_run(args) -> dict[str, Any]:
         "model": args.model,
         "reasoning_effort": args.effort,
         "role": "execute",
-        "origin": "operator_verify_run",
-        "entrypoint": "provider_cli",
+        "origin": "cli",
+        "entrypoint": "cli",
         "execution_tier": "LOCAL_TRUSTED_OWNER",
         "budget": {"unit": "launches", "max_launches": 1},
         "retry_policy": "FORBIDDEN",
-        "prompt": "Read src/sample_math.py and write outputs/verify_note.txt containing only OK.",
-        "inputs": ["src/sample_math.py"],
-        "expected_artifacts": ["outputs/verify_note.txt"],
+        "prompt": verification.PROMPT,
+        "inputs": [{"path": verification.SOURCE, "sha256": verification.SOURCE_HASH}],
+        "expected_artifacts": [verification.OUTPUT],
         "timeout_seconds": args.timeout,
     }
-    result = bridge.execute_step(request)
+    try:
+        verification.claim(work, request)
+    except FileExistsError:
+        return {"schema": "agenthub.provider-verify-report/1", "status": "BLOCKED",
+                "reason_code": "VERIFICATION_ATTEMPT_EXISTS"}
+    try:
+        result = bridge.execute_step(request)
+        failure = verification.verify_result(work, request, result)
+    except Exception as exc:
+        # Never repeat a dispatch whose outcome could not be established.
+        result = {"status": "UNCERTAIN", "detail": type(exc).__name__}
+        failure = "VERIFICATION_OUTCOME_UNKNOWN"
+    before = check["budget"]
+    after = verification.budget(work, args.provider)
+    if not failure and not verification.one_charge(before, after):
+        failure = "QUOTA_DELTA_UNVERIFIED"
     report = {
         "schema": "agenthub.provider-verify-report/1",
         "verified_at": utc_now(),
         "provider": args.provider,
+        "attempt_id": request["attempt_id"],
+        "task_id": request["task_id"],
+        "run_id": request["run_id"],
         "requested_model": args.model,
-        "reported_model": result.get("reported_model") or result.get("model_id") or "UNKNOWN",
-        "status": result.get("status"),
-        "reason_code": result.get("reason_code"),
-        "reason_detail": result.get("reason_detail") or result.get("error"),
+        "reported_model": result.get("reported_model") or "UNKNOWN",
+        "model_match": result.get("model_match"),
+        "worker_status": result.get("status"),
+        "status": ("RESULT_READY" if not failure else
+                   "REJECTED" if result.get("status") == "RESULT_READY" else result.get("status")),
+        "reason_code": failure or "OK",
+        "reason_detail": result.get("detail") or result.get("reason_detail") or result.get("error"),
         "usage": result.get("usage"),
         "artifacts": result.get("artifacts") or [],
+        "launch_started": result.get("launch_started"),
+        "quota_reservation_id": result.get("quota_reservation_id"),
+        "quota_settlement": result.get("quota_settlement"),
+        "budget_before": check["budget"],
+        "budget_after": after,
+        "retry_count": 0,
         "stdout_sha256": result.get("stdout_sha256"),
         "stderr_sha256": result.get("stderr_sha256"),
         "tree_empty": result.get("tree_empty"),
         "trust_profile": trust.get("trust_profile"),
         "isolation_claim": trust.get("isolation_claim"),
         "host_key_id": trust.get("host_key_id"),
+        "artifact_verified": failure is None,
+        "production_eligible": False,
     }
-    atomic_write_json(work / "verification_report.json", report)
+    atomic_write_json(work / verification.REPORT, report)
     return report
 
 
@@ -489,6 +522,13 @@ def main(argv: list[str] | None = None) -> int:
     p_plan.add_argument("--work", required=True)
     p_plan.add_argument("--json", action="store_true")
 
+    p_check = sub.add_parser("verify-check", help="Inspect one plan without granting or running")
+    p_check.add_argument("--provider", required=True, choices=["antigravity-cli", "codex"])
+    p_check.add_argument("--model", required=True)
+    p_check.add_argument("--work", required=True)
+    p_check.add_argument("--effort", default="low")
+    p_check.add_argument("--json", action="store_true")
+
     p_run = sub.add_parser("verify-run", help="Execute 1 bounded verification launch")
     p_run.add_argument("--provider", required=True, choices=["antigravity-cli", "codex"])
     p_run.add_argument("--model", required=True)
@@ -509,6 +549,8 @@ def main(argv: list[str] | None = None) -> int:
             out = cmd_pin_sync(args)
         elif args.command == "verify-plan":
             out = cmd_verify_plan(args)
+        elif args.command == "verify-check":
+            out = verification.inspect(Path(args.work).resolve(), args.provider, args.model, args.effort)
         elif args.command == "verify-run":
             out = cmd_verify_run(args)
         else:
@@ -520,6 +562,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     print(json.dumps(out, ensure_ascii=False, indent=2))
+    if args.command == "verify-check" and out["blockers"]:
+        return 2
     if args.command == "verify-run" and out.get("status") != "RESULT_READY":
         return 1
     return 0

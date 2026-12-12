@@ -669,6 +669,13 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
     task["model"] = model
     task["reasoning_effort"] = effort
     task["effort"] = effort
+    timeout = float(config.get("timeout_seconds") or 300)
+    if task.get("timeout_seconds") is not None:
+        cap = task["timeout_seconds"]
+        if type(cap) is not int or cap <= 0:
+            return _public_result(task, status="BLOCKED", reason="INVALID_TIMEOUT",
+                                  requested_model=model, test_only=test_only)
+        timeout = min(timeout, cap)
 
     try:
         tier = _execution_tier(task, config)
@@ -885,7 +892,6 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
             host_broker_proof=broker_report.get("proof"), test_only=test_only,
         )
 
-    timeout = float(config.get("timeout_seconds") or 300)
     deadline = time.monotonic() + timeout
     polled = started
     timed_out = False

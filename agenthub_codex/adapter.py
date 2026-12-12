@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 from pathlib import Path
 
 from . import artifacts, auth, argv as argv_mod, context, recursion, result as result_mod
@@ -27,7 +28,12 @@ from .errors import CodexError
 from .sessions import SessionStore
 
 try:  # imported only when the worker package is on PYTHONPATH
+    from agenthub_workers import fs_security as fs
     from agenthub_workers.base import CliWorkerAdapter
+    from agenthub_workers.budget import BudgetLedger
+    from agenthub_workers.ids import validate_task
+    from agenthub_workers.manifest import MAX_INPUT_BYTES, _sensitive
+    from agenthub_workers.storage import sha256_file
     from agenthub_workers.stdio import StreamProtocolError, decode_jsonl_text
 except ImportError as exc:  # pragma: no cover - configuration error, not logic
     raise ImportError(
@@ -36,6 +42,10 @@ except ImportError as exc:  # pragma: no cover - configuration error, not logic
     ) from exc
 
 ADAPTER_OWNED_ARTIFACTS = ("client_report.json",)
+
+
+class _ProjectionError(ValueError):
+    pass
 
 
 class CodexDeepAdapter(CliWorkerAdapter):
@@ -109,17 +119,53 @@ class CodexDeepAdapter(CliWorkerAdapter):
                 cfg["reasoning_effort"] = task["effort"]
         return cfg
 
+    def _input_context(self, task):
+        """Keep source paths private and budget the bytes actually selected."""
+        entries = task.get("inputs")
+        if not isinstance(entries, list):
+            raise CodexError("INPUT_INVALID", "inputs must be a list")
+        root = self.config.get("project") or task.get("project")
+        if entries and not root:
+            raise CodexError("CONTEXT_INPUT_PATH_REFUSED", "a project root is required")
+        project = Path(root).resolve(strict=True) if entries else None
+        limits = {**context.LIMITS, **(self.config.get("context_limits") or {})}
+        if len(entries) > limits["max_inputs"]:
+            raise CodexError("CONTEXT_INPUT_COUNT_EXCEEDED", "too many inputs")
+        sources, visible, seen = [], [], set()
+        total = 0
+        for item in entries:
+            entry = {"path": item} if isinstance(item, str) else item
+            if not isinstance(entry, dict) or not isinstance(entry.get("path"), str):
+                raise CodexError("INPUT_INVALID", "input path required")
+            path = Path(entry["path"])
+            rel = path.relative_to(project).as_posix() if path.is_absolute() else path.as_posix()
+            rel = fs.check_relative(rel)
+            if _sensitive(project / rel) or rel.split("/")[0].casefold() in {
+                    ".git", ".agenthub", ".agenthub_personal"}:
+                raise CodexError("SENSITIVE_INPUT_REFUSED", "private input refused")
+            name = path.name.casefold()
+            if name in seen:
+                raise CodexError("INPUT_INVALID", "ambiguous input basename")
+            seen.add(name)
+            with fs.pin_target(project, rel, create_parents=False) as pin:
+                size = pin.leaf["size"]
+                if size is None or size > MAX_INPUT_BYTES:
+                    raise CodexError("INPUT_INVALID", "missing or oversized input")
+                if "bytes" in entry and (type(entry["bytes"]) is not int or entry["bytes"] != size):
+                    raise CodexError("INPUT_INVALID", "input size changed")
+                total += size
+                if total > limits["max_input_bytes"]:
+                    raise CodexError("CONTEXT_INPUT_BYTES_EXCEEDED", "input byte budget exceeded")
+                digest = sha256_file(pin.target)
+                if entry.get("sha256") is not None and str(entry["sha256"]).lower() != digest:
+                    raise CodexError("INPUT_HASH_MISMATCH", "input content changed")
+                sources.append({"path": str(pin.target), "sha256": digest})
+                visible.append({"path": "inputs/" + path.name, "sha256": digest, "bytes": size})
+        payload = context.build(task.get("prompt"), visible, limits=self.config.get("context_limits"))
+        return dict(task, inputs=sources), payload
+
     def prepare(self, task):
         effective_config = self._effective_config(task)
-        try:
-            payload = context.build(
-                task.get("prompt"),
-                [entry for entry in (task.get("inputs") or []) if isinstance(entry, dict)],
-                limits=effective_config.get("context_limits"),
-            )
-        except CodexError as exc:
-            return self._base_envelope("prepare", task, "REJECTED", exc.code,
-                                       reason_detail=exc.detail, data=exc.evidence)
         try:
             auth_decision = self._auth_decision().require()
         except CodexError as exc:
@@ -135,10 +181,28 @@ class CodexDeepAdapter(CliWorkerAdapter):
         except CodexError as exc:
             return self._base_envelope("prepare", task, "BLOCKED", exc.code,
                                        reason_detail=exc.detail, data=exc.evidence)
+        try:
+            validate_task(task)
+        except ValueError as exc:
+            return self._base_envelope("prepare", task, "REJECTED", "INPUT_INVALID",
+                                       reason_detail=str(exc))
+        try:
+            task, payload = self._input_context(task)
+            for directory in ("inputs", "work"):
+                fs.assert_no_links_in_chain(self.state_root, self._run_root(task) / directory)
+        except (OSError, ValueError, fs.PathSafetyError) as exc:
+            return self._base_envelope("prepare", task, "REJECTED", "CONTEXT_INPUT_PATH_REFUSED",
+                                       reason_detail=str(exc))
+        except CodexError as exc:
+            return self._base_envelope("prepare", task, "REJECTED", exc.code,
+                                       reason_detail=exc.detail, data=exc.evidence)
         self.config = effective_config
         self.model_id = effective_config.get("model")
         self._context_payload = payload
-        envelope = super().prepare(task)
+        try:
+            envelope = super().prepare(task)
+        except _ProjectionError as exc:
+            return self._refuse_inputs("prepare", task, self._state_for(task), exc)
         envelope["data"]["context"] = {
             "prompt_chars": payload["prompt_chars"],
             "estimate_tokens": payload["estimate_tokens"],
@@ -165,8 +229,60 @@ class CodexDeepAdapter(CliWorkerAdapter):
                              % (session_id, entry["thread_id"]))
         return True
 
+    def _refuse_inputs(self, operation, task, state, error):
+        limit = (task.get("budget") or {}).get("max_launches", self.config.get("max_launches", 1))
+        ledger = BudgetLedger(self._run_root(task), limit, test_only=not self.real_mode)
+        ledger.release(task, reason="INPUT_INVALID")
+        state.transition("REJECTED" if operation == "prepare" else "BLOCKED",
+                         "INPUT_INVALID", detail=str(error), budget=ledger.snapshot())
+        return self._envelope_for_state(operation, state)
+
+    def _start_locked(self, task, state):
+        try:
+            doc = state.get()
+        except FileNotFoundError:
+            return super()._start_locked(task, state)
+        if doc["status"] == "PREPARED":
+            try:
+                inputs = doc["request"]["inputs"]
+                root = self._run_root(task)
+                directory = root / "work" / "inputs"
+                fs.assert_no_links_in_chain(self.state_root, directory)
+                expected = {"inputs"} if inputs else set()
+                if isinstance(self.config.get("output_schema"), dict):
+                    expected.add("output_schema.json")
+                if {p.name for p in directory.parent.iterdir()} != expected:
+                    raise _ProjectionError("workspace file list changed")
+                actual = {p.name for p in directory.iterdir()} if directory.exists() else set()
+                if actual != {entry["source_name"] for entry in inputs}:
+                    raise _ProjectionError("workspace input list changed")
+                for entry in inputs:
+                    with fs.pin_target(directory, entry["source_name"], create_parents=False) as pin:
+                        fs.assert_written(pin, entry["sha256"], sha256_file)
+            except (OSError, ValueError, fs.PathSafetyError) as exc:
+                return self._refuse_inputs("start", task, state, exc)
+        return super()._start_locked(task, state)
+
     # ------------------------------------------------------------------ argv
     def build_argv(self, task, work_dir, session_id):
+        # The shared adapter staged the approved bytes before asking for argv.
+        # Copy only those bytes, never a project tree or a live source file.
+        if task.get("inputs"):
+            try:
+                fs.assert_no_links_in_chain(self.state_root, work_dir / "inputs")
+                if any(work_dir.iterdir()):
+                    raise _ProjectionError("work directory must be empty before projection")
+                (work_dir / "inputs").mkdir(exist_ok=False)
+                for i, entry in enumerate(task["inputs"]):
+                    name = Path(entry["path"]).name
+                    staged = "inputs/%03d_%s" % (i, name)
+                    with fs.pin_target(work_dir.parent, staged, create_parents=False) as src, \
+                            fs.pin_target(work_dir, "inputs/" + name, create_parents=False) as dst:
+                        with src.target.open("rb") as reader, dst.target.open("xb") as writer:
+                            shutil.copyfileobj(reader, writer)
+                        fs.assert_written(dst, entry["sha256"], sha256_file)
+            except (OSError, ValueError, fs.PathSafetyError) as exc:
+                raise _ProjectionError("cannot project approved input: %s" % exc) from exc
         spec = argv_mod.build_exec_argv(
             self.config, task["prompt"], work_dir, session_id=session_id,
             schema=self.config.get("output_schema"),
