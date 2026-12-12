@@ -159,3 +159,62 @@ class AntigravityPrimaryCliTests(unittest.TestCase):
             self.assertIn("--mode", argv)
             self.assertEqual(argv[argv.index("--mode") + 1], "accept-edits")
             self.assertNotIn("--effort", argv)
+
+    def test_antigravity_dual_model_workflow_has_headless_mcp_guardrail(self):
+        wf_path = Path(__file__).resolve().parents[1] / "antigravity" / "workflows" / "antigravity_dual_model.workflow.json"
+        doc = json.loads(wf_path.read_text(encoding="utf-8"))
+        hc = doc.get("headless_constraints") or {}
+        self.assertIn("mcp_*", hc.get("forbidden_tools") or [])
+        self.assertIn("Use ONLY built-in read_file and write_to_file", hc.get("prompt_guardrail") or "")
+        stages = [s["id"] for s in doc["stages"]]
+        self.assertEqual(stages, ["implement", "verify", "independent_review", "repair", "final_verify"])
+
+    def test_client_catalog_and_ux_clients_reflect_data_root_probe_and_lease(self):
+        from agenthub_ux import clients as ux_clients
+        from personal.panel import client_catalog
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td).resolve()
+            data_root = root / "data"
+            (data_root / "config").mkdir(parents=True, exist_ok=True)
+            (data_root / "evidence" / "runtime").mkdir(parents=True, exist_ok=True)
+            fake_exe = root / "agy.exe"
+            fake_exe.write_bytes(b"agy-binary")
+            sha = hashlib.sha256(fake_exe.read_bytes()).hexdigest()
+
+            (data_root / "config" / "providers.local.json").write_text(json.dumps({
+                "schema": "agenthub.providers-local/1",
+                "providers": {"antigravity-cli": {"executable": str(fake_exe), "executable_sha256": sha}},
+            }), encoding="utf-8")
+            (data_root / "evidence" / "runtime" / "antigravity.json").write_text(json.dumps({
+                "schema": "agenthub.l01.runtime-probe/1",
+                "client": "antigravity",
+                "executable": str(fake_exe),
+                "executable_sha256": sha,
+                "version_parsed": "1.5.29",
+                "ok": True,
+            }), encoding="utf-8")
+            (data_root / "config" / "owner_leases.json").write_text(json.dumps({
+                "schema": "agenthub.owner-leases/1",
+                "leases": [{
+                    "lease_id": "lease-test-1",
+                    "allowed_providers": ["antigravity-cli"],
+                    "expires_at": "2099-01-01T00:00:00Z",
+                    "revoked": False,
+                }],
+            }), encoding="utf-8")
+
+            with patch("agenthub_data_root.resolve", return_value=data_root):
+                cat = client_catalog.catalog("balanced")
+                agy = next(r for r in cat["clients"] if r["agent"] == "antigravity")
+                self.assertTrue(agy["installed"])
+                self.assertEqual(agy["version"], "1.5.29")
+                self.assertEqual(agy["capability"], "CLI_LEASE_READY")
+                self.assertEqual(agy["auth"]["state"], "CLI_LEASED")
+                self.assertFalse(agy["selectable"])
+                self.assertIn("provider-setup.cmd run", agy["block_reason"])
+
+                summary = ux_clients.summary()
+                self.assertTrue(summary["available"])
+                self.assertEqual(summary["source"], "core_catalog")
+                self.assertGreaterEqual(summary["installed"], 2)

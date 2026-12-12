@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 
 WORKSPACE = Path(__file__).resolve().parents[2]
@@ -103,6 +104,81 @@ def _policy() -> dict:
         return quota.load_policy()
     except Exception:  # noqa: BLE001 - policy unavailable must stay UNKNOWN
         return {}
+
+
+def _active_data_root() -> Path | None:
+    try:
+        import agenthub_data_root
+        root = agenthub_data_root.resolve("runtime")
+        return root if root.is_dir() else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _parse_iso_utc(raw: str | None) -> datetime | None:
+    text = str(raw or "").strip()
+    if not text:
+        return None
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        dt = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _data_root_evidence(agent: str, data_root: Path | None) -> dict:
+    if data_root is None or agent == "local":
+        return {}
+    aliases = ("antigravity-cli", "antigravity") if agent == "antigravity" else (agent,)
+    providers_doc = _read_json(data_root / "config" / "providers.local.json", {})
+    providers = providers_doc.get("providers") if isinstance(providers_doc, dict) else {}
+    pin_entry = {}
+    if isinstance(providers, dict):
+        for key in aliases:
+            if isinstance(providers.get(key), dict):
+                pin_entry = providers[key]
+                break
+
+    probe_doc = _read_json(data_root / "evidence" / "runtime" / f"{agent}.json", {})
+    if not probe_doc and agent == "antigravity":
+        probe_doc = _read_json(data_root / "evidence" / "runtime" / "antigravity.json", {})
+
+    pin_exe = str(pin_entry.get("executable") or "").strip()
+    pin_sha = str(pin_entry.get("executable_sha256") or "").strip().lower()
+    probe_ok = bool(isinstance(probe_doc, dict) and probe_doc.get("ok") is True)
+    probe_sha = str(probe_doc.get("executable_sha256") or "").strip().lower()
+    probe_exe = str(probe_doc.get("executable") or "").strip()
+    probe_ver = str(probe_doc.get("version_parsed") or "").strip()
+    pin_matches_probe = bool(pin_sha and probe_ok and (not probe_sha or probe_sha == pin_sha))
+    exe_path = pin_exe or probe_exe
+    exe_exists = bool(exe_path and Path(exe_path).is_file())
+
+    leases_doc = _read_json(data_root / "config" / "owner_leases.json", {})
+    leases = leases_doc.get("leases") if isinstance(leases_doc, dict) else []
+    now = datetime.now(timezone.utc)
+    active_leases = 0
+    if isinstance(leases, list):
+        for lease in leases:
+            if not isinstance(lease, dict) or lease.get("revoked"):
+                continue
+            allowed = {str(p).strip().lower() for p in (lease.get("allowed_providers") or [])}
+            if not (allowed & set(aliases)):
+                continue
+            exp = _parse_iso_utc(lease.get("expires_at"))
+            if exp is not None and exp > now:
+                active_leases += 1
+
+    return {
+        "installed": exe_exists or pin_matches_probe,
+        "probed": pin_matches_probe and exe_exists,
+        "version": probe_ver or "UNKNOWN",
+        "executable": exe_path or "UNKNOWN",
+        "active_leases": active_leases,
+    }
 
 
 def _auth_view(agent: str, entry: dict) -> dict:
@@ -199,6 +275,7 @@ def _selectable(agent: str, status: str, auth: dict, budget: dict, mode: str) ->
 def catalog(mode: str = "balanced") -> dict:
     matrix = _matrix()
     policy = _policy()
+    data_root = _active_data_root()
     by_agent = {}
     for row in matrix.get("clients") or []:
         agent = str(row.get("agent") or "").strip().lower()
@@ -214,7 +291,38 @@ def catalog(mode: str = "balanced") -> dict:
         auth = _auth_view(agent, entry)
         budget = _budget_for(policy, agent)
         capability = _capability(entry)
+        installed = bool(entry.get("installed"))
+        version = entry.get("version") or "UNKNOWN"
+        executable = entry.get("executable") or "UNKNOWN"
+        dr = _data_root_evidence(agent, data_root)
+        if dr:
+            if not installed and dr.get("installed"):
+                installed = True
+            if version == "UNKNOWN" and dr.get("version") and dr["version"] != "UNKNOWN":
+                version = dr["version"]
+            if executable == "UNKNOWN" and dr.get("executable") and dr["executable"] != "UNKNOWN":
+                executable = dr["executable"]
+            if capability == "NOT_INSTALLED" and dr.get("probed"):
+                capability = "CLI_LEASE_READY" if dr.get("active_leases", 0) > 0 else "INSTALLED_ONLY"
+            if dr.get("probed") and auth["state"] == "UNKNOWN":
+                if dr.get("active_leases", 0) > 0:
+                    auth = {
+                        "state": "CLI_LEASED",
+                        "label": "本机 CLI 已钉扎（%d 条有效工程租约）" % dr["active_leases"],
+                        "evidence": "providers.local.json + evidence/runtime + owner_leases",
+                    }
+                else:
+                    auth = {
+                        "state": "CLI_PINNED",
+                        "label": "本机 CLI 已钉扎（v%s，未签发工程租约）" % version,
+                        "evidence": "providers.local.json + evidence/runtime",
+                    }
         selectable, block_reason = _selectable(agent, status, auth, budget, mode)
+        if dr.get("probed") and not selectable:
+            if dr.get("active_leases", 0) > 0:
+                block_reason = "全局面板在线 Worker 未启用（已授权工程请用 CLI：provider-setup.cmd run）"
+            else:
+                block_reason = "全局面板在线 Worker 未启用（新工程请用 CLI：provider-setup.cmd run 授权）"
         models = _models_for(policy, agent, mode)
         if agent == "doubao":
             # The effective CLI default is a machine setting, not a per-step model.
@@ -228,9 +336,9 @@ def catalog(mode: str = "balanced") -> dict:
                       "workbuddy": "WorkBuddy"}.get(agent, agent),
             "status": status,
             "capability": capability,
-            "installed": bool(entry.get("installed")),
-            "version": entry.get("version") or "UNKNOWN",
-            "executable": entry.get("executable") or "UNKNOWN",
+            "installed": installed,
+            "version": version,
+            "executable": executable,
             "auth": auth,
             "budget": budget,
             "billing": BILLING.get(agent, {

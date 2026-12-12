@@ -1,10 +1,17 @@
 {
   "schema": "agenthub.antigravity.workflow/1",
   "name": "antigravity_dual_model",
-  "description": "Codex-free Antigravity-primary dual-model collaboration: Gemini implementation -> Claude cross-family independent review -> deterministic local build and test verification.",
+  "description": "Codex-free Antigravity-primary dual-model collaboration: Gemini implementation -> deterministic local build/test verification -> Claude cross-family independent review -> targeted Gemini repair -> final local verification.",
   "codex_required": false,
   "paid_overage_enabled": false,
   "retry": "FORBIDDEN",
+  "headless_constraints": {
+    "mode": "accept-edits",
+    "allowed_tools_hint": "built-in read_file and write_to_file only",
+    "forbidden_tools": ["mcp_*", "mcp_agy-fast_*", "search tools", "run_command"],
+    "prompt_guardrail": "Use ONLY built-in read_file and write_to_file. Do NOT call any mcp_* tools, search tools, or run_command.",
+    "reason": "Headless agy --mode accept-edits auto-denies external MCP tools such as mcp_agy-fast_* and can exit without writing the expected artifact (ARTIFACT_MISSING)."
+  },
   "stages": [
     {
       "id": "implement",
@@ -14,6 +21,12 @@
       "fallback_models": ["gemini-4-neon-medium", "gemini-4-hydrogen-high"]
     },
     {
+      "id": "verify",
+      "role": "verify",
+      "provider": "local",
+      "command_hint": "Verify-Uart.ps1 / make test"
+    },
+    {
       "id": "independent_review",
       "role": "review",
       "provider": "antigravity-cli",
@@ -21,10 +34,18 @@
       "fallback_models": ["claude-sonnet-5-5-high", "gemini-4-neon-high"]
     },
     {
-      "id": "verify",
+      "id": "repair",
+      "role": "implement",
+      "provider": "antigravity-cli",
+      "model": "gemini-4-hydrogen-medium",
+      "depends_on": ["verify", "independent_review"]
+    },
+    {
+      "id": "final_verify",
       "role": "verify",
       "provider": "local",
-      "command_hint": "Verify-Uart.ps1 / make test"
+      "command_hint": "Verify-Uart.ps1 / make test",
+      "depends_on": ["repair"]
     }
   ]
 }

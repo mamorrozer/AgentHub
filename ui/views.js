@@ -543,10 +543,13 @@ export function renderAI(m) {
 
 function aiClients(m) {
   const clients = (m.ai || {}).clients || [];
+  const aiOriginNote = m.source === "synthetic"
+    ? "0 个真实在线派发 · 本页为合成样本"
+    : "全局面板在线 Worker 未启用 · CLI 授权工程请用 provider-setup.cmd run";
   return `<div class="mt">
     <div class="panel" style="border-left:3px solid var(--amber);padding:12px 14px">
       <div class="row wrap"><b>在线 Worker 未启用</b><span class="tiny faint">WorkBuddy 需要人工登录；Codex 预算为 0 并保留给首发集成。历史在线证据不计为本次可用。</span></div>
-      <div class="row mt-s wrap">${clients.map((c) => `${chip(c.name, c.selectable ? "grey" : "red")}`).join("")}<span class="tiny faint">0 个真实在线派发 · 本页为合成样本</span></div>
+      <div class="row mt-s wrap">${clients.map((c) => `${chip(c.name, c.selectable ? "grey" : "red")}`).join("")}<span class="tiny faint">${esc(aiOriginNote)}</span></div>
     </div>
     ${panel("客户端矩阵", `<div class="grid grid-2">${clients.map(renderClient).join("")}</div>`, `${clients.length} 个客户端`, `<button class="btn btn-ghost btn-xs" data-act="probe">重新探测（只读）</button>`)}
     ${panel("四件事不能混为一谈", `<div class="list">
@@ -576,7 +579,7 @@ function renderClient(c) {
   </article>`;
 }
 
-const CLIENT_LABEL = { connected: "客户端在位", connected_unverified: "在位·未复验", blocked: "已阻塞", unavailable: "不可用" };
+const CLIENT_LABEL = { connected: "客户端在位", connected_unverified: "在位·未复验", installed_only: "已安装·CLI就绪", blocked: "已阻塞", unavailable: "不可用" };
 
 function aiModels(m) {
   const cat = (m.ai || {}).catalog || {};

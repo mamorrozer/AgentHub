@@ -94,35 +94,40 @@ def summary(project: str | None = None) -> dict:
 
     # Fallback: the core client catalog, if this tree has one.
     try:
-        from personal import client_catalog  # type: ignore
+        from personal.panel import client_catalog  # type: ignore
         catalog = client_catalog.catalog("balanced") if hasattr(client_catalog, "catalog") else None
     except Exception:  # noqa: BLE001
         catalog = None
     if isinstance(catalog, dict) and catalog.get("clients"):
         rows = []
         for item in catalog["clients"]:
+            auth_doc = item.get("auth") if isinstance(item.get("auth"), dict) else {}
+            billing_doc = item.get("billing") if isinstance(item.get("billing"), dict) else {}
             rows.append({
-                "key": item.get("key") or item.get("id"),
-                "name": item.get("name") or item.get("label") or item.get("key"),
-                "family": item.get("family") or "",
+                "key": item.get("agent") or item.get("key") or item.get("id"),
+                "name": item.get("label") or item.get("name") or item.get("agent"),
+                "family": item.get("agent") or item.get("family") or "",
                 "installed": bool(item.get("installed")),
                 "cli_usable": bool(item.get("installed")),
-                "version": item.get("version") or "",
-                "readiness": item.get("state") or "UNKNOWN",
-                "auth": "UNKNOWN",
-                "billing": "unknown",
-                "verified": False,
+                "version": item.get("version") or "UNKNOWN",
+                "readiness": item.get("status") or item.get("state") or "UNKNOWN",
+                "auth": auth_doc.get("state") or "UNKNOWN",
+                "auth_label": auth_doc.get("label") or "",
+                "billing": billing_doc.get("source") or "unknown",
+                "verified": bool(item.get("online_verified")),
                 "gates": {k: "UNKNOWN" for k in GATES_ORDER},
-                "entry": item.get("path") or "",
-                "warnings": [],
+                "entry": item.get("executable") or item.get("path") or "",
+                "warnings": [item["block_reason"]] if item.get("block_reason") else [],
             })
         installed = sum(1 for r in rows if r["installed"])
+        verified = sum(1 for r in rows if r["verified"])
         return {"schema": SCHEMA, "source": "core_catalog", "available": True,
-                "counts": {"total": len(rows), "installed": installed, "verified": 0},
-                "installed": installed, "execution_verified": 0,
-                "verdict": "UNVERIFIED", "items": rows, "actions": [],
+                "counts": {"total": len(rows), "installed": installed, "verified": verified},
+                "installed": installed, "execution_verified": verified,
+                "verdict": "INSTALLED_CLI_READY" if installed else "UNVERIFIED",
+                "items": rows, "actions": [],
                 "wizard": WIZARD,
-                "panel_rule": "目录来自核心清单；未做真实执行验证前一律不算已验证。"}
+                "panel_rule": "目录来自核心清单与本机数据根证据；面板不替代命令行授权与审批。"}
 
     return {"schema": SCHEMA, "source": "unavailable", "available": False,
             "counts": {"total": 0, "installed": 0, "verified": 0},
