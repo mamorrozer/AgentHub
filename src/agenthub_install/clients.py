@@ -56,13 +56,10 @@ def probe_codex(root=None) -> dict:
                 "detail": "未在 PATH 中找到 codex CLI。",
                 "hint": "先安装官方 Codex CLI，并在本机终端执行一次登录；"
                         "AgentHub 不会代替你登录或购买额度。"}
-    auth = Path(os.environ.get("USERPROFILE", "")) / ".codex" / "auth.json"
-    logged_in = auth.is_file()
     return {"name": "codex", "status": AVAILABLE, "executable": exe,
-            "logged_in_hint": logged_in,
-            "detail": "已找到 codex CLI；登录状态提示=%s（不读取凭据内容）" % ("已登录" if logged_in else "未确认"),
-            "hint": "" if logged_in else "如果尚未登录，请先在终端执行 codex 登录流程；"
-                                        "再把 config/worker_policy.json 的 codex.enabled 设为 true。"}
+            "logged_in_hint": None, "auth_state": "UNVERIFIED",
+            "detail": "已找到 Codex CLI，登录状态未验证。",
+            "hint": "请在本地终端确认登录状态，按项目单独授权。"}
 
 
 def probe_antigravity(root=None) -> dict:
@@ -72,13 +69,17 @@ def probe_antigravity(root=None) -> dict:
         candidates.append(str(Path(root) / "tools" / "agy" / "bin" / "agy.exe"))
         candidates.append(str(Path(root) / "tools" / "agy" / "agy.exe"))
     exe = _first_existing(candidates) or _which("agy", "agy.exe")
+    local = os.environ.get("LOCALAPPDATA", "").strip()
+    if not exe and local:
+        exe = _first_existing([Path(local) / "agy" / "bin" / "agy.exe"])
     if not exe:
         return {"name": "antigravity", "status": NOT_INSTALLED, "executable": "",
                 "detail": "未找到 agy.exe（本候选不随包分发 Antigravity）。",
                 "hint": "自行安装官方 Antigravity CLI，然后设置 AGENTHUB_AGY_EXE 指向 agy.exe，"
                         "或放到 tools/agy/bin/agy.exe。默认额度门禁 antigravity.execute=0。"}
     return {"name": "antigravity", "status": AVAILABLE, "executable": exe,
-            "detail": "已找到 agy.exe；仍需你本人在客户端内登录。",
+            "auth_state": "UNVERIFIED",
+            "detail": "已找到 agy.exe，CLI 登录状态未验证。",
             "hint": "把 config/quota_policy.json 的 antigravity.execute 从 0 调高前，"
                     "请确认你自己的订阅与额度。"}
 

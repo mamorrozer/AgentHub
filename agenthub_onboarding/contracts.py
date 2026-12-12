@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -55,14 +56,20 @@ def collab_entry(root, data_root: Path | None) -> dict:
     state, reason = "DECLARED", ""
     if doc.get("enabled", True) and url:
         ok, reason = _reachable(url)
-        state = "REACHABLE" if ok else "UNREACHABLE"
+        state = "REACHABLE" if ok else {
+            "HTTP 401": "AUTH_REQUIRED", "HTTP 403": "ACCESS_DENIED",
+        }.get(reason, "UNREACHABLE")
     return {"schema": SCHEMA_COLLAB, "provider": "AE03", "installed": True,
             "state": state, "enabled": bool(doc.get("enabled", True)),
             "entry_url": url, "entry_point": doc.get("entry_point") or "",
             "version": doc.get("version") or "", "path": used,
-            "detail": ("协作入口可访问：%s" % url if state == "REACHABLE" else
-                       ("协作入口已声明但不可访问：%s" % reason if state == "UNREACHABLE"
-                        else "协作入口已声明（未启用或没有 URL）")),
+            "detail": {
+                "REACHABLE": "协作入口可访问：" + url,
+                "AUTH_REQUIRED": "协作入口已响应，需要身份验证（HTTP 401）。",
+                "ACCESS_DENIED": "协作入口已响应，访问被拒绝（HTTP 403）。",
+                "UNREACHABLE": "协作入口无法正常访问：" + reason,
+                "DECLARED": "协作入口已声明（未启用或没有 URL）",
+            }[state],
             "checked_at": time.strftime("%Y-%m-%dT%H:%M:%S")}
 
 
@@ -70,6 +77,9 @@ def _reachable(url: str, timeout: float = 2.0) -> tuple[bool, str]:
     try:
         with urllib.request.urlopen(url, timeout=timeout) as resp:
             return True, "HTTP %s" % resp.status
+    except urllib.error.HTTPError as exc:
+        exc.close()
+        return False, "HTTP %s" % exc.code
     except Exception as exc:  # noqa: BLE001
         return False, "%s: %s" % (type(exc).__name__, str(exc)[:120])
 

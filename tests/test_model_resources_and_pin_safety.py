@@ -12,7 +12,7 @@ from agenthub_model_router import catalog, gate, identity, integration, policy
 ROOT = Path(__file__).resolve().parents[1]
 GEMINI = {"gemini-4-hydrogen-medium", "gemini-4-neon-medium",
           "gemini-4-neon-high", "gemini-4-carbon-medium"}
-PIN = "D9ED57CA40F41B2DF6B063C47691C0BAD0957F95B1CD8C633BE6E463E90F6CD4"
+PIN = "1E6BC614F11310A6C6E9C6D643D3309F071D7D9F099E7E24C9007F0FEA59E88C"
 
 
 def read(relative):
@@ -122,7 +122,7 @@ class ToolchainPinSafetyTests(unittest.TestCase):
         clients = read("client_integration/configs/clients.json")
         antigravity = read("antigravity/configs/antigravity.json")
         for doc in (clients, antigravity):
-            self.assertEqual(doc["antigravity-cli"]["client_version"], "1.5.27")
+            self.assertEqual(doc["antigravity-cli"]["client_version"], "1.5.29")
             self.assertEqual(doc["antigravity-cli"]["executable_sha256"], PIN)
         codex = clients["clients"]["codex"]
         self.assertTrue(codex["enabled"])
@@ -137,7 +137,7 @@ class ToolchainPinSafetyTests(unittest.TestCase):
         self.assertEqual(historical["real_status"], "NOT_RUN")
         self.assertFalse(historical["live_request_sent"])
         for name in ("antigravity-cli-complex", "antigravity-cli-review", "antigravity-cli-test"):
-            self.assertEqual(clients["clients"][name]["client_version"], "1.5.27")
+            self.assertEqual(clients["clients"][name]["client_version"], "1.5.29")
             self.assertFalse(clients["clients"][name]["live_request_sent"])
 
     def test_registry_pin_mismatch_fails_closed_without_discovery_or_launch(self):

@@ -344,6 +344,7 @@ def discover_antigravity_cli(
         result["availability"] = "BLOCKED"
         return result
 
+    result["version_ok"] = True
     models_probe = _run_readonly([exe, "models"], timeout=20.0)
     if models_probe["exit_code"] == 0:
         result["discovered_models"] = parse_agy_models_output(models_probe["stdout"])
@@ -396,7 +397,9 @@ def discover_codex_cli(
     ver_probe = _run_readonly([exe, "--version"], timeout=12.0)
     version = _parse_version(ver_probe["stdout"] or ver_probe["stderr"]) if ver_probe["exit_code"] == 0 else None
     result["version"] = version
-    if expected_version and version != expected_version:
+    # pin-sync historically stored the complete "codex-cli X.Y.Z" line.
+    pinned = expected_version.removeprefix("codex-cli ") if isinstance(expected_version, str) else expected_version
+    if expected_version and version != pinned:
         result["ok"] = False
         result["code"] = "VERSION_MISMATCH"
         result["detail"] = f"expected version {expected_version!r}, got {version!r}"
@@ -410,6 +413,7 @@ def discover_codex_cli(
         result["availability"] = "BLOCKED"
         return result
 
+    result["version_ok"] = True
     login_probe = _run_readonly([exe, "login", "status"], timeout=12.0)
     combined = "\n".join(p for p in (login_probe["stdout"], login_probe["stderr"]) if p)
     auth_info = _parse_codex_auth(login_probe["exit_code"], combined)
