@@ -448,6 +448,13 @@ class ProviderIntegrationTests(unittest.TestCase):
             cancelled = bridge.cancel_step(task, broker=shared_broker)
             self.assertEqual(cancelled["status"], "CANCELLED", cancelled)
 
+        # Child process inherited its own descriptors at launch. The parent
+        # must not retain writable log handles until an optional cleanup call.
+        self.assertTrue(shared_broker._handles)
+        for handle in shared_broker._handles.values():
+            self.assertTrue(handle.stdout_fh.closed)
+            self.assertTrue(handle.stderr_fh.closed)
+
     # 3. Discovery, pin verification, and zero-credential probe
     def test_provider_discovery_pin_mismatch_never_spawns(self):
         with patch.object(provider_discovery, "_run_readonly") as run_mock:

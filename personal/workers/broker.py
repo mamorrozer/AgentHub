@@ -439,11 +439,20 @@ class PersonalLocalHostBroker:
         try:
             proc = subprocess.Popen(**kwargs)  # real OS process, real PID
         except Exception as exc:
-            stdout_fh.close()
-            stderr_fh.close()
             return {"started": False, "state": "NOT_STARTED",
                     "reason_code": "PROCESS_CREATE_FAILED",
                     "detail": "%s: %s" % (type(exc).__name__, exc)}
+
+        finally:
+            # Popen duplicates the descriptors for the child before returning.
+            # Release our copies even if no later cleanup request arrives.
+            for stream in (stdout_fh, stderr_fh):
+                try:
+                    stream.close()
+                except OSError:
+                    # The child may already be running. Keep tracking its PID.
+                    # cleanup() can retry closing the parent handle.
+                    pass
 
         measured, source = measure_process(proc.pid)
         start_wall = utc_now()
