@@ -448,6 +448,13 @@ def cmd_quickstart(args) -> dict[str, Any]:
     trust = verify_host_trust()
     info = _discover_antigravity_readonly() if provider == "antigravity-cli" else _discover_codex_readonly()
     client_key = "antigravity" if provider == "antigravity-cli" else "codex"
+    override = get_provider_override(provider)
+    override_ok = bool(
+        info.get("installed")
+        and override.get("executable")
+        and is_valid_sha256(override.get("executable_sha256"))
+        and str(override.get("executable_sha256")).lower() == str(info.get("sha256") or "").lower()
+    )
     from l01 import runtime_probe
     probe_valid = bool(
         info.get("installed")
@@ -458,7 +465,7 @@ def cmd_quickstart(args) -> dict[str, Any]:
     pending: list[str] = []
     if not trust.get("ok"):
         pending.append("1. Provision LOCAL_TRUSTED_OWNER Host Trust (NOT a security sandbox)")
-    if not info.get("pin_ok"):
+    if not info.get("pin_ok") or not override_ok:
         pending.append(f"2. Pin {provider} executable ({info.get('executable') or 'not found'})")
     if not probe_valid:
         pending.append(f"3. Record no-model runtime version probe for {provider}")
@@ -491,7 +498,13 @@ def cmd_quickstart(args) -> dict[str, Any]:
             "steps_run": steps_run,
             "model_requests": 0,
         }
-    if not info.get("pin_ok"):
+    override = get_provider_override(provider)
+    override_ok = bool(
+        override.get("executable")
+        and is_valid_sha256(override.get("executable_sha256"))
+        and str(override.get("executable_sha256")).lower() == str(info.get("sha256") or "").lower()
+    )
+    if not info.get("pin_ok") or not override_ok:
         save_provider_override(provider, {
             "executable": info["executable"],
             "executable_sha256": info["sha256"],
@@ -582,9 +595,16 @@ def cmd_run(args) -> dict[str, Any]:
 
     trust = verify_host_trust(provider=provider)
     info = _discover_antigravity_readonly() if provider == "antigravity-cli" else _discover_codex_readonly()
+    override = get_provider_override(provider)
+    override_ok = bool(
+        override.get("executable")
+        and is_valid_sha256(override.get("executable_sha256"))
+        and str(override.get("executable_sha256")).lower() == str(info.get("sha256") or "").lower()
+    )
     probe_ok = bool(
         info.get("installed")
         and info.get("pin_ok")
+        and override_ok
         and runtime_probe.valid(client_key, info.get("executable"), expected_sha256=info.get("sha256"))
     )
     if not trust.get("ok") or not info.get("pin_ok") or not probe_ok:

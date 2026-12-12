@@ -162,3 +162,41 @@ class OwnerLeaseTests(unittest.TestCase):
                 self.assertTrue(st["leases"][0]["active"])
                 rv = cli.cmd_lease(SimpleNamespace(lease_cmd="revoke", project=str(proj), test_harness=True))
                 self.assertEqual(rv["revoked"], 1)
+
+    def test_quickstart_writes_providers_local_even_when_default_pin_ok(self):
+        from l01 import bridge
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td).resolve()
+            data_root = root / "data"
+            proj = root / "proj"
+            (proj / ".agenthub_personal" / "workers").mkdir(parents=True)
+            (proj / ".agenthub_personal" / "workers" / "antigravity.json").write_text(
+                json.dumps({"enabled": True, "model": "gemini-4-hydrogen-medium"}),
+                encoding="utf-8",
+            )
+            fake_exe = root / "agy.exe"
+            fake_exe.write_bytes(b"agy-binary")
+            sha = hashlib.sha256(fake_exe.read_bytes()).hexdigest()
+
+            probe_doc = {
+                "schema": "agenthub.l01.runtime-probe/1",
+                "client": "antigravity",
+                "executable": str(fake_exe),
+                "executable_sha256": sha,
+                "version_parsed": "1.5.29",
+                "stdout_sha256": "e" * 64,
+                "ok": True,
+                "model_requests": 0,
+            }
+            already_pinned = {"installed": True, "executable": str(fake_exe), "sha256": sha, "pin_ok": True}
+
+            with patch.dict(os.environ, {"AGENTHUB_DATA_ROOT_MODE": "test", "AGENTHUB_TEST_DATA_ROOT": str(data_root)}), \
+                    patch("agenthub_data_root.resolve", return_value=data_root), \
+                    patch.object(cli, "_discover_antigravity_readonly", return_value=already_pinned), \
+                    patch("l01.runtime_probe.probe", return_value=probe_doc):
+                res = cli.cmd_quickstart(SimpleNamespace(provider="antigravity-cli", yes=True, test_harness=True))
+                self.assertTrue(res["ok"])
+                self.assertIn("pin_sync", res["steps_run"])
+                cfg = bridge._worker_config(proj, "antigravity")
+                self.assertEqual(cfg["executable"], str(fake_exe))
+                self.assertEqual(cfg["executable_sha256"], sha)
