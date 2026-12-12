@@ -54,6 +54,9 @@ def _validate_prefix(prefix: Any) -> list[str]:
     return out
 
 
+_EFFORT_SUFFIXES = ("-none", "-low", "-medium", "-high", "-xhigh", "-max")
+
+
 def build_agy_cli_argv(
     config: dict[str, Any],
     *,
@@ -89,8 +92,10 @@ def build_agy_cli_argv(
     argv = [exe] + prefix
     if session_id:
         argv += ["--conversation", str(session_id)]
-    argv += ["--model", resolved_model["model_id"]]
-    if resolved_model.get("effort") and resolved_model.get("supports_effort"):
+    model_id = resolved_model["model_id"]
+    argv += ["--model", model_id]
+    has_embedded_effort = any(model_id.lower().endswith(sfx) for sfx in _EFFORT_SUFFIXES)
+    if resolved_model.get("effort") and resolved_model.get("supports_effort") and not has_embedded_effort:
         argv += ["--effort", resolved_model["effort"]]
     if effective_mode:
         argv += ["--mode", effective_mode]

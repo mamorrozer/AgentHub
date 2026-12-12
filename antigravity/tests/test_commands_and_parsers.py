@@ -63,6 +63,20 @@ class TestCommandsAndParsers(unittest.TestCase):
         self.assertEqual(argv[argv.index("--print-timeout") + 1], "60s")
         self.assertEqual(argv[-2:], ["-p", "hello world"])
 
+    def test_build_agy_cli_argv_omits_conflicting_effort_for_suffixed_model(self):
+        cfg = {"executable": "D:/agy.exe", "output_format": "stream-json", "mode": "accept-edits"}
+        argv_suffixed = build_agy_cli_argv(
+            cfg, cwd=self.work_dir, prompt="hi", model="gemini-4-hydrogen-medium", effort="low"
+        )
+        self.assertNotIn("--effort", argv_suffixed)
+        self.assertEqual(argv_suffixed[argv_suffixed.index("--model") + 1], "gemini-4-hydrogen-medium")
+
+        argv_unsuffixed = build_agy_cli_argv(
+            cfg, cwd=self.work_dir, prompt="hi", model="gemini-4-hydrogen", effort="low"
+        )
+        self.assertIn("--effort", argv_unsuffixed)
+        self.assertEqual(argv_unsuffixed[argv_unsuffixed.index("--effort") + 1], "low")
+
     def test_forbids_bypass_flags_and_auto_mode(self):
         for flag in ("--dangerously-skip-permissions", "--auto", "--yolo", "--no-sandbox"):
             with self.assertRaises(ValueError):

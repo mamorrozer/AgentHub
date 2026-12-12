@@ -419,6 +419,10 @@ def cmd_project_authorize(args) -> dict[str, Any]:
         worker_doc["real_preflight_approved"] = True
         worker_doc["execution_tier"] = "LOCAL_TRUSTED_OWNER"
         worker_doc["retry_policy"] = "FORBIDDEN"
+        if client_key == "antigravity":
+            worker_doc.setdefault("mode", "accept-edits")
+            worker_doc.setdefault("output_format", "stream-json")
+            worker_doc.setdefault("allow_file_tools", True)
         if client_key == "codex" and args.auth_mode:
             worker_doc["auth_mode"] = args.auth_mode
         atomic_write_json(worker_path, worker_doc)
@@ -466,7 +470,7 @@ def cmd_verify_plan(args) -> dict[str, Any]:
     profile_path = worker_dir / f"{provider_key}.json"
     profile_created = not profile_path.exists()
     if profile_created:
-        atomic_write_json(profile_path, {
+        worker_profile: dict[str, Any] = {
             "schema": "agenthub.worker-profile/1",
             "enabled": False,
             "test_only": False,
@@ -476,7 +480,14 @@ def cmd_verify_plan(args) -> dict[str, Any]:
             "model": args.model,
             "timeout_seconds": 120,
             "retry_policy": "FORBIDDEN",
-        })
+        }
+        if provider_key == "antigravity":
+            worker_profile.update({
+                "mode": "accept-edits",
+                "output_format": "stream-json",
+                "allow_file_tools": True,
+            })
+        atomic_write_json(profile_path, worker_profile)
 
     runbook = [
         f"1. Inspect readiness without a model call: provider-setup.cmd doctor --project \"{work}\" --json",
@@ -692,14 +703,14 @@ def main(argv: list[str] | None = None) -> int:
     p_check.add_argument("--provider", required=True, choices=["antigravity-cli", "codex"])
     p_check.add_argument("--model", required=True)
     p_check.add_argument("--work", required=True)
-    p_check.add_argument("--effort", default="low")
+    p_check.add_argument("--effort", default=None)
     p_check.add_argument("--json", action="store_true")
 
     p_run = sub.add_parser("verify-run", help="Execute 1 bounded verification launch")
     p_run.add_argument("--provider", required=True, choices=["antigravity-cli", "codex"])
     p_run.add_argument("--model", required=True)
     p_run.add_argument("--work", required=True)
-    p_run.add_argument("--effort", default="low")
+    p_run.add_argument("--effort", default=None)
     p_run.add_argument("--timeout", type=int, default=120)
     p_run.add_argument("--confirm-live-budget", action="store_true")
     p_run.add_argument("--test-harness", action="store_true")
@@ -736,8 +747,10 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "verify-plan":
             out = cmd_verify_plan(args)
         elif args.command == "verify-check":
+            args.effort = args.effort if args.effort is not None else ("low" if args.provider == "codex" else None)
             out = verification.inspect(Path(args.work).resolve(), args.provider, args.model, args.effort)
         elif args.command == "verify-run":
+            args.effort = args.effort if args.effort is not None else ("low" if args.provider == "codex" else None)
             out = cmd_verify_run(args)
         else:
             parser.error("unknown command")

@@ -143,3 +143,19 @@ class AntigravityPrimaryCliTests(unittest.TestCase):
         self.assertEqual(stages["implement"]["provider"], "antigravity-cli")
         self.assertEqual(stages["independent_review"]["provider"], "antigravity-cli")
         self.assertNotEqual(stages["implement"]["model"], stages["independent_review"]["model"])
+
+    def test_verify_plan_sets_accept_edits_and_avoids_effort_conflict(self):
+        from antigravity_worker.commands import build_agy_cli_argv
+        with tempfile.TemporaryDirectory() as td:
+            work = Path(td).resolve() / "agy-check"
+            cli.cmd_verify_plan(SimpleNamespace(work=str(work), provider="antigravity-cli", model="gemini-4-hydrogen-medium"))
+            profile = json.loads((work / ".agenthub_personal" / "workers" / "antigravity.json").read_text(encoding="utf-8"))
+            self.assertEqual(profile["mode"], "accept-edits")
+            self.assertEqual(profile["output_format"], "stream-json")
+            self.assertTrue(profile["allow_file_tools"])
+            self.assertFalse(profile["enabled"])
+            cfg = dict(profile, executable="D:/agy.exe")
+            argv = build_agy_cli_argv(cfg, cwd=work, prompt="hi", model="gemini-4-hydrogen-medium", effort="low")
+            self.assertIn("--mode", argv)
+            self.assertEqual(argv[argv.index("--mode") + 1], "accept-edits")
+            self.assertNotIn("--effort", argv)
