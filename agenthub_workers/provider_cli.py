@@ -596,27 +596,9 @@ def _resolve_prompt_text(args) -> str:
     return text
 
 
-def cmd_run(args) -> dict[str, Any]:
-    from . import owner_lease
-    from l01 import bridge, runtime_probe
-    from personal import authorization, quota
+def _check_run_prerequisites(provider: str, model: str, client_key: str) -> tuple[bool, dict[str, Any]]:
+    from l01 import runtime_probe
 
-    project = Path(args.project).resolve()
-    if not project.is_dir():
-        raise FileNotFoundError(f"project directory does not exist: {project}")
-    timeout = int(args.timeout)
-    if not 1 <= timeout <= 300:
-        raise ValueError("timeout must be between 1 and 300 seconds")
-    grant_launches = int(args.grant_launches)
-    if not 1 <= grant_launches <= 50:
-        raise ValueError("grant_launches must be between 1 and 50")
-    hours = int(args.hours)
-    if not 1 <= hours <= 24:
-        raise ValueError("hours must be between 1 and 24")
-
-    provider = args.provider
-    client_key = "antigravity" if provider == "antigravity-cli" else "codex"
-    model = str(args.model or "").strip()
     allowed_models = _catalog_models_for(provider, client_key)
     if model not in allowed_models:
         raise ValueError(f"MODEL_NOT_IN_CATALOG: {model}")
@@ -635,25 +617,45 @@ def cmd_run(args) -> dict[str, Any]:
         and override_ok
         and runtime_probe.valid(client_key, info.get("executable"), expected_sha256=info.get("sha256"))
     )
-    if not trust.get("ok") or not info.get("pin_ok") or not probe_ok:
-        return {
-            "schema": "agenthub.provider-run/1",
-            "status": "BLOCKED",
-            "reason_code": "QUICKSTART_REQUIRED",
-            "reason_detail": "Run 'provider-setup.cmd quickstart' once first (Host Trust / pin / runtime probe missing).",
-            "requested_model": model,
-            "model_requests": 0,
-        }
+    ok = bool(trust.get("ok") and info.get("pin_ok") and probe_ok)
+    return ok, {"allowed_models": allowed_models, "trust": trust, "info": info}
 
+
+def _ensure_project_authorized_and_leased(
+    args,
+    project: Path,
+    provider: str,
+    client_key: str,
+    model: str,
+    allowed_models: list[str],
+    *,
+    action_label: str = "run",
+    extra_models: list[str] | None = None,
+) -> dict[str, Any]:
+    from . import owner_lease
+    from personal import authorization, quota
+
+    grant_launches = int(getattr(args, "grant_launches", 10))
+    if not 1 <= grant_launches <= 50:
+        raise ValueError("grant_launches must be between 1 and 50")
+    hours = int(getattr(args, "hours", 8))
+    if not 1 <= hours <= 24:
+        raise ValueError("hours must be between 1 and 24")
+    timeout = int(getattr(args, "timeout", 180))
+    if not 1 <= timeout <= 300:
+        raise ValueError("timeout must be between 1 and 300 seconds")
+
+    needed_models = [model] + [m for m in (extra_models or []) if m and m != model]
     policy_path = project / ".agenthub_personal" / "worker_policy.json"
     worker_path = project / ".agenthub_personal" / "workers" / f"{client_key}.json"
     pol_info = authorization.load_project_policy(project)
     pol_block = (pol_info.get("block") or {}).get(client_key) or {}
+    existing_models = pol_block.get("models") or []
     policy_ok = bool(
         pol_info.get("known")
         and (pol_info.get("block") or {}).get("enabled") is True
         and pol_block.get("enabled") is True
-        and model in (pol_block.get("models") or [])
+        and all(m in existing_models for m in needed_models)
     )
     worker_doc = {}
     if worker_path.is_file():
@@ -673,15 +675,15 @@ def cmd_run(args) -> dict[str, Any]:
     budget_ok = isinstance(rem, int) and rem >= 1
 
     if not (policy_ok and worker_ok and lease_ok and budget_ok):
-        _require_interactive_console(args, "run")
+        _require_interactive_console(args, action_label)
         if not getattr(args, "yes", False) and not _is_test_harness(args):
             print(
-                f"Authorize '{project}' for {provider} ({model}) with {hours}h session lease and {grant_launches} launches?",
+                f"Authorize '{project}' for {provider} ({', '.join(needed_models)}) with {hours}h session lease and {grant_launches} launches?",
                 file=sys.stderr,
             )
             ans = input("Proceed? (y/N): ").strip().lower()
             if ans not in ("y", "yes"):
-                raise PermissionError("OWNER_ABORTED: run authorization cancelled by owner")
+                raise PermissionError(f"OWNER_ABORTED: {action_label} authorization cancelled by owner")
 
         if not policy_ok:
             existing_doc: dict[str, Any] = {}
@@ -695,7 +697,10 @@ def cmd_run(args) -> dict[str, Any]:
             projects_map = dict(existing_doc.get("projects") or {})
             proj_block = dict(projects_map.get(project.name) or {})
             proj_block["enabled"] = True
-            default_models = [model]
+            default_models = list(existing_models)
+            for m in needed_models:
+                if m in allowed_models and m not in default_models:
+                    default_models.append(m)
             if client_key == "antigravity":
                 for m in ("gemini-4-hydrogen-medium", "gemini-4-neon-medium", "claude-sonnet-5-5-medium", "gemini-4-hydrogen-high"):
                     if m in allowed_models and m not in default_models:
@@ -736,22 +741,44 @@ def cmd_run(args) -> dict[str, Any]:
         if not budget_ok:
             quota.grant(str(project), provider, "execute", grant_launches)
 
-    prompt_text = _resolve_prompt_text(args)
-    inputs = _resolve_project_inputs(project, getattr(args, "input", None))
+    active_lease = owner_lease.verify_active_lease(cwd=project, provider=provider)
+    return {
+        "budget": verification.budget(project, provider),
+        "lease": active_lease,
+    }
+
+
+def _execute_single_run(
+    *,
+    project: Path,
+    provider: str,
+    client_key: str,
+    model: str,
+    effort: str | None,
+    prompt_text: str,
+    input_relpaths: list[str] | None,
+    expected_artifacts: list[str],
+    timeout: int,
+    step_id: str = "run-step-01",
+    plan_id: str | None = None,
+) -> dict[str, Any]:
+    from l01 import bridge
+
+    inputs = _resolve_project_inputs(project, input_relpaths)
     run_token = secrets.token_hex(8)
     request = {
         "project": str(project),
         "task_id": f"v05-run-{client_key}-{run_token}",
         "leader_task_id": f"v05-run-{client_key}-{run_token}",
-        "plan_id": f"v05-run-{client_key}",
-        "step_id": "run-step-01",
+        "plan_id": plan_id or f"v05-run-{client_key}",
+        "step_id": step_id,
         "run_id": f"v05-run-{client_key}-{run_token}",
         "attempt": 1,
         "attempt_id": f"att-{run_token}",
         "agent": client_key,
         "client_id": provider,
         "model": model,
-        "reasoning_effort": getattr(args, "effort", None),
+        "reasoning_effort": effort,
         "role": "execute",
         "origin": "cli",
         "entrypoint": "cli",
@@ -760,7 +787,7 @@ def cmd_run(args) -> dict[str, Any]:
         "retry_policy": "FORBIDDEN",
         "prompt": prompt_text,
         "inputs": inputs,
-        "expected_artifacts": list(args.expected_artifact),
+        "expected_artifacts": list(expected_artifacts),
         "timeout_seconds": timeout,
     }
     result = bridge.execute_step(request)
@@ -778,6 +805,279 @@ def cmd_run(args) -> dict[str, Any]:
         "usage": result.get("usage"),
         "artifacts": result.get("artifacts") or [],
         "budget_after": after,
+        "production_eligible": False,
+    }
+
+
+def cmd_authorize(args) -> dict[str, Any]:
+    project = Path(args.project).resolve()
+    if not project.is_dir():
+        raise FileNotFoundError(f"project directory does not exist: {project}")
+    provider = args.provider
+    client_key = "antigravity" if provider == "antigravity-cli" else "codex"
+    model = str(args.model or "").strip()
+    ok, pre = _check_run_prerequisites(provider, model, client_key)
+    if not ok:
+        return {
+            "schema": "agenthub.provider-authorize/1",
+            "ok": False,
+            "reason_code": "QUICKSTART_REQUIRED",
+            "reason_detail": "Run 'provider-setup.cmd quickstart' once first (Host Trust / pin / runtime probe missing).",
+            "model_requests": 0,
+        }
+    auth_info = _ensure_project_authorized_and_leased(
+        args,
+        project,
+        provider,
+        client_key,
+        model,
+        pre["allowed_models"],
+        action_label="authorize",
+    )
+    lease = auth_info.get("lease") or {}
+    return {
+        "schema": "agenthub.provider-authorize/1",
+        "ok": True,
+        "provider": provider,
+        "project": str(project),
+        "model": model,
+        "lease_id": lease.get("lease_id"),
+        "lease_expires_at": lease.get("expires_at"),
+        "budget": auth_info.get("budget"),
+        "model_requests": 0,
+    }
+
+
+def cmd_run(args) -> dict[str, Any]:
+    project = Path(args.project).resolve()
+    if not project.is_dir():
+        raise FileNotFoundError(f"project directory does not exist: {project}")
+    timeout = int(args.timeout)
+    if not 1 <= timeout <= 300:
+        raise ValueError("timeout must be between 1 and 300 seconds")
+
+    provider = args.provider
+    client_key = "antigravity" if provider == "antigravity-cli" else "codex"
+    model = str(args.model or "").strip()
+    ok, pre = _check_run_prerequisites(provider, model, client_key)
+    if not ok:
+        return {
+            "schema": "agenthub.provider-run/1",
+            "status": "BLOCKED",
+            "reason_code": "QUICKSTART_REQUIRED",
+            "reason_detail": "Run 'provider-setup.cmd quickstart' once first (Host Trust / pin / runtime probe missing).",
+            "requested_model": model,
+            "model_requests": 0,
+        }
+
+    _ensure_project_authorized_and_leased(
+        args,
+        project,
+        provider,
+        client_key,
+        model,
+        pre["allowed_models"],
+        action_label="run",
+    )
+    prompt_text = _resolve_prompt_text(args)
+    return _execute_single_run(
+        project=project,
+        provider=provider,
+        client_key=client_key,
+        model=model,
+        effort=getattr(args, "effort", None),
+        prompt_text=prompt_text,
+        input_relpaths=getattr(args, "input", None),
+        expected_artifacts=list(args.expected_artifact),
+        timeout=timeout,
+    )
+
+
+def _run_local_verify_cmd(project: Path, cmd_text: str, timeout: int) -> dict[str, Any]:
+    proc = subprocess.run(
+        cmd_text,
+        cwd=str(project),
+        shell=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=timeout,
+    )
+    combined = ((proc.stdout or "") + ("\n" + proc.stderr if proc.stderr else "")).strip()
+    return {
+        "ok": proc.returncode == 0,
+        "exit_code": proc.returncode,
+        "command": cmd_text,
+        "output_tail": combined[-3000:],
+        "model_requests": 0,
+    }
+
+
+def _dedup_relpaths(*groups: list[str] | None) -> list[str]:
+    out: list[str] = []
+    seen: set[str] = set()
+    for group in groups:
+        for raw in group or []:
+            rel = str(raw or "").strip().replace("\\", "/")
+            if rel and rel not in seen:
+                seen.add(rel)
+                out.append(rel)
+    return out
+
+
+def cmd_workflow_run(args) -> dict[str, Any]:
+    project = Path(args.project).resolve()
+    if not project.is_dir():
+        raise FileNotFoundError(f"project directory does not exist: {project}")
+    timeout = int(args.timeout)
+    verify_timeout = int(getattr(args, "verify_timeout", 120))
+    if not 1 <= timeout <= 300:
+        raise ValueError("timeout must be between 1 and 300 seconds")
+    if not 1 <= verify_timeout <= 600:
+        raise ValueError("verify_timeout must be between 1 and 600 seconds")
+
+    provider = args.provider
+    client_key = "antigravity" if provider == "antigravity-cli" else "codex"
+    implement_model = str(args.implement_model or "").strip()
+    review_model = str(args.review_model or "").strip()
+    review_artifact = str(getattr(args, "review_artifact", "outputs/review_report.md") or "").strip()
+    verify_cmd = str(getattr(args, "verify_cmd", None) or "").strip()
+    auto_repair = bool(getattr(args, "auto_repair", False))
+
+    ok, pre = _check_run_prerequisites(provider, implement_model, client_key)
+    if review_artifact and review_model not in pre["allowed_models"]:
+        raise ValueError(f"MODEL_NOT_IN_CATALOG: {review_model}")
+    if not ok:
+        return {
+            "schema": "agenthub.provider-workflow-run/1",
+            "status": "BLOCKED",
+            "reason_code": "QUICKSTART_REQUIRED",
+            "reason_detail": "Run 'provider-setup.cmd quickstart' once first (Host Trust / pin / runtime probe missing).",
+            "stages": {},
+            "model_requests": 0,
+        }
+
+    _ensure_project_authorized_and_leased(
+        args,
+        project,
+        provider,
+        client_key,
+        implement_model,
+        pre["allowed_models"],
+        action_label="workflow-run",
+        extra_models=[review_model] if review_artifact else None,
+    )
+
+    prompt_text = _resolve_prompt_text(args)
+    expected = list(args.expected_artifact)
+    base_inputs = list(getattr(args, "input", None) or [])
+    review_extra_inputs = list(getattr(args, "review_input", None) or [])
+    stages: dict[str, Any] = {}
+    model_requests = 0
+
+    impl_res = _execute_single_run(
+        project=project,
+        provider=provider,
+        client_key=client_key,
+        model=implement_model,
+        effort=getattr(args, "effort", None),
+        prompt_text=prompt_text,
+        input_relpaths=base_inputs,
+        expected_artifacts=expected,
+        timeout=timeout,
+        step_id="implement",
+        plan_id="antigravity_dual_model",
+    )
+    stages["implement"] = impl_res
+    model_requests += 1
+    if impl_res.get("status") != "RESULT_READY":
+        return {
+            "schema": "agenthub.provider-workflow-run/1",
+            "status": "FAILED",
+            "failed_stage": "implement",
+            "stages": stages,
+            "model_requests": model_requests,
+            "budget_after": impl_res.get("budget_after"),
+            "production_eligible": False,
+        }
+
+    verify_ok = True
+    if verify_cmd:
+        v1 = _run_local_verify_cmd(project, verify_cmd, verify_timeout)
+        stages["verify"] = v1
+        verify_ok = bool(v1["ok"])
+
+    review_ok = True
+    if review_artifact:
+        rev_inputs = _dedup_relpaths(base_inputs, expected, review_extra_inputs)
+        rev_prompt = (
+            f"Conduct an independent senior engineering review of {', '.join(expected)} "
+            f"against the staged task requirements. Write numbered High/Medium/Low findings to {review_artifact}."
+        )
+        rev_res = _execute_single_run(
+            project=project,
+            provider=provider,
+            client_key=client_key,
+            model=review_model,
+            effort=None,
+            prompt_text=rev_prompt,
+            input_relpaths=rev_inputs,
+            expected_artifacts=[review_artifact],
+            timeout=timeout,
+            step_id="independent_review",
+            plan_id="antigravity_dual_model",
+        )
+        stages["independent_review"] = rev_res
+        model_requests += 1
+        review_ok = rev_res.get("status") == "RESULT_READY"
+
+    if auto_repair and (not verify_ok or (review_artifact and review_ok)):
+        repair_inputs = _dedup_relpaths(base_inputs, expected, [review_artifact] if review_artifact and review_ok else [])
+        err_hint = ""
+        if not verify_ok and stages.get("verify", {}).get("output_tail"):
+            err_hint = " Local test error tail: " + stages["verify"]["output_tail"][-600:].replace("\n", " ")
+        repair_prompt = (
+            f"Apply valid high/medium fixes from {review_artifact or 'verification'} cleanly into "
+            f"{', '.join(expected)} without breaking passing behavior.{err_hint}"
+        )
+        rep_res = _execute_single_run(
+            project=project,
+            provider=provider,
+            client_key=client_key,
+            model=implement_model,
+            effort=getattr(args, "effort", None),
+            prompt_text=repair_prompt,
+            input_relpaths=repair_inputs,
+            expected_artifacts=expected,
+            timeout=timeout,
+            step_id="repair",
+            plan_id="antigravity_dual_model",
+        )
+        stages["repair"] = rep_res
+        model_requests += 1
+        if rep_res.get("status") != "RESULT_READY":
+            return {
+                "schema": "agenthub.provider-workflow-run/1",
+                "status": "FAILED",
+                "failed_stage": "repair",
+                "stages": stages,
+                "model_requests": model_requests,
+                "budget_after": rep_res.get("budget_after"),
+                "production_eligible": False,
+            }
+        if verify_cmd:
+            v2 = _run_local_verify_cmd(project, verify_cmd, verify_timeout)
+            stages["final_verify"] = v2
+            verify_ok = bool(v2["ok"])
+
+    final_ok = bool(verify_ok and review_ok)
+    return {
+        "schema": "agenthub.provider-workflow-run/1",
+        "status": "SUCCEEDED" if final_ok else "FAILED",
+        "stages": stages,
+        "model_requests": model_requests,
+        "budget_after": verification.budget(project, provider),
         "production_eligible": False,
     }
 
@@ -1110,6 +1410,40 @@ def main(argv: list[str] | None = None) -> int:
     p_exec.add_argument("--test-harness", action="store_true")
     p_exec.add_argument("--json", action="store_true")
 
+    p_auth = sub.add_parser("authorize", help="Authorize a project and issue a signed lease in one step (0 model requests)")
+    p_auth.add_argument("--project", required=True)
+    p_auth.add_argument("--provider", default="antigravity-cli", choices=["antigravity-cli", "codex"])
+    p_auth.add_argument("--model", default="gemini-4-hydrogen-medium")
+    p_auth.add_argument("--grant-launches", type=int, default=10)
+    p_auth.add_argument("--hours", type=int, default=8)
+    p_auth.add_argument("--timeout", type=int, default=180)
+    p_auth.add_argument("--yes", action="store_true")
+    p_auth.add_argument("--test-harness", action="store_true")
+    p_auth.add_argument("--json", action="store_true")
+
+    p_wf = sub.add_parser("workflow-run", help="Execute dual-model Antigravity workflow (implement -> verify -> review -> optional repair)")
+    p_wf.add_argument("--project", required=True)
+    p_wf.add_argument("--prompt", default=None)
+    p_wf.add_argument("--prompt-file", default=None)
+    p_wf.add_argument("--prompt-stdin", action="store_true")
+    p_wf.add_argument("--expected-artifact", action="append", required=True)
+    p_wf.add_argument("--input", action="append")
+    p_wf.add_argument("--review-input", action="append")
+    p_wf.add_argument("--review-artifact", default="outputs/review_report.md")
+    p_wf.add_argument("--verify-cmd", default=None)
+    p_wf.add_argument("--verify-timeout", type=int, default=120)
+    p_wf.add_argument("--auto-repair", action="store_true")
+    p_wf.add_argument("--provider", default="antigravity-cli", choices=["antigravity-cli", "codex"])
+    p_wf.add_argument("--implement-model", default="gemini-4-hydrogen-medium")
+    p_wf.add_argument("--review-model", default="claude-sonnet-5-5-medium")
+    p_wf.add_argument("--effort", default=None)
+    p_wf.add_argument("--grant-launches", type=int, default=10)
+    p_wf.add_argument("--hours", type=int, default=8)
+    p_wf.add_argument("--timeout", type=int, default=180)
+    p_wf.add_argument("--yes", action="store_true")
+    p_wf.add_argument("--test-harness", action="store_true")
+    p_wf.add_argument("--json", action="store_true")
+
     args = parser.parse_args(argv)
     try:
         if args.command == "doctor":
@@ -1126,8 +1460,12 @@ def main(argv: list[str] | None = None) -> int:
             out = cmd_quickstart(args)
         elif args.command == "lease":
             out = cmd_lease(args)
+        elif args.command == "authorize":
+            out = cmd_authorize(args)
         elif args.command == "run":
             out = cmd_run(args)
+        elif args.command == "workflow-run":
+            out = cmd_workflow_run(args)
         elif args.command == "verify-plan":
             out = cmd_verify_plan(args)
         elif args.command == "verify-check":
@@ -1148,6 +1486,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "verify-check" and out["blockers"]:
         return 2
     if args.command in ("verify-run", "run") and out.get("status") != "RESULT_READY":
+        return 1
+    if args.command == "workflow-run" and out.get("status") != "SUCCEEDED":
         return 1
     if out.get("ok") is False:
         return 2
