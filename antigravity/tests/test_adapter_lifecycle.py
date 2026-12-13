@@ -223,6 +223,63 @@ class TestAdapterLifecycle(unittest.TestCase):
         with self.assertRaises(PermissionError):
             create_antigravity_adapter("codex", clients_doc, policy, broker, self.root / "st_fac")
 
+    @unittest.skipUnless(HAS_CRYPTO, CRYPTO_SKIP)
+    def test_cli_adapter_preserves_relative_inputs_handles_collisions_and_augments_prompt(self):
+        from l01.bridge import _project_inputs
+
+        state_root = self.root / "state_rel"
+        proj = self.root / "cpp_proj"
+        (proj / "include" / "edge_vision").mkdir(parents=True)
+        (proj / "src" / "sub_a").mkdir(parents=True)
+        h1 = proj / "include" / "edge_vision" / "config.hpp"
+        h2 = proj / "src" / "sub_a" / "config.hpp"
+        task_md = proj / "TASK.md"
+        h1.write_text("// header config\n", encoding="utf-8")
+        h2.write_text("// sub_a config\n", encoding="utf-8")
+        task_md.write_text("# Task\n", encoding="utf-8")
+
+        broker = Task27HostBrokerBridge(root=self.root / "br_rel", state_root=state_root)
+        broker.test_only = True
+        cfg = dict(self._make_cfg("ok"), mode="accept-edits")
+        adapter = AntigravityCliWorkerAdapter(cfg, broker, state_root)
+
+        inputs = _project_inputs(proj, [
+            {"path": "include/edge_vision/config.hpp"},
+            {"path": "src/sub_a/config.hpp"},
+            {"path": "TASK.md"},
+        ])
+        task = {
+            "project": str(proj),
+            "project_path": str(proj),
+            "task_id": "TASK-REL-1",
+            "leader_task_id": "TASK-REL-1",
+            "plan_id": "PL-REL",
+            "step_id": "ST-REL",
+            "run_id": "RUN-REL-1",
+            "attempt_id": "TASK-REL-1-a1",
+            "client_id": "antigravity-cli",
+            "model": "gemini-4-hydrogen-medium",
+            "prompt": "Implement modules.",
+            "inputs": inputs,
+            "expected_artifacts": ["src/a.cpp", "src/b.cpp"],
+            "budget": {"unit": "launches", "max_launches": 1},
+            "timeout_seconds": 30,
+        }
+        prep = adapter.prepare(task)
+        self.assertEqual(prep["status"], "PREPARED", prep)
+        work = state_root / "runs" / run_dir_name(task) / "work"
+        self.assertEqual((work / "inputs" / "include" / "edge_vision" / "config.hpp").read_text(encoding="utf-8"), "// header config\n")
+        self.assertEqual((work / "inputs" / "src" / "sub_a" / "config.hpp").read_text(encoding="utf-8"), "// sub_a config\n")
+        self.assertFalse((work / "inputs" / "config.hpp").exists())  # ambiguous basename must not silently overwrite
+        self.assertTrue((work / "inputs" / "TASK.md").is_file())  # unique basename compatibility alias preserved
+        self.assertTrue((work / "include" / "edge_vision" / "config.hpp").is_file())  # include/ snapshotted
+
+        req_doc = json.loads((state_root / "runs" / run_dir_name(task) / "request.json").read_text(encoding="utf-8"))
+        prompt_sent = req_doc["launch_request"]["argv"][-1]
+        self.assertIn("[Staged Inputs: inputs/include/edge_vision/config.hpp, inputs/src/sub_a/config.hpp, inputs/TASK.md]", prompt_sent)
+        self.assertIn("[Expected Outputs: src/a.cpp, src/b.cpp]", prompt_sent)
+        self.assertIn("Use ONLY built-in read/write tools", prompt_sent)
+
 
 if __name__ == "__main__":
     unittest.main()

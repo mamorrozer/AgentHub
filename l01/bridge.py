@@ -354,6 +354,8 @@ def _project_inputs(project: Path, inputs) -> list:
             continue
         candidate = Path(path)
         if not candidate.is_absolute():
+            if isinstance(item, dict) and path.strip():
+                extra.setdefault("source_relpath", path.strip().replace("\\", "/"))
             candidate = project / candidate
         if candidate.is_dir() or not candidate.is_file():
             raise GateError("INPUT_INVALID",

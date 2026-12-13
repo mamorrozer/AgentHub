@@ -200,3 +200,36 @@ class OwnerLeaseTests(unittest.TestCase):
                 cfg = bridge._worker_config(proj, "antigravity")
                 self.assertEqual(cfg["executable"], str(fake_exe))
                 self.assertEqual(cfg["executable_sha256"], sha)
+
+    def test_prompt_file_stdin_and_relative_inputs_staging(self):
+        import io
+        from agenthub_workers.manifest import stage_inputs
+        from l01.bridge import _project_inputs
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td).resolve()
+            proj = root / "proj"
+            (proj / "include" / "edge_vision").mkdir(parents=True)
+            header = proj / "include" / "edge_vision" / "types.hpp"
+            header.write_text("#pragma once\n", encoding="utf-8")
+            pfile = root / "prompt.txt"
+            pfile.write_text('Implement #include "edge_vision/types.hpp"\nLine 2\n', encoding="utf-8")
+
+            text_file = cli._resolve_prompt_text(SimpleNamespace(prompt=None, prompt_file=str(pfile), prompt_stdin=False))
+            self.assertIn('#include "edge_vision/types.hpp"', text_file)
+
+            with patch("sys.stdin", io.StringIO("From stdin #include \"x.hpp\"")):
+                text_stdin = cli._resolve_prompt_text(SimpleNamespace(prompt=None, prompt_file=None, prompt_stdin=True))
+                self.assertIn("From stdin", text_stdin)
+
+            with self.assertRaisesRegex(ValueError, "mutually exclusive"):
+                cli._resolve_prompt_text(SimpleNamespace(prompt="a", prompt_file=str(pfile), prompt_stdin=False))
+            with self.assertRaisesRegex(ValueError, "must not be empty"):
+                cli._resolve_prompt_text(SimpleNamespace(prompt="   ", prompt_file=None, prompt_stdin=False))
+
+            resolved = cli._resolve_project_inputs(proj, ["include/edge_vision/types.hpp"])
+            self.assertEqual(resolved[0]["source_relpath"], "include/edge_vision/types.hpp")
+            bridged = _project_inputs(proj, resolved)
+            self.assertEqual(bridged[0]["source_relpath"], "include/edge_vision/types.hpp")
+            staged = stage_inputs(root / "run_root", bridged)
+            self.assertEqual(staged[0]["source_relpath"], "include/edge_vision/types.hpp")

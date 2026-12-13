@@ -20,6 +20,7 @@ import shutil
 import time
 import urllib.error
 import urllib.request
+from collections import Counter
 from pathlib import Path
 from typing import Any, Callable
 
@@ -42,6 +43,105 @@ from .commands import build_agy_cli_argv
 from .models import resolve_model_config
 from .parsers import classify_cli_error, parse_agy_stdout, parse_conversation_state
 from .routing import build_model_telemetry, resolve_route
+
+
+def _stage_work_inputs_and_snapshot(
+    task: dict[str, Any],
+    staged_inputs: list[dict[str, Any]],
+    run_root: Path,
+    work_dir: Path,
+    *,
+    skip_existing_snapshot: bool = False,
+) -> None:
+    """Expose staged inputs (preserving relative paths + unique basename aliases) and project snapshot."""
+    input_dir = (work_dir / "inputs").resolve()
+    input_dir.mkdir(parents=True, exist_ok=True)
+    name_counts = Counter(str(entry.get("source_name") or "") for entry in staged_inputs)
+    for entry in staged_inputs:
+        src = run_root / entry["path"]
+        if not src.is_file():
+            continue
+        source_name = str(entry.get("source_name") or src.name)
+        rel = str(entry.get("source_relpath") or source_name).strip().replace("\\", "/").lstrip("./")
+        rel_dst = (input_dir / rel).resolve()
+        if not rel_dst.is_relative_to(input_dir):
+            raise ManifestError("staged input escapes inputs directory: %s" % rel)
+        rel_dst.parent.mkdir(parents=True, exist_ok=True)
+        if not rel_dst.exists():
+            shutil.copyfile(src, rel_dst)
+        if name_counts[source_name] == 1 and rel != source_name:
+            flat_dst = input_dir / source_name
+            if not flat_dst.exists():
+                shutil.copyfile(src, flat_dst)
+
+    project_path = task.get("project_path")
+    if not project_path and task.get("cwd"):
+        cwd_path = Path(str(task["cwd"]))
+        project_path = cwd_path.parents[4] if len(cwd_path.parents) >= 5 else None
+    project_root = Path(str(project_path)) if project_path else None
+    if project_root is None or not project_root.is_dir():
+        return
+    for sub in ("inputs", "include", "src", "tests", "results"):
+        source_dir = project_root / sub
+        if not source_dir.is_dir():
+            continue
+        for item in source_dir.rglob("*"):
+            if not item.is_file() or item.is_symlink():
+                continue
+            target = work_dir / item.relative_to(project_root)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if skip_existing_snapshot and target.exists():
+                continue
+            if not target.exists():
+                shutil.copyfile(item, target)
+
+
+def _augment_prompt_with_manifest(
+    prompt: str,
+    task: dict[str, Any],
+    *,
+    mode: str | None,
+    max_len: int = 3950,
+) -> str:
+    """Append concise staged-input and expected-output manifest for headless workers."""
+    base = str(prompt or "")
+    inputs = task.get("inputs") or []
+    expected = task.get("expected_artifacts") or []
+    if not inputs and mode != "accept-edits":
+        return base
+    staged_paths = []
+    for entry in inputs:
+        if isinstance(entry, dict):
+            rel = entry.get("source_relpath") or entry.get("source_name")
+            if not rel and entry.get("path"):
+                rel = Path(str(entry["path"])).name
+            if rel:
+                staged_paths.append(f"inputs/{str(rel).lstrip('./')}")
+        elif isinstance(entry, str):
+            staged_paths.append(f"inputs/{Path(entry).name}")
+    out_paths = [
+        str(e["path"] if isinstance(e, dict) else e)
+        for e in expected
+        if (e.get("path") if isinstance(e, dict) else e)
+    ]
+    parts = []
+    if staged_paths:
+        parts.append("[Staged Inputs: " + ", ".join(staged_paths) + "]")
+    if out_paths and inputs:
+        parts.append("[Expected Outputs: " + ", ".join(out_paths) + "]")
+    if mode == "accept-edits" and inputs and "mcp_*" not in base:
+        parts.append("[Headless Constraint: Use ONLY built-in read/write tools; do NOT call mcp_* tools]")
+    if not parts:
+        return base
+    suffix = " ".join(parts)
+    candidate = f"{base} {suffix}"
+    if len(candidate) <= max_len:
+        return candidate
+    if staged_paths:
+        compact = "[Staged Inputs: " + ", ".join(staged_paths[:12]) + "]"
+        if len(base) + 1 + len(compact) <= max_len:
+            return f"{base} {compact}"
+    return base
 
 
 def _snapshot_work_outputs(work_dir: Path, run_root: Path, expected_artifacts: list[dict[str, Any]]) -> list[str]:
@@ -178,52 +278,36 @@ class AntigravityCliWorkerAdapter(CliWorkerAdapter):
         return prep
 
     def _populate_work_context(self, task: dict[str, Any], work_dir: Path) -> None:
-        """Expose approved inputs and a read-only project snapshot in work/.
-
-        Staged inputs are copied under their original names (e.g.
-        ``work/inputs/contract.md``).  Project data directories are copied at
-        the same relative paths so a review prompt can read ``src/calc.py`` and
-        ``results/test_results.json`` without inventing absolute paths.
-        Only inputs/src/tests/results are copied; never state, runs or logs.
-        """
+        """Expose approved inputs and a read-only project snapshot in work/."""
         document = self._state_for(task).get()
         run_root = self._run_root(task)
-        input_dir = work_dir / "inputs"
-        input_dir.mkdir(parents=True, exist_ok=True)
-        for entry in (document.get("request") or {}).get("inputs") or []:
-            src = run_root / entry["path"]
-            dst = input_dir / entry["source_name"]
-            if src.is_file() and not dst.exists():
-                shutil.copyfile(src, dst)
+        staged = (document.get("request") or {}).get("inputs") or []
+        _stage_work_inputs_and_snapshot(
+            task,
+            staged,
+            run_root,
+            work_dir,
+            skip_existing_snapshot=True,
+        )
         project_path = task.get("project_path")
         if not project_path and task.get("cwd"):
             cwd_path = Path(str(task["cwd"]))
             project_path = cwd_path.parents[4] if len(cwd_path.parents) >= 5 else None
         project_root = Path(str(project_path)) if project_path else None
-        if project_root is None or not project_root.is_dir():
-            return
-        for sub in ("inputs", "src", "tests", "results"):
-            source_dir = project_root / sub
-            if not source_dir.is_dir():
-                continue
-            for item in source_dir.rglob("*"):
-                if not item.is_file() or item.is_symlink():
-                    continue
-                target = work_dir / item.relative_to(project_root)
+        if project_root is not None and project_root.is_dir():
+            mcp_config = project_root / ".agents" / "mcp_config.json"
+            if mcp_config.is_file():
+                target = work_dir / ".agents" / "mcp_config.json"
                 target.parent.mkdir(parents=True, exist_ok=True)
-                if not target.exists():
-                    shutil.copyfile(item, target)
-        mcp_config = project_root / ".agents" / "mcp_config.json"
-        if mcp_config.is_file():
-            target = work_dir / ".agents" / "mcp_config.json"
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(mcp_config, target)
+                shutil.copyfile(mcp_config, target)
 
     def build_argv(self, task: dict[str, Any], work_dir: Path, session_id: str | None) -> list[str]:
+        effective_mode = task.get("mode") if task.get("mode") is not None else self.config.get("mode")
+        prompt = _augment_prompt_with_manifest(task["prompt"], task, mode=effective_mode)
         return build_agy_cli_argv(
             self.config,
             cwd=work_dir,
-            prompt=task["prompt"],
+            prompt=prompt,
             session_id=session_id,
             model=task.get("model"),
             effort=task.get("effort"),
@@ -604,37 +688,7 @@ class AntigravityLocalSessionAdapter(BaseWorkerAdapter):
         work_dir = self._run_root(task) / "work"
         output_dir = self._run_root(task) / "outputs"
         (work_dir / "outputs").mkdir(parents=True, exist_ok=True)
-        # Expose staged read-only inputs to the model with their original file
-        # names under work/inputs, so a prompt referring to inputs/contract.md
-        # resolves inside the agent's cwd.  This copies approved inputs only.
-        (work_dir / "inputs").mkdir(parents=True, exist_ok=True)
-        for entry in staged_inputs:
-            src = self._run_root(task) / entry["path"]
-            dst = work_dir / "inputs" / entry["source_name"]
-            if dst.exists():
-                raise ManifestError("duplicate work input name: %s" % entry["source_name"])
-            shutil.copyfile(src, dst)
-        # Review/summarize steps need the real project artifacts visible at the
-        # same relative paths they will cite.  Snapshot only the project data
-        # directories; never project state, runs, logs or credentials.
-        project_path = task.get("project_path")
-        if not project_path and task.get("cwd"):
-            cwd_path = Path(str(task["cwd"]))
-            # cwd is <project>/.agenthub_personal/antigravity/runs/<run>/work
-            project_path = cwd_path.parents[4] if len(cwd_path.parents) >= 5 else None
-        project_root = Path(str(project_path)) if project_path else None
-        if project_root is not None and project_root.is_dir():
-            for sub in ("inputs", "src", "tests", "results"):
-                source_dir = project_root / sub
-                if not source_dir.is_dir():
-                    continue
-                for item in source_dir.rglob("*"):
-                    if not item.is_file() or item.is_symlink():
-                        continue
-                    rel = item.relative_to(project_root)
-                    target = work_dir / rel
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copyfile(item, target)
+        _stage_work_inputs_and_snapshot(task, staged_inputs, self._run_root(task), work_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
 
         project_id = task.get("project_id") or self.config.get("project_id") or os.environ.get("ANTIGRAVITY_PROJECT_ID") or ""

@@ -49,6 +49,21 @@ def _no_link_components(path, root):
     return resolved
 
 
+def _safe_relpath(raw: object) -> str | None:
+    text = str(raw or "").strip().replace("\\", "/")
+    while text.startswith("./"):
+        text = text[2:]
+    if not text or text.startswith("/") or ":" in text:
+        return None
+    parts = [p for p in text.split("/") if p]
+    if not parts or any(p in (".", "..") for p in parts):
+        return None
+    normalized = "/".join(parts)
+    if not _ARTIFACT_NAME.fullmatch(normalized):
+        return None
+    return normalized
+
+
 def _sensitive(path):
     text = str(path).replace("\\", "/")
     return bool(_SENSITIVE.search(text))
@@ -84,11 +99,13 @@ def stage_inputs(run_root, inputs):
                 raise ManifestError("input sha256 must be 64 hex characters")
             if digest.lower() != expected.lower():
                 raise ManifestError("INPUT_HASH_MISMATCH")
+        source_rel = _safe_relpath(item.get("source_relpath")) or source.name
         manifest.append({
             "path": target.relative_to(run_root).as_posix(),
             "sha256": digest,
             "bytes": target.stat().st_size,
             "source_name": source.name,
+            "source_relpath": source_rel,
         })
     return manifest
 

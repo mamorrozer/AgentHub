@@ -564,8 +564,36 @@ def _resolve_project_inputs(project: Path, relpaths: list[str] | None) -> list[d
             raise ValueError(f"INPUT_INVALID: input escapes project root: {raw!r}") from exc
         if not target.is_file():
             raise FileNotFoundError(f"input file does not exist: {target}")
-        entries.append({"path": rel, "sha256": sha256_file(target)})
+        entries.append({
+            "path": rel,
+            "source_relpath": rel,
+            "sha256": sha256_file(target),
+        })
     return entries
+
+
+def _resolve_prompt_text(args) -> str:
+    """Resolve prompt from --prompt, --prompt-file, or --prompt-stdin."""
+    inline = getattr(args, "prompt", None)
+    prompt_file = getattr(args, "prompt_file", None)
+    prompt_stdin = bool(getattr(args, "prompt_stdin", False))
+    chosen = int(inline is not None) + int(prompt_file is not None) + int(prompt_stdin)
+    if chosen == 0:
+        raise ValueError("INPUT_INVALID: provide one of --prompt, --prompt-file, or --prompt-stdin")
+    if chosen > 1:
+        raise ValueError("INPUT_INVALID: --prompt, --prompt-file, and --prompt-stdin are mutually exclusive")
+    if prompt_file is not None:
+        fpath = Path(str(prompt_file)).expanduser().resolve()
+        if fpath.is_dir() or not fpath.is_file():
+            raise FileNotFoundError(f"prompt file does not exist: {fpath}")
+        text = fpath.read_text(encoding="utf-8-sig")
+    elif prompt_stdin:
+        text = sys.stdin.read()
+    else:
+        text = str(inline)
+    if not text.strip():
+        raise ValueError("INPUT_INVALID: prompt must not be empty")
+    return text
 
 
 def cmd_run(args) -> dict[str, Any]:
@@ -708,6 +736,7 @@ def cmd_run(args) -> dict[str, Any]:
         if not budget_ok:
             quota.grant(str(project), provider, "execute", grant_launches)
 
+    prompt_text = _resolve_prompt_text(args)
     inputs = _resolve_project_inputs(project, getattr(args, "input", None))
     run_token = secrets.token_hex(8)
     request = {
@@ -729,7 +758,7 @@ def cmd_run(args) -> dict[str, Any]:
         "execution_tier": "LOCAL_TRUSTED_OWNER",
         "budget": {"unit": "launches", "max_launches": 1},
         "retry_policy": "FORBIDDEN",
-        "prompt": str(args.prompt),
+        "prompt": prompt_text,
         "inputs": inputs,
         "expected_artifacts": list(args.expected_artifact),
         "timeout_seconds": timeout,
@@ -1066,7 +1095,9 @@ def main(argv: list[str] | None = None) -> int:
 
     p_exec = sub.add_parser("run", help="Run a real task on a project using signed session lease")
     p_exec.add_argument("--project", required=True)
-    p_exec.add_argument("--prompt", required=True)
+    p_exec.add_argument("--prompt", default=None)
+    p_exec.add_argument("--prompt-file", default=None)
+    p_exec.add_argument("--prompt-stdin", action="store_true")
     p_exec.add_argument("--expected-artifact", action="append", required=True)
     p_exec.add_argument("--input", action="append")
     p_exec.add_argument("--provider", default="antigravity-cli", choices=["antigravity-cli", "codex"])
