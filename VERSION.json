@@ -1,8 +1,8 @@
 {
-  "baseline_id": "4341800",
-  "baseline_label": "v0.5.1 R7 signed owner lease",
-  "build_id": "v051-agy-primary-20261212-r8",
-  "built_at": "2026-12-12T12:46:06.562219+00:00",
+  "baseline_id": "c0fa5dc",
+  "baseline_label": "v0.5.1 R9 UX panel catalog + relative inputs + prompt-file + workflow-run",
+  "build_id": "v051-agy-primary-20261213-r9",
+  "built_at": "2026-12-13T04:18:40.912104+00:00",
   "channel": "preview",
   "compatibility": {
     "peer_rule": "release 渠道要求 build_id 完全一致；dev/preview 允许同版本不同构建并给出 WARN",
@@ -50,7 +50,7 @@
       "version_source": null
     },
     "l01": {
-      "digest": "sha256:4bf9ae2a8d737f761adb999363187593b60ad1f33723bbad58e17114e30d3972",
+      "digest": "sha256:10ec1b37c147128a15b57f542ed49b87af45f7a1d2e69e977df31e78a53d543d",
       "entry": "l01/bootstrap.py",
       "files": 18,
       "kind": "python",
@@ -170,7 +170,7 @@
       "version_source": "agenthub_cost/__init__.py:__version__"
     },
     "panel": {
-      "digest": "sha256:e50d6ddfded482166bcba3621b7081776a0415b775292b8963bad5c47c5b080b",
+      "digest": "sha256:32693a6b6c77c8a2fdc5681570153e8c0a9b6abd929908dd08bdb7f91eb3a947",
       "entry": "personal/panel/server.py",
       "files": 11,
       "kind": "python",
@@ -194,7 +194,7 @@
       "version_source": "agenthub_runtime/__init__.py:__version__"
     },
     "ux": {
-      "digest": "sha256:bf4c0f8dad986fb203cbf3bb80a02d74e8aa2c8fcbdf1cb0e9f1eea36ea73de1",
+      "digest": "sha256:20d0aaf0473fffad941c9b816cdc71e1f9bc8dc0bf8273ff272dab61f433919c",
       "entry": "agenthub_ux/panel_api.py",
       "files": 17,
       "kind": "python",
@@ -220,8 +220,8 @@
   "python_requires": ">=3.12,<3.13",
   "python_tested": "3.12.10",
   "schema": "agenthub.release/1",
-  "source_digest": "sha256:29e343c8a5f825cdae643769900acbe312518fd79feb0fe2c9ce099b0eb7191d",
-  "source_file_count": 1530,
+  "source_digest": "sha256:8dd1bd5d35319d178fa2756f38bc8cc7013e6a3a14ddd47151b347ddd4669ab9",
+  "source_file_count": 1531,
   "source_origin": "AgentHub_v0.3.0-dev",
   "version": "0.5.1-preview-candidate"
 }
