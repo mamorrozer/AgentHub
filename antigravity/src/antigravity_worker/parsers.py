@@ -44,6 +44,9 @@ _MODEL_PATTERNS = re.compile(
     r"(?i)(invalid model selection|not recognized as a known model|"
     r"model .* not found|unsupported model)"
 )
+_HEADLESS_MCP_DENY_PATTERNS = re.compile(
+    r'(?i)(required the "?mcp"? permission|headless mode cannot prompt|auto-denied|mcp_[^\s]*.*denied)'
+)
 
 _ALLOWED_FILE_TOOLS = frozenset({
     "write_to_file",
@@ -82,6 +85,8 @@ def classify_cli_error(
         return "UNAUTHENTICATED", combined or "Antigravity authentication required"
     if _MODEL_PATTERNS.search(combined):
         return "MODEL_INVALID", combined or "Invalid Antigravity model selection"
+    if _HEADLESS_MCP_DENY_PATTERNS.search(combined):
+        return "HEADLESS_TOOL_PERMISSION_DENIED", combined
     if combined:
         return "CLIENT_ERROR_EVENT", combined
     if exit_code not in (None, 0):

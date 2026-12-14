@@ -46,6 +46,12 @@ from .provider_config import (  # noqa: E402
 from .storage import atomic_write_json, sha256_file, utc_now  # noqa: E402
 
 
+HEADLESS_TOOL_GUARDRAIL = (
+    "Use ONLY built-in read_file and write_to_file. "
+    "Do NOT call any mcp_* tools, search tools, or run_command."
+)
+
+
 def _is_test_harness(args) -> bool:
     return bool(
         getattr(args, "test_harness", False)
@@ -630,6 +636,50 @@ def _resolve_prompt_text(args) -> str:
     return text
 
 
+def _ensure_headless_guardrail(prompt_text: str, *, review_artifact: str | None = None) -> str:
+    text = str(prompt_text or "").strip()
+    low = text.lower()
+    if "mcp_*" not in low and "built-in read_file" not in low:
+        text = f"{HEADLESS_TOOL_GUARDRAIL}\n\n{text}"
+    if review_artifact and review_artifact not in text:
+        text = f"{text}\n\nWrite your final review report to `{review_artifact}`."
+    return text
+
+
+def _resolve_review_prompt_text(
+    args,
+    *,
+    target_files: list[str],
+    review_artifact: str,
+) -> str:
+    prompt_file = getattr(args, "review_prompt_file", None)
+    if prompt_file is not None:
+        fpath = Path(str(prompt_file)).expanduser().resolve()
+        if fpath.is_dir() or not fpath.is_file():
+            raise FileNotFoundError(f"review prompt file does not exist: {fpath}")
+        text = fpath.read_text(encoding="utf-8-sig")
+        if not text.strip():
+            raise ValueError("INPUT_INVALID: review prompt file must not be empty")
+        return _ensure_headless_guardrail(text, review_artifact=review_artifact)
+
+    if getattr(args, "review_only", False) and (
+        getattr(args, "prompt", None) is not None
+        or getattr(args, "prompt_file", None) is not None
+        or getattr(args, "prompt_stdin", False)
+    ):
+        return _ensure_headless_guardrail(
+            _resolve_prompt_text(args),
+            review_artifact=review_artifact,
+        )
+
+    targets = ", ".join(target_files) if target_files else "the staged inputs"
+    default_prompt = (
+        f"Conduct an independent senior engineering review of {targets} "
+        f"against the staged task requirements. Write numbered High/Medium/Low findings to {review_artifact}."
+    )
+    return _ensure_headless_guardrail(default_prompt, review_artifact=review_artifact)
+
+
 def _check_run_prerequisites(provider: str, model: str, client_key: str) -> tuple[bool, dict[str, Any]]:
     from l01 import runtime_probe
 
@@ -652,7 +702,43 @@ def _check_run_prerequisites(provider: str, model: str, client_key: str) -> tupl
         and runtime_probe.valid(client_key, info.get("executable"), expected_sha256=info.get("sha256"))
     )
     ok = bool(trust.get("ok") and info.get("pin_ok") and probe_ok)
-    return ok, {"allowed_models": allowed_models, "trust": trust, "info": info}
+    checks = {
+        "host_trust_ok": bool(trust.get("ok")),
+        "host_trust_code": trust.get("code"),
+        "host_trust_detail": trust.get("detail"),
+        "installed": bool(info.get("installed")),
+        "pin_ok": bool(info.get("pin_ok")),
+        "override_ok": override_ok,
+        "runtime_probe_valid": probe_ok,
+    }
+    return ok, {"allowed_models": allowed_models, "trust": trust, "info": info, "checks": checks}
+
+
+def _prerequisite_failure_info(pre: dict[str, Any]) -> tuple[str, str]:
+    trust = pre.get("trust") or {}
+    checks = pre.get("checks") or {}
+    trust_code = str(trust.get("code") or "")
+    trust_detail = str(trust.get("detail") or "")
+    if trust_code == "DATA_ROOT_PATH_CONFLICT" or "DATA_ROOT_PATH_CONFLICT" in trust_detail:
+        return (
+            "DATA_ROOT_PATH_CONFLICT",
+            f"{trust_detail} (Hint: clear stale env var in PowerShell via `Remove-Item Env:AGENTHUB_DATA_DIR`)",
+        )
+    failed = [
+        name
+        for name, ok in (
+            ("host_trust", checks.get("host_trust_ok")),
+            ("pin_ok", checks.get("pin_ok")),
+            ("override_ok", checks.get("override_ok")),
+            ("runtime_probe", checks.get("runtime_probe_valid")),
+        )
+        if not ok
+    ]
+    detail = f"Run 'provider-setup.cmd quickstart' once first (failed: {', '.join(failed) or 'prerequisites'}"
+    if trust_detail and not checks.get("host_trust_ok"):
+        detail += f"; host_trust: {trust_detail}"
+    detail += ")."
+    return "QUICKSTART_REQUIRED", detail
 
 
 def inspect_project_authorization(
@@ -753,7 +839,8 @@ def inspect_project_authorization(
         auth_source = None
         blockers = []
         if not prereq_ok:
-            blockers.append("QUICKSTART_REQUIRED")
+            prereq_code, _ = _prerequisite_failure_info(pre)
+            blockers.append(prereq_code)
         if hard_tier2_block:
             blockers.append(str(tier_eval["reason_code"]))
         if not policy_ok:
@@ -773,7 +860,11 @@ def inspect_project_authorization(
 
     owner_action_command = None
     if not prereq_ok:
-        owner_action_command = f"provider-setup.cmd quickstart --provider {provider}"
+        prereq_code, _ = _prerequisite_failure_info(pre)
+        if prereq_code == "DATA_ROOT_PATH_CONFLICT":
+            owner_action_command = "Remove-Item Env:AGENTHUB_DATA_DIR -ErrorAction SilentlyContinue"
+        else:
+            owner_action_command = f"provider-setup.cmd quickstart --provider {provider}"
     elif not authorized:
         owner_action_command = (
             f'provider-setup.cmd authorize --project "{proj}" '
@@ -831,8 +922,8 @@ def _ensure_project_authorized_and_leased(
     if not 1 <= hours <= 24:
         raise ValueError("hours must be between 1 and 24")
     timeout = int(getattr(args, "timeout", 180))
-    if not 1 <= timeout <= 300:
-        raise ValueError("timeout must be between 1 and 300 seconds")
+    if not 1 <= timeout <= 600:
+        raise ValueError("timeout must be between 1 and 600 seconds")
 
     status = inspect_project_authorization(
         project,
@@ -984,7 +1075,24 @@ def _execute_single_run(
         "timeout_seconds": timeout,
     }
     result = bridge.execute_step(request)
-    if result.get("status") not in ("BLOCKED", "REJECTED"):
+    res_status = str(result.get("status") or "")
+    res_reason = str(result.get("reason_code") or "").strip().upper()
+    usage = result.get("usage")
+    has_positive_tokens = isinstance(usage, dict) and any(
+        isinstance(usage.get(k), (int, float)) and usage.get(k) > 0
+        for k in ("input_tokens", "output_tokens", "total_tokens")
+    )
+    from tools.engineering_ops.quota_state import ZERO_TOKEN_NON_BILLABLE_REASONS
+    non_billable = (
+        res_status in ("BLOCKED", "REJECTED")
+        or (res_reason in ZERO_TOKEN_NON_BILLABLE_REASONS and not has_positive_tokens)
+        or (
+            res_status in ("FAILED", "UNCERTAIN")
+            and not has_positive_tokens
+            and res_reason in (ZERO_TOKEN_NON_BILLABLE_REASONS | {"START_FAILED", "TIMEOUT", "UNKNOWN_REQUIRES_RECONCILE", "NO_TERMINAL_RESULT", "POLL_FAILED"})
+        )
+    )
+    if not non_billable:
         if owner_lease.verify_active_lease(cwd=project, provider=provider) is None:
             tier_eval = trust_policy.evaluate_tiered_authorization(
                 project=project,
@@ -1005,12 +1113,24 @@ def _execute_single_run(
                     tier=tier_eval["tier"],
                     operation_kind=operation_kind,
                 )
+    stderr_tail = str(result.get("stderr_tail") or "").strip()
+    if not stderr_tail:
+        err_lines = [
+            str(ev.get("text") or "").strip()
+            for ev in (result.get("events") or [])
+            if isinstance(ev, dict) and ev.get("kind") in ("stderr", "error") and ev.get("text")
+        ]
+        if err_lines:
+            stderr_tail = "\n".join(err_lines)[-2000:]
+    detail = str(result.get("detail") or result.get("reason_detail") or result.get("error") or "").strip()
     after = verification.budget(project, provider)
     return {
         "schema": "agenthub.provider-run/1",
         "status": result.get("status"),
         "reason_code": result.get("reason_code"),
-        "reason_detail": result.get("reason_detail") or result.get("detail") or result.get("error"),
+        "reason_detail": detail,
+        "detail": detail,
+        "stderr_tail": stderr_tail,
         "attempt_id": request["attempt_id"],
         "run_id": request["run_id"],
         "requested_model": model,
@@ -1019,6 +1139,7 @@ def _execute_single_run(
         "usage": result.get("usage"),
         "artifacts": result.get("artifacts") or [],
         "budget_after": after,
+        "quota_settlement": result.get("quota_settlement"),
         "production_eligible": False,
     }
 
@@ -1032,11 +1153,14 @@ def cmd_authorize(args) -> dict[str, Any]:
     model = str(args.model or "").strip()
     ok, pre = _check_run_prerequisites(provider, model, client_key)
     if not ok:
+        r_code, r_detail = _prerequisite_failure_info(pre)
         return {
             "schema": "agenthub.provider-authorize/1",
             "ok": False,
-            "reason_code": "QUICKSTART_REQUIRED",
-            "reason_detail": "Run 'provider-setup.cmd quickstart' once first (Host Trust / pin / runtime probe missing).",
+            "reason_code": r_code,
+            "reason_detail": r_detail,
+            "detail": r_detail,
+            "checks": pre.get("checks"),
             "model_requests": 0,
         }
     auth_info = _ensure_project_authorized_and_leased(
@@ -1090,19 +1214,22 @@ def cmd_run(args) -> dict[str, Any]:
     if not project.is_dir():
         raise FileNotFoundError(f"project directory does not exist: {project}")
     timeout = int(args.timeout)
-    if not 1 <= timeout <= 300:
-        raise ValueError("timeout must be between 1 and 300 seconds")
+    if not 1 <= timeout <= 600:
+        raise ValueError("timeout must be between 1 and 600 seconds")
 
     provider = args.provider
     client_key = "antigravity" if provider == "antigravity-cli" else "codex"
     model = str(args.model or "").strip()
     ok, pre = _check_run_prerequisites(provider, model, client_key)
     if not ok:
+        r_code, r_detail = _prerequisite_failure_info(pre)
         return {
             "schema": "agenthub.provider-run/1",
             "status": "BLOCKED",
-            "reason_code": "QUICKSTART_REQUIRED",
-            "reason_detail": "Run 'provider-setup.cmd quickstart' once first (Host Trust / pin / runtime probe missing).",
+            "reason_code": r_code,
+            "reason_detail": r_detail,
+            "detail": r_detail,
+            "checks": pre.get("checks"),
             "requested_model": model,
             "model_requests": 0,
         }
@@ -1184,8 +1311,8 @@ def cmd_workflow_run(args) -> dict[str, Any]:
         raise FileNotFoundError(f"project directory does not exist: {project}")
     timeout = int(args.timeout)
     verify_timeout = int(getattr(args, "verify_timeout", 120))
-    if not 1 <= timeout <= 300:
-        raise ValueError("timeout must be between 1 and 300 seconds")
+    if not 1 <= timeout <= 600:
+        raise ValueError("timeout must be between 1 and 600 seconds")
     if not 1 <= verify_timeout <= 600:
         raise ValueError("verify_timeout must be between 1 and 600 seconds")
 
@@ -1196,16 +1323,29 @@ def cmd_workflow_run(args) -> dict[str, Any]:
     review_artifact = str(getattr(args, "review_artifact", "outputs/review_report.md") or "").strip()
     verify_cmd = str(getattr(args, "verify_cmd", None) or "").strip()
     auto_repair = bool(getattr(args, "auto_repair", False))
+    review_only = bool(getattr(args, "review_only", False))
+    expected = list(getattr(args, "expected_artifact", None) or [])
 
-    ok, pre = _check_run_prerequisites(provider, implement_model, client_key)
-    if review_artifact and review_model not in pre["allowed_models"]:
+    if not review_only and not expected:
+        raise ValueError("INPUT_INVALID: --expected-artifact is required unless --review-only is set")
+    if review_only and not review_artifact:
+        raise ValueError("INPUT_INVALID: --review-only requires a non-empty --review-artifact")
+    if review_only and auto_repair and not expected:
+        raise ValueError("INPUT_INVALID: --auto-repair requires --expected-artifact")
+
+    primary_model = review_model if review_only else implement_model
+    ok, pre = _check_run_prerequisites(provider, primary_model, client_key)
+    if not review_only and review_artifact and review_model not in pre["allowed_models"]:
         raise ValueError(f"MODEL_NOT_IN_CATALOG: {review_model}")
     if not ok:
+        r_code, r_detail = _prerequisite_failure_info(pre)
         return {
             "schema": "agenthub.provider-workflow-run/1",
             "status": "BLOCKED",
-            "reason_code": "QUICKSTART_REQUIRED",
-            "reason_detail": "Run 'provider-setup.cmd quickstart' once first (Host Trust / pin / runtime probe missing).",
+            "reason_code": r_code,
+            "reason_detail": r_detail,
+            "detail": r_detail,
+            "checks": pre.get("checks"),
             "stages": {},
             "model_requests": 0,
         }
@@ -1217,8 +1357,22 @@ def cmd_workflow_run(args) -> dict[str, Any]:
             "status": "BLOCKED",
             "reason_code": "GIT_DIFF_EMPTY",
             "reason_detail": "No changed files or explicit inputs found for --from-git-diff.",
+            "detail": "No changed files or explicit inputs found for --from-git-diff.",
             "stages": {},
             "git_context": git_ctx,
+            "model_requests": 0,
+        }
+
+    review_extra_inputs = list(getattr(args, "review_input", None) or [])
+    rev_inputs = _dedup_relpaths(base_inputs, expected, review_extra_inputs)
+    if review_only and not rev_inputs:
+        return {
+            "schema": "agenthub.provider-workflow-run/1",
+            "status": "BLOCKED",
+            "reason_code": "INPUT_REQUIRED",
+            "reason_detail": "--review-only requires at least one --input, --review-input, or --from-git-diff file.",
+            "detail": "--review-only requires at least one --input, --review-input, or --from-git-diff file.",
+            "stages": {},
             "model_requests": 0,
         }
 
@@ -1227,46 +1381,53 @@ def cmd_workflow_run(args) -> dict[str, Any]:
         project,
         provider,
         client_key,
-        implement_model,
+        primary_model,
         pre["allowed_models"],
         action_label="workflow-run",
-        extra_models=[review_model] if review_artifact else None,
+        extra_models=(None if review_only else ([review_model] if review_artifact else None)),
+        operation_kind="readonly_review" if review_only else "coding",
+        inputs=rev_inputs if review_only else base_inputs,
+        expected_artifacts=[review_artifact] if review_only else expected,
     )
 
-    prompt_text = _resolve_prompt_text(args)
-    expected = list(args.expected_artifact)
-    review_extra_inputs = list(getattr(args, "review_input", None) or [])
     stages: dict[str, Any] = {}
     model_requests = 0
 
-    impl_res = _execute_single_run(
-        project=project,
-        provider=provider,
-        client_key=client_key,
-        model=implement_model,
-        effort=getattr(args, "effort", None),
-        prompt_text=prompt_text,
-        input_relpaths=base_inputs,
-        expected_artifacts=expected,
-        timeout=timeout,
-        step_id="implement",
-        plan_id="antigravity_dual_model",
-    )
-    stages["implement"] = impl_res
-    model_requests += 1
-    if impl_res.get("status") != "RESULT_READY":
-        out = {
-            "schema": "agenthub.provider-workflow-run/1",
-            "status": "FAILED",
-            "failed_stage": "implement",
-            "stages": stages,
-            "model_requests": model_requests,
-            "budget_after": impl_res.get("budget_after"),
-            "production_eligible": False,
-        }
-        if git_ctx is not None:
-            out["git_context"] = git_ctx
-        return out
+    if not review_only:
+        prompt_text = _resolve_prompt_text(args)
+        impl_res = _execute_single_run(
+            project=project,
+            provider=provider,
+            client_key=client_key,
+            model=implement_model,
+            effort=getattr(args, "effort", None),
+            prompt_text=prompt_text,
+            input_relpaths=base_inputs,
+            expected_artifacts=expected,
+            timeout=timeout,
+            step_id="implement",
+            plan_id="antigravity_dual_model",
+            operation_kind="coding",
+        )
+        stages["implement"] = impl_res
+        model_requests += 1
+        if impl_res.get("status") != "RESULT_READY":
+            out = {
+                "schema": "agenthub.provider-workflow-run/1",
+                "status": "FAILED",
+                "failed_stage": "implement",
+                "reason_code": impl_res.get("reason_code"),
+                "reason_detail": impl_res.get("reason_detail"),
+                "detail": impl_res.get("detail") or impl_res.get("reason_detail"),
+                "stderr_tail": impl_res.get("stderr_tail") or "",
+                "stages": stages,
+                "model_requests": model_requests,
+                "budget_after": impl_res.get("budget_after"),
+                "production_eligible": False,
+            }
+            if git_ctx is not None:
+                out["git_context"] = git_ctx
+            return out
 
     verify_ok = True
     if verify_cmd:
@@ -1276,10 +1437,10 @@ def cmd_workflow_run(args) -> dict[str, Any]:
 
     review_ok = True
     if review_artifact:
-        rev_inputs = _dedup_relpaths(base_inputs, expected, review_extra_inputs)
-        rev_prompt = (
-            f"Conduct an independent senior engineering review of {', '.join(expected)} "
-            f"against the staged task requirements. Write numbered High/Medium/Low findings to {review_artifact}."
+        rev_prompt = _resolve_review_prompt_text(
+            args,
+            target_files=expected or rev_inputs,
+            review_artifact=review_artifact,
         )
         rev_res = _execute_single_run(
             project=project,
@@ -1293,6 +1454,7 @@ def cmd_workflow_run(args) -> dict[str, Any]:
             timeout=timeout,
             step_id="independent_review",
             plan_id="antigravity_dual_model",
+            operation_kind="readonly_review",
         )
         stages["independent_review"] = rev_res
         model_requests += 1
@@ -1319,6 +1481,7 @@ def cmd_workflow_run(args) -> dict[str, Any]:
             timeout=timeout,
             step_id="repair",
             plan_id="antigravity_dual_model",
+            operation_kind="coding",
         )
         stages["repair"] = rep_res
         model_requests += 1
@@ -1327,6 +1490,10 @@ def cmd_workflow_run(args) -> dict[str, Any]:
                 "schema": "agenthub.provider-workflow-run/1",
                 "status": "FAILED",
                 "failed_stage": "repair",
+                "reason_code": rep_res.get("reason_code"),
+                "reason_detail": rep_res.get("reason_detail"),
+                "detail": rep_res.get("detail") or rep_res.get("reason_detail"),
+                "stderr_tail": rep_res.get("stderr_tail") or "",
                 "stages": stages,
                 "model_requests": model_requests,
                 "budget_after": rep_res.get("budget_after"),
@@ -1341,7 +1508,7 @@ def cmd_workflow_run(args) -> dict[str, Any]:
             verify_ok = bool(v2["ok"])
 
     final_ok = bool(verify_ok and review_ok)
-    out = {
+    out: dict[str, Any] = {
         "schema": "agenthub.provider-workflow-run/1",
         "status": "SUCCEEDED" if final_ok else "FAILED",
         "stages": stages,
@@ -1349,9 +1516,59 @@ def cmd_workflow_run(args) -> dict[str, Any]:
         "budget_after": verification.budget(project, provider),
         "production_eligible": False,
     }
+    if not final_ok:
+        if not review_ok and "independent_review" in stages:
+            rev_s = stages["independent_review"]
+            out["failed_stage"] = "independent_review"
+            out["reason_code"] = rev_s.get("reason_code")
+            out["reason_detail"] = rev_s.get("reason_detail")
+            out["detail"] = rev_s.get("detail") or rev_s.get("reason_detail")
+            out["stderr_tail"] = rev_s.get("stderr_tail") or ""
+        elif not verify_ok:
+            v_stage = stages.get("final_verify") or stages.get("verify") or {}
+            out["failed_stage"] = "final_verify" if "final_verify" in stages else "verify"
+            out["reason_code"] = "VERIFY_CMD_FAILED"
+            out["reason_detail"] = v_stage.get("output_tail") or "local verify command failed"
+            out["detail"] = out["reason_detail"]
     if git_ctx is not None:
         out["git_context"] = git_ctx
     return out
+
+
+def cmd_budget(args) -> dict[str, Any]:
+    from personal import quota
+
+    proj = Path(args.project).resolve()
+    if not proj.is_dir():
+        raise FileNotFoundError(f"project directory does not exist: {proj}")
+    if args.budget_cmd == "status":
+        snap = quota.snapshot(proj)
+        return {
+            "schema": "agenthub.provider-budget-status/1",
+            "ok": True,
+            "project": str(proj),
+            "snapshot": snap,
+            "model_requests": 0,
+        }
+    if args.budget_cmd == "reconcile":
+        client_key = None
+        if getattr(args, "provider", None):
+            client_key = "antigravity-cli" if args.provider == "antigravity-cli" else "codex"
+        res = quota.reconcile_uncertain(
+            proj,
+            client=client_key,
+            outcome=str(getattr(args, "outcome", "released") or "released"),
+            evidence=str(getattr(args, "evidence", "cli budget reconcile") or "cli budget reconcile"),
+            stale_after_seconds=float(getattr(args, "stale_after_seconds", 0) or 0),
+        )
+        return {
+            "schema": "agenthub.provider-budget-reconcile/1",
+            "ok": bool(res.get("ok")),
+            "project": str(proj),
+            **res,
+            "model_requests": 0,
+        }
+    raise ValueError(f"unknown budget subcommand: {args.budget_cmd}")
 
 
 def cmd_verify_plan(args) -> dict[str, Any]:
@@ -1722,7 +1939,11 @@ def main(argv: list[str] | None = None) -> int:
     p_wf.add_argument("--prompt", default=None)
     p_wf.add_argument("--prompt-file", default=None)
     p_wf.add_argument("--prompt-stdin", action="store_true")
-    p_wf.add_argument("--expected-artifact", action="append", required=True)
+    p_wf.add_argument("--review-only", action="store_true",
+                      help="Skip Stage 1 implement and run optional verify + Stage 3 independent review directly")
+    p_wf.add_argument("--review-prompt-file", default=None,
+                      help="Custom review prompt file for Stage 3 independent review")
+    p_wf.add_argument("--expected-artifact", action="append", default=None)
     p_wf.add_argument("--input", action="append")
     p_wf.add_argument("--from-git-diff", nargs="?", const="AUTO", default=None,
                       help="Auto-stage git changed files and local header/interface deps (optional base ref)")
@@ -1744,6 +1965,19 @@ def main(argv: list[str] | None = None) -> int:
     p_wf.add_argument("--yes", action="store_true")
     p_wf.add_argument("--test-harness", action="store_true")
     p_wf.add_argument("--json", action="store_true")
+
+    p_budget = sub.add_parser("budget", help="Inspect or reconcile project quota reservations")
+    budget_sub = p_budget.add_subparsers(dest="budget_cmd", required=True)
+    p_bs = budget_sub.add_parser("status", help="Inspect project quota snapshot (read-only)")
+    p_bs.add_argument("--project", required=True)
+    p_bs.add_argument("--json", action="store_true")
+    p_br = budget_sub.add_parser("reconcile", help="Idempotently settle stuck RESERVED/UNCERTAIN reservations")
+    p_br.add_argument("--project", required=True)
+    p_br.add_argument("--provider", default=None, choices=["antigravity-cli", "codex"])
+    p_br.add_argument("--outcome", default="released", choices=["released", "consumed"])
+    p_br.add_argument("--evidence", default="cli budget reconcile")
+    p_br.add_argument("--stale-after-seconds", type=float, default=0.0)
+    p_br.add_argument("--json", action="store_true")
 
     args = parser.parse_args(argv)
     try:
@@ -1769,6 +2003,8 @@ def main(argv: list[str] | None = None) -> int:
             out = cmd_run(args)
         elif args.command == "workflow-run":
             out = cmd_workflow_run(args)
+        elif args.command == "budget":
+            out = cmd_budget(args)
         elif args.command == "verify-plan":
             out = cmd_verify_plan(args)
         elif args.command == "verify-check":

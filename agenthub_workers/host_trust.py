@@ -244,9 +244,16 @@ def verify_host_trust(
     try:
         resolved_root = _resolve_data_root(data_root)
     except Exception as exc:
+        err_text = str(exc)
+        err_code = getattr(exc, "code", None)
+        if not err_code:
+            for cand in ("DATA_ROOT_PATH_CONFLICT", "DATA_ROOT_UNSET", "DATA_ROOT_INVALID"):
+                if cand in err_text:
+                    err_code = cand
+                    break
         return _fail(
-            "HOST_TRUST_NOT_PROVISIONED",
-            f"data root unavailable: {exc}",
+            str(err_code or "HOST_TRUST_NOT_PROVISIONED"),
+            f"data root unavailable: {err_text}",
             manifest_path=Path("config/host_trust.json"),
         )
 

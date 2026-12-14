@@ -155,7 +155,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "type": "integer",
                     "default": 180,
                     "minimum": 1,
-                    "maximum": 300,
+                    "maximum": 600,
                 },
                 "dry_run": {
                     "type": "boolean",
@@ -361,8 +361,8 @@ def _handle_ah_review_git_diff(args: dict[str, Any]) -> dict[str, Any]:
         raise ValueError(f"INVALID_REVIEW_ARTIFACT: {raw_artifact!r}")
 
     timeout = int(args.get("timeout", 180))
-    if not 1 <= timeout <= 300:
-        raise ValueError("timeout must be between 1 and 300 seconds")
+    if not 1 <= timeout <= 600:
+        raise ValueError("timeout must be between 1 and 600 seconds")
     max_files = int(args.get("max_files", git_context.DEFAULT_MAX_FILES))
     max_total_bytes = int(args.get("max_total_bytes", git_context.DEFAULT_MAX_TOTAL_BYTES))
     include_deps = bool(args.get("include_deps", True))
@@ -464,6 +464,8 @@ def _handle_ah_review_git_diff(args: dict[str, Any]) -> dict[str, Any]:
         "auth_source": auth.get("auth_source"),
         "reason_code": run_res.get("reason_code"),
         "reason_detail": run_res.get("reason_detail"),
+        "detail": run_res.get("detail") or run_res.get("reason_detail"),
+        "stderr_tail": run_res.get("stderr_tail") or "",
         "project": str(proj),
         "provider": provider,
         "requested_model": model,

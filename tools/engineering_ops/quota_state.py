@@ -28,6 +28,14 @@ OPERATION_KINDS = (
 )
 
 _RESERVATION_STATES = ("RESERVED", "COMMITTED", "RELEASED", "RECONCILED_RELEASED")
+ZERO_TOKEN_NON_BILLABLE_REASONS = frozenset({
+    "UNAUTHENTICATED",
+    "ACCOUNT_ELIGIBILITY_DENIED",
+    "MODEL_INVALID",
+    "INPUT_INVALID",
+    "PREFLIGHT_FAILED",
+    "QUOTA_EXHAUSTED",
+})
 _QUOTA_SOURCES = ("none", "approval", "bucket")
 _CIRCUIT_STATES = ("CLOSED", "OPEN", "HALF_OPEN")
 _USAGE_FIELDS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens")
@@ -477,6 +485,167 @@ class QuotaState:
                         "session_id": session_id, "observed_model": observed_model},
                 now=now)
         return {"ok": True, "reservation_id": reservation_id, "state": "COMMITTED"}
+
+    def release_zero_token_failure(self, reservation_id, *, reason, evidence):
+        """Release a reservation for a 0-token pre-inference failure (e.g. UNAUTHENTICATED)."""
+        reason_code = str(reason or "").strip().upper()
+        if reason_code not in ZERO_TOKEN_NON_BILLABLE_REASONS:
+            return {"ok": False, "code": "INVALID_ZERO_TOKEN_REASON"}
+        ev = str(evidence or "").strip()
+        if not ev:
+            return {"ok": False, "code": "EVIDENCE_REQUIRED"}
+        now = self.clock()
+        reservation_id = int(reservation_id)
+        with self._transaction() as conn:
+            row = conn.execute(
+                "SELECT state, quota_source, client, role, operation_kind, "
+                "request_key FROM reservations WHERE reservation_id=?",
+                (reservation_id,),
+            ).fetchone()
+            if row is None:
+                return {"ok": False, "code": "NOT_FOUND"}
+            state = row["state"]
+            if state in ("RELEASED", "RECONCILED_RELEASED"):
+                return {"ok": True, "reservation_id": reservation_id, "state": state}
+            if state == "COMMITTED":
+                return {"ok": False, "code": "ALREADY_COMMITTED"}
+            if row["quota_source"] == "bucket":
+                conn.execute(
+                    "UPDATE quota_buckets SET reserved = reserved - 1 "
+                    "WHERE client=? AND role=? AND reserved > 0",
+                    (row["client"], row["role"]),
+                )
+            conn.execute(
+                "UPDATE reservations SET state='RELEASED', updated_at=?, "
+                "release_reason=? WHERE reservation_id=?",
+                (now, reason_code, reservation_id),
+            )
+            conn.execute(
+                "INSERT INTO reservation_lifecycle "
+                "(reservation_id,phase,outcome,evidence,updated_at) VALUES (?,'SETTLED','zero_token_preflight_failed',?,?) "
+                "ON CONFLICT(reservation_id) DO UPDATE SET phase='SETTLED', "
+                "outcome='zero_token_preflight_failed',evidence=excluded.evidence,updated_at=excluded.updated_at",
+                (reservation_id, ev, now),
+            )
+            self._audit(
+                conn,
+                "RELEASED_ZERO_TOKEN_FAILURE",
+                operation_kind=row["operation_kind"],
+                request_key=row["request_key"],
+                reservation_id=reservation_id,
+                client=row["client"],
+                role=row["role"],
+                detail={"reason": reason_code, "evidence": ev},
+                now=now,
+            )
+        return {"ok": True, "reservation_id": reservation_id, "state": "RELEASED"}
+
+    def reconcile_uncertain_reservations(
+        self,
+        *,
+        client=None,
+        outcome="released",
+        evidence="",
+        stale_after_seconds=0,
+    ):
+        """Idempotently settle RESERVED/UNCERTAIN reservations (released or consumed)."""
+        norm_outcome = str(outcome or "").strip().lower()
+        if norm_outcome not in ("released", "consumed"):
+            return {"ok": False, "code": "INVALID_OUTCOME"}
+        ev = str(evidence or "").strip()
+        if not ev:
+            return {"ok": False, "code": "EVIDENCE_REQUIRED"}
+        now = self.clock()
+        cutoff = now - float(stale_after_seconds) if float(stale_after_seconds or 0) > 0 else None
+        settled_ids: list[int] = []
+        with self._transaction() as conn:
+            query = "SELECT reservation_id, client, role, quota_source, operation_kind, request_key, created_at FROM reservations WHERE state='RESERVED'"
+            params: list[object] = []
+            if client:
+                query += " AND client=?"
+                params.append(str(client))
+            if cutoff is not None:
+                query += " AND created_at <= ?"
+                params.append(cutoff)
+            rows = conn.execute(query, tuple(params)).fetchall()
+            for row in rows:
+                rid = int(row["reservation_id"])
+                if norm_outcome == "released":
+                    if row["quota_source"] == "bucket":
+                        conn.execute(
+                            "UPDATE quota_buckets SET reserved = reserved - 1 "
+                            "WHERE client=? AND role=? AND reserved > 0",
+                            (row["client"], row["role"]),
+                        )
+                    conn.execute(
+                        "UPDATE reservations SET state='RECONCILED_RELEASED', updated_at=?, "
+                        "release_reason=? WHERE reservation_id=?",
+                        (now, ev, rid),
+                    )
+                    conn.execute(
+                        "INSERT INTO reservation_lifecycle "
+                        "(reservation_id,phase,outcome,evidence,updated_at) VALUES (?,'SETTLED','reconciled_released',?,?) "
+                        "ON CONFLICT(reservation_id) DO UPDATE SET phase='SETTLED', "
+                        "outcome='reconciled_released',evidence=excluded.evidence,updated_at=excluded.updated_at",
+                        (rid, ev, now),
+                    )
+                    self._audit(
+                        conn,
+                        "RECONCILED_RELEASED",
+                        operation_kind=row["operation_kind"],
+                        request_key=row["request_key"],
+                        reservation_id=rid,
+                        client=row["client"],
+                        role=row["role"],
+                        detail={"evidence": ev},
+                        now=now,
+                    )
+                else:
+                    if row["quota_source"] == "bucket":
+                        conn.execute(
+                            "UPDATE quota_buckets SET reserved = reserved - 1, spent = spent + 1 "
+                            "WHERE client=? AND role=? AND reserved > 0",
+                            (row["client"], row["role"]),
+                        )
+                    conn.execute(
+                        "INSERT OR IGNORE INTO usage_records "
+                        "(reservation_id,usage_status,reported_at) VALUES (?,'UNKNOWN',?)",
+                        (rid, now),
+                    )
+                    conn.execute(
+                        "UPDATE reservations SET state='COMMITTED', updated_at=? WHERE reservation_id=?",
+                        (now, rid),
+                    )
+                    conn.execute(
+                        "INSERT INTO reservation_lifecycle "
+                        "(reservation_id,phase,outcome,evidence,updated_at) VALUES (?,'SETTLED','reconciled_consumed',?,?) "
+                        "ON CONFLICT(reservation_id) DO UPDATE SET phase='SETTLED', "
+                        "outcome='reconciled_consumed',evidence=excluded.evidence,updated_at=excluded.updated_at",
+                        (rid, ev, now),
+                    )
+                    self._audit(
+                        conn,
+                        "RECONCILED_CONSUMED",
+                        operation_kind=row["operation_kind"],
+                        request_key=row["request_key"],
+                        reservation_id=rid,
+                        client=row["client"],
+                        role=row["role"],
+                        detail={"evidence": ev},
+                        now=now,
+                    )
+                settled_ids.append(rid)
+            rem_row = conn.execute(
+                "SELECT COUNT(*) FROM reservations WHERE state='RESERVED'"
+            ).fetchone()
+            remaining_reserved = int(rem_row[0] or 0) if rem_row else 0
+        return {
+            "ok": True,
+            "outcome": norm_outcome,
+            "settled": len(settled_ids),
+            "reservation_ids": settled_ids,
+            "remaining_reserved": remaining_reserved,
+        }
 
     # ------------------------------------------------------------------ release
     def release(self, reservation_id, reason):

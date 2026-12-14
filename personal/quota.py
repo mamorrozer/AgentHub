@@ -349,6 +349,43 @@ def abort(decision: dict, reason: str = "SEND_FAILED") -> dict:
     return state.release(reservation_id, reason)
 
 
+def release_zero_token_failure(decision: dict, *, reason: str, evidence: str) -> dict:
+    """Release a reservation for a 0-token pre-inference failure (e.g. UNAUTHENTICATED)."""
+    reservation_id = decision.get("reservation_id")
+    if reservation_id is None:
+        return {"ok": False, "released": False, "reason": "in_process_reservation"}
+    _, state = _lifecycle_state(decision)
+    if state is None:
+        return {"ok": False, "released": False, "reason": "state_unavailable"}
+    return state.release_zero_token_failure(reservation_id, reason=reason, evidence=evidence)
+
+
+def reconcile_uncertain(
+    project,
+    *,
+    client: str | None = None,
+    outcome: str = "released",
+    evidence: str = "operator reconcile",
+    stale_after_seconds: float = 0,
+) -> dict:
+    """Idempotently settle stuck RESERVED/UNCERTAIN reservations in project quota.sqlite3."""
+    from tools.engineering_ops import quota_state
+
+    db = Path(project).resolve() / ".agenthub_personal" / "state" / "quota.sqlite3"
+    if not db.is_file():
+        return {"ok": True, "outcome": outcome, "settled": 0, "reservation_ids": [], "remaining_reserved": 0}
+    state = quota_state.QuotaState(str(db))
+    try:
+        return state.reconcile_uncertain_reservations(
+            client=client,
+            outcome=outcome,
+            evidence=evidence,
+            stale_after_seconds=stale_after_seconds,
+        )
+    finally:
+        state.close()
+
+
 def reconcile(decision: dict, *, project, launch_evidence: bool,
               evidence: str, session_id: str | None = None,
               usage: dict | None = None) -> dict:

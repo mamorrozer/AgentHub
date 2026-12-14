@@ -300,7 +300,8 @@ def _public_result(task: dict, *, status: str, reason: str, detail: str = "",
                    requested_model: str | None = None,
                    reported_model: str | None = None,
                    host_broker_proof: dict | None = None,
-                   test_only: bool = True) -> dict:
+                   test_only: bool = True,
+                   stderr_tail: str = "") -> dict:
     published = {item["path"]: item for item in (publish or {}).get("published") or []}
     artifact_records = []
     for item in (publish or {}).get("artifacts") or []:
@@ -342,6 +343,7 @@ def _public_result(task: dict, *, status: str, reason: str, detail: str = "",
         "transport": transport,
         "usage": (normalized or {}).get("usage"),
         "events": (normalized or {}).get("events") or [],
+        "stderr_tail": str(stderr_tail or ""),
         "launch": launch,
         "launch_started": _envelope_status(launch) in {"STARTED", "RUNNING"},
         "quota_reservation_id": (gate_result or {}).get("reservation_id"),
@@ -420,6 +422,8 @@ def _prepare_config_and_adapter(request: dict, *, broker=None, require_gate: boo
     config["execution_tier"] = tier.value
     config["real_mode"] = tier is not ExecutionTier.TEST_ONLY
     config["model"] = model
+    if isinstance(task.get("timeout_seconds"), int) and task["timeout_seconds"] > 0:
+        config["timeout_seconds"] = int(task["timeout_seconds"])
     if effort:
         config["reasoning_effort"] = effort
         config["effort"] = effort
@@ -701,7 +705,8 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
         if type(cap) is not int or cap <= 0:
             return _public_result(task, status="BLOCKED", reason="INVALID_TIMEOUT",
                                   requested_model=model, test_only=test_only)
-        timeout = min(timeout, cap)
+        timeout = float(cap)
+        config["timeout_seconds"] = int(cap)
 
     try:
         tier = _execution_tier(task, config)
@@ -967,7 +972,9 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
         state_document = {}
     stdout_path = state_document.get("stdout_path") or (run_root / "stdout.log")
     stderr_path = state_document.get("stderr_path") or (run_root / "stderr.log")
-    normalized = events.normalize(spec.client_id, _read(stdout_path), _read(stderr_path))
+    stderr_raw = _read(stderr_path)
+    stderr_tail = stderr_raw.strip()[-2000:]
+    normalized = events.normalize(spec.client_id, _read(stdout_path), stderr_raw)
     session_id = normalized.get("session_id") or state_document.get("session_id")
     reported_model = _resolve_reported_model(normalized, state_document)
 
@@ -988,13 +995,40 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
         else:
             status = "REJECTED"
             reason = collected.get("reason_code") or "ARTIFACT_REJECTED"
+            if collected.get("reason_detail") and not (polled or {}).get("reason_detail"):
+                polled = dict(polled or {}, reason_detail=collected.get("reason_detail"))
     elif status == "TIMEOUT":
         reason = "TIMEOUT"
 
     usage = normalized.get("usage") or {}
     settle = gate.settle(status=status, launched=True, usage=usage,
                          session_id=session_id, observed_model=reported_model,
-                         evidence="l01 bridge terminal")
+                         evidence="l01 bridge terminal", reason_code=reason)
+    has_positive_tokens = isinstance(usage, dict) and any(
+        isinstance(usage.get(k), (int, float)) and usage.get(k) > 0
+        for k in ("input_tokens", "output_tokens", "total_tokens")
+    )
+    if (
+        status == "UNCERTAIN"
+        and tier is ExecutionTier.LOCAL_TRUSTED_OWNER
+        and not has_positive_tokens
+        and (
+            timed_out
+            or (
+                state_document.get("status") in {"TIMEOUT", "CANCELLED", "FAILED", "UNCERTAIN", None}
+                and (polled or {}).get("reason_code") in {"TIMEOUT", "UNKNOWN_REQUIRES_RECONCILE", "NO_TERMINAL_RESULT", "POLL_FAILED", None}
+            )
+        )
+    ):
+        rec = quota.reconcile_uncertain(
+            project,
+            client=spec.client_id,
+            outcome="released",
+            evidence=f"auto-release terminated {reason} with 0 tokens",
+        )
+        if isinstance(settle, dict):
+            settle["auto_reconciled"] = True
+            settle["reconcile_result"] = rec
     if session_id:
         sessions.record(project, client=spec.client_id, session_id=str(session_id),
                         task=task, status="ACTIVE" if status in TERMINAL_OK else status,
@@ -1004,9 +1038,17 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
                         native_store=(config.get("session_store") if key == "codex" else None),
                         evidence={"run_id": task.get("run_id")})
 
+    detail_text = str((polled or {}).get("reason_detail") or "").strip()
+    if status != "RESULT_READY" and stderr_tail:
+        last_err_line = stderr_tail.splitlines()[-1].strip()
+        if not detail_text:
+            detail_text = stderr_tail[-500:]
+        elif last_err_line and last_err_line not in detail_text:
+            detail_text = f"{detail_text} | stderr: {stderr_tail[-500:]}"
+
     result = _public_result(
         task, status=status, reason=reason,
-        detail=(polled or {}).get("reason_detail") or "",
+        detail=detail_text,
         artifacts=[item["path"] for item in expected],
         gate_result=gate_result, normalized=normalized, publish=publish, verify=verify,
         session_id=session_id, launch=started,
@@ -1015,6 +1057,7 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
         reported_model=reported_model,
         host_broker_proof=broker_report.get("proof"),
         test_only=test_only,
+        stderr_tail=stderr_tail,
     )
     result["quota_settlement"] = settle
     result["events_written"] = str(events.write_events(

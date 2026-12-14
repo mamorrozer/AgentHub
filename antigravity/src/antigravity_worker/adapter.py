@@ -458,10 +458,19 @@ class AntigravityCliWorkerAdapter(CliWorkerAdapter):
         state.update(artifacts=artifact_result)
         if not artifact_result["verified"]:
             reason = next((a["reason"] for a in artifact_result["artifacts"] if a.get("reason")), "ARTIFACT_MISSING")
+            detail = "declared artifact verification failed; client success is not accepted"
+            stderr_excerpt = (stderr_text or "").strip()[-800:]
+            if stderr_excerpt:
+                from .parsers import _HEADLESS_MCP_DENY_PATTERNS
+                if _HEADLESS_MCP_DENY_PATTERNS.search(stderr_excerpt):
+                    reason = "HEADLESS_TOOL_PERMISSION_DENIED"
+                    detail = f"headless tool permission denied ({reason}); stderr: {stderr_excerpt}"
+                else:
+                    detail = f"{detail} | stderr: {stderr_excerpt}"
             state.transition(
                 "REJECTED",
                 reason,
-                detail="declared artifact verification failed; client success is not accepted",
+                detail=detail,
                 replay_allowed=False,
                 next_attempt_required=True,
                 artifact_manifest=manifest_path.name,

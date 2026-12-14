@@ -212,12 +212,40 @@ class AuthorityGate:
 
     def settle(self, *, status: str, launched: bool, usage: dict | None = None,
                session_id: str | None = None, observed_model: str | None = None,
-               evidence: str = "") -> dict:
+               evidence: str = "", reason_code: str = "") -> dict:
+        from tools.engineering_ops.quota_state import ZERO_TOKEN_NON_BILLABLE_REASONS
+
         decision = self.decision or (self._load().get("decision") or {})
         if not decision.get("allowed"):
             return {"settled": False, "reason": "no reservation"}
         qdec = self._quota_decision(decision)
+        total_tokens = 0
+        if isinstance(usage, dict):
+            for k in ("input_tokens", "output_tokens", "total_tokens"):
+                v = usage.get(k)
+                if isinstance(v, (int, float)) and v > 0:
+                    total_tokens += int(v)
+        norm_reason = str(reason_code or "").strip().upper()
+        if status in ("BLOCKED", "FAILED", "REJECTED") and norm_reason in ZERO_TOKEN_NON_BILLABLE_REASONS and total_tokens == 0:
+            result = quota.release_zero_token_failure(
+                qdec,
+                reason=norm_reason,
+                evidence=evidence or norm_reason,
+            )
+            self._save_outcome(status, result)
+            return {"settled": True, "action": "release_zero_token", "result": result}
         if status == "UNCERTAIN":
+            if not launched:
+                result = quota.abort(qdec, reason="START_REFUSED")
+                if not result.get("ok"):
+                    result = quota.reconcile_uncertain(
+                        self.project,
+                        client=self.client,
+                        outcome="released",
+                        evidence=evidence or "start refused before launch",
+                    )
+                self._save_outcome(status, result)
+                return {"settled": True, "action": "release", "result": result}
             result = quota.uncertain(qdec)
             self._save_outcome(status, result)
             return {"settled": True, "action": "uncertain", "result": result}

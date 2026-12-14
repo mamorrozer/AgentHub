@@ -326,7 +326,7 @@ class PersonalLocalHostBroker:
             raise ValueError("launch request must be an object")
         if request.get("schema") != LAUNCH_REQUEST_SCHEMA:
             raise ValueError("wrong launch request schema")
-        optional_request_fields = {"expected_artifacts", "artifact_root"}
+        optional_request_fields = {"expected_artifacts", "artifact_root", "model", "operation_kind"}
         allowed_request_fields = set(REQUEST_FIELDS) | optional_request_fields | {"request_sha256"}
         if not set(REQUEST_FIELDS).issubset(request) or not set(request).issubset(allowed_request_fields):
             raise ValueError("launch request fields do not match the personal-local contract")

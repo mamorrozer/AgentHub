@@ -355,9 +355,14 @@ class BaseWorkerAdapter:
         env = build_environment(self.config, test_only=not self.real_mode)
         prompt_sha = hashlib.sha256(task["prompt"].encode("utf-8")).hexdigest()
         input_sha = _hash_value(staged_inputs)
+        effective_timeout = (
+            int(task["timeout_seconds"])
+            if isinstance(task.get("timeout_seconds"), int) and task["timeout_seconds"] > 0
+            else self.timeout_seconds
+        )
         request = build_launch_request(
             task, adapter_id=self.adapter_id, argv=argv, cwd=work_dir, env=env,
-            timeout_seconds=self.timeout_seconds, prompt_sha256=prompt_sha,
+            timeout_seconds=effective_timeout, prompt_sha256=prompt_sha,
             input_manifest_sha256=input_sha, budget=reservation["snapshot"],
             session_id=session_id, real_mode=self.real_mode,
             execution_tier=self.config.get("execution_tier"),
@@ -371,7 +376,7 @@ class BaseWorkerAdapter:
             "expected_artifacts": expected,
             "session_id": session_id,
             "argv_sha256": _hash_value(argv),
-            "timeout_seconds": self.timeout_seconds,
+            "timeout_seconds": effective_timeout,
             "launch_request": request,
             "created_at": utc_now(),
             "test_only": not self.real_mode,
