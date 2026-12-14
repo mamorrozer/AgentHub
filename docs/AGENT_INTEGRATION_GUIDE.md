@@ -12,11 +12,17 @@
 # 1. 初始化 Host Trust、SHA-256 二进制钉扎与 runtime probe
 .\provider-setup.cmd quickstart --provider antigravity-cli
 
-# 2. 为目标工程签发 8 小时 Ed25519 签名租约与启动预算（例如 10 次）
+# 2A. 推荐（一次配置长期有效）：添加常驻信任根目录（其下所有子项目自动继承 Tier 0/1 免重复 TTY 授权）
+.\provider-setup.cmd trust-root add "<TRUST_ROOT>" --provider antigravity-cli --daily-limit 50 --json
+
+# 2B. 或为单个工程签发 8 小时 Ed25519 签名租约（向后兼容）
 .\provider-setup.cmd authorize --project "<PROJECT_DIR>" --provider antigravity-cli --model claude-sonnet-5-5-medium --grant-launches 10 --hours 8 --json
 ```
 
-> **安全边界**：租约默认有效期 8 小时、仅绑定指定工程根目录与 provider。未授权或租约过期时，CLI 与 MCP 均会 **fail-closed 拒绝执行**，绝不会自动放宽权限或绕过审批。
+> **三级风险与成本分层授权**：
+> - **Tier 0（免授权自动放行）**：所有只读/状态/报告工具，以及位于 `trust-root` 内、使用 `auto_allow_models` 且仅输出审查报告的跨模型审查（每日默认软上限 `50`）。
+> - **Tier 1（信任根内常规编码）**：位于 `trust-root` 内且不涉及外部网络/远端推送的常规执行，免弹窗授权并写入审计日志。
+> - **Tier 2（强制交互式 TTY 审批）**：越出 `trust-root`（含路径穿越/符号链接逃逸）、重型/未放行模型、超每日预算、或涉及敏感文件/凭据/远端推送/危险命令的操作仍严格 fail-closed 拦截。
 
 ---
 

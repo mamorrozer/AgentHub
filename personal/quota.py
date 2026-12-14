@@ -245,6 +245,34 @@ def acquire(*, entrypoint: str, project, client: str, model: str | None = None,
             "model": model, "remaining": {}, "escalation_allowed": False,
             "reservation_id": None, "operation_kind": authorization.MODEL_CALL,
         }
+    if str(auth.get("project_source") or "").startswith("trust_root:"):
+        try:
+            from agenthub_workers import trust_policy
+            op_kind = "readonly_review" if role in ("review", "independent_review") else "coding"
+            tier_eval = trust_policy.evaluate_tiered_authorization(
+                project=project_dir,
+                provider=client,
+                model=str(model or ""),
+                operation_kind=op_kind,
+            )
+            if not tier_eval.get("auto_allowed"):
+                return {
+                    "schema": "agenthub.g01.budget/2.decision", "allowed": False,
+                    "code": str(tier_eval.get("reason_code") or "TRUST_ROOT_REFUSED"),
+                    "reason": str(tier_eval.get("reason_detail") or "trust-root denied"),
+                    "reason_code": str(tier_eval.get("reason_code") or "TRUST_ROOT_REFUSED"),
+                    "reason_detail": str(tier_eval.get("reason_detail") or "trust-root denied"),
+                    "model": model, "remaining": {}, "escalation_allowed": False,
+                    "reservation_id": None, "operation_kind": authorization.MODEL_CALL,
+                }
+            bucket = instance.state.budget(client, role)
+            if int(bucket.get("remaining") or 0) <= 0:
+                grant(project_dir, client, role, 1)
+                instance = gateway(project_dir)
+                if not list(instance.config.get("project_allowlist") or []):
+                    instance.config["project_allowlist"] = [project_dir.name]
+        except Exception:
+            pass
     decision = instance.decide(request).as_dict()
     reservation_id = decision.get("reservation_id")
     if reservation_id is not None:

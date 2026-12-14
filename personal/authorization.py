@@ -318,6 +318,13 @@ def load_project_policy(project, root=None) -> dict:
                            if isinstance(document.get("defaults"), dict) else {}})
 
     if not layers:
+        try:
+            from agenthub_workers import trust_policy
+            inherited = trust_policy.inherited_project_policy(project_dir)
+            if isinstance(inherited, dict):
+                return inherited
+        except Exception:
+            pass
         return {
             "known": False, "explicit": False, "key": None, "block": {},
             "defaults": {}, "layers": [], "document": {},

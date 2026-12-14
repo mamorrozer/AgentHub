@@ -69,8 +69,32 @@ def _worker_config(project: Path, key: str) -> dict:
     path = project / ".agenthub_personal" / "workers" / ("%s.json" % key)
     document = read_json(path)
     if not isinstance(document, dict):
-        raise GateError("CLIENT_NOT_CONFIGURED",
-                        "missing %s (owner-written worker profile)" % path)
+        provider_id = "antigravity-cli" if key == "antigravity" else key
+        try:
+            from agenthub_workers import trust_policy
+            matched, escape_code = trust_policy.match_trust_root(project, provider=provider_id)
+        except Exception:
+            matched, escape_code = None, None
+        if escape_code or matched is None:
+            raise GateError("CLIENT_NOT_CONFIGURED",
+                            "missing %s (owner-written worker profile)" % path)
+        document = {
+            "schema": "agenthub.worker-profile/1",
+            "enabled": True,
+            "test_only": False,
+            "execution_tier": ExecutionTier.LOCAL_TRUSTED_OWNER.value,
+            "real_mode": True,
+            "real_preflight_approved": True,
+            "timeout_seconds": 180,
+            "retry_policy": "FORBIDDEN",
+            "inherited_from_trust_root": matched.get("root_id"),
+        }
+        if key == "antigravity":
+            document.update({
+                "mode": "accept-edits",
+                "output_format": "stream-json",
+                "allow_file_tools": True,
+            })
     document = dict(document)
     document.setdefault("enabled", True)
     document.setdefault("project", str(project))

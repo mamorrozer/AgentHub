@@ -27,7 +27,7 @@ for _p in (
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from agenthub_workers import git_context, owner_lease, provider_cli  # noqa: E402
+from agenthub_workers import git_context, owner_lease, provider_cli, trust_policy  # noqa: E402
 from agenthub_workers.manifest import (  # noqa: E402
     MAX_ARTIFACT_BYTES,
     ManifestError,
@@ -89,6 +89,11 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 "model": {
                     "type": "string",
                     "default": "claude-sonnet-5-5-medium",
+                },
+                "operation_kind": {
+                    "type": "string",
+                    "enum": ["readonly_review", "coding"],
+                    "default": "readonly_review",
                 },
             },
             "required": ["project"],
@@ -279,6 +284,7 @@ def _handle_ah_status(args: dict[str, Any]) -> dict[str, Any]:
     proj_str = str(_resolve_project_dir(raw_proj)) if raw_proj else None
     doc = provider_cli.cmd_doctor(argparse.Namespace(project=proj_str))
     leases = owner_lease.list_leases()
+    trust_roots = trust_policy.list_trust_roots()
     return _ok({
         "schema": "agenthub.mcp.status/1",
         "ok": True,
@@ -287,6 +293,7 @@ def _handle_ah_status(args: dict[str, Any]) -> dict[str, Any]:
         "providers": doc.get("providers"),
         "project": doc.get("project"),
         "leases": leases,
+        "trust_roots": trust_roots,
         "next_steps": doc.get("next_steps"),
         "model_requests": 0,
     })
@@ -297,18 +304,27 @@ def _handle_ah_authorize_check(args: dict[str, Any]) -> dict[str, Any]:
     provider = str(args.get("provider") or "antigravity-cli").strip()
     client_key = _client_key_for(provider)
     model = str(args.get("model") or "claude-sonnet-5-5-medium").strip()
-    status = provider_cli.inspect_project_authorization(proj, provider, client_key, model)
+    operation_kind = str(args.get("operation_kind") or "readonly_review").strip().lower()
+    if operation_kind not in ("readonly_review", "coding"):
+        operation_kind = "readonly_review"
+    status = provider_cli.inspect_project_authorization(
+        proj, provider, client_key, model, operation_kind=operation_kind
+    )
     lease = status.get("lease") or {}
+    troot = status.get("trust_root") or {}
     return _ok({
         "schema": "agenthub.mcp.authorize-check/1",
         "ok": True,
         "read_only": True,
         "authorized": status["authorized"],
+        "auth_tier": status.get("auth_tier"),
+        "auth_source": status.get("auth_source"),
         "reason_code": status["reason_code"],
         "blockers": status["blockers"],
         "project": str(proj),
         "provider": provider,
         "model": model,
+        "operation_kind": operation_kind,
         "gates": {
             "prerequisites_ok": status["prerequisites_ok"],
             "policy_ok": status["policy_ok"],
@@ -321,6 +337,12 @@ def _handle_ah_authorize_check(args: dict[str, Any]) -> dict[str, Any]:
             "expires_at": lease.get("expires_at"),
             "allowed_providers": lease.get("allowed_providers"),
         } if lease else None,
+        "trust_root": {
+            "root_id": troot.get("root_id"),
+            "root_dir": troot.get("root_dir"),
+            "daily_auto_limit": troot.get("daily_auto_limit"),
+        } if troot else None,
+        "daily_budget": status.get("daily_budget"),
         "budget": status["budget"],
         "owner_action_command": status["owner_action_command"],
         "model_requests": 0,
@@ -355,19 +377,29 @@ def _handle_ah_review_git_diff(args: dict[str, Any]) -> dict[str, Any]:
     if focus is not None:
         focus = str(focus)
 
-    auth = provider_cli.inspect_project_authorization(proj, provider, client_key, model)
+    auth = provider_cli.inspect_project_authorization(
+        proj,
+        provider,
+        client_key,
+        model,
+        operation_kind="readonly_review",
+        expected_artifacts=[review_artifact],
+    )
     if not auth["authorized"]:
         return _ok({
             "schema": "agenthub.mcp.review-git-diff/1",
             "ok": False,
             "status": "BLOCKED",
+            "auth_tier": auth.get("auth_tier"),
+            "auth_source": auth.get("auth_source"),
             "reason_code": auth["reason_code"],
             "reason_detail": (
-                "Fail-closed: owner authorization, active lease, or launch budget is missing. "
-                "Ask the local owner to authorize in an interactive terminal."
+                "Fail-closed: owner authorization, active lease, or trust-root Tier 0/1 allowance is missing. "
+                "Ask the local owner to authorize or add a trust-root in an interactive terminal."
             ),
             "blockers": auth["blockers"],
             "owner_action_command": auth["owner_action_command"],
+            "daily_budget": auth.get("daily_budget"),
             "budget": auth["budget"],
             "model_requests": 0,
         })
@@ -396,11 +428,14 @@ def _handle_ah_review_git_diff(args: dict[str, Any]) -> dict[str, Any]:
             "schema": "agenthub.mcp.review-git-diff/1",
             "ok": True,
             "status": "DRY_RUN",
+            "auth_tier": auth.get("auth_tier"),
+            "auth_source": auth.get("auth_source"),
             "project": str(proj),
             "provider": provider,
             "model": model,
             "review_artifact": review_artifact,
             "git_context": ctx,
+            "daily_budget": auth.get("daily_budget"),
             "budget": auth["budget"],
             "model_requests": 0,
         })
@@ -418,12 +453,15 @@ def _handle_ah_review_git_diff(args: dict[str, Any]) -> dict[str, Any]:
         timeout=timeout,
         step_id="mcp_git_diff_review",
         plan_id="agenthub_mcp_review",
+        operation_kind="readonly_review",
     )
     ok = run_res.get("status") == "RESULT_READY"
     return _ok({
         "schema": "agenthub.mcp.review-git-diff/1",
         "ok": ok,
         "status": run_res.get("status"),
+        "auth_tier": auth.get("auth_tier"),
+        "auth_source": auth.get("auth_source"),
         "reason_code": run_res.get("reason_code"),
         "reason_detail": run_res.get("reason_detail"),
         "project": str(proj),

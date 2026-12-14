@@ -89,6 +89,12 @@ def build_launch_request(
         "require_host_fact": True,
         "real_mode": contract["execution_tier"] != ExecutionTier.TEST_ONLY.value,
     }
+    if task.get("model"):
+        payload["model"] = str(task["model"])
+    if task.get("operation_kind"):
+        payload["operation_kind"] = str(task["operation_kind"])
+    if task.get("expected_artifacts"):
+        payload["expected_artifacts"] = list(task["expected_artifacts"])
     payload["request_sha256"] = _canonical_hash({k: v for k, v in payload.items()
                                                  if k != "request_sha256"})
     return payload
@@ -268,6 +274,10 @@ class HostLaunchBrokerPort:
             cwd=request.get("cwd"),
             provider=request.get("client_id") or request.get("adapter_id"),
         ) is not None:
+            self._owner_tty_confirmed.add(digest)
+            return
+        from .trust_policy import verify_broker_auto_allow
+        if verify_broker_auto_allow(request) is not None:
             self._owner_tty_confirmed.add(digest)
             return
         if not sys.stdin.isatty():

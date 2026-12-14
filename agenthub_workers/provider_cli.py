@@ -211,6 +211,7 @@ def cmd_doctor(args) -> dict[str, Any]:
     if codex["installed"] and codex["auth_status"] == "UNVERIFIED":
         next_steps.append("Codex authentication remains UNVERIFIED; validate it locally when you approve a bounded run")
 
+    from . import trust_policy
     return {
         "schema": "agenthub.provider-doctor/1",
         "checked_at": utc_now(),
@@ -221,6 +222,7 @@ def cmd_doctor(args) -> dict[str, Any]:
             "antigravity-cli": agy,
             "codex": codex,
         },
+        "trust_roots": trust_policy.list_trust_roots(),
         "project": project_status,
         "local_overrides_path": str(providers_local_path()) if providers_local_path() else None,
         "next_steps": next_steps,
@@ -551,6 +553,38 @@ def cmd_lease(args) -> dict[str, Any]:
     raise ValueError(f"unknown lease subcommand: {args.lease_cmd}")
 
 
+def cmd_trust_root(args) -> dict[str, Any]:
+    from . import trust_policy
+    sub = args.trust_root_cmd
+    if sub == "list":
+        return {
+            "schema": "agenthub.trust-root-list/1",
+            "ok": True,
+            "read_only": True,
+            "trust_roots": trust_policy.list_trust_roots(),
+        }
+    _require_interactive_console(args, f"trust-root {sub}")
+    if sub == "add":
+        providers = list(getattr(args, "provider", None) or ["antigravity-cli"])
+        models = getattr(args, "auto_allow_model", None)
+        rec = trust_policy.add_trust_root(
+            args.dir,
+            providers=providers,
+            auto_allow_models=models,
+            daily_auto_limit=int(getattr(args, "daily_limit", trust_policy.DEFAULT_DAILY_AUTO_LIMIT)),
+            allow_tier0_readonly_review=not bool(getattr(args, "no_tier0", False)),
+            allow_tier1_coding=not bool(getattr(args, "no_tier1", False)),
+        )
+        return {"schema": "agenthub.trust-root-add/1", "ok": True, "trust_root": rec}
+    if sub == "remove":
+        target = None if bool(getattr(args, "all", False)) else getattr(args, "dir", None)
+        if not bool(getattr(args, "all", False)) and not target:
+            raise ValueError("provide a directory path or --all")
+        res = trust_policy.remove_trust_root(target)
+        return dict(res, schema="agenthub.trust-root-remove/1")
+    raise ValueError(f"unknown trust-root subcommand: {sub}")
+
+
 def _resolve_project_inputs(project: Path, relpaths: list[str] | None) -> list[dict[str, str]]:
     entries: list[dict[str, str]] = []
     for raw in relpaths or []:
@@ -628,9 +662,12 @@ def inspect_project_authorization(
     model: str,
     *,
     extra_models: list[str] | None = None,
+    operation_kind: str = "coding",
+    inputs: list[str] | None = None,
+    expected_artifacts: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Read-only, fail-closed inspection of prerequisites, policy, worker, lease, and budget."""
-    from . import owner_lease
+    """Read-only, fail-closed inspection of prerequisites, trust-root tiers, policy, worker, lease, and budget."""
+    from . import owner_lease, trust_policy
     from personal import authorization
 
     proj = Path(project).resolve()
@@ -640,6 +677,22 @@ def inspect_project_authorization(
     for extra in needed_models[1:]:
         if extra not in allowed_models:
             raise ValueError(f"MODEL_NOT_IN_CATALOG: {extra}")
+
+    tier_eval: dict[str, Any] | None = None
+    for m in needed_models:
+        ev = trust_policy.evaluate_tiered_authorization(
+            project=proj,
+            provider=provider,
+            model=m,
+            operation_kind=operation_kind,
+            inputs=inputs,
+            expected_artifacts=expected_artifacts,
+        )
+        if tier_eval is None or not ev.get("auto_allowed"):
+            tier_eval = ev
+            if not ev.get("auto_allowed"):
+                break
+    assert tier_eval is not None
 
     policy_path = proj / ".agenthub_personal" / "worker_policy.json"
     worker_path = proj / ".agenthub_personal" / "workers" / f"{client_key}.json"
@@ -672,20 +725,52 @@ def inspect_project_authorization(
     rem = b_info.get("remaining")
     budget_ok = isinstance(rem, int) and rem >= 1
 
-    blockers: list[str] = []
-    if not prereq_ok:
-        blockers.append("QUICKSTART_REQUIRED")
-    if not policy_ok:
-        blockers.append("PROJECT_POLICY_NOT_AUTHORIZED")
-    if not worker_ok:
-        blockers.append("WORKER_PROFILE_NOT_AUTHORIZED")
-    if not lease_ok:
-        blockers.append("OWNER_LEASE_REQUIRED")
-    if not budget_ok:
-        blockers.append("LAUNCH_BUDGET_EXHAUSTED")
+    hard_tier2_block = tier_eval.get("reason_code") in (
+        "HIGH_RISK_OPERATION_REQUIRES_TTY",
+        "TRUST_ROOT_SYMLINK_ESCAPE",
+        "PATH_TRAVERSAL_REFUSED",
+    )
 
-    authorized = not blockers
-    reason_code = blockers[0] if blockers else "OK"
+    if prereq_ok and tier_eval.get("auto_allowed"):
+        authorized = True
+        blockers: list[str] = []
+        reason_code = "OK"
+        auth_tier = str(tier_eval.get("tier") or trust_policy.TIER_1)
+        auth_source = "trust_root"
+        policy_ok = True
+        worker_ok = True
+        lease_ok = True
+        budget_ok = True
+    elif prereq_ok and policy_ok and worker_ok and lease_ok and budget_ok and not hard_tier2_block:
+        authorized = True
+        blockers = []
+        reason_code = "OK"
+        auth_tier = "EXPLICIT_LEASE"
+        auth_source = "owner_lease"
+    else:
+        authorized = False
+        auth_tier = trust_policy.TIER_2
+        auth_source = None
+        blockers = []
+        if not prereq_ok:
+            blockers.append("QUICKSTART_REQUIRED")
+        if hard_tier2_block:
+            blockers.append(str(tier_eval["reason_code"]))
+        if not policy_ok:
+            blockers.append("PROJECT_POLICY_NOT_AUTHORIZED")
+        if not worker_ok:
+            blockers.append("WORKER_PROFILE_NOT_AUTHORIZED")
+        if not lease_ok:
+            blockers.append("OWNER_LEASE_REQUIRED")
+        if not budget_ok:
+            blockers.append("LAUNCH_BUDGET_EXHAUSTED")
+        if tier_eval.get("reason_code") in (
+            "DAILY_AUTO_LIMIT_EXHAUSTED",
+            "MODEL_REQUIRES_TIER2_TTY",
+        ) and tier_eval["reason_code"] not in blockers:
+            blockers.insert(0, str(tier_eval["reason_code"]))
+        reason_code = blockers[0] if blockers else "OK"
+
     owner_action_command = None
     if not prereq_ok:
         owner_action_command = f"provider-setup.cmd quickstart --provider {provider}"
@@ -699,6 +784,11 @@ def inspect_project_authorization(
         "authorized": authorized,
         "reason_code": reason_code,
         "blockers": blockers,
+        "auth_tier": auth_tier,
+        "auth_source": auth_source,
+        "trust_root": tier_eval.get("trust_root"),
+        "daily_budget": tier_eval.get("daily_budget"),
+        "tier_evaluation": tier_eval,
         "prerequisites_ok": prereq_ok,
         "policy_ok": policy_ok,
         "worker_ok": worker_ok,
@@ -727,6 +817,9 @@ def _ensure_project_authorized_and_leased(
     *,
     action_label: str = "run",
     extra_models: list[str] | None = None,
+    operation_kind: str = "coding",
+    inputs: list[str] | None = None,
+    expected_artifacts: list[str] | None = None,
 ) -> dict[str, Any]:
     from . import owner_lease
     from personal import quota
@@ -742,8 +835,25 @@ def _ensure_project_authorized_and_leased(
         raise ValueError("timeout must be between 1 and 300 seconds")
 
     status = inspect_project_authorization(
-        project, provider, client_key, model, extra_models=extra_models
+        project,
+        provider,
+        client_key,
+        model,
+        extra_models=extra_models,
+        operation_kind=operation_kind,
+        inputs=inputs,
+        expected_artifacts=expected_artifacts,
     )
+    if status["authorized"] and status.get("auth_source") == "trust_root":
+        return {
+            "budget": status["budget"],
+            "lease": status["lease"],
+            "auth_tier": status["auth_tier"],
+            "auth_source": "trust_root",
+            "trust_root": status["trust_root"],
+            "daily_budget": status["daily_budget"],
+        }
+
     needed_models = status["needed_models"]
     policy_path = status["policy_path"]
     worker_path = status["worker_path"]
@@ -841,8 +951,10 @@ def _execute_single_run(
     timeout: int,
     step_id: str = "run-step-01",
     plan_id: str | None = None,
+    operation_kind: str = "coding",
 ) -> dict[str, Any]:
     from l01 import bridge
+    from . import owner_lease, trust_policy
 
     inputs = _resolve_project_inputs(project, input_relpaths)
     run_token = secrets.token_hex(8)
@@ -863,6 +975,7 @@ def _execute_single_run(
         "origin": "cli",
         "entrypoint": "cli",
         "execution_tier": "LOCAL_TRUSTED_OWNER",
+        "operation_kind": operation_kind,
         "budget": {"unit": "launches", "max_launches": 1},
         "retry_policy": "FORBIDDEN",
         "prompt": prompt_text,
@@ -871,6 +984,27 @@ def _execute_single_run(
         "timeout_seconds": timeout,
     }
     result = bridge.execute_step(request)
+    if result.get("status") not in ("BLOCKED", "REJECTED"):
+        if owner_lease.verify_active_lease(cwd=project, provider=provider) is None:
+            tier_eval = trust_policy.evaluate_tiered_authorization(
+                project=project,
+                provider=provider,
+                model=model,
+                operation_kind=operation_kind,
+                inputs=input_relpaths,
+                expected_artifacts=expected_artifacts,
+            )
+            if tier_eval.get("auto_allowed") and tier_eval.get("trust_root"):
+                tr = tier_eval["trust_root"]
+                trust_policy.consume_daily_budget(
+                    str(tr["root_id"]),
+                    int(tr["daily_auto_limit"]),
+                    project=project,
+                    provider=provider,
+                    model=model,
+                    tier=tier_eval["tier"],
+                    operation_kind=operation_kind,
+                )
     after = verification.budget(project, provider)
     return {
         "schema": "agenthub.provider-run/1",
@@ -1531,6 +1665,25 @@ def main(argv: list[str] | None = None) -> int:
     p_lr.add_argument("--test-harness", action="store_true")
     p_lr.add_argument("--json", action="store_true")
 
+    p_tr = sub.add_parser("trust-root", help="Manage permanent signed trust-root directories")
+    tr_sub = p_tr.add_subparsers(dest="trust_root_cmd", required=True)
+    p_tr_add = tr_sub.add_parser("add", help="Trust a parent directory permanently (TTY required)")
+    p_tr_add.add_argument("dir", help="Parent directory to trust (all non-symlink subprojects inherit)")
+    p_tr_add.add_argument("--provider", action="append", choices=["antigravity-cli", "codex"])
+    p_tr_add.add_argument("--auto-allow-model", action="append")
+    p_tr_add.add_argument("--daily-limit", type=int, default=50)
+    p_tr_add.add_argument("--no-tier0", action="store_true")
+    p_tr_add.add_argument("--no-tier1", action="store_true")
+    p_tr_add.add_argument("--test-harness", action="store_true")
+    p_tr_add.add_argument("--json", action="store_true")
+    p_tr_list = tr_sub.add_parser("list", help="List configured trust roots (read-only)")
+    p_tr_list.add_argument("--json", action="store_true")
+    p_tr_rm = tr_sub.add_parser("remove", help="Remove a trust root (TTY required)")
+    p_tr_rm.add_argument("dir", nargs="?", default=None)
+    p_tr_rm.add_argument("--all", action="store_true")
+    p_tr_rm.add_argument("--test-harness", action="store_true")
+    p_tr_rm.add_argument("--json", action="store_true")
+
     p_exec = sub.add_parser("run", help="Run a real task on a project using signed session lease")
     p_exec.add_argument("--project", required=True)
     p_exec.add_argument("--prompt", default=None)
@@ -1608,6 +1761,8 @@ def main(argv: list[str] | None = None) -> int:
             out = cmd_quickstart(args)
         elif args.command == "lease":
             out = cmd_lease(args)
+        elif args.command == "trust-root":
+            out = cmd_trust_root(args)
         elif args.command == "authorize":
             out = cmd_authorize(args)
         elif args.command == "run":

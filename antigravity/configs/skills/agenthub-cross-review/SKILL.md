@@ -18,8 +18,8 @@ vice versa) without manually listing `--input` files.
 - **Never bypass owner authorization**: If `ah_authorize_check` or
   `ah_review_git_diff` returns `authorized: false` or `status: "BLOCKED"`,
   **stop immediately**, present the exact `owner_action_command` to the user,
-  and wait for the local owner to authorize the project in an interactive
-  terminal.
+  and wait for the local owner to authorize the project (or add a `trust-root`
+  via `provider-setup.cmd trust-root add <DIR>`) in an interactive terminal.
 - **No secret staging**: Sensitive files (`.env`, `credentials.json`, keys,
   tokens) are automatically refused. Do not force-stage them.
 - **Bounded scope**: Let `ah_review_git_diff` (or `--from-git-diff`) auto-discover
