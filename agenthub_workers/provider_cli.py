@@ -621,6 +621,102 @@ def _check_run_prerequisites(provider: str, model: str, client_key: str) -> tupl
     return ok, {"allowed_models": allowed_models, "trust": trust, "info": info}
 
 
+def inspect_project_authorization(
+    project: Path | str,
+    provider: str,
+    client_key: str,
+    model: str,
+    *,
+    extra_models: list[str] | None = None,
+) -> dict[str, Any]:
+    """Read-only, fail-closed inspection of prerequisites, policy, worker, lease, and budget."""
+    from . import owner_lease
+    from personal import authorization
+
+    proj = Path(project).resolve()
+    prereq_ok, pre = _check_run_prerequisites(provider, model, client_key)
+    allowed_models = pre["allowed_models"]
+    needed_models = [model] + [m for m in (extra_models or []) if m and m != model]
+    for extra in needed_models[1:]:
+        if extra not in allowed_models:
+            raise ValueError(f"MODEL_NOT_IN_CATALOG: {extra}")
+
+    policy_path = proj / ".agenthub_personal" / "worker_policy.json"
+    worker_path = proj / ".agenthub_personal" / "workers" / f"{client_key}.json"
+    pol_info = authorization.load_project_policy(proj)
+    pol_block = (pol_info.get("block") or {}).get(client_key) or {}
+    existing_models = list(pol_block.get("models") or [])
+    policy_ok = bool(
+        pol_info.get("known")
+        and (pol_info.get("block") or {}).get("enabled") is True
+        and pol_block.get("enabled") is True
+        and all(m in existing_models for m in needed_models)
+    )
+    worker_doc: dict[str, Any] = {}
+    if worker_path.is_file():
+        try:
+            loaded = json.loads(worker_path.read_text(encoding="utf-8-sig"))
+            if isinstance(loaded, dict):
+                worker_doc = loaded
+        except ValueError:
+            worker_doc = {}
+    worker_ok = bool(
+        worker_doc.get("enabled") is True
+        and worker_doc.get("real_mode") is True
+        and worker_doc.get("real_preflight_approved") is True
+        and worker_doc.get("execution_tier") == "LOCAL_TRUSTED_OWNER"
+    )
+    active_lease = owner_lease.verify_active_lease(cwd=proj, provider=provider)
+    lease_ok = active_lease is not None
+    b_info = verification.budget(proj, provider)
+    rem = b_info.get("remaining")
+    budget_ok = isinstance(rem, int) and rem >= 1
+
+    blockers: list[str] = []
+    if not prereq_ok:
+        blockers.append("QUICKSTART_REQUIRED")
+    if not policy_ok:
+        blockers.append("PROJECT_POLICY_NOT_AUTHORIZED")
+    if not worker_ok:
+        blockers.append("WORKER_PROFILE_NOT_AUTHORIZED")
+    if not lease_ok:
+        blockers.append("OWNER_LEASE_REQUIRED")
+    if not budget_ok:
+        blockers.append("LAUNCH_BUDGET_EXHAUSTED")
+
+    authorized = not blockers
+    reason_code = blockers[0] if blockers else "OK"
+    owner_action_command = None
+    if not prereq_ok:
+        owner_action_command = f"provider-setup.cmd quickstart --provider {provider}"
+    elif not authorized:
+        owner_action_command = (
+            f'provider-setup.cmd authorize --project "{proj}" '
+            f"--provider {provider} --model {model}"
+        )
+
+    return {
+        "authorized": authorized,
+        "reason_code": reason_code,
+        "blockers": blockers,
+        "prerequisites_ok": prereq_ok,
+        "policy_ok": policy_ok,
+        "worker_ok": worker_ok,
+        "lease_ok": lease_ok,
+        "budget_ok": budget_ok,
+        "lease": active_lease,
+        "budget": b_info,
+        "owner_action_command": owner_action_command,
+        "allowed_models": allowed_models,
+        "needed_models": needed_models,
+        "existing_models": existing_models,
+        "worker_doc": worker_doc,
+        "policy_path": policy_path,
+        "worker_path": worker_path,
+        "prerequisites": pre,
+    }
+
+
 def _ensure_project_authorized_and_leased(
     args,
     project: Path,
@@ -633,7 +729,7 @@ def _ensure_project_authorized_and_leased(
     extra_models: list[str] | None = None,
 ) -> dict[str, Any]:
     from . import owner_lease
-    from personal import authorization, quota
+    from personal import quota
 
     grant_launches = int(getattr(args, "grant_launches", 10))
     if not 1 <= grant_launches <= 50:
@@ -645,34 +741,18 @@ def _ensure_project_authorized_and_leased(
     if not 1 <= timeout <= 300:
         raise ValueError("timeout must be between 1 and 300 seconds")
 
-    needed_models = [model] + [m for m in (extra_models or []) if m and m != model]
-    policy_path = project / ".agenthub_personal" / "worker_policy.json"
-    worker_path = project / ".agenthub_personal" / "workers" / f"{client_key}.json"
-    pol_info = authorization.load_project_policy(project)
-    pol_block = (pol_info.get("block") or {}).get(client_key) or {}
-    existing_models = pol_block.get("models") or []
-    policy_ok = bool(
-        pol_info.get("known")
-        and (pol_info.get("block") or {}).get("enabled") is True
-        and pol_block.get("enabled") is True
-        and all(m in existing_models for m in needed_models)
+    status = inspect_project_authorization(
+        project, provider, client_key, model, extra_models=extra_models
     )
-    worker_doc = {}
-    if worker_path.is_file():
-        try:
-            worker_doc = json.loads(worker_path.read_text(encoding="utf-8-sig"))
-        except ValueError:
-            worker_doc = {}
-    worker_ok = bool(
-        worker_doc.get("enabled") is True
-        and worker_doc.get("real_mode") is True
-        and worker_doc.get("real_preflight_approved") is True
-        and worker_doc.get("execution_tier") == "LOCAL_TRUSTED_OWNER"
-    )
-    lease_ok = owner_lease.verify_active_lease(cwd=project, provider=provider) is not None
-    b_info = verification.budget(project, provider)
-    rem = b_info.get("remaining")
-    budget_ok = isinstance(rem, int) and rem >= 1
+    needed_models = status["needed_models"]
+    policy_path = status["policy_path"]
+    worker_path = status["worker_path"]
+    existing_models = status["existing_models"]
+    worker_doc = status["worker_doc"]
+    policy_ok = status["policy_ok"]
+    worker_ok = status["worker_ok"]
+    lease_ok = status["lease_ok"]
+    budget_ok = status["budget_ok"]
 
     if not (policy_ok and worker_ok and lease_ok and budget_ok):
         _require_interactive_console(args, action_label)
@@ -848,6 +928,29 @@ def cmd_authorize(args) -> dict[str, Any]:
     }
 
 
+def _resolve_cli_inputs(project: Path, args) -> tuple[list[str], dict[str, Any] | None]:
+    explicit_inputs = list(getattr(args, "input", None) or [])
+    from_git_diff = getattr(args, "from_git_diff", None)
+    if from_git_diff is None:
+        return explicit_inputs, None
+
+    from . import git_context
+
+    base_ref = None if str(from_git_diff).strip() in ("", "AUTO") else str(from_git_diff).strip()
+    max_files = int(getattr(args, "max_diff_files", git_context.DEFAULT_MAX_FILES))
+    max_total_bytes = int(getattr(args, "max_diff_bytes", git_context.DEFAULT_MAX_TOTAL_BYTES))
+    include_deps = not bool(getattr(args, "no_diff_deps", False))
+    ctx = git_context.collect_git_diff_context(
+        project,
+        base_ref=base_ref,
+        explicit_inputs=explicit_inputs,
+        include_deps=include_deps,
+        max_files=max_files,
+        max_total_bytes=max_total_bytes,
+    )
+    return list(ctx["inputs"]), ctx
+
+
 def cmd_run(args) -> dict[str, Any]:
     project = Path(args.project).resolve()
     if not project.is_dir():
@@ -870,6 +973,18 @@ def cmd_run(args) -> dict[str, Any]:
             "model_requests": 0,
         }
 
+    input_relpaths, git_ctx = _resolve_cli_inputs(project, args)
+    if git_ctx is not None and not input_relpaths:
+        return {
+            "schema": "agenthub.provider-run/1",
+            "status": "BLOCKED",
+            "reason_code": "GIT_DIFF_EMPTY",
+            "reason_detail": "No changed files or explicit inputs found for --from-git-diff.",
+            "requested_model": model,
+            "git_context": git_ctx,
+            "model_requests": 0,
+        }
+
     _ensure_project_authorized_and_leased(
         args,
         project,
@@ -880,17 +995,20 @@ def cmd_run(args) -> dict[str, Any]:
         action_label="run",
     )
     prompt_text = _resolve_prompt_text(args)
-    return _execute_single_run(
+    res = _execute_single_run(
         project=project,
         provider=provider,
         client_key=client_key,
         model=model,
         effort=getattr(args, "effort", None),
         prompt_text=prompt_text,
-        input_relpaths=getattr(args, "input", None),
+        input_relpaths=input_relpaths,
         expected_artifacts=list(args.expected_artifact),
         timeout=timeout,
     )
+    if git_ctx is not None:
+        res["git_context"] = git_ctx
+    return res
 
 
 def _run_local_verify_cmd(project: Path, cmd_text: str, timeout: int) -> dict[str, Any]:
@@ -958,6 +1076,18 @@ def cmd_workflow_run(args) -> dict[str, Any]:
             "model_requests": 0,
         }
 
+    base_inputs, git_ctx = _resolve_cli_inputs(project, args)
+    if git_ctx is not None and not base_inputs:
+        return {
+            "schema": "agenthub.provider-workflow-run/1",
+            "status": "BLOCKED",
+            "reason_code": "GIT_DIFF_EMPTY",
+            "reason_detail": "No changed files or explicit inputs found for --from-git-diff.",
+            "stages": {},
+            "git_context": git_ctx,
+            "model_requests": 0,
+        }
+
     _ensure_project_authorized_and_leased(
         args,
         project,
@@ -971,7 +1101,6 @@ def cmd_workflow_run(args) -> dict[str, Any]:
 
     prompt_text = _resolve_prompt_text(args)
     expected = list(args.expected_artifact)
-    base_inputs = list(getattr(args, "input", None) or [])
     review_extra_inputs = list(getattr(args, "review_input", None) or [])
     stages: dict[str, Any] = {}
     model_requests = 0
@@ -992,7 +1121,7 @@ def cmd_workflow_run(args) -> dict[str, Any]:
     stages["implement"] = impl_res
     model_requests += 1
     if impl_res.get("status") != "RESULT_READY":
-        return {
+        out = {
             "schema": "agenthub.provider-workflow-run/1",
             "status": "FAILED",
             "failed_stage": "implement",
@@ -1001,6 +1130,9 @@ def cmd_workflow_run(args) -> dict[str, Any]:
             "budget_after": impl_res.get("budget_after"),
             "production_eligible": False,
         }
+        if git_ctx is not None:
+            out["git_context"] = git_ctx
+        return out
 
     verify_ok = True
     if verify_cmd:
@@ -1057,7 +1189,7 @@ def cmd_workflow_run(args) -> dict[str, Any]:
         stages["repair"] = rep_res
         model_requests += 1
         if rep_res.get("status") != "RESULT_READY":
-            return {
+            out = {
                 "schema": "agenthub.provider-workflow-run/1",
                 "status": "FAILED",
                 "failed_stage": "repair",
@@ -1066,13 +1198,16 @@ def cmd_workflow_run(args) -> dict[str, Any]:
                 "budget_after": rep_res.get("budget_after"),
                 "production_eligible": False,
             }
+            if git_ctx is not None:
+                out["git_context"] = git_ctx
+            return out
         if verify_cmd:
             v2 = _run_local_verify_cmd(project, verify_cmd, verify_timeout)
             stages["final_verify"] = v2
             verify_ok = bool(v2["ok"])
 
     final_ok = bool(verify_ok and review_ok)
-    return {
+    out = {
         "schema": "agenthub.provider-workflow-run/1",
         "status": "SUCCEEDED" if final_ok else "FAILED",
         "stages": stages,
@@ -1080,6 +1215,9 @@ def cmd_workflow_run(args) -> dict[str, Any]:
         "budget_after": verification.budget(project, provider),
         "production_eligible": False,
     }
+    if git_ctx is not None:
+        out["git_context"] = git_ctx
+    return out
 
 
 def cmd_verify_plan(args) -> dict[str, Any]:
@@ -1400,6 +1538,11 @@ def main(argv: list[str] | None = None) -> int:
     p_exec.add_argument("--prompt-stdin", action="store_true")
     p_exec.add_argument("--expected-artifact", action="append", required=True)
     p_exec.add_argument("--input", action="append")
+    p_exec.add_argument("--from-git-diff", nargs="?", const="AUTO", default=None,
+                        help="Auto-stage git changed files and local header/interface deps (optional base ref)")
+    p_exec.add_argument("--max-diff-files", type=int, default=24)
+    p_exec.add_argument("--max-diff-bytes", type=int, default=524288)
+    p_exec.add_argument("--no-diff-deps", action="store_true")
     p_exec.add_argument("--provider", default="antigravity-cli", choices=["antigravity-cli", "codex"])
     p_exec.add_argument("--model", default="gemini-4-hydrogen-medium")
     p_exec.add_argument("--effort", default=None)
@@ -1428,6 +1571,11 @@ def main(argv: list[str] | None = None) -> int:
     p_wf.add_argument("--prompt-stdin", action="store_true")
     p_wf.add_argument("--expected-artifact", action="append", required=True)
     p_wf.add_argument("--input", action="append")
+    p_wf.add_argument("--from-git-diff", nargs="?", const="AUTO", default=None,
+                      help="Auto-stage git changed files and local header/interface deps (optional base ref)")
+    p_wf.add_argument("--max-diff-files", type=int, default=24)
+    p_wf.add_argument("--max-diff-bytes", type=int, default=524288)
+    p_wf.add_argument("--no-diff-deps", action="store_true")
     p_wf.add_argument("--review-input", action="append")
     p_wf.add_argument("--review-artifact", default="outputs/review_report.md")
     p_wf.add_argument("--verify-cmd", default=None)
