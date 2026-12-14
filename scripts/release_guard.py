@@ -16,8 +16,8 @@ Modes
 ``package``  a staged release tree: nothing excluded may be present at all.
 
 Fail-closed: a finding with ``blocking: true`` means the package must not be
-built or shipped.  The project licence is *reported*, never assumed: with no
-``LICENSE`` the state is ``UNRESOLVED`` and only an official build is refused.
+built or shipped.  The project declares the MIT License in root ``LICENSE``;
+with no ``LICENSE`` the state is ``UNRESOLVED`` and an official build is refused.
 """
 from __future__ import annotations
 
@@ -315,8 +315,9 @@ def policy_snapshot() -> dict:
             },
         },
         "license": {
-            "project_license": "UNRESOLVED_PENDING_OWNER_DECISION",
-            "rule": "no LICENSE is added and no licence is claimed by this patch",
+            "project_license": "MIT",
+            "license_file": "LICENSE",
+            "rule": "MIT License declared in root LICENSE file",
             "official_build_gate": "LICENSE required; Apache-2.0 additionally requires NOTICE",
         },
         "doc_rules": [dict(rule) for rule in DOC_RULES],

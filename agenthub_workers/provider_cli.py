@@ -22,7 +22,7 @@ import secrets
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 ROOT = Path(__file__).resolve().parents[1]
 for _p in (str(ROOT), str(ROOT / "src"), str(ROOT / "client_integration" / "src"),
@@ -660,24 +660,28 @@ def _resolve_review_prompt_text(
         text = fpath.read_text(encoding="utf-8-sig")
         if not text.strip():
             raise ValueError("INPUT_INVALID: review prompt file must not be empty")
-        return _ensure_headless_guardrail(text, review_artifact=review_artifact)
-
-    if getattr(args, "review_only", False) and (
+        out = _ensure_headless_guardrail(text, review_artifact=review_artifact)
+    elif getattr(args, "review_only", False) and (
         getattr(args, "prompt", None) is not None
         or getattr(args, "prompt_file", None) is not None
         or getattr(args, "prompt_stdin", False)
     ):
-        return _ensure_headless_guardrail(
+        out = _ensure_headless_guardrail(
             _resolve_prompt_text(args),
             review_artifact=review_artifact,
         )
+    else:
+        targets = ", ".join(target_files) if target_files else "the staged inputs"
+        default_prompt = (
+            f"Conduct an independent senior engineering review of {targets} "
+            f"against the staged task requirements. Write numbered High/Medium/Low findings to {review_artifact}."
+        )
+        out = _ensure_headless_guardrail(default_prompt, review_artifact=review_artifact)
 
-    targets = ", ".join(target_files) if target_files else "the staged inputs"
-    default_prompt = (
-        f"Conduct an independent senior engineering review of {targets} "
-        f"against the staged task requirements. Write numbered High/Medium/Low findings to {review_artifact}."
-    )
-    return _ensure_headless_guardrail(default_prompt, review_artifact=review_artifact)
+    focus = getattr(args, "review_focus", None)
+    if isinstance(focus, str) and focus.strip():
+        out = f"{out}\n\nReview focus: {focus.strip()}"
+    return out
 
 
 def _check_run_prerequisites(provider: str, model: str, client_key: str) -> tuple[bool, dict[str, Any]]:
@@ -1198,6 +1202,7 @@ def _resolve_cli_inputs(project: Path, args) -> tuple[list[str], dict[str, Any] 
     max_files = int(getattr(args, "max_diff_files", git_context.DEFAULT_MAX_FILES))
     max_total_bytes = int(getattr(args, "max_diff_bytes", git_context.DEFAULT_MAX_TOTAL_BYTES))
     include_deps = not bool(getattr(args, "no_diff_deps", False))
+    dep_summary_mode = str(getattr(args, "dep_summary_mode", git_context.DEFAULT_DEP_SUMMARY_MODE) or git_context.DEFAULT_DEP_SUMMARY_MODE)
     ctx = git_context.collect_git_diff_context(
         project,
         base_ref=base_ref,
@@ -1205,6 +1210,7 @@ def _resolve_cli_inputs(project: Path, args) -> tuple[list[str], dict[str, Any] 
         include_deps=include_deps,
         max_files=max_files,
         max_total_bytes=max_total_bytes,
+        dep_summary_mode=dep_summary_mode,
     )
     return list(ctx["inputs"]), ctx
 
@@ -1305,7 +1311,19 @@ def _dedup_relpaths(*groups: list[str] | None) -> list[str]:
     return out
 
 
-def cmd_workflow_run(args) -> dict[str, Any]:
+def cmd_workflow_run(
+    args,
+    *,
+    progress_callback: Callable[[str, str, dict[str, Any]], None] | None = None,
+) -> dict[str, Any]:
+    def _emit(stage: str, status: str, payload: dict[str, Any] | None = None) -> None:
+        if progress_callback is None:
+            return
+        try:
+            progress_callback(stage, status, payload or {})
+        except Exception:
+            pass
+
     project = Path(args.project).resolve()
     if not project.is_dir():
         raise FileNotFoundError(f"project directory does not exist: {project}")
@@ -1394,6 +1412,7 @@ def cmd_workflow_run(args) -> dict[str, Any]:
     model_requests = 0
 
     if not review_only:
+        _emit("implement", "RUNNING", {"model": implement_model})
         prompt_text = _resolve_prompt_text(args)
         impl_res = _execute_single_run(
             project=project,
@@ -1411,6 +1430,11 @@ def cmd_workflow_run(args) -> dict[str, Any]:
         )
         stages["implement"] = impl_res
         model_requests += 1
+        _emit(
+            "implement",
+            "DONE" if impl_res.get("status") == "RESULT_READY" else "FAILED",
+            {"result": impl_res, "model_requests": model_requests},
+        )
         if impl_res.get("status") != "RESULT_READY":
             out = {
                 "schema": "agenthub.provider-workflow-run/1",
@@ -1431,12 +1455,15 @@ def cmd_workflow_run(args) -> dict[str, Any]:
 
     verify_ok = True
     if verify_cmd:
+        _emit("verify", "RUNNING", {"command": verify_cmd})
         v1 = _run_local_verify_cmd(project, verify_cmd, verify_timeout)
         stages["verify"] = v1
         verify_ok = bool(v1["ok"])
+        _emit("verify", "DONE" if verify_ok else "FAILED", {"result": v1})
 
     review_ok = True
     if review_artifact:
+        _emit("independent_review", "RUNNING", {"model": review_model, "review_artifact": review_artifact})
         rev_prompt = _resolve_review_prompt_text(
             args,
             target_files=expected or rev_inputs,
@@ -1459,8 +1486,14 @@ def cmd_workflow_run(args) -> dict[str, Any]:
         stages["independent_review"] = rev_res
         model_requests += 1
         review_ok = rev_res.get("status") == "RESULT_READY"
+        _emit(
+            "independent_review",
+            "DONE" if review_ok else "FAILED",
+            {"result": rev_res, "model_requests": model_requests},
+        )
 
     if auto_repair and (not verify_ok or (review_artifact and review_ok)):
+        _emit("repair", "RUNNING", {"model": implement_model})
         repair_inputs = _dedup_relpaths(base_inputs, expected, [review_artifact] if review_artifact and review_ok else [])
         err_hint = ""
         if not verify_ok and stages.get("verify", {}).get("output_tail"):
@@ -1485,6 +1518,11 @@ def cmd_workflow_run(args) -> dict[str, Any]:
         )
         stages["repair"] = rep_res
         model_requests += 1
+        _emit(
+            "repair",
+            "DONE" if rep_res.get("status") == "RESULT_READY" else "FAILED",
+            {"result": rep_res, "model_requests": model_requests},
+        )
         if rep_res.get("status") != "RESULT_READY":
             out = {
                 "schema": "agenthub.provider-workflow-run/1",
@@ -1503,9 +1541,11 @@ def cmd_workflow_run(args) -> dict[str, Any]:
                 out["git_context"] = git_ctx
             return out
         if verify_cmd:
+            _emit("final_verify", "RUNNING", {"command": verify_cmd})
             v2 = _run_local_verify_cmd(project, verify_cmd, verify_timeout)
             stages["final_verify"] = v2
             verify_ok = bool(v2["ok"])
+            _emit("final_verify", "DONE" if verify_ok else "FAILED", {"result": v2})
 
     final_ok = bool(verify_ok and review_ok)
     out: dict[str, Any] = {

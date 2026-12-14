@@ -6,6 +6,9 @@ manually enumerate dozens of ``--input`` paths.
 """
 from __future__ import annotations
 
+import ast
+import hashlib
+import json
 import os
 import re
 import subprocess
@@ -14,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from .manifest import _no_link_components, _regular_file, _safe_relpath, _sensitive
+from .storage import sha256_file
 
 GIT_CONTEXT_SCHEMA = "agenthub.git-diff-context/1"
 
@@ -28,6 +32,10 @@ MAX_MAX_TOTAL_BYTES = 8 * 1024 * 1024  # 8 MiB
 DEFAULT_MAX_FILE_BYTES = 128 * 1024  # 128 KiB
 MAX_INDEX_FILES = 8000
 MAX_DIFF_STAT_CHARS = 4000
+
+DEFAULT_DEP_SUMMARY_MODE = "summary"
+VALID_DEP_SUMMARY_MODES = ("summary", "full")
+DEFAULT_DEP_SUMMARY_MAX_CHARS = 4096
 
 EXCLUDED_DIR_NAMES = frozenset({
     ".git",
@@ -524,13 +532,13 @@ def _extract_direct_deps(
     return []
 
 
-def _discover_local_dependencies(
+def _discover_local_dependencies_with_depth(
     project: Path,
     seed_files: list[str],
     *,
     max_depth: int = 2,
     max_file_bytes: int = DEFAULT_MAX_FILE_BYTES,
-) -> list[str]:
+) -> list[tuple[str, int]]:
     if not seed_files or max_depth < 1:
         return []
     file_index = _build_project_file_index(project)
@@ -552,11 +560,222 @@ def _discover_local_dependencies(
             if next_depth < max_depth:
                 queue.append((dep, next_depth))
 
-    ordered: list[str] = []
+    ordered: list[tuple[str, int]] = []
     for depth in sorted(by_depth):
         level = sorted(by_depth[depth], key=lambda p: (0 if _is_interface_file(p) else 1, p))
-        ordered.extend(level)
+        for dep in level:
+            ordered.append((dep, depth))
     return ordered
+
+
+def _discover_local_dependencies(
+    project: Path,
+    seed_files: list[str],
+    *,
+    max_depth: int = 2,
+    max_file_bytes: int = DEFAULT_MAX_FILE_BYTES,
+) -> list[str]:
+    return [
+        dep
+        for dep, _ in _discover_local_dependencies_with_depth(
+            project,
+            seed_files,
+            max_depth=max_depth,
+            max_file_bytes=max_file_bytes,
+        )
+    ]
+
+
+def _cap_summary_text(text: str, max_chars: int) -> str:
+    if len(text) <= max_chars:
+        return text
+    suffix = "\n... [truncated]"
+    keep = max(0, max_chars - len(suffix))
+    return text[:keep].rstrip() + suffix
+
+
+def _format_py_arg(arg: ast.arg, default: ast.expr | None = None) -> str:
+    piece = arg.arg
+    if arg.annotation is not None:
+        try:
+            piece += f": {ast.unparse(arg.annotation)}"
+        except Exception:
+            pass
+    if default is not None:
+        try:
+            piece += f" = {ast.unparse(default)}"
+        except Exception:
+            piece += " = ..."
+    return piece
+
+
+def _format_py_signature(node: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
+    args = node.args
+    parts: list[str] = []
+    pos_all = list(args.posonlyargs) + list(args.args)
+    num_pos = len(pos_all)
+    num_def = len(args.defaults)
+    first_def_idx = num_pos - num_def
+    for idx, arg in enumerate(pos_all):
+        default = args.defaults[idx - first_def_idx] if idx >= first_def_idx else None
+        parts.append(_format_py_arg(arg, default))
+        if args.posonlyargs and idx == len(args.posonlyargs) - 1:
+            parts.append("/")
+    if args.vararg is not None:
+        parts.append("*" + _format_py_arg(args.vararg))
+    elif args.kwonlyargs:
+        parts.append("*")
+    for kw_arg, kw_def in zip(args.kwonlyargs, args.kw_defaults):
+        parts.append(_format_py_arg(kw_arg, kw_def))
+    if args.kwarg is not None:
+        parts.append("**" + _format_py_arg(args.kwarg))
+    prefix = "async def" if isinstance(node, ast.AsyncFunctionDef) else "def"
+    ret = ""
+    if node.returns is not None:
+        try:
+            ret = f" -> {ast.unparse(node.returns)}"
+        except Exception:
+            ret = ""
+    return f"{prefix} {node.name}({', '.join(parts)}){ret}: ..."
+
+
+def _summarize_python_text(text: str) -> str:
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        lines: list[str] = []
+        for raw in text.splitlines():
+            stripped = raw.strip()
+            if re.match(r"^(?:async\s+def|def|class)\s+", stripped) or re.match(r"^[A-Z][A-Z0-9_]*\s*[:=]", stripped):
+                lines.append(raw.rstrip())
+        return "\n".join(lines) if lines else text[:512]
+
+    out: list[str] = []
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            out.append(_format_py_signature(node))
+        elif isinstance(node, ast.ClassDef):
+            bases = []
+            for b in node.bases:
+                try:
+                    bases.append(ast.unparse(b))
+                except Exception:
+                    pass
+            base_str = f"({', '.join(bases)})" if bases else ""
+            out.append(f"class {node.name}{base_str}:")
+            method_count = 0
+            for item in node.body:
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    out.append("    " + _format_py_signature(item))
+                    method_count += 1
+            if method_count == 0:
+                out.append("    ...")
+        elif isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name) and (target.id.isupper() or target.id.startswith("DEFAULT_")):
+                    try:
+                        out.append(f"{target.id} = {ast.unparse(node.value)}")
+                    except Exception:
+                        out.append(f"{target.id} = ...")
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            name = node.target.id
+            if name.isupper() or name.startswith("DEFAULT_") or (
+                isinstance(node.annotation, ast.Name) and node.annotation.id == "TypeAlias"
+            ):
+                try:
+                    ann = ast.unparse(node.annotation)
+                    out.append(f"{name}: {ann}")
+                except Exception:
+                    out.append(f"{name}: ...")
+    return "\n".join(out)
+
+
+def _summarize_c_cpp_text(text: str) -> str:
+    out: list[str] = []
+    brace_depth = 0
+    for raw in text.splitlines():
+        s = raw.strip()
+        if not s:
+            continue
+        if brace_depth == 0:
+            if s.startswith(("#pragma", "#define", "#ifndef", "#ifdef", "#endif")):
+                out.append(s)
+            elif s.startswith("#include") and '"' in s:
+                out.append(s)
+            elif re.match(r"^(?:namespace|template|class|struct|enum|union|typedef|using)\b", s):
+                out.append(s.rstrip("{").rstrip() + (" { ... }" if "{" in s and "}" not in s else ""))
+            elif re.match(r"^[A-Za-z_~][A-Za-z0-9_:<>*&\s]+\([^;]*\)\s*(?:const|noexcept|override|final|\s)*(?:;|{)", s):
+                sig = s.split("{", 1)[0].rstrip()
+                out.append(sig + (";" if sig.endswith(")") and not s.endswith(";") else ""))
+        brace_depth += s.count("{") - s.count("}")
+        if brace_depth < 0:
+            brace_depth = 0
+    return "\n".join(out)
+
+
+def _summarize_js_ts_text(text: str) -> str:
+    out: list[str] = []
+    brace_depth = 0
+    pat = re.compile(r"^(?:export\s+)?(?:declare\s+)?(?:default\s+)?(?:async\s+)?(?:interface|type|class|enum|function|const|let|var)\b")
+    for raw in text.splitlines():
+        s = raw.strip()
+        if not s:
+            continue
+        if brace_depth == 0 and pat.match(s):
+            if "{" in s and "}" not in s:
+                out.append(s.split("{", 1)[0].rstrip() + " { ... }")
+            else:
+                out.append(s)
+        brace_depth += s.count("{") - s.count("}")
+        if brace_depth < 0:
+            brace_depth = 0
+    return "\n".join(out)
+
+
+def _summarize_rust_text(text: str) -> str:
+    out: list[str] = []
+    brace_depth = 0
+    pat = re.compile(r"^(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(?:unsafe\s+)?(?:fn|struct|enum|trait|impl|type|mod|const)\b")
+    for raw in text.splitlines():
+        s = raw.strip()
+        if not s:
+            continue
+        if brace_depth == 0 and pat.match(s):
+            if "{" in s and "}" not in s:
+                out.append(s.split("{", 1)[0].rstrip() + " { ... }")
+            else:
+                out.append(s)
+        brace_depth += s.count("{") - s.count("}")
+        if brace_depth < 0:
+            brace_depth = 0
+    return "\n".join(out)
+
+
+def _extract_signature_summary(
+    path: Path,
+    rel: str,
+    *,
+    max_chars: int = DEFAULT_DEP_SUMMARY_MAX_CHARS,
+) -> str:
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    suffix = path.suffix.lower()
+    if suffix in _PY_SUFFIXES:
+        body = _summarize_python_text(text)
+    elif suffix in _C_CPP_SUFFIXES:
+        body = _summarize_c_cpp_text(text)
+    elif suffix in _JS_TS_SUFFIXES or rel.lower().endswith(".d.ts"):
+        body = _summarize_js_ts_text(text)
+    elif suffix in _RUST_SUFFIXES:
+        body = _summarize_rust_text(text)
+    else:
+        body = "\n".join(ln.rstrip() for ln in text.splitlines() if ln.strip())
+
+    if not body.strip():
+        body = "\n".join(ln.rstrip() for ln in text.splitlines()[:20] if ln.strip())
+    return _cap_summary_text(body.strip(), max_chars)
 
 
 def _validate_candidate_file(
@@ -606,6 +825,7 @@ def collect_git_diff_context(
     max_files: int = DEFAULT_MAX_FILES,
     max_total_bytes: int = DEFAULT_MAX_TOTAL_BYTES,
     max_file_bytes: int = DEFAULT_MAX_FILE_BYTES,
+    dep_summary_mode: str = DEFAULT_DEP_SUMMARY_MODE,
 ) -> dict[str, Any]:
     """Discover changed files via git diff plus bounded local header/interface deps."""
     proj = Path(project).resolve()
@@ -617,6 +837,9 @@ def collect_git_diff_context(
         raise ValueError(
             f"max_total_bytes must be between {MIN_MAX_TOTAL_BYTES} and {MAX_MAX_TOTAL_BYTES}"
         )
+    dep_mode = str(dep_summary_mode or DEFAULT_DEP_SUMMARY_MODE).strip().lower()
+    if dep_mode not in VALID_DEP_SUMMARY_MODES:
+        raise ValueError(f"dep_summary_mode must be one of {VALID_DEP_SUMMARY_MODES}")
     max_files = int(max_files)
     max_total_bytes = int(max_total_bytes)
     max_file_bytes = int(max_file_bytes)
@@ -661,18 +884,18 @@ def collect_git_diff_context(
             seen.add(rel)
             valid_changed.append((rel, size))
 
-    dep_candidates: list[str] = []
+    dep_candidates: list[tuple[str, int]] = []
     if include_deps:
         seeds = [r for r, _ in valid_changed] + [r for r, _ in valid_explicit]
-        dep_candidates = _discover_local_dependencies(
+        dep_candidates = _discover_local_dependencies_with_depth(
             proj,
             seeds,
             max_depth=2,
             max_file_bytes=max_file_bytes,
         )
 
-    valid_deps: list[tuple[str, int]] = []
-    for raw in dep_candidates:
+    valid_deps: list[tuple[str, int, int]] = []
+    for raw, depth in dep_candidates:
         if raw in seen:
             continue
         rel, size = _validate_candidate_file(
@@ -684,12 +907,16 @@ def collect_git_diff_context(
         )
         if rel and rel not in seen:
             seen.add(rel)
-            valid_deps.append((rel, size))
+            valid_deps.append((rel, size, depth))
 
     inputs: list[str] = []
     included_explicit: list[str] = []
     included_changed: list[str] = []
     included_deps: list[str] = []
+    summarized_deps: list[str] = []
+    dependency_summaries: list[dict[str, Any]] = []
+    raw_dep_bytes = 0
+    summary_dep_bytes = 0
     total_bytes = 0
     truncated = False
 
@@ -711,8 +938,37 @@ def collect_git_diff_context(
         included_changed.append(rel)
         total_bytes += size
 
-    for rel, size in valid_deps:
-        if len(inputs) >= max_files or (total_bytes + size > max_total_bytes):
+    for rel, size, depth in valid_deps:
+        tracked_count = len(inputs) + len(summarized_deps)
+        should_summarize = (
+            dep_mode == "summary"
+            and depth >= 2
+            and not (_is_interface_file(rel) and size <= DEFAULT_DEP_SUMMARY_MAX_CHARS)
+        )
+        if should_summarize:
+            summary_text = _extract_signature_summary(proj / rel, rel)
+            s_bytes = len(summary_text.encode("utf-8"))
+            if tracked_count >= max_files or (total_bytes + s_bytes > max_total_bytes):
+                skipped["budget_exceeded"].append(rel)
+                truncated = True
+                continue
+            included_deps.append(rel)
+            summarized_deps.append(rel)
+            dependency_summaries.append({
+                "relpath": rel,
+                "depth": depth,
+                "is_interface": _is_interface_file(rel),
+                "original_bytes": size,
+                "summary_bytes": s_bytes,
+                "saved_bytes": max(0, size - s_bytes),
+                "summary": summary_text,
+            })
+            raw_dep_bytes += size
+            summary_dep_bytes += s_bytes
+            total_bytes += s_bytes
+            continue
+
+        if tracked_count >= max_files or (total_bytes + size > max_total_bytes):
             skipped["budget_exceeded"].append(rel)
             truncated = True
             continue
@@ -728,6 +984,15 @@ def collect_git_diff_context(
         "base_ref": git_info["base_ref"],
         "changed_files": included_changed,
         "dependency_files": included_deps,
+        "summarized_dependencies": summarized_deps,
+        "dependency_summaries": dependency_summaries,
+        "summary_stats": {
+            "mode": dep_mode,
+            "summarized_count": len(dependency_summaries),
+            "raw_bytes": raw_dep_bytes,
+            "summary_bytes": summary_dep_bytes,
+            "saved_bytes": max(0, raw_dep_bytes - summary_dep_bytes),
+        },
         "explicit_inputs": included_explicit,
         "inputs": inputs,
         "total_bytes": total_bytes,
@@ -736,6 +1001,7 @@ def collect_git_diff_context(
             "max_total_bytes": max_total_bytes,
             "max_file_bytes": max_file_bytes,
             "include_deps": bool(include_deps),
+            "dep_summary_mode": dep_mode,
         },
         "truncated": truncated,
         "skipped": skipped,
@@ -743,10 +1009,87 @@ def collect_git_diff_context(
     }
 
 
+def format_dependency_summaries(ctx: dict[str, Any], *, max_chars: int = 8000) -> str:
+    """Format 2-hop dependency signature summaries as a compact prompt section."""
+    summaries = ctx.get("dependency_summaries") or []
+    if not summaries:
+        return ""
+    lines = ["2-hop dependency signature summaries (abbreviated to save quota):"]
+    for item in summaries:
+        rel = item.get("relpath") or ""
+        orig = item.get("original_bytes") or 0
+        sbytes = item.get("summary_bytes") or 0
+        body = str(item.get("summary") or "").strip()
+        lines.append(f"### {rel} (depth={item.get('depth', 2)}, {orig}B -> {sbytes}B)")
+        if body:
+            lines.append(body)
+    return _cap_summary_text("\n".join(lines), max_chars)
+
+
+def compute_diff_fingerprint(project: Path | str, ctx: dict[str, Any]) -> dict[str, str]:
+    """Compute stable `(repo_head_sha, diff_hash)` fingerprint for review caching."""
+    proj = Path(project).resolve()
+    head_proc = _run_git(proj, ["rev-parse", "HEAD"])
+    repo_head_sha = (head_proc.stdout or "").strip() if head_proc.returncode == 0 else "NO_HEAD"
+    if not repo_head_sha:
+        repo_head_sha = "NO_HEAD"
+
+    mode = str(ctx.get("mode") or "")
+    base_ref = str(ctx.get("base_ref") or "")
+    diff_raw = ""
+    if mode == "working_tree":
+        if base_ref == "HEAD":
+            p = _run_git(proj, ["diff", "HEAD"])
+            diff_raw = p.stdout if p.returncode == 0 else ""
+        else:
+            p = _run_git(proj, ["diff", "--cached"])
+            diff_raw = p.stdout if p.returncode == 0 else ""
+    elif mode == "commit_range":
+        p = _run_git(proj, ["diff", "HEAD~1", "HEAD"])
+        diff_raw = p.stdout if p.returncode == 0 else ""
+    elif mode == "explicit_ref" and base_ref:
+        p = _run_git(proj, ["diff", base_ref])
+        diff_raw = p.stdout if p.returncode == 0 else ""
+    elif mode == "root_commit":
+        p = _run_git(proj, ["show", "--format=", "HEAD"])
+        diff_raw = p.stdout if p.returncode == 0 else ""
+
+    file_hashes: dict[str, str] = {}
+    for rel in ctx.get("inputs") or []:
+        fpath = proj / rel
+        if fpath.is_file():
+            try:
+                file_hashes[rel] = sha256_file(fpath)
+            except OSError:
+                file_hashes[rel] = "UNREADABLE"
+
+    payload = {
+        "mode": mode,
+        "base_ref": base_ref,
+        "changed_files": list(ctx.get("changed_files") or []),
+        "dependency_files": list(ctx.get("dependency_files") or []),
+        "summarized_dependencies": list(ctx.get("summarized_dependencies") or []),
+        "diff_raw_sha256": hashlib.sha256(diff_raw.encode("utf-8", errors="replace")).hexdigest(),
+        "file_hashes": file_hashes,
+        "dependency_summaries": list(ctx.get("dependency_summaries") or []),
+    }
+    diff_hash = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+    return {
+        "repo_head_sha": repo_head_sha,
+        "diff_hash": diff_hash,
+    }
+
+
 __all__ = [
+    "DEFAULT_DEP_SUMMARY_MAX_CHARS",
+    "DEFAULT_DEP_SUMMARY_MODE",
     "DEFAULT_MAX_FILES",
     "DEFAULT_MAX_FILE_BYTES",
     "DEFAULT_MAX_TOTAL_BYTES",
     "GIT_CONTEXT_SCHEMA",
     "collect_git_diff_context",
+    "compute_diff_fingerprint",
+    "format_dependency_summaries",
 ]

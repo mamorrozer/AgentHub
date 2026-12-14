@@ -11,9 +11,16 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import hashlib
 import json
+import os
 import re
+import secrets
+import shlex
+import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -27,7 +34,7 @@ for _p in (
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from agenthub_workers import git_context, owner_lease, provider_cli, trust_policy  # noqa: E402
+from agenthub_workers import fs_security, git_context, host_trust, owner_lease, provider_cli, trust_policy  # noqa: E402
 from agenthub_workers.manifest import (  # noqa: E402
     MAX_ARTIFACT_BYTES,
     ManifestError,
@@ -36,7 +43,7 @@ from agenthub_workers.manifest import (  # noqa: E402
     _safe_relpath,
     _sensitive,
 )
-from agenthub_workers.storage import sha256_file  # noqa: E402
+from agenthub_workers.storage import atomic_write_json, read_json, sha256_file, utc_now  # noqa: E402
 
 PROTOCOL_VERSION = "2025-06-18"
 SUPPORTED_PROTOCOL_VERSIONS = (
@@ -45,12 +52,37 @@ SUPPORTED_PROTOCOL_VERSIONS = (
     "2025-06-18",
     "2025-11-25",
 )
-SERVER_INFO = {"name": "agenthub-mcp", "version": "0.5.2-ergonomics"}
+SERVER_INFO = {"name": "agenthub-mcp", "version": "0.5.3-mcp-ergonomics"}
 
 HEADLESS_TOOL_GUARDRAIL = (
     "Use ONLY built-in read_file and write_to_file. "
     "Do NOT call any mcp_* tools, search tools, or run_command."
 )
+
+_BUILTIN_LOCAL_CHECK_COMMANDS = frozenset({
+    "pytest", "ctest", "cmake", "ninja", "make", "mingw32-make", "nmake", "msbuild",
+    "cargo", "go", "npm", "pnpm", "yarn", "npx", "tsc", "eslint", "vitest", "jest",
+    "ruff", "mypy", "flake8", "black", "clang-tidy", "cppcheck",
+    "python", "python3", "py", "dotnet", "mvn", "gradle", "git",
+})
+_HARD_DENIED_COMMANDS = frozenset({
+    "rm", "rmdir", "del", "erase", "format", "mkfs", "dd", "shutdown", "reboot",
+    "cmd", "powershell", "pwsh", "bash", "sh", "zsh", "fish", "wsl",
+    "curl", "wget", "iwr", "invoke-webrequest", "ssh", "scp", "sftp", "ftp",
+    "nc", "ncat", "certutil", "bitsadmin", "reg", "regedit", "sc", "net", "netsh",
+    "schtasks", "taskkill", "icacls", "takeown", "chmod", "chown", "sudo", "su",
+    "git-receive-pack",
+})
+_SAFE_PYTHON_MODULES = frozenset({
+    "pytest", "unittest", "compileall", "py_compile", "ruff", "mypy",
+    "flake8", "black", "isort", "doctest", "pip",
+})
+_SAFE_GIT_SUBCOMMANDS = frozenset({"status", "diff", "log", "show", "rev-parse"})
+_SHELL_META_RE = re.compile(r"[;&|`><\n\r\x00]|\$\(")
+_RUN_ID_RE = re.compile(r"^[A-Za-z0-9_-]{4,64}$")
+
+_ASYNC_TASKS_LOCK = threading.Lock()
+_ASYNC_TASKS: dict[str, dict[str, Any]] = {}
 
 TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
@@ -151,6 +183,17 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "maximum": 8388608,
                 },
                 "include_deps": {"type": "boolean", "default": True},
+                "dep_summary_mode": {
+                    "type": "string",
+                    "enum": ["summary", "full"],
+                    "default": "summary",
+                    "description": "Summarize 2-hop dependencies to signatures by default to save quota.",
+                },
+                "force_refresh": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Bypass local fingerprint review cache and force a fresh model review.",
+                },
                 "timeout": {
                     "type": "integer",
                     "default": 180,
@@ -189,6 +232,152 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 },
             },
             "required": ["project"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "ah_run_local_check",
+        "description": (
+            "Run a bounded, allowlisted local test/build command inside a project (0 model tokens). "
+            "Blocks path traversal and dangerous commands; returns exit code plus a slimmed failure/error summary."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project": {"type": "string", "description": "Target project root directory."},
+                "command": {
+                    "oneOf": [
+                        {"type": "string"},
+                        {"type": "array", "items": {"type": "string"}, "minItems": 1},
+                    ],
+                    "description": "Allowlisted test/build command (e.g. 'pytest -q' or ['ctest', '--output-on-failure']).",
+                },
+                "subdir": {
+                    "type": "string",
+                    "description": "Optional project-relative working subdirectory.",
+                },
+                "allowed_commands": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Optional extra safe bare executable names to allowlist for this check.",
+                },
+                "timeout": {"type": "integer", "default": 120, "minimum": 1, "maximum": 600},
+                "max_chars": {"type": "integer", "default": 4000, "minimum": 256, "maximum": 32000},
+            },
+            "required": ["project", "command"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "ah_dispatch_task",
+        "description": (
+            "Dispatch a bounded coding, test-authoring, or targeted-fix task to an AgentHub worker, "
+            "reusing trust-root Tier 1 prompt-free authorization and --from-git-diff context discovery."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project": {"type": "string", "description": "Target project root directory."},
+                "prompt": {"type": "string", "description": "Task instructions for the worker."},
+                "expected_artifacts": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "minItems": 1,
+                    "description": "Project-relative file paths expected to be created or modified.",
+                },
+                "task_kind": {
+                    "type": "string",
+                    "enum": ["coding", "add_tests", "targeted_fix"],
+                    "default": "coding",
+                },
+                "inputs": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Optional explicit project-relative input file paths.",
+                },
+                "from_git_diff": {"type": "boolean", "default": True},
+                "base_ref": {"type": "string"},
+                "include_deps": {"type": "boolean", "default": True},
+                "dep_summary_mode": {
+                    "type": "string",
+                    "enum": ["summary", "full"],
+                    "default": "summary",
+                },
+                "max_files": {"type": "integer", "default": 24, "minimum": 1, "maximum": 100},
+                "max_total_bytes": {"type": "integer", "default": 524288, "minimum": 1024, "maximum": 8388608},
+                "provider": {
+                    "type": "string",
+                    "enum": ["antigravity-cli", "codex"],
+                    "default": "antigravity-cli",
+                },
+                "model": {"type": "string", "default": "gemini-4-hydrogen-medium"},
+                "effort": {"type": "string", "enum": ["low", "medium", "high"]},
+                "timeout": {"type": "integer", "default": 180, "minimum": 1, "maximum": 600},
+                "dry_run": {"type": "boolean", "default": False},
+            },
+            "required": ["project", "prompt", "expected_artifacts"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "ah_workflow_run",
+        "description": (
+            "Launch an asynchronous multi-stage AgentHub workflow (implement -> local verify -> "
+            "independent review -> optional auto-repair) and immediately return run_id for polling via ah_task_status."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project": {"type": "string", "description": "Target project root directory."},
+                "prompt": {"type": "string"},
+                "expected_artifacts": {"type": "array", "items": {"type": "string"}},
+                "inputs": {"type": "array", "items": {"type": "string"}},
+                "from_git_diff": {"type": "boolean", "default": True},
+                "base_ref": {"type": "string"},
+                "include_deps": {"type": "boolean", "default": True},
+                "dep_summary_mode": {
+                    "type": "string",
+                    "enum": ["summary", "full"],
+                    "default": "summary",
+                },
+                "max_files": {"type": "integer", "default": 24, "minimum": 1, "maximum": 100},
+                "max_total_bytes": {"type": "integer", "default": 524288, "minimum": 1024, "maximum": 8388608},
+                "review_only": {"type": "boolean", "default": False},
+                "review_artifact": {"type": "string", "default": "outputs/review_report.md"},
+                "review_focus": {"type": "string"},
+                "verify_cmd": {"type": "string"},
+                "verify_timeout": {"type": "integer", "default": 120, "minimum": 1, "maximum": 600},
+                "auto_repair": {"type": "boolean", "default": False},
+                "provider": {
+                    "type": "string",
+                    "enum": ["antigravity-cli", "codex"],
+                    "default": "antigravity-cli",
+                },
+                "implement_model": {"type": "string", "default": "gemini-4-hydrogen-medium"},
+                "review_model": {"type": "string", "default": "claude-sonnet-5-5-medium"},
+                "effort": {"type": "string", "enum": ["low", "medium", "high"]},
+                "timeout": {"type": "integer", "default": 180, "minimum": 1, "maximum": 600},
+                "dry_run": {"type": "boolean", "default": False},
+            },
+            "required": ["project"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "ah_task_status",
+        "description": (
+            "Read-only status poller for asynchronous ah_workflow_run jobs (0 model tokens). "
+            "Returns stage progress, completion status, and final report path."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "run_id": {
+                    "type": "string",
+                    "description": "Workflow run_id returned by ah_workflow_run. Omit to list recent runs.",
+                },
+                "include_stages": {"type": "boolean", "default": True},
+            },
             "additionalProperties": False,
         },
     },
@@ -249,6 +438,9 @@ def _build_review_prompt(
     ]
     if ctx.get("explicit_inputs"):
         lines.append(f"Explicit extra inputs: {explicit}")
+    dep_summary_block = git_context.format_dependency_summaries(ctx)
+    if dep_summary_block:
+        lines.extend(["", dep_summary_block])
     if ctx.get("diff_stat"):
         lines.extend(["", "Git diff stat:", str(ctx["diff_stat"])[:1500]])
     if focus and focus.strip():
@@ -366,6 +558,8 @@ def _handle_ah_review_git_diff(args: dict[str, Any]) -> dict[str, Any]:
     max_files = int(args.get("max_files", git_context.DEFAULT_MAX_FILES))
     max_total_bytes = int(args.get("max_total_bytes", git_context.DEFAULT_MAX_TOTAL_BYTES))
     include_deps = bool(args.get("include_deps", True))
+    dep_summary_mode = str(args.get("dep_summary_mode") or git_context.DEFAULT_DEP_SUMMARY_MODE).strip().lower()
+    force_refresh = bool(args.get("force_refresh", False))
     dry_run = bool(args.get("dry_run", False))
     base_ref = args.get("base_ref")
     if base_ref is not None:
@@ -411,6 +605,7 @@ def _handle_ah_review_git_diff(args: dict[str, Any]) -> dict[str, Any]:
         include_deps=include_deps,
         max_files=max_files,
         max_total_bytes=max_total_bytes,
+        dep_summary_mode=dep_summary_mode,
     )
     if not ctx["inputs"]:
         return _ok({
@@ -423,6 +618,22 @@ def _handle_ah_review_git_diff(args: dict[str, Any]) -> dict[str, Any]:
             "model_requests": 0,
         })
 
+    prompt_text = _build_review_prompt(ctx, review_artifact, focus)
+    fp_git = git_context.compute_diff_fingerprint(proj, ctx)
+    prompt_hash = hashlib.sha256(prompt_text.encode("utf-8")).hexdigest()
+    fingerprint = {
+        "repo_head_sha": fp_git["repo_head_sha"],
+        "diff_hash": fp_git["diff_hash"],
+        "provider": provider,
+        "model": model,
+        "prompt_hash": prompt_hash,
+    }
+    cache_key = hashlib.sha256(
+        json.dumps(fingerprint, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+    cache_dir = _review_cache_dir()
+    cached = None if force_refresh else _load_cached_review(cache_dir, cache_key, fingerprint)
+
     if dry_run:
         return _ok({
             "schema": "agenthub.mcp.review-git-diff/1",
@@ -434,13 +645,48 @@ def _handle_ah_review_git_diff(args: dict[str, Any]) -> dict[str, Any]:
             "provider": provider,
             "model": model,
             "review_artifact": review_artifact,
+            "fingerprint": fingerprint,
+            "cache_key": cache_key,
+            "cache_hit_available": cached is not None,
             "git_context": ctx,
             "daily_budget": auth.get("daily_budget"),
             "budget": auth["budget"],
             "model_requests": 0,
         })
 
-    prompt_text = _build_review_prompt(ctx, review_artifact, focus)
+    if cached is not None:
+        report_content = str(cached["report_content"])
+        artifact_meta = _write_safe_project_text(proj, review_artifact, report_content)
+        return _ok({
+            "schema": "agenthub.mcp.review-git-diff/1",
+            "ok": True,
+            "status": "RESULT_READY",
+            "cache_hit": True,
+            "force_refresh": force_refresh,
+            "cache_key": cache_key,
+            "fingerprint": fingerprint,
+            "auth_tier": auth.get("auth_tier"),
+            "auth_source": auth.get("auth_source"),
+            "reason_code": "CACHE_HIT",
+            "reason_detail": "0-Token review cache hit for unchanged repo/diff/model/prompt fingerprint.",
+            "detail": "0-Token review cache hit.",
+            "stderr_tail": "",
+            "project": str(proj),
+            "provider": provider,
+            "requested_model": model,
+            "reported_model": cached.get("reported_model") or model,
+            "model_match": True,
+            "attempt_id": None,
+            "run_id": None,
+            "review_artifact": review_artifact,
+            "artifacts": [artifact_meta],
+            "summary": _summarize_report(report_content),
+            "daily_budget": auth.get("daily_budget"),
+            "budget_after": auth["budget"],
+            "git_context": ctx,
+            "model_requests": 0,
+        })
+
     run_res = provider_cli._execute_single_run(
         project=proj,
         provider=provider,
@@ -456,10 +702,23 @@ def _handle_ah_review_git_diff(args: dict[str, Any]) -> dict[str, Any]:
         operation_kind="readonly_review",
     )
     ok = run_res.get("status") == "RESULT_READY"
+    if ok:
+        _save_cached_review(
+            cache_dir,
+            cache_key,
+            fingerprint,
+            proj=proj,
+            review_artifact=review_artifact,
+            reported_model=str(run_res.get("reported_model") or model),
+        )
     return _ok({
         "schema": "agenthub.mcp.review-git-diff/1",
         "ok": ok,
         "status": run_res.get("status"),
+        "cache_hit": False,
+        "force_refresh": force_refresh,
+        "cache_key": cache_key,
+        "fingerprint": fingerprint,
         "auth_tier": auth.get("auth_tier"),
         "auth_source": auth.get("auth_source"),
         "reason_code": run_res.get("reason_code"),
@@ -522,6 +781,1046 @@ def _handle_ah_read_review_report(args: dict[str, Any]) -> dict[str, Any]:
     })
 
 
+def _resolve_data_root_safe() -> Path | None:
+    try:
+        return host_trust._resolve_data_root()
+    except Exception:
+        return None
+
+
+def _review_cache_dir() -> Path | None:
+    dr = _resolve_data_root_safe()
+    if dr is None:
+        return None
+    return dr / "cache" / "review_diff_cache"
+
+
+def _load_cached_review(
+    cache_dir: Path | None,
+    cache_key: str,
+    fingerprint: dict[str, Any],
+) -> dict[str, Any] | None:
+    if cache_dir is None:
+        return None
+    entry_path = cache_dir / f"{cache_key}.json"
+    data = read_json(entry_path, default=None)
+    if not isinstance(data, dict) or data.get("schema") != "agenthub.mcp.review-cache/1":
+        return None
+    if data.get("fingerprint") != fingerprint:
+        return None
+    content = data.get("report_content")
+    expected_sha = str(data.get("report_sha256") or "").lower()
+    if not isinstance(content, str) or not expected_sha:
+        return None
+    actual_sha = hashlib.sha256(content.encode("utf-8")).hexdigest().lower()
+    if actual_sha != expected_sha:
+        return None
+    return data
+
+
+def _write_safe_project_text(proj: Path, rel: str, content: str) -> dict[str, Any]:
+    target = proj / rel
+    fs_security.assert_no_links_in_chain(proj, target)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(content, encoding="utf-8")
+    return {
+        "path": rel,
+        "sha256": sha256_file(target),
+        "bytes": target.stat().st_size,
+    }
+
+
+def _save_cached_review(
+    cache_dir: Path | None,
+    cache_key: str,
+    fingerprint: dict[str, Any],
+    *,
+    proj: Path,
+    review_artifact: str,
+    reported_model: str,
+) -> None:
+    if cache_dir is None:
+        return
+    try:
+        resolved = _no_link_components(proj / review_artifact, proj)
+        if not _regular_file(resolved) or resolved.stat().st_size > MAX_ARTIFACT_BYTES:
+            return
+        content = resolved.read_text(encoding="utf-8", errors="replace")
+        report_sha = hashlib.sha256(content.encode("utf-8")).hexdigest()
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        atomic_write_json(
+            cache_dir / f"{cache_key}.json",
+            {
+                "schema": "agenthub.mcp.review-cache/1",
+                "cache_key": cache_key,
+                "fingerprint": fingerprint,
+                "review_artifact": review_artifact,
+                "reported_model": reported_model,
+                "report_sha256": report_sha,
+                "report_content": content,
+                "created_at": utc_now(),
+            },
+        )
+    except Exception:
+        pass
+
+
+def _normalize_exe_name(token: str) -> str:
+    base = Path(token.strip()).name.lower()
+    for ext in (".exe", ".cmd", ".bat"):
+        if base.endswith(ext):
+            base = base[: -len(ext)]
+            break
+    return base
+
+
+def _has_traversal_part(text: str) -> bool:
+    norm = text.replace("\\", "/")
+    parts = [p for p in norm.split("/") if p]
+    return ".." in parts
+
+
+def _looks_like_external_abs_path(val: str, proj: Path) -> bool:
+    s = val.strip()
+    if not s:
+        return False
+    is_win_abs = bool(re.match(r"^[A-Za-z]:[/\\]", s)) or s.startswith("\\\\")
+    is_posix_abs = s.startswith("/") and (os.name != "nt" or "/" in s[1:] or len(s) > 3)
+    if not (is_win_abs or is_posix_abs):
+        return False
+    try:
+        resolved = Path(s).expanduser().resolve()
+        return not resolved.is_relative_to(proj.resolve())
+    except Exception:
+        return True
+
+
+def _load_project_allowed_commands(proj: Path) -> set[str]:
+    policy_file = proj / ".agenthub_personal" / "local_check_policy.json"
+    if not policy_file.is_file():
+        return set()
+    data = read_json(policy_file, default={})
+    if not isinstance(data, dict):
+        return set()
+    out: set[str] = set()
+    for item in data.get("allowed_commands") or []:
+        if isinstance(item, str) and re.fullmatch(r"[A-Za-z0-9._+-]{1,64}", item.strip()):
+            norm = _normalize_exe_name(item)
+            if norm not in _HARD_DENIED_COMMANDS:
+                out.add(norm)
+    return out
+
+
+def _validate_local_check_command(
+    raw_command: Any,
+    proj: Path,
+    work_dir: Path,
+    *,
+    extra_allowed: list[str] | None = None,
+) -> tuple[list[str] | None, str | None, str | None]:
+    if isinstance(raw_command, str):
+        cmd_str = raw_command.strip()
+        if not cmd_str:
+            return None, "COMMAND_REQUIRED", "command must not be empty"
+        if _SHELL_META_RE.search(cmd_str):
+            return None, "DANGEROUS_COMMAND_BLOCKED", "Shell metacharacters and command chaining are blocked."
+        if trust_policy._has_dangerous_command(cmd_str):
+            return None, "DANGEROUS_COMMAND_BLOCKED", "Dangerous command pattern blocked."
+        try:
+            tokens = shlex.split(cmd_str, posix=(os.name != "nt"))
+        except ValueError as exc:
+            return None, "INVALID_COMMAND_SYNTAX", str(exc)
+        if os.name == "nt":
+            tokens = [
+                t[1:-1] if len(t) >= 2 and ((t[0] == '"' and t[-1] == '"') or (t[0] == "'" and t[-1] == "'")) else t
+                for t in tokens
+            ]
+    elif isinstance(raw_command, list) and raw_command and all(isinstance(x, str) for x in raw_command):
+        tokens = [x for x in raw_command if x != ""]
+        if not tokens:
+            return None, "COMMAND_REQUIRED", "command list must not be empty"
+        for tok in tokens:
+            if _SHELL_META_RE.search(tok):
+                return None, "DANGEROUS_COMMAND_BLOCKED", "Shell metacharacters are blocked in command arguments."
+        if trust_policy._has_dangerous_command(" ".join(tokens)):
+            return None, "DANGEROUS_COMMAND_BLOCKED", "Dangerous command pattern blocked."
+    else:
+        return None, "INVALID_COMMAND", "command must be a non-empty string or array of strings"
+
+    exe_raw = tokens[0]
+    if _has_traversal_part(exe_raw):
+        return None, "PATH_TRAVERSAL_REFUSED", f"Executable path traversal refused: {exe_raw!r}"
+    if "/" in exe_raw or "\\" in exe_raw:
+        return None, "COMMAND_NOT_ALLOWLISTED", "Bare allowlisted executable name required (no directory separators)."
+
+    exe_name = _normalize_exe_name(exe_raw)
+    if exe_name in _HARD_DENIED_COMMANDS:
+        return None, "DANGEROUS_COMMAND_BLOCKED", f"Command {exe_name!r} is hard-denied."
+
+    allowed = set(_BUILTIN_LOCAL_CHECK_COMMANDS) | _load_project_allowed_commands(proj)
+    for item in extra_allowed or []:
+        if isinstance(item, str) and re.fullmatch(r"[A-Za-z0-9._+-]{1,64}", item.strip()):
+            norm = _normalize_exe_name(item)
+            if norm not in _HARD_DENIED_COMMANDS:
+                allowed.add(norm)
+    if exe_name not in allowed:
+        return None, "COMMAND_NOT_ALLOWLISTED", f"Command {exe_name!r} is not in the local check allowlist."
+
+    # Validate arguments for traversal, sensitive files, and interpreter inline-exec bypasses
+    args_list = tokens[1:]
+    for arg in args_list:
+        check_vals = [arg]
+        if "=" in arg and arg.startswith("-"):
+            check_vals.append(arg.split("=", 1)[1])
+        for val in check_vals:
+            if _has_traversal_part(val):
+                return None, "PATH_TRAVERSAL_REFUSED", f"Path traversal refused in argument: {arg!r}"
+            if _sensitive(val):
+                return None, "SENSITIVE_PATH_REFUSED", f"Sensitive path refused in argument: {arg!r}"
+            if _looks_like_external_abs_path(val, proj):
+                return None, "PATH_TRAVERSAL_REFUSED", f"External absolute path refused: {arg!r}"
+
+    if exe_name in ("python", "python3", "py"):
+        if any(a in ("-c", "-e", "--command") or a.startswith("-c") for a in args_list):
+            return None, "DANGEROUS_COMMAND_BLOCKED", "Inline python execution (-c) is blocked; use -m <module> or a project script."
+        if "-m" in args_list:
+            m_idx = args_list.index("-m")
+            if m_idx + 1 >= len(args_list):
+                return None, "INVALID_COMMAND", "python -m requires a module name."
+            mod_name = args_list[m_idx + 1].split(".", 1)[0]
+            if mod_name not in _SAFE_PYTHON_MODULES:
+                return None, "COMMAND_NOT_ALLOWLISTED", f"Python module {args_list[m_idx + 1]!r} is not allowlisted."
+            if mod_name == "pip" and (m_idx + 2 >= len(args_list) or args_list[m_idx + 2] != "check"):
+                return None, "COMMAND_NOT_ALLOWLISTED", "Only 'pip check' is allowlisted for pip."
+        else:
+            py_scripts = [a for a in args_list if not a.startswith("-") and a.lower().endswith(".py")]
+            if not py_scripts:
+                return None, "COMMAND_NOT_ALLOWLISTED", "Python check requires -m <allowlisted_module> or a project .py script."
+            for sp in py_scripts:
+                try:
+                    resolved = _no_link_components(work_dir / sp, proj)
+                    if not _regular_file(resolved):
+                        return None, "SCRIPT_NOT_FOUND", f"Script not found inside project: {sp!r}"
+                except Exception:
+                    return None, "PATH_TRAVERSAL_REFUSED", f"Script escapes project root: {sp!r}"
+        resolved_exe = sys.executable
+        return [resolved_exe, *args_list], None, None
+
+    if exe_name == "node":
+        if any(a in ("-e", "--eval", "-p", "--print") for a in args_list):
+            return None, "DANGEROUS_COMMAND_BLOCKED", "Inline node evaluation (-e/-p) is blocked."
+    elif exe_name == "git":
+        sub = next((a for a in args_list if not a.startswith("-")), "")
+        if sub not in _SAFE_GIT_SUBCOMMANDS:
+            return None, "DANGEROUS_COMMAND_BLOCKED", f"Only read-only git subcommands are allowed (got {sub!r})."
+    elif exe_name in ("npm", "pnpm", "yarn"):
+        sub = next((a for a in args_list if not a.startswith("-")), "")
+        if sub in ("publish", "login", "adduser", "exec", "dlx"):
+            return None, "DANGEROUS_COMMAND_BLOCKED", f"Subcommand {sub!r} is blocked for {exe_name}."
+    elif exe_name == "cmake" and "-P" in args_list:
+        return None, "DANGEROUS_COMMAND_BLOCKED", "cmake -P script mode is blocked."
+
+    return [exe_raw, *args_list], None, None
+
+
+def _summarize_check_output(raw_text: str, exit_code: int, max_chars: int) -> tuple[str, list[str], bool]:
+    lines = [ln.rstrip() for ln in raw_text.splitlines()]
+    failed_cases: list[str] = []
+    seen_cases: set[str] = set()
+    for ln in lines:
+        s = ln.strip()
+        if (
+            s.startswith("FAILED ")
+            or re.match(r"^(?:FAIL|ERROR):\s+", s)
+            or "***Failed" in s
+            or re.match(r"^\d+/\d+\s+Test\s+#\d+:.*\*\*\*Failed", s)
+        ):
+            if s not in seen_cases:
+                seen_cases.add(s)
+                failed_cases.append(s)
+                if len(failed_cases) >= 30:
+                    break
+
+    if exit_code == 0:
+        kept = [
+            ln for ln in lines[-25:]
+            if ln.strip()
+        ]
+        summary = "\n".join(kept) if kept else "Command completed with exit code 0."
+    else:
+        error_lines: list[str] = []
+        seen_err: set[str] = set()
+        err_pat = re.compile(
+            r"(?i)(?:^FAILED\s+|^(?:FAIL|ERROR):\s+|\*\*\*Failed|AssertionError|Traceback|"
+            r"\berror(?:\s+C\d+)?:\s*|fatal error:|CMake Error|^E\s{2,})"
+        )
+        for ln in lines:
+            if err_pat.search(ln.strip()):
+                if ln not in seen_err:
+                    seen_err.add(ln)
+                    error_lines.append(ln)
+        tail_lines = [ln for ln in lines[-20:] if ln.strip() and ln not in seen_err]
+        combined = error_lines + (["--- tail ---"] + tail_lines if tail_lines else [])
+        summary = "\n".join(combined) if combined else "\n".join(lines[-30:])
+
+    truncated = len(summary) > max_chars or len(raw_text) > len(summary)
+    if len(summary) > max_chars:
+        suffix = "\n... [truncated]"
+        summary = summary[: max(0, max_chars - len(suffix))].rstrip() + suffix
+    return summary, failed_cases, truncated
+
+
+def _handle_ah_run_local_check(args: dict[str, Any]) -> dict[str, Any]:
+    raw_project = args.get("project")
+    if not isinstance(raw_project, str) or not raw_project.strip():
+        raise ValueError("PROJECT_REQUIRED: 'project' must be a non-empty directory path")
+    if _has_traversal_part(raw_project):
+        return _ok({
+            "schema": "agenthub.mcp.local-check/1",
+            "ok": False,
+            "status": "BLOCKED",
+            "reason_code": "PATH_TRAVERSAL_REFUSED",
+            "reason_detail": "Project path contains '..' traversal.",
+            "model_requests": 0,
+        })
+
+    _, escape_code = trust_policy.match_trust_root(raw_project)
+    if escape_code:
+        return _ok({
+            "schema": "agenthub.mcp.local-check/1",
+            "ok": False,
+            "status": "BLOCKED",
+            "reason_code": escape_code,
+            "reason_detail": f"Project path blocked by trust-root escape check ({escape_code}).",
+            "model_requests": 0,
+        })
+
+    proj = _resolve_project_dir(raw_project)
+    _no_link_components(proj, proj)
+
+    subdir = args.get("subdir")
+    work_dir = proj
+    if subdir is not None and str(subdir).strip():
+        rel_sub = _safe_relpath(subdir)
+        if not rel_sub:
+            return _ok({
+                "schema": "agenthub.mcp.local-check/1",
+                "ok": False,
+                "status": "BLOCKED",
+                "reason_code": "PATH_TRAVERSAL_REFUSED",
+                "reason_detail": f"Invalid subdir: {subdir!r}",
+                "model_requests": 0,
+            })
+        try:
+            resolved_sub = _no_link_components(proj / rel_sub, proj)
+        except Exception:
+            return _ok({
+                "schema": "agenthub.mcp.local-check/1",
+                "ok": False,
+                "status": "BLOCKED",
+                "reason_code": "PATH_TRAVERSAL_REFUSED",
+                "reason_detail": f"Subdir escapes project root or contains links: {subdir!r}",
+                "model_requests": 0,
+            })
+        if not resolved_sub.is_dir():
+            raise FileNotFoundError(f"SUBDIR_NOT_FOUND: {rel_sub}")
+        work_dir = resolved_sub
+
+    timeout = int(args.get("timeout", 120))
+    if not 1 <= timeout <= 600:
+        raise ValueError("timeout must be between 1 and 600 seconds")
+    max_chars = int(args.get("max_chars", 4000))
+    if not 256 <= max_chars <= 32000:
+        raise ValueError("max_chars must be between 256 and 32000")
+
+    extra_allowed = args.get("allowed_commands")
+    if extra_allowed is not None and not isinstance(extra_allowed, list):
+        raise ValueError("allowed_commands must be a list of command names")
+
+    argv, block_code, block_detail = _validate_local_check_command(
+        args.get("command"),
+        proj,
+        work_dir,
+        extra_allowed=[str(x) for x in (extra_allowed or [])],
+    )
+    if block_code or not argv:
+        return _ok({
+            "schema": "agenthub.mcp.local-check/1",
+            "ok": False,
+            "status": "BLOCKED",
+            "reason_code": block_code or "COMMAND_BLOCKED",
+            "reason_detail": block_detail or "Local check command blocked.",
+            "project": str(proj),
+            "cwd": str(work_dir),
+            "model_requests": 0,
+        })
+
+    started = time.monotonic()
+    try:
+        proc = subprocess.run(
+            argv,
+            cwd=str(work_dir),
+            shell=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired as exc:
+        duration_ms = int((time.monotonic() - started) * 1000)
+        partial = ((exc.stdout or "") + ("\n" + exc.stderr if exc.stderr else "")).strip()
+        summary, failed_cases, truncated = _summarize_check_output(partial, 124, max_chars)
+        return _ok({
+            "schema": "agenthub.mcp.local-check/1",
+            "ok": False,
+            "status": "TIMEOUT",
+            "reason_code": "LOCAL_CHECK_TIMEOUT",
+            "exit_code": 124,
+            "command": argv,
+            "project": str(proj),
+            "cwd": str(work_dir),
+            "failed_cases": failed_cases,
+            "summary": summary,
+            "truncated": truncated,
+            "raw_output_chars": len(partial),
+            "duration_ms": duration_ms,
+            "model_requests": 0,
+        })
+    except FileNotFoundError:
+        return _ok({
+            "schema": "agenthub.mcp.local-check/1",
+            "ok": False,
+            "status": "FAILED",
+            "reason_code": "COMMAND_NOT_FOUND",
+            "reason_detail": f"Executable not found on PATH: {argv[0]!r}",
+            "exit_code": 127,
+            "command": argv,
+            "project": str(proj),
+            "cwd": str(work_dir),
+            "failed_cases": [],
+            "summary": f"Executable not found: {argv[0]}",
+            "truncated": False,
+            "raw_output_chars": 0,
+            "duration_ms": int((time.monotonic() - started) * 1000),
+            "model_requests": 0,
+        })
+
+    duration_ms = int((time.monotonic() - started) * 1000)
+    combined = ((proc.stdout or "") + ("\n" + proc.stderr if proc.stderr else "")).strip()
+    summary, failed_cases, truncated = _summarize_check_output(combined, proc.returncode, max_chars)
+    return _ok({
+        "schema": "agenthub.mcp.local-check/1",
+        "ok": proc.returncode == 0,
+        "status": "PASSED" if proc.returncode == 0 else "FAILED",
+        "exit_code": proc.returncode,
+        "command": argv,
+        "project": str(proj),
+        "cwd": str(work_dir),
+        "failed_cases": failed_cases,
+        "summary": summary,
+        "truncated": truncated,
+        "raw_output_chars": len(combined),
+        "duration_ms": duration_ms,
+        "model_requests": 0,
+    })
+
+
+def _validate_relpath_list(raw_list: Any, label: str) -> list[str]:
+    if not isinstance(raw_list, list):
+        raise ValueError(f"{label} must be a list of project-relative strings")
+    out: list[str] = []
+    seen: set[str] = set()
+    for item in raw_list:
+        rel = _safe_relpath(item)
+        if not rel or _sensitive(rel):
+            raise ValueError(f"INVALID_{label.upper()}: {item!r}")
+        if rel not in seen:
+            seen.add(rel)
+            out.append(rel)
+    return out
+
+
+def _build_dispatch_prompt(
+    prompt: str,
+    task_kind: str,
+    expected_artifacts: list[str],
+    ctx: dict[str, Any] | None,
+) -> str:
+    kind_hint = {
+        "coding": "Implement the requested changes cleanly and preserve existing contracts.",
+        "add_tests": "Author or extend focused unit tests covering normal and edge cases.",
+        "targeted_fix": "Apply a minimal, surgical fix to resolve the targeted issue without unrelated edits.",
+    }.get(task_kind, "")
+    lines = [
+        HEADLESS_TOOL_GUARDRAIL,
+        "",
+        f"Task kind: {task_kind}. {kind_hint}".strip(),
+        "",
+        prompt.strip(),
+        "",
+        f"Expected output artifact(s): {', '.join(expected_artifacts)}",
+    ]
+    if ctx:
+        dep_summary_block = git_context.format_dependency_summaries(ctx)
+        if dep_summary_block:
+            lines.extend(["", dep_summary_block])
+    return "\n".join(lines)
+
+
+def _post_run_quota_status(proj: Path, provider: str, auth: dict[str, Any], run_res: dict[str, Any]) -> dict[str, Any]:
+    daily_budget = auth.get("daily_budget")
+    troot = auth.get("trust_root") or {}
+    if auth.get("auth_source") == "trust_root" and troot.get("root_id"):
+        limit = int(troot.get("daily_auto_limit") or trust_policy.DEFAULT_DAILY_AUTO_LIMIT)
+        daily_budget = trust_policy.inspect_daily_budget(str(troot["root_id"]), limit)
+    return {
+        "auth_source": auth.get("auth_source"),
+        "daily_budget": daily_budget,
+        "launch_budget": run_res.get("budget_after") or auth.get("budget"),
+        "quota_settlement": run_res.get("quota_settlement"),
+    }
+
+
+def _collect_change_summary(proj: Path, expected_artifacts: list[str], run_res: dict[str, Any]) -> dict[str, Any]:
+    artifacts = list(run_res.get("artifacts") or [])
+    artifact_paths = [str(a.get("path")) for a in artifacts if isinstance(a, dict) and a.get("path")]
+    if not artifact_paths:
+        artifact_paths = list(expected_artifacts)
+    diff_stat = ""
+    if (proj / ".git").exists() and artifact_paths:
+        p = git_context._run_git(proj, ["diff", "--stat", "--", *artifact_paths])
+        if p.returncode == 0:
+            diff_stat = (p.stdout or "").strip()[:1500]
+    return {
+        "artifact_count": len(artifacts),
+        "artifact_paths": artifact_paths,
+        "diff_stat": diff_stat,
+    }
+
+
+def _handle_ah_dispatch_task(args: dict[str, Any]) -> dict[str, Any]:
+    proj = _resolve_project_dir(args.get("project"))
+    provider = str(args.get("provider") or "antigravity-cli").strip()
+    client_key = _client_key_for(provider)
+    model = str(args.get("model") or "gemini-4-hydrogen-medium").strip()
+    effort = args.get("effort")
+    if effort is not None:
+        effort = str(effort).strip()
+    task_kind = str(args.get("task_kind") or "coding").strip().lower()
+    if task_kind not in ("coding", "add_tests", "targeted_fix"):
+        raise ValueError(f"INVALID_TASK_KIND: {task_kind!r}")
+
+    prompt = str(args.get("prompt") or "").strip()
+    if not prompt:
+        raise ValueError("PROMPT_REQUIRED: 'prompt' must be a non-empty string")
+    raw_expected = args.get("expected_artifacts")
+    if not isinstance(raw_expected, list) or not raw_expected:
+        raise ValueError("EXPECTED_ARTIFACTS_REQUIRED: 'expected_artifacts' must be a non-empty list")
+    raw_inputs = args.get("inputs")
+    if raw_inputs is not None and not isinstance(raw_inputs, list):
+        raise ValueError("inputs must be a list of project-relative strings")
+
+    timeout = int(args.get("timeout", 180))
+    if not 1 <= timeout <= 600:
+        raise ValueError("timeout must be between 1 and 600 seconds")
+    from_git_diff = bool(args.get("from_git_diff", True))
+    include_deps = bool(args.get("include_deps", True))
+    dep_summary_mode = str(args.get("dep_summary_mode") or git_context.DEFAULT_DEP_SUMMARY_MODE).strip().lower()
+    max_files = int(args.get("max_files", git_context.DEFAULT_MAX_FILES))
+    max_total_bytes = int(args.get("max_total_bytes", git_context.DEFAULT_MAX_TOTAL_BYTES))
+    dry_run = bool(args.get("dry_run", False))
+    base_ref = args.get("base_ref")
+    if base_ref is not None:
+        base_ref = str(base_ref)
+
+    auth = provider_cli.inspect_project_authorization(
+        proj,
+        provider,
+        client_key,
+        model,
+        operation_kind="coding",
+        inputs=[str(x) for x in (raw_inputs or [])],
+        expected_artifacts=[str(x) for x in raw_expected],
+    )
+    if not auth["authorized"]:
+        return _ok({
+            "schema": "agenthub.mcp.dispatch-task/1",
+            "ok": False,
+            "status": "BLOCKED",
+            "task_kind": task_kind,
+            "auth_tier": auth.get("auth_tier"),
+            "auth_source": auth.get("auth_source"),
+            "reason_code": auth["reason_code"],
+            "reason_detail": (
+                "Fail-closed: Tier 1 trust-root allowance or active owner lease is required."
+            ),
+            "blockers": auth["blockers"],
+            "owner_action_command": auth["owner_action_command"],
+            "quota_status": {
+                "auth_source": auth.get("auth_source"),
+                "daily_budget": auth.get("daily_budget"),
+                "launch_budget": auth.get("budget"),
+            },
+            "model_requests": 0,
+        })
+
+    expected_artifacts = _validate_relpath_list(raw_expected, "expected_artifacts")
+    explicit_inputs = _validate_relpath_list(raw_inputs or [], "inputs")
+
+    ctx: dict[str, Any] | None = None
+    if from_git_diff:
+        try:
+            ctx = git_context.collect_git_diff_context(
+                proj,
+                base_ref=base_ref,
+                explicit_inputs=explicit_inputs,
+                include_deps=include_deps,
+                max_files=max_files,
+                max_total_bytes=max_total_bytes,
+                dep_summary_mode=dep_summary_mode,
+            )
+            input_relpaths = list(ctx["inputs"])
+        except ValueError as exc:
+            if "GIT_REPO_REQUIRED" in str(exc) and explicit_inputs:
+                input_relpaths = explicit_inputs
+            else:
+                raise
+    else:
+        input_relpaths = explicit_inputs
+
+    if dry_run:
+        return _ok({
+            "schema": "agenthub.mcp.dispatch-task/1",
+            "ok": True,
+            "status": "DRY_RUN",
+            "task_kind": task_kind,
+            "auth_tier": auth.get("auth_tier"),
+            "auth_source": auth.get("auth_source"),
+            "project": str(proj),
+            "provider": provider,
+            "model": model,
+            "expected_artifacts": expected_artifacts,
+            "inputs": input_relpaths,
+            "git_context": ctx,
+            "quota_status": {
+                "auth_source": auth.get("auth_source"),
+                "daily_budget": auth.get("daily_budget"),
+                "launch_budget": auth.get("budget"),
+            },
+            "model_requests": 0,
+        })
+
+    dispatch_prompt = _build_dispatch_prompt(prompt, task_kind, expected_artifacts, ctx)
+    run_res = provider_cli._execute_single_run(
+        project=proj,
+        provider=provider,
+        client_key=client_key,
+        model=model,
+        effort=effort,
+        prompt_text=dispatch_prompt,
+        input_relpaths=input_relpaths,
+        expected_artifacts=expected_artifacts,
+        timeout=timeout,
+        step_id=f"mcp_dispatch_{task_kind}",
+        plan_id="agenthub_mcp_dispatch",
+        operation_kind="coding",
+    )
+    ok = run_res.get("status") == "RESULT_READY"
+    change_summary = _collect_change_summary(proj, expected_artifacts, run_res)
+    return _ok({
+        "schema": "agenthub.mcp.dispatch-task/1",
+        "ok": ok,
+        "status": run_res.get("status"),
+        "task_kind": task_kind,
+        "auth_tier": auth.get("auth_tier"),
+        "auth_source": auth.get("auth_source"),
+        "reason_code": run_res.get("reason_code"),
+        "reason_detail": run_res.get("reason_detail"),
+        "detail": run_res.get("detail") or run_res.get("reason_detail"),
+        "stderr_tail": run_res.get("stderr_tail") or "",
+        "project": str(proj),
+        "provider": provider,
+        "requested_model": model,
+        "reported_model": run_res.get("reported_model"),
+        "model_match": run_res.get("model_match"),
+        "attempt_id": run_res.get("attempt_id"),
+        "run_id": run_res.get("run_id"),
+        "artifact_paths": change_summary["artifact_paths"],
+        "artifacts": run_res.get("artifacts"),
+        "change_summary": change_summary,
+        "quota_status": _post_run_quota_status(proj, provider, auth, run_res),
+        "git_context": ctx,
+        "model_requests": 1,
+    })
+
+
+def _workflow_state_dir(data_root: Path | None = None) -> Path | None:
+    dr = data_root if data_root is not None else _resolve_data_root_safe()
+    if dr is None:
+        return None
+    return dr / "state" / "mcp_workflows"
+
+
+def _persist_workflow_state(record: dict[str, Any], data_root: Path | None) -> None:
+    run_id = str(record.get("run_id") or "")
+    with _ASYNC_TASKS_LOCK:
+        _ASYNC_TASKS[run_id] = dict(record)
+    sdir = _workflow_state_dir(data_root)
+    if sdir is not None and _RUN_ID_RE.fullmatch(run_id):
+        try:
+            sdir.mkdir(parents=True, exist_ok=True)
+            atomic_write_json(sdir / f"{run_id}.json", record)
+        except Exception:
+            pass
+
+
+def _handle_ah_workflow_run(args: dict[str, Any]) -> dict[str, Any]:
+    proj = _resolve_project_dir(args.get("project"))
+    provider = str(args.get("provider") or "antigravity-cli").strip()
+    client_key = _client_key_for(provider)
+    implement_model = str(args.get("implement_model") or "gemini-4-hydrogen-medium").strip()
+    review_model = str(args.get("review_model") or "claude-sonnet-5-5-medium").strip()
+    review_only = bool(args.get("review_only", False))
+    auto_repair = bool(args.get("auto_repair", False))
+    dry_run = bool(args.get("dry_run", False))
+
+    raw_review_art = args.get("review_artifact")
+    review_artifact = ""
+    if raw_review_art is None:
+        review_artifact = "outputs/review_report.md"
+    elif str(raw_review_art).strip():
+        review_artifact = _safe_relpath(str(raw_review_art)) or ""
+        if not review_artifact or _sensitive(review_artifact):
+            raise ValueError(f"INVALID_REVIEW_ARTIFACT: {raw_review_art!r}")
+
+    raw_expected = args.get("expected_artifacts") or []
+    if not isinstance(raw_expected, list):
+        raise ValueError("expected_artifacts must be a list of strings")
+    expected_artifacts = _validate_relpath_list(raw_expected, "expected_artifacts")
+    if not review_only and not expected_artifacts:
+        raise ValueError("INPUT_INVALID: expected_artifacts is required unless review_only is true")
+    if review_only and not review_artifact:
+        raise ValueError("INPUT_INVALID: review_only requires a non-empty review_artifact")
+    if review_only and auto_repair and not expected_artifacts:
+        raise ValueError("INPUT_INVALID: auto_repair requires expected_artifacts")
+
+    prompt = args.get("prompt")
+    if not review_only and (not isinstance(prompt, str) or not prompt.strip()):
+        raise ValueError("PROMPT_REQUIRED: prompt is required unless review_only is true")
+
+    raw_inputs = args.get("inputs") or []
+    explicit_inputs = _validate_relpath_list(raw_inputs, "inputs")
+
+    timeout = int(args.get("timeout", 180))
+    verify_timeout = int(args.get("verify_timeout", 120))
+    if not 1 <= timeout <= 600:
+        raise ValueError("timeout must be between 1 and 600 seconds")
+    if not 1 <= verify_timeout <= 600:
+        raise ValueError("verify_timeout must be between 1 and 600 seconds")
+
+    verify_cmd = str(args.get("verify_cmd") or "").strip()
+    if verify_cmd:
+        _, block_code, block_detail = _validate_local_check_command(verify_cmd, proj, proj)
+        if block_code:
+            return _ok({
+                "schema": "agenthub.mcp.workflow-run/1",
+                "ok": False,
+                "status": "BLOCKED",
+                "reason_code": block_code,
+                "reason_detail": block_detail,
+                "model_requests": 0,
+            })
+
+    primary_model = review_model if review_only else implement_model
+    extra_models = None if review_only else ([review_model] if review_artifact else None)
+    auth = provider_cli.inspect_project_authorization(
+        proj,
+        provider,
+        client_key,
+        primary_model,
+        extra_models=extra_models,
+        operation_kind="readonly_review" if review_only else "coding",
+        inputs=explicit_inputs,
+        expected_artifacts=[review_artifact] if review_only else expected_artifacts,
+    )
+    if not auth["authorized"]:
+        return _ok({
+            "schema": "agenthub.mcp.workflow-run/1",
+            "ok": False,
+            "status": "BLOCKED",
+            "auth_tier": auth.get("auth_tier"),
+            "auth_source": auth.get("auth_source"),
+            "reason_code": auth["reason_code"],
+            "reason_detail": "Fail-closed: owner authorization, active lease, or trust-root allowance is missing.",
+            "blockers": auth["blockers"],
+            "owner_action_command": auth["owner_action_command"],
+            "model_requests": 0,
+        })
+
+    planned_stages: list[str] = []
+    if not review_only:
+        planned_stages.append("implement")
+    if verify_cmd:
+        planned_stages.append("verify")
+    if review_artifact:
+        planned_stages.append("independent_review")
+    if auto_repair:
+        planned_stages.append("repair")
+        if verify_cmd:
+            planned_stages.append("final_verify")
+
+    if dry_run:
+        return _ok({
+            "schema": "agenthub.mcp.workflow-run/1",
+            "ok": True,
+            "status": "DRY_RUN",
+            "auth_tier": auth.get("auth_tier"),
+            "auth_source": auth.get("auth_source"),
+            "project": str(proj),
+            "provider": provider,
+            "implement_model": implement_model,
+            "review_model": review_model,
+            "planned_stages": planned_stages,
+            "expected_artifacts": expected_artifacts,
+            "review_artifact": review_artifact,
+            "model_requests": 0,
+        })
+
+    from_git_diff = bool(args.get("from_git_diff", True))
+    base_ref = args.get("base_ref")
+    from_git_diff_val = ("AUTO" if not base_ref else str(base_ref)) if from_git_diff else None
+    dep_summary_mode = str(args.get("dep_summary_mode") or git_context.DEFAULT_DEP_SUMMARY_MODE).strip().lower()
+    review_focus = args.get("review_focus")
+    if review_focus is not None:
+        review_focus = str(review_focus)
+
+    ns = argparse.Namespace(
+        project=str(proj),
+        prompt=prompt if isinstance(prompt, str) else None,
+        prompt_file=None,
+        prompt_stdin=False,
+        expected_artifact=expected_artifacts,
+        input=explicit_inputs or None,
+        from_git_diff=from_git_diff_val,
+        max_diff_files=int(args.get("max_files", git_context.DEFAULT_MAX_FILES)),
+        max_diff_bytes=int(args.get("max_total_bytes", git_context.DEFAULT_MAX_TOTAL_BYTES)),
+        no_diff_deps=not bool(args.get("include_deps", True)),
+        dep_summary_mode=dep_summary_mode,
+        review_only=review_only,
+        review_input=None,
+        review_artifact=review_artifact,
+        review_prompt_file=None,
+        review_focus=review_focus,
+        verify_cmd=verify_cmd or None,
+        verify_timeout=verify_timeout,
+        auto_repair=auto_repair,
+        provider=provider,
+        implement_model=implement_model,
+        review_model=review_model,
+        effort=args.get("effort"),
+        grant_launches=10,
+        hours=8,
+        timeout=timeout,
+        yes=False,
+        test_harness=False,
+    )
+
+    run_id = f"wf-{secrets.token_hex(8)}"
+    captured_data_root = _resolve_data_root_safe()
+    now = utc_now()
+    initial_state: dict[str, Any] = {
+        "schema": "agenthub.mcp.task-record/1",
+        "run_id": run_id,
+        "status": "QUEUED",
+        "project": str(proj),
+        "provider": provider,
+        "implement_model": implement_model,
+        "review_model": review_model,
+        "review_only": review_only,
+        "planned_stages": planned_stages,
+        "completed_stages": [],
+        "current_stage": None,
+        "failed_stage": None,
+        "stages": {},
+        "expected_artifacts": expected_artifacts,
+        "final_report_path": review_artifact or None,
+        "workflow_model_requests": 0,
+        "budget_after": None,
+        "reason_code": None,
+        "reason_detail": None,
+        "stderr_tail": "",
+        "created_at": now,
+        "updated_at": now,
+        "finished_at": None,
+    }
+    _persist_workflow_state(initial_state, captured_data_root)
+
+    def _run_bg() -> None:
+        state = dict(initial_state)
+
+        def _on_stage(stage: str, stage_status: str, payload: dict[str, Any]) -> None:
+            state["status"] = "RUNNING"
+            state["updated_at"] = utc_now()
+            if stage_status == "RUNNING":
+                state["current_stage"] = stage
+            else:
+                if stage not in state["completed_stages"]:
+                    state["completed_stages"] = [*state["completed_stages"], stage]
+                if "result" in payload:
+                    stages_copy = dict(state.get("stages") or {})
+                    stages_copy[stage] = payload["result"]
+                    state["stages"] = stages_copy
+                if "model_requests" in payload:
+                    state["workflow_model_requests"] = int(payload["model_requests"])
+            _persist_workflow_state(state, captured_data_root)
+
+        try:
+            with contextlib.redirect_stdout(sys.stderr):
+                res = provider_cli.cmd_workflow_run(ns, progress_callback=_on_stage)
+            state["status"] = str(res.get("status") or "FAILED")
+            state["current_stage"] = None
+            state["failed_stage"] = res.get("failed_stage")
+            state["stages"] = res.get("stages") or state.get("stages") or {}
+            state["workflow_model_requests"] = int(res.get("model_requests") or 0)
+            state["budget_after"] = res.get("budget_after")
+            state["reason_code"] = res.get("reason_code")
+            state["reason_detail"] = res.get("reason_detail") or res.get("detail")
+            state["stderr_tail"] = res.get("stderr_tail") or ""
+            state["updated_at"] = utc_now()
+            state["finished_at"] = state["updated_at"]
+        except Exception as exc:
+            state["status"] = "FAILED"
+            state["current_stage"] = None
+            state["reason_code"] = type(exc).__name__
+            state["reason_detail"] = str(exc)
+            state["updated_at"] = utc_now()
+            state["finished_at"] = state["updated_at"]
+        _persist_workflow_state(state, captured_data_root)
+
+    thread = threading.Thread(target=_run_bg, name=f"ah-{run_id}", daemon=True)
+    thread.start()
+
+    return _ok({
+        "schema": "agenthub.mcp.workflow-run/1",
+        "ok": True,
+        "status": "ACCEPTED",
+        "run_id": run_id,
+        "poll_tool": "ah_task_status",
+        "auth_tier": auth.get("auth_tier"),
+        "auth_source": auth.get("auth_source"),
+        "project": str(proj),
+        "planned_stages": planned_stages,
+        "expected_artifacts": expected_artifacts,
+        "review_artifact": review_artifact or None,
+        "model_requests": 0,
+    })
+
+
+def _load_workflow_record(run_id: str) -> dict[str, Any] | None:
+    with _ASYNC_TASKS_LOCK:
+        mem = _ASYNC_TASKS.get(run_id)
+        if mem is not None:
+            return dict(mem)
+    sdir = _workflow_state_dir()
+    if sdir is not None:
+        disk = read_json(sdir / f"{run_id}.json", default=None)
+        if isinstance(disk, dict) and disk.get("run_id") == run_id:
+            return disk
+    return None
+
+
+def _handle_ah_task_status(args: dict[str, Any]) -> dict[str, Any]:
+    raw_run_id = args.get("run_id")
+    include_stages = bool(args.get("include_stages", True))
+
+    if raw_run_id is None or not str(raw_run_id).strip():
+        records: dict[str, dict[str, Any]] = {}
+        with _ASYNC_TASKS_LOCK:
+            for k, v in _ASYNC_TASKS.items():
+                records[k] = dict(v)
+        sdir = _workflow_state_dir()
+        if sdir is not None and sdir.is_dir():
+            for fp in sdir.glob("wf-*.json"):
+                d = read_json(fp, default=None)
+                if isinstance(d, dict) and d.get("run_id") and d["run_id"] not in records:
+                    records[str(d["run_id"])] = d
+        ordered = sorted(records.values(), key=lambda x: str(x.get("created_at") or ""), reverse=True)[:20]
+        tasks = [
+            {
+                "run_id": r.get("run_id"),
+                "status": r.get("status"),
+                "project": r.get("project"),
+                "current_stage": r.get("current_stage"),
+                "completed_stages": r.get("completed_stages") or [],
+                "planned_stages": r.get("planned_stages") or [],
+                "final_report_path": r.get("final_report_path"),
+                "created_at": r.get("created_at"),
+                "finished_at": r.get("finished_at"),
+            }
+            for r in ordered
+        ]
+        return _ok({
+            "schema": "agenthub.mcp.task-status/1",
+            "ok": True,
+            "read_only": True,
+            "tasks": tasks,
+            "count": len(tasks),
+            "model_requests": 0,
+        })
+
+    run_id = str(raw_run_id).strip()
+    if not _RUN_ID_RE.fullmatch(run_id):
+        raise ValueError(f"INVALID_RUN_ID: {raw_run_id!r}")
+
+    rec = _load_workflow_record(run_id)
+    if rec is None:
+        raise FileNotFoundError(f"TASK_NOT_FOUND: {run_id}")
+
+    planned = list(rec.get("planned_stages") or [])
+    completed = list(rec.get("completed_stages") or [])
+    final_report_rel = rec.get("final_report_path")
+    final_report_exists = False
+    if final_report_rel and rec.get("project"):
+        try:
+            cand = Path(str(rec["project"])) / str(final_report_rel)
+            final_report_exists = cand.is_file()
+        except Exception:
+            final_report_exists = False
+
+    out: dict[str, Any] = {
+        "schema": "agenthub.mcp.task-status/1",
+        "ok": True,
+        "read_only": True,
+        "run_id": run_id,
+        "status": rec.get("status"),
+        "project": rec.get("project"),
+        "current_stage": rec.get("current_stage"),
+        "planned_stages": planned,
+        "completed_stages": completed,
+        "failed_stage": rec.get("failed_stage"),
+        "progress": {
+            "completed": len(completed),
+            "total": len(planned),
+        },
+        "final_report_path": final_report_rel,
+        "final_report_exists": final_report_exists,
+        "expected_artifacts": rec.get("expected_artifacts") or [],
+        "workflow_model_requests": int(rec.get("workflow_model_requests") or 0),
+        "budget_after": rec.get("budget_after"),
+        "reason_code": rec.get("reason_code"),
+        "reason_detail": rec.get("reason_detail"),
+        "stderr_tail": rec.get("stderr_tail") or "",
+        "created_at": rec.get("created_at"),
+        "updated_at": rec.get("updated_at"),
+        "finished_at": rec.get("finished_at"),
+        "model_requests": 0,
+    }
+    if include_stages:
+        out["stages"] = rec.get("stages") or {}
+    return _ok(out)
+
+
 def call_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     args = arguments if isinstance(arguments, dict) else {}
     try:
@@ -534,6 +1833,14 @@ def call_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
                 return _handle_ah_review_git_diff(args)
             if name == "ah_read_review_report":
                 return _handle_ah_read_review_report(args)
+            if name == "ah_run_local_check":
+                return _handle_ah_run_local_check(args)
+            if name == "ah_dispatch_task":
+                return _handle_ah_dispatch_task(args)
+            if name == "ah_workflow_run":
+                return _handle_ah_workflow_run(args)
+            if name == "ah_task_status":
+                return _handle_ah_task_status(args)
             return _fail("UNKNOWN_TOOL", f"Unknown tool: {name}")
     except Exception as exc:
         return _fail(type(exc).__name__, str(exc))
@@ -592,9 +1899,11 @@ def main(argv: list[str] | None = None) -> int:
                 "capabilities": {"tools": {"listChanged": False}},
                 "serverInfo": dict(SERVER_INFO),
                 "instructions": (
-                    "AgentHub Thin MCP: check host/lease status (ah_status, ah_authorize_check), "
-                    "run bounded cross-model git-diff reviews (ah_review_git_diff), and read review "
-                    "reports (ah_read_review_report). Fail-closed: never bypasses owner leases."
+                    "AgentHub MCP v0.5.3: check host/lease status (ah_status, ah_authorize_check), "
+                    "run 0-token local checks (ah_run_local_check), dispatch bounded coding/test/fix "
+                    "tasks (ah_dispatch_task), run cached git-diff reviews (ah_review_git_diff, "
+                    "ah_read_review_report), and launch/poll async workflows (ah_workflow_run, "
+                    "ah_task_status). Fail-closed: never bypasses owner leases or trust-roots."
                 ),
             }
         elif method == "ping":

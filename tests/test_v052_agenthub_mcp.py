@@ -54,11 +54,20 @@ def _provision_local_trust(data_root: Path) -> None:
 
 
 class AgentHubMcpTests(unittest.TestCase):
-    def test_tool_surface_is_exactly_four_cohesive_tools(self):
+    def test_tool_surface_is_eight_cohesive_tools(self):
         names = [t["name"] for t in mcp.TOOL_DEFINITIONS]
         self.assertEqual(
             names,
-            ["ah_status", "ah_authorize_check", "ah_review_git_diff", "ah_read_review_report"],
+            [
+                "ah_status",
+                "ah_authorize_check",
+                "ah_review_git_diff",
+                "ah_read_review_report",
+                "ah_run_local_check",
+                "ah_dispatch_task",
+                "ah_workflow_run",
+                "ah_task_status",
+            ],
         )
 
     def test_fail_closed_lease_enforcement_and_authorized_review_flow(self):
@@ -264,7 +273,7 @@ class AgentHubMcpTests(unittest.TestCase):
             self.assertEqual(len(resps), 9)  # notification has no response
             self.assertEqual(resps[0]["result"]["serverInfo"]["name"], "agenthub-mcp")
             tools = [t["name"] for t in resps[2]["result"]["tools"]]
-            self.assertEqual(len(tools), 4)
+            self.assertEqual(len(tools), 8)
             self.assertTrue(resps[3]["result"]["structuredContent"]["ok"])
             self.assertFalse(resps[4]["result"]["structuredContent"]["authorized"])
             self.assertEqual(resps[5]["result"]["structuredContent"]["status"], "BLOCKED")
