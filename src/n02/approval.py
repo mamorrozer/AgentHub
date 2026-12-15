@@ -91,6 +91,10 @@ def binding(task: dict, *, approved_by: str, expires_at: str, client: str,
         # The declaration is part of the approved digest: project, files, model,
         # client, content hash, budget and expiry cannot change after approval.
         document.update({"handoff": task["handoff"]})
+    if task.get("draft_schema") == protocol.SCHEMA_V4:
+        # The whole multi-unit declaration is bound, including each unit's
+        # inputs (path + sha256), expected artifacts, timeout and dependency.
+        document.update({"async": task["async"]})
     return document
 
 

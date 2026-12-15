@@ -82,7 +82,7 @@ def port_from_profile(profile_path, root):
     return production_port(profile, path)
 
 
-def local_test_port(root, profile=None):
+def local_test_port(root, profile=None, request_builder=None):
     if (os.name != "nt" or os.environ.get("AGENTHUB_DATA_ROOT_MODE") != "test"
             or not root or not Path(root).is_absolute()
             or os.environ.get("AGENTHUB_DATA_DIR")):
@@ -135,12 +135,17 @@ def local_test_port(root, profile=None):
     )
     prompt_sha256 = fixture.digest({"prompt": "supervisor fixture", "test_only": True})
     manifest_sha256 = fixture.digest({"inputs": ["fixed-local-child"], "test_only": True})
+    if request_builder is None:
+        def build(scope_, spec):
+            return fixture.request_for(
+                scope_, spec, python_exe=python_exe, work_dir=str(work),
+                deployment=deployment, prompt_sha256=prompt_sha256,
+                input_manifest_sha256=manifest_sha256)
+    else:
+        def build(scope_, spec):
+            return request_builder(scope_, spec, root=Path(root))
     port = ports.BrokerPort(
-        broker,
-        request_for=lambda scope_, spec: fixture.request_for(
-            scope_, spec, python_exe=python_exe, work_dir=str(work),
-            deployment=deployment, prompt_sha256=prompt_sha256,
-            input_manifest_sha256=manifest_sha256),
+        broker, request_for=build,
         catalogue=host_catalogue, clock=lambda: int(time.time()),
         evidence_tier=ports.TIER_LOCAL_BROKER,
     )

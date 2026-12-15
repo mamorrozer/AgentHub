@@ -130,13 +130,11 @@ CONTRACTS = {
         status=PENDING,
         expected="server-side permission/identity/quota/model/epoch snapshot with provenance"),
     "b03.async_submit": _c(
-        "b03.async_submit", "B03 asynchronous execution submission and lifecycle events",
-        status=PENDING,
-        expected="submit(task) -> run_id with terminal or UNCERTAIN lifecycle event stream"),
+        "b03.async_submit", "Durable async job submit/status/cancel lifecycle",
+        "agenthub_orchestration.async_jobs", "AsyncJobService"),
     "b03.session_disconnect": _c(
-        "b03.session_disconnect", "B03 session-disconnect signal and reconciliation hook",
-        status=PENDING,
-        expected="disconnect run -> UNCERTAIN state, no replay, explicit reconcile receipt"),
+        "b03.session_disconnect", "Session detach keeps durable execution and forbids replay",
+        "agenthub_orchestration.async_jobs", "AsyncJobService"),
     "b03.supervisor": _c(
         "b03.supervisor", "Durable execution supervisor and orphan quarantine",
         status=PENDING,
@@ -146,9 +144,8 @@ CONTRACTS = {
         status=PENDING,
         expected="r17/b06-supervisor changes _persist_workflow_state/_historical_workflow; baseline silently ignores"),
     "mcp.entry_parity": _c(
-        "mcp.entry_parity", "Worker MCP ah_* and Controller MCP agenthub_* share one authorization decision",
-        status=PENDING,
-        expected="both MCP entrypoints route through the B01 shared control plane"),
+        "mcp.entry_parity", "Worker MCP ah_job_* and Controller MCP agenthub_job_* share one service",
+        "agenthub_orchestration.mcp_jobs", "call"),
 }
 
 _CACHE: dict[str, Contract | object] = {}

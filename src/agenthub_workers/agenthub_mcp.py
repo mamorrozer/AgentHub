@@ -440,6 +440,12 @@ TOOL_DEFINITIONS.append(parallel_dispatch.definition(next(
     t["inputSchema"] for t in TOOL_DEFINITIONS if t["name"] == "ah_dispatch_task"
 )))
 
+# R17-E05: the lightweight entry exposes the same durable async job operations
+# as the governed Controller entry.  Both call agenthub_orchestration.mcp_jobs.
+from agenthub_orchestration.mcp_jobs import definitions as _async_job_definitions  # noqa: E402
+
+TOOL_DEFINITIONS.extend(_async_job_definitions("ah_job_", include_legacy=False))
+
 
 def _ok(payload: dict[str, Any]) -> dict[str, Any]:
     return {
@@ -526,6 +532,20 @@ def _summarize_report(content: str) -> dict[str, Any]:
             "low": low,
         },
     }
+
+
+def _handle_ah_job(name: str, args: dict[str, Any]) -> dict[str, Any]:
+    """R17-E05 lightweight entry: same service and result shape as Controller."""
+    from agenthub_orchestration import mcp_jobs
+
+    try:
+        payload = mcp_jobs.call(name, args, prefix="ah_job_",
+                                default_role="WORKER", allow_legacy=False)
+    except Exception as exc:  # noqa: BLE001 - a host/config bug must be visible
+        return _fail(getattr(exc, "code", "JOB_UNAVAILABLE"), str(exc)[:300])
+    response = _ok(payload)
+    response["isError"] = not bool(payload.get("ok"))
+    return response
 
 
 def _handle_ah_status(args: dict[str, Any]) -> dict[str, Any]:
@@ -2362,6 +2382,8 @@ def call_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     args = arguments if isinstance(arguments, dict) else {}
     try:
         with contextlib.redirect_stdout(sys.stderr):
+            if name.startswith("ah_job_"):
+                return _handle_ah_job(name, args)
             if name == "ah_status":
                 return _handle_ah_status(args)
             if name == "ah_authorize_check":

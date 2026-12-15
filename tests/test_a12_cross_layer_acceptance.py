@@ -515,14 +515,51 @@ class A12AcceptanceTests(A12CaseMixin, unittest.TestCase):
         contracts.require(self, "b01.dispatch")
 
     @case("A12-013", "B03 异步执行提交与生命周期事件",
-          "b03.async_submit (PENDING at 6a506de)")
-    def test_013_b03_async_submit_pending(self):
-        contracts.require(self, "b03.async_submit")
+          "b03.async_submit + b03.session_disconnect (R17-E05)")
+    def test_013_b03_async_submit_available(self):
+        service = contracts.require(self, "b03.async_submit")
+        detach = contracts.require(self, "b03.session_disconnect")
+        for method in ("submit", "status", "list", "cancel", "reconcile",
+                       "collect", "verify", "disconnect"):
+            self.assertTrue(callable(getattr(service, method, None)), method)
+        self.assertTrue(callable(getattr(detach, "disconnect", None)))
+        from src.n02 import async_protocol
+        self.assertEqual(async_protocol.SCHEMA, "agenthub.async-job/1")
+        self.assertEqual(set(async_protocol.TIERS),
+                         {"SYNTHETIC", "OWNER_ONLINE"})
+        self.assertIn("mismatch", async_protocol.RUNNER_MODES)
+        self.a12_detail({
+            "service": service.__module__ + ":" + service.__name__,
+            "schema": async_protocol.SCHEMA,
+            "disconnect_semantics": "detach, execution continues, replay_allowed=false",
+            "model_requests": 0,
+        })
 
     @case("A12-014", "轻量/完整 MCP 入口共用授权决策",
-          "mcp.entry_parity (PENDING at 6a506de)")
-    def test_014_mcp_entry_parity_pending(self):
-        contracts.require(self, "mcp.entry_parity")
+          "mcp.entry_parity (R17-E05)")
+    def test_014_mcp_entry_parity_available(self):
+        call = contracts.require(self, "mcp.entry_parity")
+        from agenthub_orchestration import mcp_jobs
+        from personal.controller import jobs
+        self.assertIs(call, mcp_jobs.call)
+        worker = {item["name"] for item in mcp_jobs.definitions("ah_job_")}
+        controller = {item["name"] for item in jobs.definitions()}
+        worker_ops = {name[len("ah_job_"):] for name in worker}
+        controller_ops = {name[len("agenthub_job_"):] for name in controller}
+        self.assertEqual(worker_ops, set(mcp_jobs.OPS))
+        self.assertTrue(worker_ops <= controller_ops)
+        # The governed entry keeps its one legacy deterministic submit shape;
+        # every async op is exactly the same name and schema family.
+        for tool in jobs.definitions():
+            if tool["name"] == "agenthub_job_submit":
+                self.assertIn("oneOf", tool["inputSchema"])
+        self.a12_detail({
+            "shared_callable": call.__module__ + ":" + call.__name__,
+            "worker_ops": sorted(worker_ops),
+            "controller_ops": sorted(controller_ops),
+            "authorization": "AsyncJobService uses the same N02 approval/epoch gate",
+            "model_requests": 0,
+        })
 
     @case("A12-015", "B01 ExecutorPort / WorkerExecutor / resolve_binding",
           "b01.executor (PENDING at 6a506de)")
