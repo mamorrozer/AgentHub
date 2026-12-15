@@ -179,25 +179,49 @@ def _services(catalog) -> list:
     return out
 
 
+def _configs_dir(base: Path) -> Path:
+    primary = base / "adapters" / "client_integration" / "configs"
+    return primary if primary.is_dir() else base / "client_integration" / "configs"
+
+
+def _read(path):
+    try:
+        doc = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return {}
+    return doc if isinstance(doc, dict) else {}
+
+
+def _merged_clients(base: Path) -> dict:
+    """Merge every bundled adapter declaration into one ``clients`` table.
+
+    R17-E02 moved the domestic routes into their own service descriptors
+    (``workbuddy-cn*.service.json``, ``domestic_runtimes.json``).  The binding
+    join must see them without a per-product loader branch.  Later files may
+    add entries; a duplicate key is an error, never last-writer-wins.
+    """
+    directory = _configs_dir(base)
+    table: dict = {}
+    for name in ("clients.json", "workbuddy-cn.service.json",
+                 "workbuddy-cn-http.service.json", "domestic_runtimes.json"):
+        doc = _read(directory / name)
+        entries = doc.get("clients") if isinstance(doc, dict) else None
+        if not isinstance(entries, dict):
+            continue
+        for key, value in entries.items():
+            if key in table and table[key] != value:
+                raise ValueError("duplicate adapter declaration: %s" % key)
+            table[key] = value
+    return {"schema": "agenthub.client-integration.clients/1", "clients": table}
+
+
 def load_inputs(root=None) -> dict:
     """Read bundled declarations only. No discovery is run (discovery spawns
     processes), so ``registry`` is ``None`` unless the caller supplies one."""
     base = Path(root).resolve() if root else catalog_mod.module_root()
-
-    def _read(path):
-        try:
-            doc = json.loads(Path(path).read_text(encoding="utf-8-sig"))
-        except (OSError, ValueError, UnicodeDecodeError):
-            return {}
-        return doc if isinstance(doc, dict) else {}
-
     return {
         "catalog": catalog_mod.load(root=base, apply_manual=False),
-        "clients": _read(
-            base / "adapters" / "client_integration" / "configs" / "clients.json"
-            if (base / "adapters" / "client_integration" / "configs" / "clients.json").is_file()
-            else base / "client_integration" / "configs" / "clients.json"
-        ),
+        "clients": _merged_clients(base),
         "quota_policy": _read(base / "config" / "quota_policy.json"),
         "registry": None,
     }
@@ -427,6 +451,20 @@ def _bind_one(service, *, index, dup_ids, channel_conflicts, model_ids,
             "adapter_enabled": (adapter or {}).get("enabled") is True,
             "adapter_real_mode": (adapter or {}).get("real_mode") is True,
             "adapter_real_status": (adapter or {}).get("real_status") or UNKNOWN,
+            "adapter_execution_tier": (adapter or {}).get("execution_tier"),
+            "authorization_mode": (adapter or {}).get("authorization_mode"),
+            # R17-E02: capability facts used by the execution-class resolver.
+            # They are copied verbatim from the declaration; a missing field
+            # stays None and never defaults to an executable claim.
+            "adapter_kind": (adapter or {}).get("adapter_kind") or (
+                (adapter or {}).get("client_id")),
+            "execution_form": (adapter or {}).get("execution_form"),
+            "supports_agent_file_edit": (adapter or {}).get("supports_agent_file_edit"),
+            "manual_handoff": (adapter or {}).get("manual_handoff"),
+            "handoff": (adapter or {}).get("handoff"),
+            "owner_preflight": (adapter or {}).get("owner_preflight"),
+            "cost_boundary": copy.deepcopy((adapter or {}).get("cost_boundary") or {}),
+            "adapter_config": copy.deepcopy(adapter or {}),
         },
         "dispatch_facts": _dispatch_facts(service, budget, quota),
         "levels": levels,
@@ -481,6 +519,9 @@ def build_bindings(*, catalog, registry=None, clients=None, quota_policy=None,
         "invalid": invalid,
         "counts": counts,
         "runtimes": runtime_view(registry=registry, clients=clients),
+        # R17-E02: the resolved adapter table is part of the snapshot so the
+        # execution-class resolver never has to guess an adapter from a name.
+        "adapters": copy.deepcopy(adapters),
     }
 
 

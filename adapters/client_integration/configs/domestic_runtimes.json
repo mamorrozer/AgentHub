@@ -1,0 +1,42 @@
+{
+  "schema": "agenthub.client-service/1",
+  "profile": "PERSONAL_LOCAL",
+  "note": "R17-E02 domestic model services. Declarations only: disabled, real_mode=false, NOT_PROVEN, zero bundled budget. Real dispatch needs an owner profile plus verified billing/authorization; this file grants nothing.",
+  "clients": {
+    "deepseek": {
+      "adapter_kind": "deepseek-cli",
+      "client_id": "deepseek",
+      "adapter_id": "deepseek-worker-adapter",
+      "region": "CN",
+      "execution_form": "agent_runtime",
+      "supports_agent_file_edit": true,
+      "owner_preflight": false,
+      "authorization_mode": "host_authorization",
+      "cost_boundary": {
+        "required": false,
+        "status": "NOT_REQUIRED",
+        "note": "K01 requires confirmed billing + verified authorization before any launch"
+      },
+      "enabled": false,
+      "real_mode": false,
+      "real_preflight_approved": false,
+      "availability": "MANUAL_REQUIRED",
+      "execution_verified": false,
+      "auto_executable": false,
+      "manual_handoff": false,
+      "model": "deepseek-flash",
+      "real_status": "NOT_PROVEN",
+      "status_reason": "BILLING_AND_AUTHORIZATION_UNCONFIRMED",
+      "quota_source": "UNKNOWN",
+      "quota_state": "UNKNOWN",
+      "quota": {
+        "source": "UNKNOWN",
+        "state": "UNKNOWN",
+        "remaining": "UNKNOWN"
+      },
+      "timeout_seconds": 300,
+      "max_launches": 1,
+      "retry": "FORBIDDEN"
+    }
+  }
+}

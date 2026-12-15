@@ -227,6 +227,74 @@
       }
     },
     {
+      "channel_id": "deepseek-cli",
+      "model_id": "deepseek-flash",
+      "client_id": "deepseek",
+      "execution_agent": "deepseek",
+      "channel_kind": "CLI",
+      "display_name": "deepseek-flash",
+      "capabilities": ["text", "code", "review"],
+      "auth": {"state": "UNVERIFIED"},
+      "quota": {
+        "source": "UNKNOWN",
+        "sharing": "UNKNOWN",
+        "remaining": null,
+        "unit": "UNKNOWN"
+      },
+      "price": {"model": "UNKNOWN", "verified": false},
+      "execution": {
+        "verified": false,
+        "auto_executable": false,
+        "scope": "NOT_RUN",
+        "evidence": []
+      },
+      "availability": "MANUAL_REQUIRED",
+      "provenance": {
+        "grade": "DECLARED",
+        "scope": "BUNDLED_DECLARATION_ONLY",
+        "observed_on": "2026-12-15",
+        "evidence": [],
+        "notes": [
+          "Model id is taken from config/quota_policy.json; no vendor call was made",
+          "Billing and authorization stay unconfirmed; adapter is disabled by default"
+        ]
+      }
+    },
+    {
+      "channel_id": "doubao-cli",
+      "model_id": "seed-lite-7b",
+      "client_id": "doubao",
+      "execution_agent": "doubao",
+      "channel_kind": "CLI",
+      "display_name": "seed-lite-7b",
+      "capabilities": ["text", "code"],
+      "auth": {"state": "UNVERIFIED"},
+      "quota": {
+        "source": "UNKNOWN",
+        "sharing": "UNKNOWN",
+        "remaining": null,
+        "unit": "UNKNOWN"
+      },
+      "price": {"model": "UNKNOWN", "verified": false},
+      "execution": {
+        "verified": false,
+        "auto_executable": false,
+        "scope": "NOT_RUN",
+        "evidence": []
+      },
+      "availability": "UNKNOWN",
+      "provenance": {
+        "grade": "DECLARED",
+        "scope": "BUNDLED_DECLARATION_ONLY",
+        "observed_on": "2026-12-15",
+        "evidence": [],
+        "notes": [
+          "Model id is taken from config/quota_policy.json and the existing adapter declaration",
+          "Historical Doubao evidence is not a current execution proof"
+        ]
+      }
+    },
+    {
       "channel_id": "codex-cli",
       "model_id": "gpt-6.1-sol",
       "client_id": "codex",

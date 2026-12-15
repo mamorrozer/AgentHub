@@ -36,6 +36,8 @@ for _p in (
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+from agenthub_orchestration import execution_resources, mcp_runtime
+from agenthub_orchestration.contracts import ContractValidationError
 from agenthub_orchestration.mcp_runtime import Invocation
 from agenthub_workers import fs_security, git_context, host_trust, model_routing, owner_lease, provider_cli, trust_policy  # noqa: E402
 from agenthub_workers.manifest import (  # noqa: E402
@@ -106,6 +108,33 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "ah_execution_resources",
+        "description": (
+            "Read-only discovery of AgentHub execution resources (Agent Runtime, "
+            "Model-only, Manual handoff, Local) with readiness and blockers. "
+            "Discovery never implies authorization or execution (0 model requests)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project": {"type": "string", "description": "Target project root directory."},
+                "execution_class": {
+                    "type": "string",
+                    "enum": ["AGENT_RUNTIME", "MODEL_ONLY", "MANUAL_HANDOFF", "LOCAL"],
+                    "description": "Optional class filter.",
+                },
+                "client_id": {"type": "string"},
+                "include_unbound": {
+                    "type": "boolean",
+                    "default": True,
+                    "description": "Include declared runtimes that have no model binding yet.",
+                },
+            },
+            "required": ["project"],
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "ah_authorize_check",
         "description": (
             "Strictly read-only check of whether a project has valid Host Trust, "
@@ -118,13 +147,18 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 "project": {"type": "string", "description": "Target project root directory."},
                 "provider": {
                     "type": "string",
-                    "enum": ["antigravity-cli", "codex"],
                     "default": "antigravity-cli",
+                    "description": "Registry client id, e.g. codex, antigravity-cli, workbuddy-cn, workbuddy-cn-http, deepseek.",
                 },
                 "model": {
                     "type": "string",
                     "default": "claude-sonnet-5-5-medium",
                 },
+                "execution_class": {
+                    "type": "string",
+                    "enum": ["AGENT_RUNTIME", "MODEL_ONLY", "MANUAL_HANDOFF", "LOCAL"],
+                },
+                "service_id": {"type": "string"},
                 "operation_kind": {
                     "type": "string",
                     "enum": ["readonly_review", "coding"],
@@ -296,12 +330,12 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 "expected_artifacts": {
                     "type": "array",
                     "items": {"type": "string"},
-                    "minItems": 1,
-                    "description": "Project-relative file paths expected to be created or modified.",
+                    "minItems": 0,
+                    "description": "Project-relative file paths expected to be created or modified. Empty for MODEL_ONLY.",
                 },
                 "task_kind": {
                     "type": "string",
-                    "enum": ["coding", "add_tests", "targeted_fix", "docs", "format", "log_summary"],
+                    "enum": ["coding", "add_tests", "targeted_fix", "docs", "format", "log_summary", "analysis"],
                     "default": "coding",
                 },
                 "risk": {
@@ -326,10 +360,20 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 "max_total_bytes": {"type": "integer", "default": 524288, "minimum": 1024, "maximum": 8388608},
                 "provider": {
                     "type": "string",
-                    "enum": ["auto", "antigravity-cli", "codex"],
                     "default": "auto",
+                    "description": "auto (legacy router) or any registry client id such as workbuddy-cn, workbuddy-cn-http, deepseek.",
                 },
                 "model": {"type": "string", "default": "auto"},
+                "service_id": {"type": "string"},
+                "execution_class": {
+                    "type": "string",
+                    "enum": ["AGENT_RUNTIME", "MODEL_ONLY", "MANUAL_HANDOFF", "LOCAL"],
+                    "description": "Optional explicit class; omitted derives it from the adapter declaration.",
+                },
+                "output_schema": {
+                    "type": "object",
+                    "description": "Optional JSON Schema for MODEL_ONLY structured output.",
+                },
                 "effort": {"type": "string", "enum": ["low", "medium", "high"]},
                 "precheck_command": {
                     "oneOf": [
@@ -552,9 +596,40 @@ def _handle_ah_status(args: dict[str, Any]) -> dict[str, Any]:
     })
 
 
+def _handle_ah_execution_resources(args: dict[str, Any]) -> dict[str, Any]:
+    proj = _resolve_project_dir(args.get("project"))
+    snapshot = mcp_runtime.host_bindings()
+    view = execution_resources.discover(snapshot)
+    wanted = str(args.get("execution_class") or "").strip().upper()
+    client = str(args.get("client_id") or "").strip()
+    include_unbound = args.get("include_unbound", True)
+    rows = []
+    for row in view["resources"]:
+        if wanted and row.get("execution_class") != wanted:
+            continue
+        if client and row.get("client_id") != client:
+            continue
+        if include_unbound is False and row.get("model_binding") != "BOUND":
+            continue
+        rows.append(execution_resources.resource_public(row))
+    return _ok({
+        "schema": "agenthub.mcp.execution-resources/1",
+        "ok": True,
+        "read_only": True,
+        "project": str(proj),
+        "resources": rows,
+        "counts": view["counts"],
+        "public_defaults": view["public_defaults"],
+        "model_requests": 0,
+    })
+
+
 def _handle_ah_authorize_check(args: dict[str, Any]) -> dict[str, Any]:
     proj = _resolve_project_dir(args.get("project"))
     provider = str(args.get("provider") or "antigravity-cli").strip()
+    if provider not in {"antigravity-cli", "codex"} or args.get("execution_class") \
+            or args.get("service_id"):
+        return _handle_ah_authorize_unified(args)
     client_key = _client_key_for(provider)
     model = str(args.get("model") or "claude-sonnet-5-5-medium").strip()
     operation_kind = str(args.get("operation_kind") or "readonly_review").strip().lower()
@@ -603,6 +678,317 @@ def _handle_ah_authorize_check(args: dict[str, Any]) -> dict[str, Any]:
         "owner_action_command": status["owner_action_command"],
         "model_requests": 0,
     })
+
+
+def _unified_target(snapshot: dict, args: dict[str, Any]) -> dict[str, Any]:
+    provider = str(args.get("provider") or "").strip()
+    model = str(args.get("model") or "").strip()
+    service_id = str(args.get("service_id") or "").strip() or None
+    execution_class = str(args.get("execution_class") or "").strip().upper() or None
+    if provider and provider != "auto":
+        target = {"client_id": provider}
+        if model and model != "auto":
+            target["model_id"] = model
+        if service_id:
+            target["service_id"] = service_id
+        if "model_id" not in target:
+            try:
+                row = execution_resources.select(
+                    snapshot, client_id=provider, service_id=service_id,
+                    execution_class=execution_class)
+                target["model_id"] = row["model_id"]
+            except ContractValidationError as exc:
+                if exc.reason_code != "RESOURCE_NOT_FOUND":
+                    raise
+                # Runtime-only Manual/Local rows have no model binding.
+                target["model_id"] = "UNKNOWN"
+        return target
+    row = execution_resources.select(
+        snapshot, execution_class=execution_class, model_id=model if model != "auto" else None,
+        service_id=service_id, allow_auto=True)
+    return {"client_id": row["client_id"], "model_id": row["model_id"],
+            "service_id": row["service_id"]}
+
+
+def _authorize_unified(proj: Path, snapshot: dict, target: dict, args: dict[str, Any]) -> dict[str, Any]:
+    provider = target["client_id"]
+    test_only = bool(mcp_runtime.host_test_only(provider))
+    expected = args.get("expected_artifacts") or []
+    # A runtime-only Manual/Local declaration has no model binding.  Report its
+    # class boundary instead of degrading into RESOURCE_NOT_FOUND.
+    try:
+        runtime_rows = execution_resources.discover(snapshot)["resources"]
+    except ContractValidationError:
+        runtime_rows = []
+    for row in runtime_rows:
+        if row.get("client_id") == provider and row.get("model_binding") == "UNBOUND" \
+                and row.get("execution_class") in {"MANUAL_HANDOFF", "LOCAL"}:
+            cls = row["execution_class"]
+            return {
+                "authorized": False,
+                "status": "MANUAL_REQUIRED" if cls == "MANUAL_HANDOFF" else "BLOCKED",
+                "reason_code": "MANUAL_ONLY" if cls == "MANUAL_HANDOFF" else "LOCAL_EXECUTION_REQUIRED",
+                "blockers": ["MANUAL_ONLY" if cls == "MANUAL_HANDOFF" else "LOCAL_EXECUTION_REQUIRED"],
+                "binding": None, "execution_class": cls, "test_only": test_only,
+            }
+    try:
+        binding = execution_resources.resolve_execution_resource(
+            snapshot, target, test_only=test_only, expected_artifacts=expected)
+    except ContractValidationError as exc:
+        return {
+            "authorized": False,
+            "status": "MANUAL_REQUIRED" if exc.reason_code == "MANUAL_ONLY" else "BLOCKED",
+            "reason_code": exc.reason_code,
+            "blockers": [exc.reason_code],
+            "binding": None,
+            "execution_class": str(args.get("execution_class") or "").upper() or None,
+            "test_only": test_only,
+        }
+    cls = binding["execution_class"]
+    if cls == "AGENT_RUNTIME":
+        if test_only:
+            from l01 import bridge
+            doctor = bridge.doctor(proj, provider)
+            if doctor.get("status") not in {"READY", "SUPPORTED_TEST_ONLY"}:
+                return {
+                    "authorized": False, "status": "BLOCKED",
+                    "reason_code": doctor.get("reason_code") or "RESOURCE_NOT_READY",
+                    "blockers": [doctor.get("reason_code") or "RESOURCE_NOT_READY"],
+                    "binding": binding, "execution_class": cls, "test_only": True,
+                    "doctor": doctor,
+                }
+        return {
+            "authorized": True, "status": "AUTHORIZED", "reason_code": "OK",
+            "blockers": [], "binding": binding, "execution_class": cls,
+            "test_only": test_only,
+        }
+    if cls == "MODEL_ONLY":
+        adapter = (binding.get("agent_runtime") or {}).get("adapter_config") or {}
+        if adapter.get("enabled") is not True:
+            return {
+                "authorized": False, "status": "BLOCKED", "reason_code": "CLIENT_NOT_AVAILABLE",
+                "blockers": ["CLIENT_NOT_AVAILABLE"], "binding": binding,
+                "execution_class": cls, "test_only": test_only,
+            }
+        if test_only:
+            ok = mcp_runtime.host_model_only_port(proj, binding) is not None
+            if not ok:
+                return {
+                    "authorized": False, "status": "BLOCKED",
+                    "reason_code": "RESOURCE_NOT_READY",
+                    "blockers": ["MODEL_ONLY_PORT_UNAVAILABLE"], "binding": binding,
+                    "execution_class": cls, "test_only": True,
+                }
+        else:
+            boundary = binding.get("cost_boundary") or {}
+            if boundary.get("required") is True and str(boundary.get("status")).upper() != "VERIFIED":
+                return {
+                    "authorized": False, "status": "BLOCKED",
+                    "reason_code": "COST_BOUNDARY_UNKNOWN",
+                    "blockers": ["COST_BOUNDARY_UNKNOWN"], "binding": binding,
+                    "execution_class": cls, "test_only": False,
+                }
+        return {
+            "authorized": True, "status": "AUTHORIZED", "reason_code": "OK",
+            "blockers": [], "binding": binding, "execution_class": cls,
+            "test_only": test_only,
+        }
+    return {
+        "authorized": False,
+        "status": "MANUAL_REQUIRED" if cls == "MANUAL_HANDOFF" else "BLOCKED",
+        "reason_code": "MANUAL_ONLY" if cls == "MANUAL_HANDOFF" else "LOCAL_EXECUTION_REQUIRED",
+        "blockers": ["MANUAL_ONLY" if cls == "MANUAL_HANDOFF" else "LOCAL_EXECUTION_REQUIRED"],
+        "binding": binding, "execution_class": cls, "test_only": test_only,
+    }
+
+
+def _handle_ah_authorize_unified(args: dict[str, Any]) -> dict[str, Any]:
+    proj = _resolve_project_dir(args.get("project"))
+    snapshot = mcp_runtime.host_bindings()
+    try:
+        target = _unified_target(snapshot, args)
+    except ContractValidationError as exc:
+        return _ok({
+            "schema": "agenthub.mcp.authorize-check/1",
+            "ok": True, "read_only": True, "authorized": False,
+            "status": "BLOCKED", "reason_code": exc.reason_code,
+            "blockers": [exc.reason_code], "project": str(proj),
+            "provider": args.get("provider"), "model": args.get("model"),
+            "model_requests": 0,
+        })
+    decision = _authorize_unified(proj, snapshot, target, args)
+    binding = decision.get("binding") or {}
+    return _ok({
+        "schema": "agenthub.mcp.authorize-check/1",
+        "ok": True,
+        "read_only": True,
+        "authorized": decision["authorized"],
+        "dispatch_ready": decision["authorized"],
+        "status": decision["status"],
+        "reason_code": decision["reason_code"],
+        "blockers": decision["blockers"],
+        "project": str(proj),
+        "provider": target["client_id"],
+        "model": target["model_id"],
+        "execution_class": decision.get("execution_class"),
+        "resource": execution_resources.resource_public(binding) if binding else None,
+        "orchestration": binding or None,
+        "test_only": decision.get("test_only"),
+        "doctor": decision.get("doctor"),
+        "model_requests": 0,
+    })
+
+
+def _handle_ah_dispatch_unified(args: dict[str, Any], proj: Path,
+                                *, delivery_tree: Path | None = None) -> dict[str, Any]:
+    effort = args.get("effort")
+    if effort is not None:
+        effort = str(effort).strip()
+    task_kind = str(args.get("task_kind") or "coding").strip().lower()
+    if task_kind not in ("coding", "add_tests", "targeted_fix", "docs", "format",
+                         "log_summary", "analysis"):
+        raise ValueError(f"INVALID_TASK_KIND: {task_kind!r}")
+    prompt = str(args.get("prompt") or "").strip()
+    if not prompt:
+        raise ValueError("PROMPT_REQUIRED: 'prompt' must be a non-empty string")
+    raw_expected = args.get("expected_artifacts") or []
+    if not isinstance(raw_expected, list):
+        raise ValueError("expected_artifacts must be a list")
+    raw_inputs = args.get("inputs") or []
+    if not isinstance(raw_inputs, list):
+        raise ValueError("inputs must be a list of project-relative strings")
+    timeout = int(args.get("timeout", 180))
+    if not 1 <= timeout <= 600:
+        raise ValueError("timeout must be between 1 and 600 seconds")
+    dry_run = args.get("dry_run", False)
+    if type(dry_run) is not bool:
+        raise ValueError("INVALID_DRY_RUN")
+    output_schema = args.get("output_schema")
+    if output_schema is not None and not isinstance(output_schema, dict):
+        raise ValueError("output_schema must be an object")
+
+    snapshot = mcp_runtime.host_bindings()
+    try:
+        target = _unified_target(snapshot, args)
+    except ContractValidationError as exc:
+        return _ok({
+            "schema": "agenthub.mcp.dispatch-task/1", "ok": False,
+            "status": "BLOCKED", "task_kind": task_kind,
+            "reason_code": exc.reason_code, "reason_detail": exc.detail,
+            "model_requests": 0,
+        })
+    decision = _authorize_unified(proj, snapshot, target, args)
+    binding = decision.get("binding")
+    if not decision["authorized"]:
+        return _ok({
+            "schema": "agenthub.mcp.dispatch-task/1", "ok": False,
+            "status": decision["status"], "task_kind": task_kind,
+            "reason_code": decision["reason_code"],
+            "reason_detail": "Fail-closed execution-resource authorization.",
+            "blockers": decision["blockers"],
+            "provider": target["client_id"], "model": target["model_id"],
+            "execution_class": decision.get("execution_class"),
+            "resource": execution_resources.resource_public(binding) if binding else None,
+            "model_requests": 0,
+        })
+    execution_class = decision["execution_class"]
+    expected_artifacts = _validate_relpath_list(raw_expected, "expected_artifacts")
+    explicit_inputs = _validate_relpath_list(raw_inputs, "inputs")
+    if execution_class == "MODEL_ONLY" and expected_artifacts:
+        return _ok({
+            "schema": "agenthub.mcp.dispatch-task/1", "ok": False,
+            "status": "BLOCKED", "task_kind": task_kind,
+            "reason_code": "MODEL_ONLY_FILE_EDIT_FORBIDDEN",
+            "reason_detail": "model-only execution cannot promise project artifacts",
+            "execution_class": execution_class, "model_requests": 0,
+        })
+    dispatch_prompt = prompt if execution_class == "MODEL_ONLY" else _build_dispatch_prompt(
+        prompt, task_kind, expected_artifacts, None)
+    invocation = Invocation(
+        target["client_id"], target["model_id"], True, kind=task_kind,
+        prompt=dispatch_prompt, inputs=explicit_inputs, outputs=expected_artifacts,
+        timeout=timeout, execution_class=execution_class,
+        service_id=target.get("service_id"), output_schema=output_schema)
+    prepared = invocation.prepare()
+    if prepared["status"] != "PREPARED":
+        return _ok({
+            "schema": "agenthub.mcp.dispatch-task/1", "ok": False,
+            "status": "BLOCKED" if prepared["status"] != "MANUAL_REQUIRED" else "MANUAL_REQUIRED",
+            "task_kind": task_kind, "reason_code": prepared["reason_code"],
+            "orchestration": prepared, "execution_class": execution_class,
+            "model_requests": 0,
+        })
+    if dry_run:
+        return _ok({
+            "schema": "agenthub.mcp.dispatch-task/1", "ok": True,
+            "status": "DRY_RUN", "orchestration": prepared, "task_kind": task_kind,
+            "project": str(proj), "provider": target["client_id"],
+            "model": target["model_id"], "execution_class": execution_class,
+            "expected_artifacts": expected_artifacts, "inputs": explicit_inputs,
+            "resource": execution_resources.resource_public(binding),
+            "model_requests": 0,
+        })
+
+    sdir = _workflow_state_dir()
+    record = dict(run_id=invocation.run_id, project=str(proj), created_at=utc_now(),
+                  status="UNCERTAIN", reason_code="UNKNOWN_REQUIRES_RECONCILE")
+    try:
+        if sdir is None:
+            raise OSError("missing data root")
+        sdir.mkdir(parents=True, exist_ok=True)
+        path = sdir / (invocation.run_id + ".json")
+        atomic_write_json(path, record)
+    except OSError:
+        return _ok(dict(schema="agenthub.mcp.dispatch-task/1", ok=False,
+                        status="BLOCKED", reason_code="STATE_UNAVAILABLE",
+                        model_requests=0))
+    try:
+        run_res = invocation.execute(proj, effort, delivery_tree)
+        if execution_class == "MODEL_ONLY":
+            summary = {"artifact_count": len(run_res.get("artifacts") or []),
+                       "artifact_paths": [a.get("path") for a in run_res.get("artifacts") or []
+                                          if isinstance(a, dict)],
+                       "diff_stat": ""}
+        else:
+            summary = _collect_change_summary(proj, expected_artifacts, run_res)
+    except Exception:
+        return _ok(dict(record, schema="agenthub.mcp.dispatch-task/1", ok=False,
+                        model_requests=None, reconcile_required=True,
+                        replay_allowed=False))
+    out_payload = {
+        "schema": "agenthub.mcp.dispatch-task/1",
+        "ok": run_res.get("status") == "RESULT_READY",
+        "status": run_res.get("status"),
+        "orchestration": run_res["orchestration"],
+        "reconcile_required": run_res["orchestration"]["reconcile_required"],
+        "replay_allowed": run_res["orchestration"]["replay_allowed"],
+        "task_kind": task_kind,
+        "reason_code": run_res.get("reason_code"),
+        "reason_detail": run_res.get("reason_detail"),
+        "project": str(proj),
+        "provider": target["client_id"],
+        "requested_model": target["model_id"],
+        "execution_class": execution_class,
+        "attempt_id": run_res.get("attempt_id"),
+        "run_id": run_res.get("run_id"),
+        "artifact_paths": summary["artifact_paths"],
+        "artifacts": run_res.get("artifacts"),
+        "change_summary": summary,
+        "resource": execution_resources.resource_public(binding),
+        "structured_output": (run_res["orchestration"].get("data") or {}).get("structured_output")
+        if execution_class == "MODEL_ONLY" else None,
+        "model_requests": run_res["model_requests"],
+    }
+    record.update(status=out_payload["status"], result=out_payload, finished_at=utc_now(),
+                  reason_code=out_payload["reason_code"])
+    try:
+        atomic_write_json(path, record)
+    except (OSError, TypeError, ValueError):
+        return _ok(dict(schema=out_payload["schema"], ok=False, run_id=invocation.run_id,
+                        status="UNCERTAIN", reason_code="STATE_WRITE_FAILED",
+                        reconcile_required=True, replay_allowed=False,
+                        model_requests=out_payload.get("model_requests")))
+    return _ok(out_payload)
 
 
 def _handle_ah_review_git_diff(args: dict[str, Any]) -> dict[str, Any]:
@@ -1551,13 +1937,18 @@ def _handle_ah_dispatch_task(args: dict[str, Any], *, delivery_tree: Path | None
     if effort is not None:
         effort = str(effort).strip()
     task_kind = str(args.get("task_kind") or "coding").strip().lower()
-    if task_kind not in ("coding", "add_tests", "targeted_fix", "docs", "format", "log_summary"):
+    if task_kind not in ("coding", "add_tests", "targeted_fix", "docs", "format",
+                         "log_summary", "analysis"):
         raise ValueError(f"INVALID_TASK_KIND: {task_kind!r}")
     risk = str(args.get("risk") or "low").strip().lower()
 
     prompt = str(args.get("prompt") or "").strip()
     if not prompt:
         raise ValueError("PROMPT_REQUIRED: 'prompt' must be a non-empty string")
+    provider_arg = str(args.get("provider") or "").strip()
+    if args.get("execution_class") or provider_arg not in (
+            "", "auto", "antigravity-cli", "codex"):
+        return _handle_ah_dispatch_unified(args, proj, delivery_tree=delivery_tree)
     raw_expected = args.get("expected_artifacts")
     if not isinstance(raw_expected, list) or not raw_expected:
         raise ValueError("EXPECTED_ARTIFACTS_REQUIRED: 'expected_artifacts' must be a non-empty list")
@@ -2367,6 +2758,8 @@ def call_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         with contextlib.redirect_stdout(sys.stderr):
             if name == "ah_status":
                 return _handle_ah_status(args)
+            if name == "ah_execution_resources":
+                return _handle_ah_execution_resources(args)
             if name == "ah_authorize_check":
                 return _handle_ah_authorize_check(args)
             if name == "ah_review_git_diff":
@@ -2441,7 +2834,8 @@ def main(argv: list[str] | None = None) -> int:
                 "capabilities": {"tools": {"listChanged": False}},
                 "serverInfo": dict(SERVER_INFO),
                 "instructions": (
-                    "AgentHub MCP v0.6.0: check host/lease status (ah_status, ah_authorize_check), "
+                    "AgentHub MCP v0.7.0: discover execution resources (ah_execution_resources), "
+                    "check host/lease status (ah_status, ah_authorize_check), "
                     "run 0-token local checks (ah_run_local_check), dispatch bounded coding/test/fix "
                     "tasks (ah_dispatch_task, ah_parallel_dispatch), run cached git-diff reviews (ah_review_git_diff, "
                     "ah_read_review_report), and launch/poll async workflows (ah_workflow_run, "

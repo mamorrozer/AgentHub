@@ -8,6 +8,17 @@
       "client_id": "workbuddy-cn",
       "adapter_id": "workbuddy-cn-headless-adapter",
       "region": "CN",
+      "execution_form": "agent_runtime",
+      "supports_agent_file_edit": true,
+      "owner_preflight": false,
+      "authorization_mode": "host_authorization",
+      "cost_boundary": {
+        "required": true,
+        "status": "UNKNOWN",
+        "channel": "AGENT_RUNTIME_CLI",
+        "approval_id": null,
+        "note": "COST_BOUNDARY_UNKNOWN stays effective until a signed route-scoped approval exists"
+      },
       "enabled": false,
       "real_mode": false,
       "real_preflight_approved": false,

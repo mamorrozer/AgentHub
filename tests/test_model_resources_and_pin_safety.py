@@ -28,16 +28,32 @@ class ProviderResourceTests(unittest.TestCase):
                              policy=policy.load(), budget_state={"remaining_known": False},
                              explicit=explicit)
 
-    def test_exact_five_full_ids_and_adapter_mapping(self):
-        self.assertEqual(len(self.items), 5)
-        self.assertEqual({x["model_id"] for x in self.items}, GEMINI | {"gpt-6.1-sol"})
+    def test_declared_full_ids_and_adapter_mapping(self):
+        self.assertEqual(len(self.items), 7)
+        self.assertEqual({x["model_id"] for x in self.items},
+                         GEMINI | {"gpt-6.1-sol", "deepseek-flash", "seed-lite-7b"})
         for item in self.items:
-            gemini = item["model_id"] in GEMINI
-            self.assertEqual(item["channel_kind"], "CLI")
-            self.assertEqual(item["channel_id"], "antigravity-cli" if gemini else "codex-cli")
-            self.assertEqual(item["client_id"], "antigravity-cli" if gemini else "codex")
-            self.assertEqual(item["execution_agent"], "antigravity" if gemini else "codex")
-            self.assertEqual(set(item["capabilities"]), {"text", "code", "review"})
+            if item["model_id"] in GEMINI:
+                self.assertEqual(item["channel_kind"], "CLI")
+                self.assertEqual(item["channel_id"], "antigravity-cli")
+                self.assertEqual(item["client_id"], "antigravity-cli")
+                self.assertEqual(item["execution_agent"], "antigravity")
+                self.assertEqual(set(item["capabilities"]), {"text", "code", "review"})
+            elif item["client_id"] == "codex":
+                self.assertEqual(item["channel_kind"], "CLI")
+                self.assertEqual(item["channel_id"], "codex-cli")
+                self.assertEqual(item["execution_agent"], "codex")
+                self.assertEqual(set(item["capabilities"]), {"text", "code", "review"})
+            elif item["client_id"] == "deepseek":
+                self.assertEqual(item["channel_id"], "deepseek-cli")
+                self.assertEqual(item["execution_agent"], "deepseek")
+                self.assertEqual(set(item["capabilities"]), {"text", "code", "review"})
+            elif item["client_id"] == "doubao":
+                self.assertEqual(item["channel_id"], "doubao-cli")
+                self.assertEqual(item["execution_agent"], "doubao")
+                self.assertEqual(set(item["capabilities"]), {"text", "code"})
+            else:
+                self.fail("unexpected bundled service: %r" % (item,))
             self.assertTrue(item["display_name"])
 
     def test_all_unknown_and_unverified_fields_remain_unknown(self):
@@ -48,7 +64,7 @@ class ProviderResourceTests(unittest.TestCase):
             self.assertEqual(item["price"], {"model": "UNKNOWN", "verified": False})
             self.assertEqual(item["execution"], {"verified": False, "auto_executable": False,
                                                  "scope": "NOT_RUN", "evidence": []})
-            self.assertEqual(item["availability"], "UNKNOWN")
+            self.assertIn(item["availability"], {"UNKNOWN", "MANUAL_REQUIRED"})
             self.assertFalse(self.evaluate(item)["auto_eligible"])
 
     def test_no_secrets_or_family_override_and_full_ids_normalize(self):
@@ -59,7 +75,7 @@ class ProviderResourceTests(unittest.TestCase):
             normalized = catalog.normalize(item)
             self.assertEqual(normalized["model_family"], item["model_id"])
             self.assertEqual(normalized["service_id"], identity.service_id(item["channel_id"], item["model_id"]))
-        self.assertEqual(len({x["model_family"] for x in self.items}), 5)
+        self.assertEqual(len({x["model_family"] for x in self.items}), 7)
 
     def test_explicit_choice_cannot_bypass_unverified_execution(self):
         for item in self.items:

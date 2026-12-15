@@ -124,9 +124,33 @@ def _runtime(config: dict, key: str, *, test_only: bool) -> dict:
         verified = runtime_probe.valid(
             key, executable, expected_sha256=config.get("executable_sha256")
         ) if executable else False
-    return authority.runtime_fact(
+    fact = authority.runtime_fact(
         executable, test_only=test_only, verified=verified,
         models=[str(config.get("model") or "")])
+    return _test_runtime_auth(fact, config)
+
+
+def _test_runtime_auth(fact: dict, config: dict) -> dict:
+    """Attach an explicitly synthetic auth fact for TEST_ONLY workers.
+
+    Real routes must obtain auth from provider discovery; this hook is ignored
+    unless the worker profile is already test_only and declares the fact.
+    """
+    if config.get("test_only") is not True:
+        return fact
+    auth = config.get("test_auth")
+    if not isinstance(auth, dict):
+        return fact
+    status = str(auth.get("status") or "").strip().lower()
+    if status not in {"ready", "authenticated", "logged_in", "ok"}:
+        return fact
+    fact["auth_status"] = "ready"
+    fact["auth"] = {
+        "status": "ready",
+        "subscription_status": str(auth.get("subscription_status") or "available"),
+        "billing_source": str(auth.get("billing_source") or "synthetic-test"),
+    }
+    return fact
 
 
 def _adapter(key: str, config: dict, broker, state_root, gate: AuthorityGate | None = None):

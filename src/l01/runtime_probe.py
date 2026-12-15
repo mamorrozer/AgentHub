@@ -20,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 EVIDENCE = ROOT / "evidence" / "runtime"
-ALLOWED = {"deepseek", "codex", "doubao", "antigravity"}
+ALLOWED = {"deepseek", "codex", "doubao", "antigravity", "workbuddy-cn"}
 _SEMVER_RE = re.compile(r"\b(\d+\.\d+\.\d+(?:[-+][A-Za-z0-9._-]+)?)\b")
 _ENV_ALLOWLIST = ("SystemRoot", "SystemDrive", "ComSpec", "USERPROFILE", "APPDATA",
                   "LOCALAPPDATA", "TEMP", "TMP", "PATH", "CODEX_HOME", "HOME")

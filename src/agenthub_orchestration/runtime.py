@@ -13,7 +13,7 @@ from agenthub_workers.storage import path_lock, read_json
 from .contracts import (ContractValidationError, REASON_CODES, make_result_contract,
                         validate_task_contract)
 from .control_plane import OrchestrationRouter, SharedControlPlane
-from .resources import resolve_binding
+from .execution_resources import AGENT_RUNTIME, resolve_execution_resource
 
 
 @dataclass(frozen=True)
@@ -101,9 +101,13 @@ class WorkerExecutor:
             if tier not in ("TEST_ONLY", "LOCAL_TRUSTED_OWNER"):
                 return result("BLOCKED", "PERMISSION_DENIED")
             try:
-                binding = resolve_binding(self.bindings(), target, test_only=test)
+                binding = resolve_execution_resource(
+                    self.bindings(), target, test_only=test,
+                    expected_artifacts=task["payload"]["expected_artifacts"])
             except ContractValidationError as exc:
                 return result("BLOCKED", "RESOURCE_NOT_READY", data={"binding_code": exc.reason_code})
+            if binding.get("execution_class") != AGENT_RUNTIME:
+                return result("BLOCKED", "EXECUTION_CLASS_MISMATCH")
             if binding["binding_key"] != grant.service_id or raw["payload"] != task["payload"]:
                 return result("BLOCKED", "HOST_ATTEMPT_MISMATCH")
 
@@ -165,14 +169,28 @@ class WorkerExecutor:
                 raise ValueError("unsafe path")
         normalize_expected_artifacts(outputs)
         if not test:
+            runtime = binding["agent_runtime"]
             if (client not in ("codex", "antigravity-cli")
-                    or binding["agent_runtime"]["adapter_id"] not in (client, registry.spec(client).adapter_id)):
+                    and runtime.get("authorization_mode") != "host_authorization"):
                 raise ValueError("no matching owner adapter")
-            auth = provider_cli.inspect_project_authorization(
-                self.project, client, key, model, operation_kind="coding",
-                inputs=inputs, expected_artifacts=outputs)
-            if auth.get("authorized") is not True:
-                raise ValueError("owner authorization unavailable")
+            if runtime["adapter_id"] not in (client, registry.spec(client).adapter_id):
+                raise ValueError("no matching owner adapter")
+            mode = runtime.get("authorization_mode") or (
+                "provider_preflight"
+                if runtime.get("adapter_execution_tier") == "LOCAL_TRUSTED_OWNER"
+                or str(runtime.get("adapter_real_status") or "").upper() == "VERIFIED_REAL_REQUEST"
+                else "host_authorization")
+            if mode == "provider_preflight":
+                if client not in ("codex", "antigravity-cli"):
+                    raise ValueError("provider preflight does not support this client")
+                auth = provider_cli.inspect_project_authorization(
+                    self.project, client, key, model, operation_kind="coding",
+                    inputs=inputs, expected_artifacts=outputs)
+                if auth.get("authorized") is not True:
+                    raise ValueError("owner authorization unavailable")
+            else:
+                if binding.get("host_authorization", {}).get("agent_runtime") is not True:
+                    raise ValueError("host authorization unavailable")
         return dict(ident, project=str(self.project), agent=key, role="execute", origin="cli",
                     entrypoint="cli", model=model, operation_kind="coding", retry_policy="FORBIDDEN",
                     execution_tier=task["authority"]["execution_tier"], budget=task["budget"],
