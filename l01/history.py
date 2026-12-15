@@ -19,12 +19,32 @@ EXPORT_SCHEMA = "agenthub.l01.task-export/1"
 _SAFE_ID_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
-def _safe_task_id(task_id: str) -> str:
+class HistoryIdentityError(ValueError):
+    """Raised when a history/export path or document does not match its task id."""
+
+
+def _validate_task_id(task_id: str) -> str:
+    raw = str(task_id or "")
+    if not raw or "\x00" in raw:
+        raise HistoryIdentityError("task_id must be non-empty and NUL-free")
+    return raw
+
+
+def _task_id_digest(task_id: str) -> str:
+    return hashlib.sha256(_validate_task_id(task_id).encode("utf-8")).hexdigest()
+
+
+def _storage_key(task_id: str) -> str:
+    """Collision-resistant file stem derived from the complete original task id."""
+    raw = _validate_task_id(task_id)
+    cleaned = _SAFE_ID_RE.sub("_", raw.strip()).strip("._-")[:48] or "task"
+    return f"{cleaned}--{_task_id_digest(raw)}"
+
+
+def _legacy_storage_key(task_id: str) -> str:
+    """Historical file stem; readable only when identity is unambiguous."""
     cleaned = _SAFE_ID_RE.sub("_", str(task_id or "").strip()).strip("._-")
-    if not cleaned:
-        digest = hashlib.sha256(str(task_id or "").encode("utf-8")).hexdigest()[:16]
-        return f"task_{digest}"
-    return cleaned[:120]
+    return cleaned[:120] if cleaned else ""
 
 
 def _canonical_sha256(value: Any) -> str:
@@ -40,18 +60,55 @@ def _canonical_sha256(value: Any) -> str:
 
 def history_path(project: Path, task_id: str) -> Path:
     project_dir = Path(project).resolve()
-    return project_dir / ".agenthub_personal" / "l01" / "history" / f"{_safe_task_id(task_id)}.jsonl"
+    return project_dir / ".agenthub_personal" / "l01" / "history" / f"{_storage_key(task_id)}.jsonl"
 
 
 def export_path(project: Path, task_id: str) -> Path:
     project_dir = Path(project).resolve()
-    return project_dir / ".agenthub_personal" / "l01" / "exports" / f"{_safe_task_id(task_id)}.json"
+    return project_dir / ".agenthub_personal" / "l01" / "exports" / f"{_storage_key(task_id)}.json"
+
+
+def _legacy_history_path(project: Path, task_id: str) -> Path | None:
+    stem = _legacy_storage_key(task_id)
+    if not stem:
+        return None
+    return (Path(project).resolve() / ".agenthub_personal" / "l01" / "history" /
+            f"{stem}.jsonl")
+
+
+def _legacy_export_path(project: Path, task_id: str) -> Path | None:
+    stem = _legacy_storage_key(task_id)
+    if not stem:
+        return None
+    return (Path(project).resolve() / ".agenthub_personal" / "l01" / "exports" /
+            f"{stem}.json")
+
+
+def _legacy_candidates(project: Path, task_id: str, suffix: str) -> list[Path]:
+    """Return the single legacy file name that could belong to ``task_id``.
+
+    Older runtimes folded every non-safe character to ``_`` and truncated to
+    120 chars.  The exact old stem is therefore deterministic; ambiguity is
+    resolved by the mandatory original ``task_id`` guard on every entry and on
+    the export document, not by guessing between different file names.
+    """
+    legacy = _legacy_history_path(project, task_id) if suffix == ".jsonl" else _legacy_export_path(project, task_id)
+    if legacy is None or not legacy.is_file():
+        return []
+    return [legacy]
+
+
+def _unique_existing_legacy(candidates: list[Path]) -> Path | None:
+    unique = list(dict.fromkeys(candidates))
+    if len(unique) > 1:
+        raise HistoryIdentityError("ambiguous legacy history files")
+    return unique[0] if len(unique) == 1 and unique[0].is_file() else None
 
 
 def append_history(project: Path, result: dict[str, Any]) -> Path:
     """Append one L01 execution record to the task's JSONL history."""
     project_dir = Path(project).resolve()
-    task_id = str(result.get("task_id") or "unknown")
+    task_id = _validate_task_id(result.get("task_id"))
     target = history_path(project_dir, task_id)
     target.parent.mkdir(parents=True, exist_ok=True)
     entry = {
@@ -87,18 +144,39 @@ def append_history(project: Path, result: dict[str, Any]) -> Path:
     return target
 
 
-def read_history(project: Path, task_id: str) -> list[dict[str, Any]]:
-    """Read-only JSONL history loader for ``task_id``."""
-    target = history_path(project, task_id)
-    if not target.is_file():
-        return []
+def _entries_from_jsonl(target: Path, task_id: str) -> list[dict[str, Any]]:
     entries: list[dict[str, Any]] = []
     for raw_line in target.read_text(encoding="utf-8").splitlines():
         line = raw_line.strip()
         if not line:
             continue
-        entries.append(json.loads(line))
+        entry = json.loads(line)
+        if not isinstance(entry, dict):
+            raise HistoryIdentityError(f"history entry is not an object: {target}")
+        entry_task = str(entry.get("task_id") or "")
+        if entry_task != task_id:
+            raise HistoryIdentityError(
+                f"history task_id mismatch in {target.name}: "
+                f"expected {task_id!r}, found {entry_task!r}")
+        entries.append(entry)
     return entries
+
+
+def read_history(project: Path, task_id: str) -> list[dict[str, Any]]:
+    """Read-only JSONL history loader for ``task_id``.
+
+    New hashed files are authoritative.  A legacy readable file is accepted only
+    when exactly one candidate exists and every entry names this same task_id;
+    ambiguous or foreign legacy files are rejected rather than merged.
+    """
+    raw_id = _validate_task_id(task_id)
+    target = history_path(project, raw_id)
+    if target.is_file():
+        return _entries_from_jsonl(target, raw_id)
+    legacy = _unique_existing_legacy(_legacy_candidates(project, raw_id, ".jsonl"))
+    if legacy is None:
+        return []
+    return _entries_from_jsonl(legacy, raw_id)
 
 
 def _verify_project_artifacts(project_dir: Path, artifacts: list[dict[str, Any]]) -> tuple[bool, list[dict[str, Any]]]:
@@ -134,7 +212,8 @@ def _verify_project_artifacts(project_dir: Path, artifacts: list[dict[str, Any]]
 def export_task(project: Path, task_id: str, out_path: Path | None = None) -> dict[str, Any]:
     """Export task history and re-verify project artifacts with ``export_sha256``."""
     project_dir = Path(project).resolve()
-    attempts = read_history(project_dir, task_id)
+    raw_id = _validate_task_id(task_id)
+    attempts = read_history(project_dir, raw_id)
     latest = attempts[-1] if attempts else None
     latest_artifacts = list((latest or {}).get("artifacts") or [])
     if latest and latest.get("status") == "RESULT_READY":
@@ -143,7 +222,7 @@ def export_task(project: Path, task_id: str, out_path: Path | None = None) -> di
         artifacts_ok, artifact_checks = (False, [])
     body: dict[str, Any] = {
         "schema": EXPORT_SCHEMA,
-        "task_id": str(task_id),
+        "task_id": raw_id,
         "attempt_count": len(attempts),
         "latest_status": (latest or {}).get("status") or "NOT_FOUND",
         "latest_attempt": latest,
@@ -153,7 +232,13 @@ def export_task(project: Path, task_id: str, out_path: Path | None = None) -> di
         "exported_at": utc_now(),
     }
     body["export_sha256"] = _canonical_sha256(body)
-    target = Path(out_path).resolve() if out_path else export_path(project_dir, task_id)
+    target = Path(out_path).resolve() if out_path else export_path(project_dir, raw_id)
+    if target.is_file():
+        existing = read_json(target)
+        existing_task = str(existing.get("task_id") or "") if isinstance(existing, dict) else ""
+        if existing_task and existing_task != raw_id:
+            raise HistoryIdentityError(
+                f"export target belongs to task {existing_task!r}, not {raw_id!r}: {target}")
     atomic_write_json(target, body)
     body["export_path"] = str(target)
     return body
@@ -162,13 +247,19 @@ def export_task(project: Path, task_id: str, out_path: Path | None = None) -> di
 def verify_export(project: Path, task_id: str, target_export_path: Path | None = None) -> dict[str, Any]:
     """Verify export integrity, history consistency, and on-disk artifact SHA-256."""
     project_dir = Path(project).resolve()
-    target = Path(target_export_path).resolve() if target_export_path else export_path(project_dir, task_id)
+    raw_id = _validate_task_id(task_id)
+    target = (Path(target_export_path).resolve() if target_export_path
+              else export_path(project_dir, raw_id))
     errors: list[str] = []
     if not target.is_file():
         return {"ok": False, "code": "EXPORT_NOT_FOUND", "errors": [f"missing export: {target}"], "checks": {}}
     doc = read_json(target)
     if not isinstance(doc, dict) or doc.get("schema") != EXPORT_SCHEMA:
         return {"ok": False, "code": "EXPORT_INVALID", "errors": ["invalid export schema"], "checks": {}}
+
+    document_task = str(doc.get("task_id") or "")
+    if document_task != raw_id:
+        errors.append("EXPORT_TASK_ID_MISMATCH")
 
     recorded_sha = str(doc.get("export_sha256") or "")
     body_without_hash = {k: v for k, v in doc.items() if k not in {"export_sha256", "export_path"}}
@@ -177,7 +268,7 @@ def verify_export(project: Path, task_id: str, target_export_path: Path | None =
     if not sha_ok:
         errors.append("EXPORT_SHA256_MISMATCH")
 
-    history_entries = read_history(project_dir, task_id)
+    history_entries = read_history(project_dir, raw_id)
     exported_attempts = doc.get("attempts") or []
     history_match = (
         len(history_entries) == len(exported_attempts)
@@ -205,6 +296,7 @@ def verify_export(project: Path, task_id: str, target_export_path: Path | None =
             errors.append("EXPORT_ARTIFACT_HASH_MISMATCH")
 
     checks = {
+        "task_id_match": "EXPORT_TASK_ID_MISMATCH" not in errors,
         "export_sha256_match": sha_ok,
         "history_consistent": history_match,
         "artifacts_verified": artifacts_ok,
@@ -222,6 +314,7 @@ def verify_export(project: Path, task_id: str, target_export_path: Path | None =
 __all__ = [
     "EXPORT_SCHEMA",
     "HISTORY_SCHEMA",
+    "HistoryIdentityError",
     "append_history",
     "export_path",
     "export_task",
