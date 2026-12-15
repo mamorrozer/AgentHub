@@ -2,7 +2,7 @@
   "baseline_id": "723eb9e",
   "baseline_label": "v0.6.1 preview candidate R17-D01 integration candidate",
   "build_id": "v061-r17-d01-integration-rc",
-  "built_at": "2026-12-15T10:53:39Z",
+  "built_at": "2026-12-15T11:02:44Z",
   "channel": "preview",
   "compatibility": {
     "peer_rule": "release 渠道要求 build_id 完全一致；dev/preview 允许同版本不同构建并给出 WARN",
@@ -50,7 +50,7 @@
       "version_source": null
     },
     "l01": {
-      "digest": "sha256:32fb77108f06e790f7bdf2035ae50aa840e3cd4f212001b32ea5f8371636c514",
+      "digest": "sha256:054148a655fabd016dc8ae4c25651ee1e23cf7ce1f38c85bfbca2b5f7d3fd508",
       "entry": "src/l01/bootstrap.py",
       "files": 18,
       "kind": "python",
@@ -220,8 +220,8 @@
   "python_requires": ">=3.12,<3.13",
   "python_tested": "3.12.10",
   "schema": "agenthub.release/1",
-  "source_digest": "sha256:7a0b0d5127ed8ebc7642d08f19c36fb3f4d7bea4b939106c9eca6e54225bcdbb",
-  "source_file_count": 1681,
+  "source_digest": "sha256:9be41141080f5eb4cada9310f9f9ae23715cfb45891328b6fac00d9bcb9e7129",
+  "source_file_count": 1682,
   "source_origin": "release-package",
   "version": "0.6.1-preview-candidate"
 }
