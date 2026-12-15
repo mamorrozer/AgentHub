@@ -91,6 +91,8 @@ from plan_store import (
     StepCasConflict,
     acquire_plan_lease,
     all_steps,
+    begin_running,
+    PlanQuarantined,
     authorize_process_start,
     bind_fence,
     block_pending_step,
@@ -476,14 +478,31 @@ class PlanRunner:
 
     def _execute_locked(self, store, order, lease_seconds):
         plan_id = self.spec.plan_id
-        set_plan_status(store, plan_id, "RUNNING", {
-            "order": order,
-            "max_concurrency": self.max_concurrency,
-            "l1_parallel": self.l1_parallel,
-            "owner_token": self._owner_token,
-            "lease_epoch": self._lease_epoch,
-            "lease_seconds": lease_seconds,
-        }, fence=self._fence())
+        # R17-C01: atomically enter RUNNING only when the plan is not held by
+        # a recovery quarantine.  A quarantined plan is never relaunched by a
+        # new scheduler generation simply because it acquired a lease.
+        try:
+            begin_running(store, plan_id, {
+                "order": order,
+                "max_concurrency": self.max_concurrency,
+                "l1_parallel": self.l1_parallel,
+                "owner_token": self._owner_token,
+                "lease_epoch": self._lease_epoch,
+                "lease_seconds": lease_seconds,
+            }, fence=self._fence())
+        except PlanQuarantined as exc:
+            return {
+                "phase": "plan_execute",
+                "status": "RECOVERY_REQUIRED",
+                "error_code": "PLAN_QUARANTINED",
+                "error_summary": str(exc),
+                "requires_manual_reconcile": True,
+                "plan": self._status(),
+                "budget": budget_report(store, plan_id),
+                "steps": [self._step_view(row, "QUARANTINED")
+                          for row in all_steps(store, plan_id)],
+                "note": "no step was started by this scheduler; quarantine gate held",
+            }
 
         orphans = stale_running_steps(store, plan_id)
         if orphans:
@@ -1852,6 +1871,36 @@ class PlanRunner:
                 "budget": budget_report(store, self.spec.plan_id),
                 "note": "orphaned RUNNING marked UNCERTAIN; no replay and the "
                         "pre-crash reservation is kept for human reconciliation",
+            }
+        finally:
+            store.close()
+
+    def clear_quarantine(self, *, by, reason):
+        """Explicit human reconciliation that lifts a recovery quarantine.
+
+        Never-started steps (BLOCKED with PLAN_QUARANTINED_UNSTARTED) are
+        restored to PENDING; UNCERTAIN steps are left for budget settlement and
+        are never replayed.  Only after this succeeds may a scheduler run the
+        plan again under a fresh lease epoch.
+        """
+        from _orphan_recovery import clear_quarantine as _clear
+
+        if not by or not reason:
+            raise PlanError("clearing a quarantine requires --by and --reason")
+        init_plan_db(self.plan_state_db)
+        store = plan_connect(self.plan_state_db)
+        try:
+            restored = _clear(store, self.spec.plan_id, by=by, reason=reason)
+            return {
+                "status": "QUARANTINE_CLEARED",
+                "plan_id": self.spec.plan_id,
+                "restored_steps": restored,
+                "by": by,
+                "reason": reason,
+                "budget": budget_report(store, self.spec.plan_id),
+                "note": "never-started steps restored to PENDING; UNCERTAIN "
+                        "steps require separate budget reconciliation and are "
+                        "never replayed",
             }
         finally:
             store.close()
