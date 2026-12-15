@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+from difflib import diff_bytes, unified_diff
 from hashlib import sha256
 from io import BytesIO
 from itertools import combinations, product
@@ -34,6 +35,7 @@ def integer(node):
 
 
 def parse_function(source):
+    require(tokenize.detect_encoding(BytesIO(source).readline)[0] == "utf-8", "UTF-8 required")
     body = ast.parse(source.decode("utf8")).body
     require(len(body) == 1 and isinstance(body[0], ast.FunctionDef), "one function required")
     fn = body[0]
@@ -62,6 +64,7 @@ def parse_function(source):
 
 
 def assertions(data, module, function, arity):
+    require(tokenize.detect_encoding(BytesIO(data).readline)[0] == "utf-8", "UTF-8 required")
     compile(data, "<tests>", "exec", dont_inherit=True)
     body = ast.parse(data.decode("utf8")).body
     require(len(body) > 1 and isinstance(body[0], ast.ImportFrom), "missing test import")
@@ -242,10 +245,19 @@ def execute(request, root: Path):
             info.external_attr = 0o100644 << 16
             archive.writestr(info, files[name])
     archive = stream.getvalue()
+    patch = bytearray()
+    for name in failed:
+        for line in diff_bytes(unified_diff, inputs[name].splitlines(keepends=True),
+                               files[name].splitlines(keepends=True),
+                               ("a/" + name).encode(), ("b/" + name).encode()):
+            patch.extend(line)
+            if not line.endswith(b"\n"):
+                patch.extend(b"\n\\ No newline at end of file\n")
     report = dict(schema="agenthub.repair-review/1", test_only=True, provider_requests=0,
                   inputs=request["inputs"], dependencies=request["dependencies"],
                   changed=failed, reworked=unresolved, before=baseline, after=final,
+                  patch_sha256=sha256(patch).hexdigest(),
                   cases=sum(map(len, final.values())), archive_sha256=sha256(archive).hexdigest(),
                   failed_before=sum(not r["passed"] for rows in baseline.values() for r in rows),
                   failed_after=0)
-    return {"candidate.zip": archive, "review.json": encode(report)}
+    return {"candidate.zip": archive, "review.json": encode(report), "changes.patch": bytes(patch)}

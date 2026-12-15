@@ -23,6 +23,7 @@ Two tiers exist:
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from datetime import timedelta
 
 from . import protocol as p
@@ -66,6 +67,12 @@ def _artifact_rel(value: str) -> str:
     return text
 
 
+def repair_fingerprint():
+    """Bind the concrete test runner and its implementation into the approved prompt."""
+    engine = Path(__file__).resolve().parents[1] / "engine"
+    return ":".join(p.sha256_file(engine / name) for name in ("async_worker.py", "repair_goal.py"))
+
+
 def _repair_plan(root):
     """Discover all root test_<module>.py pairs, never silently truncate."""
     if root is None or not root.is_dir():
@@ -82,9 +89,10 @@ def _repair_plan(root):
             raise p.DraftError("REPAIR_SCOPE", "every test needs a matching Python module")
         sources.append(source)
     paths = sorted(tests + sources)
+    fingerprint = repair_fingerprint()
 
     def unit(role, outputs, objective, parents=()):
-        return dict(unit_id=role, worker="synthetic", inputs=paths, prompt=objective,
+        return dict(unit_id=role, worker="synthetic", inputs=paths, prompt=f"{objective} [{fingerprint}]",
                     runner_mode="repair_" + role, expected_artifacts=outputs,
                     depends_on=list(parents))
 
@@ -93,7 +101,7 @@ def _repair_plan(root):
         unit("propose", ["proposal.json"], "Search minimal single-operator fixes"),
         unit("refine", ["candidate.json"], "Rework unresolved failures using baseline feedback",
              ("diagnose", "propose")),
-        unit("accept", ["candidate.zip", "review.json"], "Recheck original and candidate independently",
+        unit("accept", ["candidate.zip", "review.json", "changes.patch"], "Recheck original and candidate independently",
              ("diagnose", "propose", "refine")),
     ]
 

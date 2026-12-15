@@ -66,6 +66,12 @@ def start_unit(port, prepared, scope, cfg, admission, unit, evidence, check_fenc
                 or scope.plan_id != admission["plan_id"] or scope.step_id != unit["unit_id"]
                 or unit not in admission["units"] or time.time() >= admission["deadline_at"]):
             return None
+        if unit["runner_mode"].startswith("repair_"):
+            from n02 import async_protocol
+            fingerprint = async_protocol.repair_fingerprint()
+            if not unit["prompt"].endswith(f"[{fingerprint}]"):
+                return None
+            evidence["repair_engine"] = fingerprint
         gate = approval.check_running_unit(cfg, ledger, task["task_id"])
         if not gate.get("ok"):
             return None
@@ -294,6 +300,18 @@ def _verify_outputs(outcome, result, prepared, run, *, root, admission, unit, ev
         "verifier": "SUPERVISOR_REHASH",
     }
     if outcome != "COMPLETED":
+        # A child diagnostic may explain failure but never change the Broker outcome.
+        if outcome == "FAILED" and unit["runner_mode"].startswith("repair_"):
+            path = _job_work(root, admission["job_id"], unit["unit_id"], run) / "result.json"
+            try:
+                diagnostic = json.loads(path.read_bytes())
+                if (diagnostic["run_id"] == run and diagnostic["attempt_id"] == evidence["attempt_id"]
+                        and diagnostic["status"] == "FAILED"
+                        and diagnostic["reason_code"] == "REPAIR_REJECTED"):
+                    proof["reason_code"] = "REPAIR_REJECTED"
+                    evidence["repair_rejection"] = diagnostic["detail"][:240]
+            except (KeyError, OSError, TypeError, ValueError):
+                pass
         return outcome, proof
     job_id = admission["job_id"]
     unit_id = unit["unit_id"]

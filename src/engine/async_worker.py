@@ -54,6 +54,8 @@ def fail(request: dict, code: str, detail: str, exit_code: int = 3) -> int:
         "reason_code": code,
         "detail": detail[:500],
         "job_id": request.get("job_id"),
+        "run_id": request.get("run_id"),
+        "attempt_id": request.get("attempt_id"),
         "unit_id": request.get("unit_id"),
         "artifacts": [],
         "usage": {"state": "MEASURED", "model_requests": 0,
@@ -188,7 +190,9 @@ def main(argv: list[str]) -> int:
     if mode.startswith("repair_"):
         # -I -S excludes the working directory. Load only the pinned host module.
         helper = Path(__file__).resolve().with_name("repair_goal.py")
-        if sha256_file(helper) != request.get("repair_sha256"):
+        fingerprint = expected_self + ":" + sha256_file(helper)
+        if (not request["prompt"].endswith(f"[{fingerprint}]")
+                or sha256_file(helper) != request.get("repair_sha256")):
             return fail(request, "REPAIR_SCRIPT_HASH_MISMATCH", "host module changed")
         sys.path.insert(0, str(helper.parent))
         import repair_goal

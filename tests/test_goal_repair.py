@@ -1,4 +1,7 @@
 """Goal-only repair on a registered TEST_ONLY project, never importing project code."""
+import hashlib
+import subprocess
+import sys
 import io
 import json
 import unittest
@@ -51,6 +54,28 @@ class RepairJobTests(unittest.TestCase, E05Case):
                 expected = before[name].replace(b"q + rate - 2", b"q * rate + 2")
                 self.assertEqual(z.read(name), expected)
         self.assertEqual(before, {p.name: p.read_bytes() for p in self.files.glob("*.py")})
+        patch = items["accept/changes.patch"]
+        self.assertEqual(hashlib.sha256(patch.read_bytes()).hexdigest(), proof["patch_sha256"])
+        # Execute only this test's fixed, byte-compared fixture in an isolated interpreter.
+        work = self.root / "replay"
+        work.mkdir()
+        for name, data in before.items():
+            (work / name).write_bytes(data)
+        script = ("import sys;sys.path.insert(0,'.');"
+                  "import test_prices,test_tax;test_prices.test_totals()")
+        def run_fixture():
+            return subprocess.run([sys.executable, "-I", "-S", "-B", "-c", script],
+                                  cwd=work, capture_output=True, timeout=10)
+        baseline = run_fixture()
+        self.assertNotEqual(baseline.returncode, 0)
+        self.assertIn(b"AssertionError", baseline.stderr)
+        subprocess.run(["git", "apply", "--check", str(patch)], cwd=work, check=True)
+        subprocess.run(["git", "apply", str(patch)], cwd=work, check=True)
+        with ZipFile(items["accept/candidate.zip"]) as z:
+            for name in before:
+                self.assertEqual((work / name).read_bytes(), z.read(name))
+        final = run_fixture()
+        self.assertEqual(final.returncode, 0, final.stderr)
         self.assertTrue(reviewer.submit(job)["duplicate"])
         items["accept/candidate.zip"].write_bytes(b"changed")
         self.assertFalse(reviewer.verify(key)["verified"])
@@ -80,3 +105,69 @@ class RepairJobTests(unittest.TestCase, E05Case):
         (self.files / "test_missing.py").write_bytes(b"assert False\n")
         with self.assertRaises(AsyncJobError):
             service.submit(job)
+
+    def test_ambiguous_one_edit_is_not_selected(self):
+        job = self.fixture()
+        (self.files / "tax.py").write_bytes(b"def tax(n):\n    return n * 0\n")
+        (self.files / "test_tax.py").write_bytes(
+            b"from tax import tax\nassert tax(25) == 25\nassert tax(100) == 100\n")
+        service = self.service()
+        key = service.submit(job)["job_id"]
+        self.supervisor()
+        view = service.status(key)
+        self.assertEqual(view["state"], "FAILED")
+        proposal = next(u for u in view["units"] if u["unit_id"] == "propose")
+        self.assertIn("ambiguous repair", proposal["orchestration"]["ext"]["repair_rejection"])
+
+    def test_new_input_requires_new_approval(self):
+        from agenthub_orchestration.async_jobs import AsyncJobError
+        job = self.fixture()
+        service = self.service()
+        key = service.submit(job)["job_id"]
+        with (self.files / "test_tax.py").open("ab") as test:
+            test.write(b"assert tax(32) == 3\n")
+        with self.assertRaises(AsyncJobError):
+            service.submit(job)
+        self.supervisor()
+        self.assertNotEqual(service.status(key)["state"], "COMPLETED")
+
+
+class RepairReviewTests(unittest.TestCase):
+    def test_reviewer_rejects_wrong_but_in_scope_candidate(self):
+        from engine.repair_goal import execute
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "inputs").mkdir()
+            files = {"tax.py": b"def tax(n):\n    return n + 10\n",
+                     "test_tax.py": b"from tax import tax\nassert tax(25) == 2\nassert tax(100) == 10\n"}
+            for name, data in files.items():
+                (root / "inputs" / name).write_bytes(data)
+            spec = dict(inputs=[dict(path=n, sha256=hashlib.sha256(d).hexdigest())
+                                for n, d in files.items()], dependencies=[])
+            for role in ("diagnose", "propose", "refine"):
+                result = execute(dict(spec, mode="repair_" + role), root)
+                for name, data in result.items():
+                    path = root / "dependencies" / role / name
+                    path.parent.mkdir(parents=True)
+                    path.write_bytes(data)
+            self.assertIn("changes.patch", execute(dict(spec, mode="repair_accept"), root))
+            bad = json.dumps({"tax.py": "def tax(n):\n    return n % 10\n"})
+            for name in ("propose/proposal.json", "refine/candidate.json"):
+                (root / "dependencies" / name).write_text(bad)
+            with self.assertRaisesRegex(ValueError, "regression"):
+                execute(dict(spec, mode="repair_accept"), root)
+
+    def test_reject_unsupported_assertions_and_expressions(self):
+        from engine.repair_goal import outcomes
+        source = b"def tax(n):\n    return n // 10\n"
+        tests = b"from tax import tax\nassert tax(25) == 2\nassert tax(100) == 10\n"
+        for bad_source, bad_tests in (
+            (source + b"print(42)\n", tests),
+            (source.replace(b"n // 10", b"abs(n)"), tests),
+            (source, tests + b"assert tax(25) > 0\n"),
+            (source, tests + b"print('ignored')\n"),
+            (source, tests + b"assert tax(True) == 1\n"),
+        ):
+            with self.subTest(source=bad_source, tests=bad_tests), self.assertRaises(ValueError):
+                outcomes(bad_source, bad_tests, "tax")
