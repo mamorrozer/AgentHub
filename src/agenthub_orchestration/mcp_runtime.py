@@ -60,13 +60,15 @@ class Invocation:
 
     def __init__(self, project, provider, model, decision, *, kind="coding",
                  prompt="Check authorization", inputs=None, outputs=None, timeout=180,
-                 execution_class=None, service_id=None, output_schema=None, profile=None):
+                 execution_class=None, service_id=None, output_schema=None, profile=None,
+                 operation_kind="coding"):
         token = secrets.token_hex(12)
         self.run_id = "mcp-" + token
         self.project = Path(project).resolve()
         self.provider = provider
         self.model = model
         self.kind = kind
+        self.operation_kind = operation_kind
         self.decision = decision if isinstance(decision, dict) else {"authorized": False}
         self.plane = SharedControlPlane()
         self.router = OrchestrationRouter(self.plane)
@@ -153,7 +155,7 @@ class Invocation:
         try:
             self.snapshot = build_authority_snapshot(
                 self.project, provider=target["client_id"], model_id=target["model_id"],
-                decision=self.decision, service_id=service_id, operation_kind="coding",
+                decision=self.decision, service_id=service_id, operation_kind=self.operation_kind,
                 attempt_id=identity["attempt_id"],
                 execution_tier=self.task["authority"]["execution_tier"],
                 inputs=list(payload["inputs"]),

@@ -130,7 +130,7 @@ class WorkBuddyHttpModelOnlyPort:
                 "detail": "model-only HTTP call did not reach a terminal state",
                 "client_id": agent_task["client_id"], "requested_model": requested,
                 "reported_model": "UNKNOWN", "session_id": None, "usage": None,
-                "artifacts": [], "test_only": test_only, "model_requests": 0,
+                "artifacts": [], "test_only": test_only, "model_requests": 0 if test_only else None,
             }
         if poll.get("status") != "RESULT_READY":
             return self._envelope(poll, agent_task, requested, test_only,
@@ -147,7 +147,7 @@ class WorkBuddyHttpModelOnlyPort:
                 "detail": "client_report.json is missing or invalid",
                 "client_id": agent_task["client_id"], "requested_model": requested,
                 "reported_model": "UNKNOWN", "session_id": None, "usage": None,
-                "artifacts": [], "test_only": test_only, "model_requests": 0,
+                "artifacts": [], "test_only": test_only, "model_requests": 0 if test_only else None,
             }
         text = report.get("text")
         structured = _structured(text, agent_task.get("output_schema"))
@@ -170,7 +170,7 @@ class WorkBuddyHttpModelOnlyPort:
             "structured_output": structured,
             "artifacts": artifacts,
             "test_only": test_only,
-            "model_requests": 0 if test_only else 1,
+            "model_requests": 0 if test_only else None,
             "run_root": str(run_root),
         }
 
@@ -192,7 +192,7 @@ class WorkBuddyHttpModelOnlyPort:
             "usage": _usage((report or {}).get("usage") if isinstance(report, dict) else None),
             "artifacts": [],
             "test_only": test_only,
-            "model_requests": 0,
+            "model_requests": 0 if test_only else None,
         }
 
 

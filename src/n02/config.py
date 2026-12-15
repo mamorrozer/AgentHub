@@ -43,12 +43,12 @@ def _resolve(base: Path, rel: str) -> Path:
 
 
 class Config:
-    def __init__(self, raw: dict):
+    def __init__(self, raw: dict, *, host_root=None):
         if raw.get("schema") != SCHEMA:
             raise ConfigError("CONFIG_SCHEMA", "config schema must be %r" % SCHEMA)
         self.raw = raw
         self.workspace = WORKSPACE
-        base = data_root()
+        base = data_root() if host_root is None else Path(host_root)
         self.data_root = base
 
         tree = Path(str(raw.get("controller_tree") or ""))
@@ -151,7 +151,7 @@ class Config:
         return root
 
 
-def load(path: Path | None = None) -> Config:
+def load(path: Path | None = None, *, host_root=None) -> Config:
     path = Path(path) if path else CONFIG_PATH
     if not path.is_file():
         raise ConfigError("CONFIG_MISSING", "config not found: %s" % path)
@@ -161,4 +161,4 @@ def load(path: Path | None = None) -> Config:
         raise ConfigError("CONFIG_JSON", "config is not valid JSON: %s" % exc)
     if not isinstance(raw, dict):
         raise ConfigError("CONFIG_JSON", "config must be one JSON object")
-    return Config(raw)
+    return Config(raw, host_root=host_root)

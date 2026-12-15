@@ -36,7 +36,10 @@ def _worker_task(task: dict) -> dict:
     }
 
 
-class A12AcceptanceTests(A12CaseMixin, unittest.TestCase):
+from tests.e05_harness import E05Case
+
+
+class A12AcceptanceTests(A12CaseMixin, unittest.TestCase, E05Case):
     def setUp(self):
         case_dir = evidence_dir() / self.id().replace(".", "_")
         self.isolation = Isolation(case_dir)
@@ -593,6 +596,32 @@ class A12AcceptanceTests(A12CaseMixin, unittest.TestCase):
         self.assertEqual(set(async_protocol.TIERS),
                          {"SYNTHETIC", "OWNER_ONLINE"})
         self.assertIn("mismatch", async_protocol.RUNNER_MODES)
+        self.setup()
+        owner = self.service()
+        job = self.job([self.unit()], "a12-disconnect")
+        queued = owner.submit(job)
+        self.assertEqual(queued["state"], "QUEUED")
+        job_id = queued["job_id"]
+        detached = owner.disconnect(job_id, session_id="session-1")
+        self.assertTrue(detached["detached"] and detached["continues"])
+        self.assertFalse(detached["replay_allowed"])
+        sweep = self.supervisor()
+        self.assertEqual(sweep.returncode, 0, sweep.stderr)
+        fresh = self.service(session="session-2")
+        final = fresh.status(job_id)
+        self.assertEqual(final["state"], "COMPLETED", final)
+        self.assertTrue(fresh.verify(job_id)["verified"])
+        repeated = fresh.submit(job)
+        self.assertTrue(repeated["duplicate"])
+        self.assertEqual(final["units"], repeated["units"])
+        contract = final["units"][0]["orchestration"]
+        self.assertTrue(contract["test_only"])
+        self.assertEqual(contract["identity"]["attempt_id"], final["units"][0]["attempt_id"])
+        self.assertEqual(contract["ext"]["authority"]["execution_tier"], "TEST_ONLY")
+        self.assertFalse(contract["replay_allowed"])
+        self.assertEqual(contract["status"], "RESULT_READY")
+        self.assertEqual(contract["ext"]["usage_accounting"]["counters"]["cost_usd"]["state"],
+                         "UNKNOWN")
         self.a12_detail({
             "service": service.__module__ + ":" + service.__name__,
             "schema": async_protocol.SCHEMA,
@@ -607,6 +636,44 @@ class A12AcceptanceTests(A12CaseMixin, unittest.TestCase):
         from agenthub_orchestration import mcp_jobs
         from personal.controller import jobs
         self.assertIs(call, mcp_jobs.call)
+        self.setup()
+        worker_proc = self.mcp_process("agenthub_workers.agenthub_mcp")
+        self.addCleanup(self.stop, worker_proc)
+        env = self.env()
+        env.pop("AGENTHUB_DATA_ROOT_MODE", None)
+        env["AGENTHUB_DATA_DIR"] = str(self.root)
+        controller_proc = self.mcp_process("personal.controller.mcp_server", env=env)
+        self.addCleanup(self.stop, controller_proc)
+        self.assertNotEqual(worker_proc.pid, controller_proc.pid)
+        for proc in (worker_proc, controller_proc):
+            self.rpc(proc, "initialize", {"protocolVersion": "2025-06-18"})
+
+        def invoke(proc, op, seq, **args):
+            prefix = "ah_job_" if proc is worker_proc else "agenthub_job_"
+            reply = self.rpc(proc, "tools/call", {"name": prefix + op, "arguments": args}, seq)
+            return reply["result"]["structuredContent"]
+
+        for proc in (worker_proc, controller_proc):
+            refused = invoke(proc, "submit", 2, job=self.job(
+                [self.unit(worker="codex", model="gpt-5")], "a12-online",
+                execution_tier="OWNER_ONLINE"))
+            self.assertFalse(refused["ok"])
+            self.assertEqual(refused["reason_code"], "ONLINE_EXECUTION_BLOCKED")
+        job = self.job([self.unit()], "a12-parity")
+        queued = invoke(worker_proc, "submit", 3, job=job)
+        self.assertTrue(queued["ok"], queued)
+        job_id = queued["job_id"]
+        before = invoke(controller_proc, "status", 3, job_id=job_id)
+        self.assertEqual(before["state"], "QUEUED")
+        sweep = self.supervisor()
+        self.assertEqual(sweep.returncode, 0, sweep.stderr)
+        left, right = [invoke(proc, "status", 4, job_id=job_id)
+                       for proc in (worker_proc, controller_proc)]
+        self.assertEqual(left["state"], "COMPLETED", left)
+        for field in ("job_id", "plan_id", "usage", "units", "terminal_evidence", "state"):
+            self.assertEqual(left[field], right[field], field)
+        self.assertEqual(left["units"][0]["orchestration"]["budget"]["max_launches"], 1)
+        self.assertTrue(invoke(controller_proc, "verify", 5, job_id=job_id)["verified"])
         worker = {item["name"] for item in mcp_jobs.definitions("ah_job_")}
         controller = {item["name"] for item in jobs.definitions()}
         worker_ops = {name[len("ah_job_"):] for name in worker}

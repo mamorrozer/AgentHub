@@ -465,7 +465,7 @@ def _record_unit_result(c, key, unit_id, detail):
         "status", "run_id", "launch_id", "reason_code", "exit_code",
         "tree_empty", "process_exited", "active_processes", "artifacts",
         "artifact_errors", "output_dir", "fact_sha256", "tier", "port", "orchestration")}
-    if detail.get("status") is None:
+    if detail.get("status") in (None, "UNKNOWN"):
         payload["status"] = "UNCERTAIN"
     store._event(c, key, unit_id, ASYNC_UNIT_RESULT, payload)
     return payload
@@ -769,8 +769,7 @@ def async_main(args):
     # The supervisor is given the isolated root explicitly.  In TEST mode the
     # generic resolver refuses a migrated root that still carries production
     # approval evidence, so bind the already-validated root for this process.
-    n02_config.data_root = lambda: Path(root)
-    cfg = n02_config.load(Path(args.n02_config))
+    cfg = n02_config.load(Path(args.n02_config), host_root=root)
     plans = Path(args.plans) if args.plans else Path(root) / "var" / "async_jobs" / "plans.sqlite3"
     plans.parent.mkdir(parents=True, exist_ok=True)
     if not plans.is_file():

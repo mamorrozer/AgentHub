@@ -354,6 +354,7 @@ def finalize_job(c, plan_id: str, n02_store, cfg) -> dict | None:
             "worker": unit["worker"],
             "model": unit["model"],
             "status": status,
+            "orchestration": event.get("orchestration"),
             "reason_code": event.get("reason_code"),
             "run_id": event.get("run_id"),
             "artifacts": event.get("artifacts") or [],
@@ -362,7 +363,7 @@ def finalize_job(c, plan_id: str, n02_store, cfg) -> dict | None:
             "active_processes": event.get("active_processes"),
         })
     statuses = [unit["status"] for unit in units]
-    if any(status in ("UNCERTAIN",) for status in statuses):
+    if any(status in ("UNCERTAIN", "UNKNOWN") for status in statuses):
         overall = "UNCERTAIN"
     elif any(status == "TIMEOUT" for status in statuses):
         overall = "TIMEOUT"

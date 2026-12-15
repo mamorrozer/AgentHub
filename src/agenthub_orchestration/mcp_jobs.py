@@ -113,8 +113,7 @@ def _load_config(path: str):
     if root:
         if not Path(root).is_absolute():
             raise ValueError("AGENTHUB_JOB_DATA_ROOT must be absolute")
-        config.data_root = lambda: Path(root)
-    cfg = config.load(Path(path))
+    cfg = config.load(Path(path), host_root=root or None)
     if not cfg.ledger.is_file():
         raise FileNotFoundError("NO_LEDGER")
     return cfg
@@ -168,7 +167,8 @@ def call(name: str, args: dict, *, prefix: str, default_role: str,
         except Exception as exc:
             return _error(getattr(exc, "code", "JOB_UNAVAILABLE"), str(exc)[:300])
 
-    if mode != "queued":
+    legacy_operation = allow_legacy and op in ("status", "collect", "verify", "cancel", "reconcile")
+    if mode != "queued" and not (legacy_operation and mode == "local"):
         return _error("ASYNC_REQUIRES_QUEUED_MODE",
                       "async jobs require AGENTHUB_JOB_MODE=queued")
 
@@ -210,6 +210,10 @@ def call(name: str, args: dict, *, prefix: str, default_role: str,
 
     try:
         with closing(_open_store(cfg, read_only=read_only)) as db:
+            if legacy_operation and not db.task(job_id).get("async"):
+                return _legacy_runtime(cfg, db, caller).operation(op, job_id)
+            if mode != "queued":
+                return _error("ASYNC_REQUIRES_QUEUED_MODE", "async jobs require queued mode")
             service = AsyncJobService(cfg, db, caller, role=role,
                                       session_id=session_id,
                                       parent_job_id=parent)
@@ -229,30 +233,16 @@ def call(name: str, args: dict, *, prefix: str, default_role: str,
                 return service.disconnect(job_id,
                                           session_id=args.get("session_id") or session_id,
                                           reason=args.get("reason") or "SESSION_DISCONNECTED")
-            try:
-                if op == "status":
-                    return service.status(job_id)
-                if op == "collect":
-                    return service.collect(job_id)
-                if op == "verify":
-                    return service.verify(job_id)
-            except AsyncJobError as exc:
-                if exc.code not in ("NOT_ASYNC_JOB",) or not allow_legacy:
-                    raise
-            # Legacy deterministic N02 job: same Controller ledger, old path.
-            if allow_legacy:
-                runtime = _legacy_runtime(cfg, db, caller)
-                return runtime.operation(op, job_id)
+            if op == "status":
+                return service.status(job_id)
+            if op == "collect":
+                return service.collect(job_id)
+            if op == "verify":
+                return service.verify(job_id)
             raise AsyncJobError("JOB_NOT_FOUND", "no such async job")
     except AsyncJobError as exc:
         return exc.payload()
     except StoreError as exc:
-        if exc.code == "NOT_FOUND" and allow_legacy and op in ("status", "collect", "verify"):
-            try:
-                with closing(_open_store(cfg, read_only=False)) as db:
-                    return _legacy_runtime(cfg, db, caller).operation(op, job_id)
-            except Exception as inner:
-                return _error(getattr(inner, "code", "JOB_UNAVAILABLE"), str(inner)[:300])
         return _error(exc.code, exc.message[:300], status="REFUSED")
     except Exception as exc:
         return _error(getattr(exc, "code", "JOB_UNAVAILABLE"), str(exc)[:300])

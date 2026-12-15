@@ -673,7 +673,8 @@ def _handle_ah_authorize_check(args: dict[str, Any]) -> dict[str, Any]:
     status = provider_cli.inspect_project_authorization(
         proj, provider, client_key, model, operation_kind=operation_kind
     )
-    invocation = Invocation(proj, provider, model, status, profile=active_host_profile())
+    invocation = Invocation(proj, provider, model, status, profile=active_host_profile(),
+                            operation_kind=operation_kind)
     decision = invocation.prepare()
     lease = status.get("lease") or {}
     troot = status.get("trust_root") or {}
@@ -856,7 +857,20 @@ def _handle_ah_authorize_unified(args: dict[str, Any]) -> dict[str, Any]:
         })
     decision = _authorize_unified(proj, snapshot, target, args)
     binding = decision.get("binding") or {}
+    authority = None
+    if decision["authorized"]:
+        invocation = Invocation(proj, target["client_id"], target["model_id"], decision,
+                                service_id=binding["binding_key"], profile=active_host_profile(),
+                                execution_class=decision["execution_class"],
+                                outputs=args.get("expected_artifacts") or [])
+        prepared = invocation.prepare()
+        if invocation.snapshot:
+            authority = authority_block(invocation.snapshot)
+        if prepared["status"] != "PREPARED":
+            decision.update(authorized=False, status="BLOCKED", reason_code=prepared["reason_code"],
+                            blockers=[prepared["reason_code"]])
     return _ok({
+        "authority_snapshot": authority,
         "schema": "agenthub.mcp.authorize-check/1",
         "ok": True,
         "read_only": True,
@@ -2250,8 +2264,6 @@ def _handle_ah_dispatch_task(args: dict[str, Any], *, delivery_tree: Path | None
         "git_context": ctx,
         "model_router": route["model_router"],
         "model_requests": run_res["model_requests"],
-        "usage_accounting": run_res.get("usage_accounting"),
-        "authority_snapshot": run_res.get("authority_snapshot"),
         "process_launches": run_res.get("process_launches"),
         "usage_accounting": run_res.get("usage_accounting"),
         "authority_snapshot": run_res.get("authority_snapshot"),

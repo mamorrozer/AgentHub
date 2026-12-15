@@ -544,7 +544,7 @@ class AsyncJobService:
                 "the host is bound to parent %s but the job declares %s"
                 % (self.parent_env, parent_id))
         if self.role == "WORKER":
-            allowed = (parent_id is not None and int(spec["depth"]) == 1
+            allowed = (self.parent_env and parent_id == self.parent_env and int(spec["depth"]) == 1
                        and len(spec["units"]) == 1
                        and not spec["units"][0]["depends_on"])
             if not allowed:
