@@ -19,6 +19,9 @@ needed, without pretending the client ran.
 from __future__ import annotations
 
 import json
+import os
+import re
+import shutil
 from pathlib import Path
 
 from ..base import CliWorkerAdapter
@@ -28,6 +31,113 @@ from .codex import validate_schema
 from .workbuddy_usage import summarize_stream_usage
 
 TOOL_BLOCK_TYPES = {"tool_use", "tool_result"}
+EXECUTION_MODES = {"model_only", "agent_runtime"}
+DEFAULT_CN_INSTALL_ROOT = "%LOCALAPPDATA%\\Programs\\WorkBuddy"
+DEFAULT_CN_IDENTITY = {
+    "product_name": "WorkBuddy",
+    "endpoint": "https://www.workbuddy.cn",
+    "is_oversea": False,
+}
+
+
+def _semver_key(name: str) -> tuple[int, ...]:
+    parts = [int(token) for token in re.findall(r"\d+", name)]
+    return tuple(parts) if parts else (0,)
+
+
+def discover_workbuddy_cn_cli(install_root=None, node_executable=None):
+    """Discover the official WorkBuddy CN bundled Headless CLI without reading credentials.
+
+    Checks versioned installs (``versions/<ver>/resources/app.asar.unpacked/cli``)
+    newest-first, then falls back to the legacy unversioned ``resources/...`` layout.
+    Validates ``product.json`` identity and ``node_modules`` presence.
+    """
+    raw_root = str(install_root or DEFAULT_CN_INSTALL_ROOT)
+    expanded_root = Path(os.path.expandvars(raw_root))
+    node_path = (
+        os.path.expandvars(str(node_executable))
+        if node_executable
+        else (shutil.which("node.exe") or shutil.which("node"))
+    )
+    base = {
+        "schema": "agenthub.workbuddy.cli-discovery/1",
+        "region": "CN",
+        "available": False,
+        "reason_code": "CLI_NOT_FOUND",
+        "install_root": str(expanded_root),
+        "app_version": None,
+        "cli_entry": None,
+        "product_json": None,
+        "node_executable": node_path,
+        "dependencies_present": False,
+        "product_identity": None,
+        "warnings": [],
+    }
+    if not expanded_root.is_dir():
+        base["reason_code"] = "INSTALL_ROOT_NOT_FOUND"
+        return base
+
+    candidates = []
+    versions_dir = expanded_root / "versions"
+    if versions_dir.is_dir():
+        version_dirs = [
+            child for child in versions_dir.iterdir()
+            if child.is_dir() and not child.name.startswith(".")
+        ]
+        version_dirs.sort(key=lambda item: _semver_key(item.name), reverse=True)
+        for vdir in version_dirs:
+            candidates.append((vdir.name, vdir / "resources" / "app.asar.unpacked" / "cli"))
+    candidates.append(("legacy", expanded_root / "resources" / "app.asar.unpacked" / "cli"))
+
+    for app_version, cli_dir in candidates:
+        entry = cli_dir / "dist" / "codebuddy-lite-wb.mjs"
+        pjson = cli_dir / "product.json"
+        if not entry.is_file():
+            continue
+        base["app_version"] = app_version
+        base["cli_entry"] = str(entry)
+        base["product_json"] = str(pjson) if pjson.is_file() else None
+        deps_dir = cli_dir / "node_modules"
+        deps_ok = deps_dir.is_dir()
+        base["dependencies_present"] = deps_ok
+        if not pjson.is_file():
+            base["reason_code"] = "PRODUCT_JSON_MISSING"
+            return base
+        try:
+            doc = json.loads(pjson.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            base["reason_code"] = "PRODUCT_JSON_INVALID"
+            return base
+        if doc.get("productName") != DEFAULT_CN_IDENTITY["product_name"]:
+            base["reason_code"] = "PRODUCT_IDENTITY_MISMATCH"
+            return base
+        if bool(doc.get("isOversea")) != DEFAULT_CN_IDENTITY["is_oversea"]:
+            base["reason_code"] = "PRODUCT_REGION_MISMATCH"
+            return base
+        if str(doc.get("endpoint") or "") != DEFAULT_CN_IDENTITY["endpoint"]:
+            base["reason_code"] = "PRODUCT_ENDPOINT_MISMATCH"
+            return base
+        base["product_identity"] = {
+            "product_name": doc.get("productName"),
+            "endpoint": doc.get("endpoint"),
+            "is_oversea": bool(doc.get("isOversea")),
+            "install_root": str(expanded_root),
+            "product_json": str(pjson),
+            "verify_before_launch": True,
+        }
+        if doc.get("genieVersion"):
+            base["app_version"] = str(doc["genieVersion"])
+        if not deps_ok:
+            base["reason_code"] = "CLI_DEPENDENCIES_MISSING"
+            return base
+        if not node_path:
+            base["reason_code"] = "NODE_EXECUTABLE_NOT_FOUND"
+            return base
+        base["available"] = True
+        base["reason_code"] = "OK"
+        return base
+
+    return base
 
 
 class WorkBuddyHeadlessError(ValueError):
@@ -126,7 +236,7 @@ def parse_workbuddy_stream(stdout_text, *, expected_model=None, schema=None):
         return _error("INVALID_EVENT", "WorkBuddy emitted no assistant text",
                       event_count=len(events), event_types=event_types,
                       session_id=session_id)
-    if expected_model and expected_model not in {"auto", ""} and model and model != expected_model:
+    if expected_model and expected_model not in {"auto", "", "UNKNOWN"} and model and model != expected_model:
         return _error("MODEL_MISMATCH", "WorkBuddy model differs from the configured model",
                       event_count=len(events), event_types=event_types)
 
@@ -193,17 +303,22 @@ class WorkBuddyHeadlessAdapter(ArtifactSyncMixin, CliWorkerAdapter):
             "permission_policy": "never uses -y or bypassPermissions",
             "requires": ["desktop login (manual step)"],
             "product_identity_guard": bool(self.config.get("product_identity")),
+            "execution_modes": ["model_only", "agent_runtime"],
+            "current_execution_mode": str(self.config.get("execution_mode") or (
+                "model_only" if self.config.get("tools") == "" else "agent_runtime"
+            )),
+            "cli_discovery": "official_versioned_install",
         })
         return caps
 
-    def _verify_product_identity(self, expected):
+    def _verify_product_identity(self, expected, *, entry_path=None):
         """Refuse to launch a CLI bundle that is not the configured product.
 
         The same CodeBuddy binary ships in the China and international builds;
         only ``cli/product.json`` tells them apart.  A mismatch would send the
         wrong region's credentials to the wrong endpoint, so it is a hard error.
         """
-        path = Path(str(expected.get("product_json") or ""))
+        path = Path(os.path.expandvars(str(expected.get("product_json") or "")))
         if not path.is_file():
             raise WorkBuddyHeadlessError("product.json not found: %s" % path)
         document = json.loads(path.read_text(encoding="utf-8"))
@@ -216,19 +331,37 @@ class WorkBuddyHeadlessAdapter(ArtifactSyncMixin, CliWorkerAdapter):
         endpoint = str(expected.get("endpoint") or "")
         if endpoint and str(document.get("endpoint") or "") != endpoint:
             raise WorkBuddyHeadlessError("product endpoint mismatch: %r" % document.get("endpoint"))
-        root = str(expected.get("install_root") or "")
-        entry = str((self.config.get("argv_prefix") or [""])[0])
+        root = os.path.normpath(os.path.expandvars(str(expected.get("install_root") or "")))
+        raw_entry = entry_path if entry_path is not None else (self.config.get("argv_prefix") or [""])[0]
+        entry = os.path.normpath(os.path.expandvars(str(raw_entry)))
         if root and entry and not entry.lower().startswith(root.lower()):
             raise WorkBuddyHeadlessError("CLI entry is outside the verified install root")
 
     def build_argv(self, task, work_dir, session_id):
-        executable = self.config["executable"]
-        prefix = [str(part) for part in (self.config.get("argv_prefix") or [])]
+        executable_raw = self.config.get("executable")
+        prefix = [os.path.expandvars(str(part)) for part in (self.config.get("argv_prefix") or [])]
+        identity = self.config.get("product_identity")
+        if (not prefix or not executable_raw) and self.config.get("auto_discover_cli"):
+            discovery = discover_workbuddy_cn_cli(
+                install_root=self.config.get("install_root"),
+                node_executable=executable_raw,
+            )
+            if not discovery.get("available"):
+                raise WorkBuddyHeadlessError(
+                    "WorkBuddy CN CLI discovery failed: %s" % discovery.get("reason_code")
+                )
+            executable_raw = executable_raw or discovery["node_executable"]
+            if not prefix:
+                prefix = [discovery["cli_entry"]]
+            if not isinstance(identity, dict):
+                identity = discovery["product_identity"]
+        if not executable_raw:
+            raise WorkBuddyHeadlessError("executable must be configured")
+        executable = os.path.expandvars(str(executable_raw))
         if not prefix:
             raise WorkBuddyHeadlessError("argv_prefix must contain the CodeBuddy CLI entry")
-        identity = self.config.get("product_identity")
         if isinstance(identity, dict) and identity.get("verify_before_launch"):
-            self._verify_product_identity(identity)
+            self._verify_product_identity(identity, entry_path=prefix[0])
         extra = [str(item) for item in (self.config.get("extra_args") or [])]
         forbidden = {"-y", "--dangerously-skip-permissions",
                      "--dangerously-bypass-approvals-and-sandbox"}
@@ -237,20 +370,42 @@ class WorkBuddyHeadlessAdapter(ArtifactSyncMixin, CliWorkerAdapter):
         mode = str(self.config.get("permission_mode") or "default")
         if mode in {"bypassPermissions", "dontAsk"}:
             raise WorkBuddyHeadlessError("permission mode %r bypasses prompts" % mode)
+        exec_mode = self.config.get("execution_mode")
+        if exec_mode is not None and exec_mode not in EXECUTION_MODES:
+            raise WorkBuddyHeadlessError("unsupported execution_mode: %r" % exec_mode)
         argv = [executable] + prefix + extra + ["-p", task["prompt"],
                                                 "--output-format", "stream-json",
                                                 "--permission-mode", mode]
         tools = self.config.get("tools")
-        if tools is not None:
-            argv += ["--tools", str(tools)]
+        if exec_mode == "model_only":
+            argv.append("--tools=")
+        elif exec_mode == "agent_runtime":
+            tool_val = str(tools if tools not in (None, "") else "Read,Edit,Write")
+            argv += ["--tools", tool_val]
+        elif tools is not None:
+            tool_val = str(tools)
+            if tool_val == "":
+                argv.append("--tools=")
+            else:
+                argv += ["--tools", tool_val]
         schema = self.config.get("output_schema")
         if isinstance(schema, dict):
             argv += ["--json-schema", json.dumps(schema, ensure_ascii=False,
                                                  separators=(",", ":"))]
+        if self.config.get("max_turns") is not None:
+            max_turns = int(self.config["max_turns"])
+            if max_turns < 1:
+                raise WorkBuddyHeadlessError("max_turns must be >= 1")
+            argv += ["--max-turns", str(max_turns)]
+        if self.config.get("strict_mcp_config"):
+            argv.append("--strict-mcp-config")
+        if self.config.get("no_session_persistence"):
+            argv.append("--no-session-persistence")
         if session_id:
             argv += ["-r", str(session_id)]
-        if self.config.get("model"):
-            argv += ["-m", str(self.config["model"])]
+        model = str(self.config.get("model") or "").strip()
+        if model and model not in {"auto", "UNKNOWN"}:
+            argv += ["--model", model]
         return argv
 
     def parse_stdout(self, stdout_text, stderr_text, exit_code, task):

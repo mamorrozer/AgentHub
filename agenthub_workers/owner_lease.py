@@ -34,6 +34,9 @@ _PROVIDER_ALIASES = {
     "codex": "codex",
     "codex-cli": "codex",
     "codex-deep": "codex",
+    "workbuddy-cn": "workbuddy-cn",
+    "workbuddy-cn-headless-adapter": "workbuddy-cn",
+    "workbuddy-headless": "workbuddy-cn",
 }
 
 
