@@ -150,17 +150,19 @@ class SyntheticHostProfile:
 
         root = Path(data_root).resolve()
         declared_root = document.get("data_root")
-        if not isinstance(declared_root, str) or _norm(Path(declared_root)) != _norm(root):
+        if (not isinstance(declared_root, str) or not Path(declared_root).is_absolute()
+                or _norm(Path(declared_root)) != _norm(root)):
             raise HostProfileError("E03_DATA_ROOT_MISMATCH",
-                                   "manifest data_root must equal the resolved test root")
+                                   "manifest data_root must be the absolute resolved test root")
         workspace = root.parent
         if not _inside(workspace, path):
             raise HostProfileError("E03_PROFILE_OUTSIDE_CASE",
                                    "manifest must live in the disposable case workspace")
 
         project = document.get("project")
-        if not isinstance(project, str) or not Path(project).is_dir():
-            raise HostProfileError("E03_PROJECT_MISSING", "manifest project must be an existing directory")
+        if not isinstance(project, str) or not Path(project).is_absolute() or not Path(project).is_dir():
+            raise HostProfileError("E03_PROJECT_MISSING",
+                                   "manifest project must be an absolute existing directory")
         project_path = Path(project).resolve()
         if not _inside(workspace, project_path) or _inside(root, project_path):
             raise HostProfileError("E03_PROJECT_OUTSIDE_CASE",
@@ -194,7 +196,11 @@ class SyntheticHostProfile:
                 raise HostProfileError(
                     "E03_WORKER_NOT_SYNTHETIC",
                     f"services[{index}].worker must be a python_stub with kind/script/sha256")
-            script = Path(str(worker.get("script") or "")).resolve()
+            script_raw = str(worker.get("script") or "")
+            script = Path(script_raw).resolve()
+            if not script_raw or not Path(script_raw).is_absolute():
+                raise HostProfileError("E03_WORKER_OUTSIDE_CASE",
+                                       "worker script must be an absolute path inside the case workspace")
             if not _inside(workspace, script) or script.suffix.lower() != ".py":
                 raise HostProfileError("E03_WORKER_OUTSIDE_CASE",
                                        f"worker script must be a .py file inside the case workspace: {script}")

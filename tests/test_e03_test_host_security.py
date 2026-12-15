@@ -124,6 +124,16 @@ class ManifestBoundaryTests(unittest.TestCase):
                     "OPENAI_API_KEY", "GEMINI_API_KEY", "CODEX_HOME"):
             self.assertNotIn(key, env)
 
+    def test_relative_paths_are_rejected(self):
+        document = _read_json(self.manifest)
+        document["project"] = "project"
+        with self.assertRaisesRegex(HostProfileError, "E03_PROJECT_MISSING"):
+            self._load(document)
+        document = _read_json(self.manifest)
+        document["services"][0]["worker"]["script"] = "stub_worker.py"
+        with self.assertRaisesRegex(HostProfileError, "E03_WORKER_OUTSIDE_CASE"):
+            self._load(document)
+
     def test_wrong_data_root_is_rejected(self):
         other = self.ws.root / "other-root"
         other.mkdir()
