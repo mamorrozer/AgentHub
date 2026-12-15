@@ -46,6 +46,11 @@ def run(context):
 '''
 
 
+def expected_hash(value):
+    data = json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(data.encode()).hexdigest()
+
+
 class HostTeamTests(unittest.TestCase, E05Case):
     setUp = E05Case.setup
 
@@ -81,7 +86,9 @@ class HostTeamTests(unittest.TestCase, E05Case):
             services=services)))
         self.team = dict(manifest=str(self.manifest), sha256=hashlib.sha256(self.manifest.read_bytes()).hexdigest(),
                          inputs=["schema.json", "docs/codes.md"], outputs=["api/status.py", "docs/codes.md"],
-                         roles=roles, checks=["constants", "documentation"])
+                         roles=roles, checks={
+                             "constants": expected_hash(schema["values"]),
+                             "documentation": expected_hash(["- CLOSED: 20", "- READY: 10"])})
         self.config.projects[self.project_id] = self.project
         self.config.raw["projects"][self.project_id] = dict(root=str(self.project), synthetic_team=self.team)
         self.config_path.write_text(json.dumps(self.config.raw))
@@ -165,3 +172,17 @@ class HostTeamTests(unittest.TestCase, E05Case):
 
     def test_self_reported_pass_cannot_replace_checks(self):
         self.refused(review='def run(context): return {"passed": True}')
+
+    def test_wrong_matching_values_cannot_sign_off(self):
+        self.refused(review="""def run(context):
+    return {name: {"actual": 1, "expected": 1} for name in context["checks"]}""")
+
+    def test_review_pin_cannot_change_after_admission(self):
+        service = self.setup_team()
+        key = service.submit(self.job_spec)["job_id"]
+        self.team["checks"]["constants"] = expected_hash(1)
+        self.config_path.write_text(json.dumps(self.config.raw))
+        self.supervisor()
+        view = service.status(key)
+        self.assertEqual(view["state"], "BLOCKED")
+        self.assertFalse(any(u["launch_id"] for u in view["units"]))
