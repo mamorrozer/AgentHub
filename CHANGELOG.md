@@ -9,6 +9,14 @@
 - 修复工作台多标签页会话、测试路由和开发协作快照显示。
 - 发布检查统一使用 CPython 3.12，并从同一 ZIP 验证清单、干净安装和离线流程。
 
+## [0.6.1-preview] - 2026-12-15
+
+MIT 开源发布候选（`codex/v061-dogfood-and-quota`）：
+
+- **9 工具 MCP 矩阵 & 成本感知自动路由**：提供 `ah_status` / `ah_run_local_check` / `ah_dispatch_task` / `ah_parallel_dispatch` / `ah_workflow_run` / `ah_task_status` / `ah_review_git_diff` / `ah_read_review_report` / `ah_authorize_check`，支持 worktree 并行派单与三级成本路由。
+- **真实 Antigravity 额度感知与熔断护栏**：新增 `agenthub_workers/agy_quota.py`（复用钉扎 `agy.exe`、`agy.exe usage --json` 隔离采集与 60s 本地缓存），`ah_status` 暴露 `live_quota`；`model_routing.py` 在 Claude 池 `< 30%` 触发 `ADVISOR_QUOTA_CIRCUIT_OPEN`（支持 `force_override`），Gemini 池 `< 30%` / `< 20%` 建议 `THIN_HUB` / `RECOVERY`；`cmd_workflow_run` 增加 `max_rework_rounds = 3` 返工熔断（`REWORK_CIRCUIT_BREAKER`）。
+- **实战边界修复**：修复 `fs_security.assert_no_links_in_chain` 单仓库信任根 `root == target` 误报、`ah_run_local_check` 自动识别项目 `.venv` 可执行文件，以及 `trust_policy.daily_admission` `daily_used` 真实扣减与超限拦截。
+
 ## [0.4.2-preview+ad04] - 2026-12-07
 
 Final Hardening（build `v042-20261207-FINAL`），关闭独立复核的 4 项残留：

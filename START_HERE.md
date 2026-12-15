@@ -1,6 +1,6 @@
-# AgentHub v0.4.2-preview · 最终收口候选
+# AgentHub v0.6.1-preview · 发布候选（MIT）
 
-这是 v0.4.2-preview 的最终收口候选，基于 v0.4.1-preview 与六模块集成（AE03/AE04/AE05/AF04/AF05/AG02），完成了程序根只读契约、首启演示项目注册、安全任务投影与经批准的回写/回滚、S06/S07/S09 闭环与测试隔离。
+基于 v0.4.x–v0.6.0 集成演进，当前版本采用 MIT 协议，提供 9 工具 MCP 矩阵、成本感知自动路由、worktree 并行派单、真实 `agy_quota` 余量采集与动态熔断护栏（`ADVISOR_QUOTA_CIRCUIT_OPEN`、`THIN_HUB`/`RECOVERY`、`REWORK_CIRCUIT_BREAKER`）。
 
 包的身份以 `VERSION.json` 的 `version` / `channel` / `build_id` 为准；`MANIFEST.json` 记录同样的身份与文件清单，不另设第二处事实来源。
 
