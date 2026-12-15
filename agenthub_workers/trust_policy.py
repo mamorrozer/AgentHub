@@ -478,6 +478,8 @@ def consume_daily_budget(
     tier: str,
     operation_kind: str,
     data_root: Path | str | None = None,
+    debit_id: str | None = None,
+    attempt_id: str | None = None,
 ) -> dict[str, Any]:
     path = daily_budget_path(data_root)
     if path is None:
@@ -501,7 +503,27 @@ def consume_daily_budget(
         if used >= int(limit):
             raise DailyAdmissionDenied("DAILY_AUTO_LIMIT_EXHAUSTED: daily auto-allow limit reached")
         used += 1
-        roots[root_id] = {"date": today, "used": used, "limit": int(limit), "updated_at": utc_now()}
+        debits = entry.get("debits") if isinstance(entry, dict) else None
+        if not isinstance(debits, dict):
+            debits = {}
+        if debit_id:
+            debits[str(debit_id)] = {
+                "attempt_id": str(attempt_id or ""),
+                "project": fs_security.canonical(project),
+                "provider": owner_lease.canonical_provider(provider),
+                "model": model,
+                "at": utc_now(),
+                "refunded": False,
+            }
+            # Keep the ledger bounded; the daily entry resets every UTC day.
+            if len(debits) > 256:
+                for key in list(debits)[:-256]:
+                    debits.pop(key, None)
+        entry_doc = {"date": today, "used": used, "limit": int(limit),
+                     "updated_at": utc_now()}
+        if debits:
+            entry_doc["debits"] = debits
+        roots[root_id] = entry_doc
         atomic_write_json(path, {
             "schema": DAILY_BUDGET_SCHEMA,
             "updated_at": utc_now(),
@@ -519,6 +541,8 @@ def consume_daily_budget(
         "operation_kind": operation_kind,
         "daily_used": used,
         "daily_limit": int(limit),
+        "debit_id": debit_id,
+        "attempt_id": attempt_id,
     }, data_root=data_root)
     return snapshot
 
@@ -526,6 +550,73 @@ def consume_daily_budget(
 # Bridge quota and broker recheck the same admission synchronously. Only
 # this call may use the last slot it just debited. Never share it across workers.
 _active_debit = ContextVar("agenthub_daily_debit", default=None)
+
+
+def refund_daily_debits_for_attempt(
+    *,
+    project,
+    provider: str,
+    model: str,
+    attempt_id: str,
+    reason: str = "RECONCILED_NOT_STARTED",
+    data_root: Path | str | None = None,
+) -> dict[str, Any]:
+    """Reconstruct and refund every unreconciled debit for one attempt.
+
+    Used when the executing process died before it could return its in-memory
+    debit object.  Only a durable ledger record created by
+    :func:`consume_daily_budget` can be refunded; no id is guessed.  The caller
+    must have positive evidence that the attempt never started (the quota layer
+    applies the same rule).
+    """
+    path = daily_budget_path(data_root)
+    if path is None:
+        raise RuntimeError("DATA_ROOT_UNSET: daily budget refund unavailable")
+    target_project = fs_security.canonical(project)
+    target_provider = owner_lease.canonical_provider(provider)
+    target_attempt = str(attempt_id or "").strip()
+    if not target_attempt:
+        return {"ok": False, "code": "ATTEMPT_ID_REQUIRED", "refunded": []}
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    refunded: list[str] = []
+    with path_lock(path):
+        doc = json.loads(path.read_text(encoding="utf-8-sig"))
+        if not isinstance(doc, dict) or doc.get("schema") != DAILY_BUDGET_SCHEMA:
+            raise ValueError("Invalid daily budget ledger")
+        changed = False
+        for root_id, entry in (doc.get("roots") or {}).items():
+            if not isinstance(entry, dict) or entry.get("date") != today:
+                continue
+            debits = entry.get("debits") if isinstance(entry.get("debits"), dict) else {}
+            for debit_id, record in list(debits.items()):
+                if not isinstance(record, dict) or record.get("refunded") is True:
+                    continue
+                if str(record.get("attempt_id") or "") != target_attempt:
+                    continue
+                if str(record.get("provider") or "") != target_provider:
+                    continue
+                if str(record.get("model") or "") != model:
+                    continue
+                if str(record.get("project") or "") != target_project:
+                    continue
+                if int(entry.get("used") or 0) < 1:
+                    break
+                entry["used"] = int(entry["used"]) - 1
+                record["refunded"] = True
+                record["refunded_at"] = utc_now()
+                record["refunded_reason"] = str(reason)
+                refunded.append(debit_id)
+                changed = True
+                append_tier_audit({
+                    "decision": "AUTO_REFUND", "root_id": root_id,
+                    "project": project, "provider": target_provider,
+                    "model": model, "attempt_id": target_attempt,
+                    "debit_id": debit_id, "reason": reason,
+                }, data_root=data_root)
+        if changed:
+            entry["updated_at"] = doc["updated_at"] = utc_now()
+            atomic_write_json(path, doc)
+    return {"ok": True, "refunded": refunded, "count": len(refunded)}
 
 
 @contextmanager
@@ -541,12 +632,19 @@ def daily_admission(*, project, provider, model, operation_kind, inputs, expecte
         raise DailyAdmissionDenied(decision["reason_code"] + ": " + decision["reason_detail"])
     root = decision["trust_root"]
     root_id = str(root["root_id"])
+    debit_id = secrets.token_hex(16)
+    ledger_path = daily_budget_path()
+    if ledger_path is None:
+        raise RuntimeError("DATA_ROOT_UNSET: cannot track daily auto budget without a data root")
     snapshot = consume_daily_budget(
         root_id, int(root["daily_auto_limit"]), project=project, provider=provider,
         model=model, tier=decision["tier"], operation_kind=operation_kind,
+        data_root=ledger_path.parents[1], debit_id=debit_id, attempt_id=attempt_id,
     )
     debit = dict(root_id=root_id, date=snapshot["date"], project=fs_security.canonical(project),
-                 provider=owner_lease.canonical_provider(provider), model=model, attempt_id=attempt_id)
+                 provider=owner_lease.canonical_provider(provider), model=model,
+                 attempt_id=attempt_id, debit_id=debit_id,
+                 ledger_path=str(ledger_path))
     token = _active_debit.set(debit)
     try:
         yield debit
@@ -555,22 +653,45 @@ def daily_admission(*, project, provider, model, operation_kind, inputs, expecte
 
 
 def refund_daily_debit(debit):
-    """Refund once after a confirmed nonbillable result. Unknown outcomes stay charged."""
-    path = daily_budget_path()
+    """Refund once per durable debit; unknown outcomes stay charged.
+
+    ``debit_id`` is recorded by :func:`consume_daily_budget`, so two processes
+    holding copies of the same debit cannot decrement the ledger twice and a
+    retry after a crash is idempotent.  Legacy debit dicts without an id keep
+    the old in-memory guard for compatibility with older callers.
+    """
+    ledger_path = debit.get("ledger_path")
+    path = Path(str(ledger_path)) if ledger_path else daily_budget_path()
     if path is None:
         raise RuntimeError("DATA_ROOT_UNSET: daily budget refund unavailable")
+    data_root = path.parents[1] if path.parent.name == "state" else None
+    debit_id = str(debit.get("debit_id") or "").strip()
     with path_lock(path):
         doc = json.loads(path.read_text(encoding="utf-8-sig"))
-        entry = doc["roots"].get(debit["root_id"])
-        if not entry or entry.get("date") != debit["date"] or debit.get("refunded"):
-            return
-        if doc.get("schema") != DAILY_BUDGET_SCHEMA or entry["used"] < 1:
+        if not isinstance(doc, dict) or doc.get("schema") != DAILY_BUDGET_SCHEMA:
             raise ValueError("Invalid daily budget ledger")
-        entry["used"] -= 1
+        entry = (doc.get("roots") or {}).get(debit["root_id"])
+        if not entry or entry.get("date") != debit["date"]:
+            return {"ok": True, "refunded": False, "reason": "stale_or_missing_entry"}
+        debits = entry.get("debits") if isinstance(entry.get("debits"), dict) else {}
+        record = debits.get(debit_id) if debit_id else None
+        if debit.get("refunded") or (record is not None and record.get("refunded") is True):
+            return {"ok": True, "refunded": False, "reason": "already_refunded"}
+        if debit_id and record is None and debits:
+            # The ledger knows debits for this entry but not this id: never
+            # apply a foreign/stale debit to the wrong day or root.
+            return {"ok": False, "refunded": False, "reason": "unknown_debit_id"}
+        if int(entry.get("used") or 0) < 1:
+            raise ValueError("Invalid daily budget ledger: used < 1")
+        entry["used"] = int(entry["used"]) - 1
+        if record is not None:
+            record["refunded"] = True
+            record["refunded_at"] = utc_now()
         entry["updated_at"] = doc["updated_at"] = utc_now()
         atomic_write_json(path, doc)
         debit["refunded"] = True
-    append_tier_audit(dict(debit, decision="AUTO_REFUND"))
+    append_tier_audit(dict(debit, decision="AUTO_REFUND"), data_root=data_root)
+    return {"ok": True, "refunded": True, "used": int(entry["used"])}
 
 
 def _is_sensitive_or_escape_relpath(raw: str) -> bool:

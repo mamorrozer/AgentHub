@@ -398,8 +398,12 @@ class DogfoodP0FixesTests(unittest.TestCase):
                 stale_after_seconds=0,
             ))
             self.assertTrue(rec1["ok"])
-            self.assertEqual(rec1["settled"], 1)
-            self.assertEqual(rec1["remaining_reserved"], 0)
+            # R17-D02: a STARTED launch may already be billable even when the
+            # usage response was lost. Bulk "released" must refuse it; only an
+            # explicit zero-token reason or a consumed decision can settle it.
+            self.assertEqual(rec1["settled"], 0)
+            self.assertEqual(rec1["skipped_started"], [rid])
+            self.assertEqual(rec1["remaining_reserved"], 1)
             rec2 = cli.cmd_budget(SimpleNamespace(
                 budget_cmd="reconcile",
                 project=str(db_proj),
@@ -409,7 +413,13 @@ class DogfoodP0FixesTests(unittest.TestCase):
                 stale_after_seconds=0,
             ))
             self.assertEqual(rec2["settled"], 0)
-            self.assertEqual(rec2["remaining_reserved"], 0)
+            self.assertEqual(rec2["remaining_reserved"], 1)
+            with QuotaState(db_path) as qs:
+                charged = qs.resolve(rid, "consumed", evidence="started; charge conservatively")
+            self.assertTrue(charged["ok"])
+            with QuotaState(db_path) as qs:
+                self.assertEqual(qs.snapshot()["buckets"][0]["spent"], 1)
+                self.assertEqual(qs.snapshot()["buckets"][0]["reserved"], 0)
 
     def test_data_root_path_conflict_and_headless_mcp_stderr_propagation(self):
         from antigravity_worker.adapter import AntigravityCliWorkerAdapter

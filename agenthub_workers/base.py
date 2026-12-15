@@ -140,6 +140,7 @@ class BaseWorkerAdapter:
                 "next_attempt_required": document.get("next_attempt_required", False),
                 "prepared": document.get("prepared"),
                 "launch": self._public_launch(document.get("launch")),
+                "start_outcome": document.get("start_outcome"),
                 "idempotent": (data or {}).get("idempotent", False),
                 "test_only": not self.real_mode,
                 **(data or {}),
@@ -451,11 +452,16 @@ class BaseWorkerAdapter:
                       "next_attempt_required": True},
             )
         if document["status"] != "PREPARED":
-            return self._envelope_for_state("start", document, status=document["status"],
-                                            reason_code="PROCESS_NOT_STARTED")
+            status = document["status"]
+            reason = ("PROCESS_NOT_STARTED"
+                      if status in {"BLOCKED", "REJECTED", "MANUAL_REQUIRED"}
+                      else "NO_SAFE_REPLAY")
+            return self._envelope_for_state("start", document, status=status,
+                                            reason_code=reason)
         if self._broker is None:
             state.transition("BLOCKED", "LAUNCH_BROKER_UNAVAILABLE",
-                             detail=str(self._broker_error or "no broker"))
+                             detail=str(self._broker_error or "no broker"),
+                             start_outcome="NOT_STARTED")
             return self._envelope_for_state("start", state)
         try:
             response = self._broker.start(document["prepared"])
@@ -463,18 +469,44 @@ class BaseWorkerAdapter:
             ledger = BudgetLedger(self._run_root(task),
                                   document["budget"]["max_launches"],
                                   test_only=not self.real_mode)
-            ledger.release(task, reason=exc.code)
-            state.transition("BLOCKED", exc.code, detail=exc.detail,
-                             budget=ledger.snapshot())
+            disposition = getattr(exc, "start_outcome", None) or "UNKNOWN"
+            if disposition == "NOT_STARTED":
+                ledger.release(task, reason=exc.code)
+                state.transition("BLOCKED", exc.code, detail=exc.detail,
+                                 budget=ledger.snapshot(),
+                                 start_outcome="NOT_STARTED")
+                return self._envelope_for_state("start", state)
+            if disposition == "STARTED_UNVERIFIED":
+                state.transition("UNCERTAIN", exc.code, detail=exc.detail,
+                                 budget=ledger.snapshot(),
+                                 start_outcome="STARTED_UNVERIFIED")
+                state.event("LAUNCH_STARTED_UNVERIFIED", {
+                    "reason_code": exc.code,
+                })
+                return self._envelope_for_state("start", state)
+            state.transition("UNCERTAIN", exc.code, detail=exc.detail,
+                             budget=ledger.snapshot(),
+                             start_outcome="UNKNOWN")
             return self._envelope_for_state("start", state)
         if not response["started"]:
             ledger = BudgetLedger(self._run_root(task),
                                   document["budget"]["max_launches"],
                                   test_only=not self.real_mode)
-            ledger.release(task, reason=response.get("reason_code") or "PROCESS_NOT_STARTED")
-            state.transition("FAILED", "PROCESS_NOT_STARTED",
+            disposition = str(response.get("start_outcome") or "UNKNOWN").upper()
+            if disposition not in {"NOT_STARTED", "UNKNOWN", "STARTED_UNVERIFIED"}:
+                disposition = "UNKNOWN"
+            if disposition == "NOT_STARTED":
+                ledger.release(task, reason=response.get("reason_code") or "PROCESS_NOT_STARTED")
+                state.transition("FAILED", "PROCESS_NOT_STARTED",
+                                 detail=response.get("detail"),
+                                 budget=ledger.snapshot(),
+                                 start_outcome="NOT_STARTED")
+                return self._envelope_for_state("start", state)
+            state.transition("UNCERTAIN",
+                             response.get("reason_code") or "START_OUTCOME_UNKNOWN",
                              detail=response.get("detail"),
-                             budget=ledger.snapshot())
+                             budget=ledger.snapshot(),
+                             start_outcome=disposition)
             return self._envelope_for_state("start", state)
         ledger = BudgetLedger(self._run_root(task),
                               document["budget"]["max_launches"],
@@ -482,6 +514,7 @@ class BaseWorkerAdapter:
         consumed = ledger.consume(task)
         state.transition(
             "RUNNING", "OK", launch=response, budget=consumed["snapshot"],
+            start_outcome="STARTED",
         )
         state.event("LAUNCH_STARTED", {
             "launch_id": response.get("launch_id"),

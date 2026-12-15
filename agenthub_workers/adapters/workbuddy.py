@@ -76,9 +76,11 @@ class WorkBuddyAcpAdapter(BaseWorkerAdapter):
         except FileNotFoundError:
             return self._base_envelope(operation, task, "BLOCKED",
                                        "ACP_INITIALIZE_UNPROVEN",
-                                       reason_detail="no verified ACP session exists")
+                                       reason_detail="no verified ACP session exists",
+                                       data={"start_outcome": "NOT_STARTED"})
         return self._envelope_for_state(operation, document, status="BLOCKED",
-                                        reason_code="ACP_INITIALIZE_UNPROVEN")
+                                        reason_code="ACP_INITIALIZE_UNPROVEN",
+                                        data={"start_outcome": "NOT_STARTED"})
 
     def cleanup(self, task):
         state = self._state_for(task)

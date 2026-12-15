@@ -94,11 +94,13 @@ class WorkBuddyManualAdapter(BaseWorkerAdapter):
             document = state.get()
         except FileNotFoundError:
             return self._base_envelope("start", task, "BLOCKED", "PROCESS_NOT_STARTED",
-                                       reason_detail="prepare must be called first")
+                                       reason_detail="prepare must be called first",
+                                       data={"start_outcome": "NOT_STARTED"})
         if document["status"] == "PREPARED":
             state.transition("MANUAL_REQUIRED", "MANUAL_ONLY",
                              detail="no automatic WorkBuddy start; operator handoff required",
-                             replay_allowed=False, next_attempt_required=True)
+                             replay_allowed=False, next_attempt_required=True,
+                             start_outcome="NOT_STARTED")
             return self._envelope_for_state("start", state)
         return self._envelope_for_state("start", document)
 

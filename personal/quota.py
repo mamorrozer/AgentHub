@@ -360,6 +360,19 @@ def release_zero_token_failure(decision: dict, *, reason: str, evidence: str) ->
     return state.release_zero_token_failure(reservation_id, reason=reason, evidence=evidence)
 
 
+def release_not_started(decision: dict, *, reason: str, evidence: str) -> dict:
+    """Release only with positive proof that no process was started."""
+    reservation_id = decision.get("reservation_id")
+    if reservation_id is None:
+        return {"ok": False, "code": "NO_RESERVATION",
+                "action": "release_not_started", "billable": None}
+    _, state = _lifecycle_state(decision)
+    if state is None:
+        return {"ok": False, "code": "STATE_UNAVAILABLE",
+                "action": "release_not_started", "billable": None}
+    return state.release_not_started(reservation_id, reason=reason, evidence=evidence)
+
+
 def reconcile_uncertain(
     project,
     *,
@@ -368,6 +381,7 @@ def reconcile_uncertain(
     evidence: str = "operator reconcile",
     stale_after_seconds: float = 0,
     reservation_id: int | None = None,
+    allow_launching: bool = False,
 ) -> dict:
     """Idempotently settle stuck RESERVED/UNCERTAIN reservations in project quota.sqlite3."""
     from tools.engineering_ops import quota_state
@@ -383,6 +397,7 @@ def reconcile_uncertain(
             evidence=evidence,
             stale_after_seconds=stale_after_seconds,
             reservation_id=reservation_id,
+            allow_launching=allow_launching,
         )
     finally:
         state.close()
