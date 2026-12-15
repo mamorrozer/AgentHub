@@ -184,6 +184,21 @@ def main(argv: list[str]) -> int:
     if mode == "fail":
         return fail(request, "SYNTHETIC_WORKER_FAILED", "requested failure mode", 3)
 
+    repair = None
+    if mode.startswith("repair_"):
+        # -I -S excludes the working directory. Load only the pinned host module.
+        helper = Path(__file__).resolve().with_name("repair_goal.py")
+        if sha256_file(helper) != request.get("repair_sha256"):
+            return fail(request, "REPAIR_SCRIPT_HASH_MISMATCH", "host module changed")
+        sys.path.insert(0, str(helper.parent))
+        import repair_goal
+        try:
+            repair = repair_goal.execute(request, cwd)
+            if sorted(repair) != sorted(request["expected_artifacts"]):
+                raise ValueError("artifact set mismatch")
+        except (OSError, ValueError, SyntaxError, RecursionError) as exc:
+            return fail(request, "REPAIR_REJECTED", str(exc))
+
     outputs = cwd / "outputs"
     outputs.mkdir(parents=True, exist_ok=True)
     expected = list(request.get("expected_artifacts") or [])
@@ -192,7 +207,9 @@ def main(argv: list[str]) -> int:
     for rel in written:
         target = outputs / rel
         target.parent.mkdir(parents=True, exist_ok=True)
-        if mode.startswith("python_"):
+        if repair is not None:
+            payload = repair[rel]
+        elif mode.startswith("python_"):
             try:
                 payload = package_output(request)
             except (OSError, ValueError, SyntaxError, RecursionError) as exc:

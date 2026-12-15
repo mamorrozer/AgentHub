@@ -41,7 +41,8 @@ ARTIFACT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,158}$")
 JOB_ID_RE = re.compile(r"^N02-[A-Z0-9][A-Z0-9-]{3,40}$")
 
 RUNNER_MODES = ("ok", "sleep", "fail", "partial", "mismatch", "tree", "crash",
-                "python_bundle", "python_check", "python_review")
+                "python_bundle", "python_check", "python_review",
+                "repair_diagnose", "repair_propose", "repair_refine", "repair_accept")
 
 MAX_UNITS = 4
 MAX_UNIT_INPUTS = 12
@@ -65,10 +66,45 @@ def _artifact_rel(value: str) -> str:
     return text
 
 
-def plan_goal(goal):
+def _repair_plan(root):
+    """Discover all root test_<module>.py pairs, never silently truncate."""
+    if root is None or not root.is_dir():
+        raise p.DraftError("PROJECT_CONTENT_ROOT", "registered files directory required")
+    tests = sorted(item.name for item in root.iterdir()
+                   if item.name.startswith("test_") and item.name.endswith(".py"))
+    if not tests or len(tests) * 2 > MAX_UNIT_INPUTS:
+        raise p.DraftError("REPAIR_SCOPE", "expected 1-6 test_<module>.py pairs")
+    sources = []
+    for test in tests:
+        source = test[5:]
+        if (not re.fullmatch(r"[A-Za-z_]\w*\.py", source)
+                or source.startswith("test_") or not (root / source).is_file()):
+            raise p.DraftError("REPAIR_SCOPE", "every test needs a matching Python module")
+        sources.append(source)
+    paths = sorted(tests + sources)
+
+    def unit(role, outputs, objective, parents=()):
+        return dict(unit_id=role, worker="synthetic", inputs=paths, prompt=objective,
+                    runner_mode="repair_" + role, expected_artifacts=outputs,
+                    depends_on=list(parents))
+
+    return [
+        unit("diagnose", ["baseline.json"], "Record actual results of every project assertion"),
+        unit("propose", ["proposal.json"], "Search minimal single-operator fixes"),
+        unit("refine", ["candidate.json"], "Rework unresolved failures using baseline feedback",
+             ("diagnose", "propose")),
+        unit("accept", ["candidate.zip", "review.json"], "Recheck original and candidate independently",
+             ("diagnose", "propose", "refine")),
+    ]
+
+
+def plan_goal(goal, root=None):
     """Compile a supported goal into an ordinary bounded E05 DAG."""
     if not isinstance(goal, str):
         return None
+    if goal.strip().casefold() in {"修复失败的 python 测试", "修复项目中失败的 python 测试",
+                                   "fix failing python tests"}:
+        return _repair_plan(root)
     match = re.fullmatch(r"(?:打包并校验 Python 源码|package Python sources)[:：](.+)", goal.strip())
     if not match:
         return None
@@ -220,10 +256,12 @@ def normalize(raw: dict, *, project_root, project, moment):
         raise p.DraftError("ASYNC_SCHEMA", "async.schema must be %r" % SCHEMA)
 
     units_raw = spec.get("units")
-    plan = plan_goal(goal)
+    plan = plan_goal(goal, project_root / project["content_root"])
     if plan is not None:
         if ("units" in spec and units_raw != plan) or constraints:
-            raise p.DraftError("PACKAGE_PLAN", "package goal requires the fixed review plan")
+            raise p.DraftError("PACKAGE_PLAN", "goal requires its complete review plan")
+        if "max_launches" in spec and spec["max_launches"] != len(plan):
+            raise p.DraftError("ASYNC_LAUNCH_BUDGET", "goal requires the complete launch budget")
         units_raw = plan
     elif "units" not in spec:
         raise p.DraftError("GOAL_UNSUPPORTED", "provide units or a supported goal")
@@ -240,8 +278,8 @@ def normalize(raw: dict, *, project_root, project, moment):
     resolved = {}
     for index, item in enumerate(units_raw):
         unit = _normalize_unit(item, index, content_root, seen_units)
-        if plan is None and unit["runner_mode"].startswith("python_"):
-            raise p.DraftError("PACKAGE_PLAN", "package modes require the complete goal plan")
+        if plan is None and unit["runner_mode"].startswith(("python_", "repair_")):
+            raise p.DraftError("PACKAGE_PLAN", "reserved modes require a complete goal plan")
         seen_units.add(unit["unit_id"])
         units.append(unit)
         for source in unit["inputs"]:

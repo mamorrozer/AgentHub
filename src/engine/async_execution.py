@@ -204,6 +204,8 @@ def request_for(scope, spec, *, root: Path):
         "execution_tier": "SYNTHETIC",
         "test_only": True,
     }
+    if mode.startswith("repair_"):
+        request["repair_sha256"] = protocol.sha256_file(WORKER.with_name("repair_goal.py"))
     request_path = attempt / "request.json"
     request_path.write_text(json.dumps(request, ensure_ascii=False, indent=2,
                                        sort_keys=True) + "\n", encoding="utf-8")
@@ -221,7 +223,8 @@ def request_for(scope, spec, *, root: Path):
         "timeout_seconds": max(1.0, int(spec["timeout_ms"]) / 1000.0),
         "prompt_sha256": protocol.sha256_text(unit["prompt"]),
         "input_manifest_sha256": protocol.sha256_text(
-            json.dumps([inputs, dependencies], sort_keys=True, separators=(",", ":"))),
+            json.dumps([inputs, dependencies, request.get("repair_sha256")],
+                       sort_keys=True, separators=(",", ":"))),
         "budget": {"max_launches": 1},
         # The local profile is a documented TEST_ONLY substitute: the broker
         # gates require the production-shaped selectors, while the port report
