@@ -172,8 +172,9 @@ class TestUnavailableHandoffs(unittest.TestCase):
         config = pl.load_clients()
         handoffs = pl.unavailable_handoffs(config)
         self.assertEqual(set(handoffs), {
-            "workbuddy-acp", "workbuddy-intl", "antigravity-local",
-            "antigravity-local-claude", "antigravity-cli", "antigravity-cli-test",
+            "workbuddy-acp", "workbuddy-cn", "workbuddy-intl",
+            "antigravity-local", "antigravity-local-claude",
+            "antigravity-cli", "antigravity-cli-test",
             "antigravity-cli-complex", "antigravity-cli-review",
         })
         for entry in handoffs.values():
@@ -183,6 +184,16 @@ class TestUnavailableHandoffs(unittest.TestCase):
             "handoff": "workbuddy-manual",
             "automatic_dispatch": False,
         })
+        self.assertEqual(handoffs["workbuddy-cn"], {
+            "reason_code": "MANUAL_REQUIRED",
+            "handoff": "workbuddy-manual",
+            "automatic_dispatch": False,
+        })
+        workbuddy_cn = config["clients"]["workbuddy-cn"]
+        self.assertIs(workbuddy_cn["enabled"], False)
+        self.assertEqual(workbuddy_cn["availability"], "MANUAL_REQUIRED")
+        self.assertEqual(workbuddy_cn["model"], "UNKNOWN")
+        self.assertEqual(workbuddy_cn["quota_state"], "UNKNOWN")
         codex = config["clients"]["codex"]
         self.assertIs(codex["enabled"], True)
         for key in ("auto_dispatch_candidate", "real_mode", "real_preflight_approved"):

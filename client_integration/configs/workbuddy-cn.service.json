@@ -1,0 +1,90 @@
+{
+  "schema": "agenthub.client-service/1",
+  "profile": "PERSONAL_LOCAL",
+  "note": "Fail-closed candidate descriptor for WorkBuddy domestic (CN) build. Desktop app presence never implies verified CLI, ACP, Headless, or model execution eligibility.",
+  "clients": {
+    "workbuddy-cn": {
+      "adapter_kind": "workbuddy-headless",
+      "client_id": "workbuddy-cn",
+      "adapter_id": "workbuddy-cn-headless-adapter",
+      "region": "CN",
+      "enabled": false,
+      "real_mode": false,
+      "real_preflight_approved": false,
+      "availability": "MANUAL_REQUIRED",
+      "cli_available": false,
+      "acp_verified": false,
+      "headless_verified": false,
+      "execution_verified": false,
+      "auto_executable": false,
+      "auto_dispatch_candidate": false,
+      "manual_handoff": true,
+      "handoff": "workbuddy-manual",
+      "reason_code": "MANUAL_REQUIRED",
+      "real_status": "NOT_PROVEN",
+      "status_reason": "CN_SURFACE_UNVERIFIED",
+      "surfaces": {
+        "desktop_app": {
+          "status": "UNKNOWN",
+          "implies_cli_or_acp": false
+        },
+        "cli": {
+          "available": false,
+          "status": "UNKNOWN"
+        },
+        "acp": {
+          "verified": false,
+          "status": "ACP_INITIALIZE_UNPROVEN"
+        },
+        "headless": {
+          "verified": false,
+          "status": "NOT_PROVEN"
+        },
+        "model_service": {
+          "verified": false,
+          "models": "UNKNOWN"
+        },
+        "execution_eligibility": {
+          "auto_executable": false,
+          "execution_verified": false,
+          "manual_handoff": true
+        }
+      },
+      "executable": null,
+      "argv_prefix": [],
+      "extra_args": [],
+      "permission_mode": "default",
+      "tools": "",
+      "model": "UNKNOWN",
+      "free_models": [],
+      "paid_fallback": false,
+      "quota_source": "UNKNOWN",
+      "quota_state": "UNKNOWN",
+      "quota_remaining": "UNKNOWN",
+      "quota": {
+        "source": "UNKNOWN",
+        "state": "UNKNOWN",
+        "remaining": "UNKNOWN"
+      },
+      "timeout_seconds": 180,
+      "max_launches": 1,
+      "retry": "FORBIDDEN",
+      "env_allowlist": [
+        "PATH",
+        "SystemRoot",
+        "WINDIR",
+        "TEMP",
+        "TMP",
+        "HOME",
+        "USERPROFILE",
+        "LOCALAPPDATA",
+        "APPDATA",
+        "COMSPEC"
+      ],
+      "env_set": {
+        "CODEBUDDY_DISABLE_AUTOUPDATE": "1",
+        "NO_COLOR": "1"
+      }
+    }
+  }
+}
