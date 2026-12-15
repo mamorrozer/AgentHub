@@ -432,6 +432,15 @@ class QuotaState:
                 "remaining": remaining}
 
     # ------------------------------------------------------------------ commit
+    @staticmethod
+    def _settle_bucket(conn, row, *, spent):
+        cur = conn.execute(
+            "UPDATE quota_buckets SET reserved=reserved-1, spent=spent+? "
+            "WHERE client=? AND role=? AND reserved>0",
+            (int(spent), row["client"], row["role"]))
+        if cur.rowcount != 1:
+            raise RuntimeError("INCONSISTENT_RESERVATION_COUNTER")
+
     def commit(self, reservation_id, *, usage=None, session_id=None,
                observed_model=None):
         now = self.clock()
@@ -453,10 +462,7 @@ class QuotaState:
                 return {"ok": False, "code": "RESERVATION_RELEASED"}
 
             if row["quota_source"] == "bucket":
-                conn.execute(
-                    "UPDATE quota_buckets SET spent = spent + 1, reserved = reserved - 1 "
-                    "WHERE client=? AND role=? AND reserved > 0",
-                    (row["client"], row["role"]))
+                self._settle_bucket(conn, row, spent=True)
             values, extra = self._split_usage(usage)
             # 未上报 token = UNKNOWN，不是 0；一旦上报则记为 REPORTED。
             usage_status = "REPORTED" if usage is not None else "UNKNOWN"
@@ -510,11 +516,7 @@ class QuotaState:
             if state == "COMMITTED":
                 return {"ok": False, "code": "ALREADY_COMMITTED"}
             if row["quota_source"] == "bucket":
-                conn.execute(
-                    "UPDATE quota_buckets SET reserved = reserved - 1 "
-                    "WHERE client=? AND role=? AND reserved > 0",
-                    (row["client"], row["role"]),
-                )
+                self._settle_bucket(conn, row, spent=False)
             conn.execute(
                 "UPDATE reservations SET state='RELEASED', updated_at=?, "
                 "release_reason=? WHERE reservation_id=?",
@@ -561,7 +563,16 @@ class QuotaState:
         settled_ids: list[int] = []
         with self._transaction() as conn:
             query = "SELECT reservation_id, client, role, quota_source, operation_kind, request_key, created_at FROM reservations WHERE state='RESERVED'"
-            params: list[object] = []
+            # RESERVED is also the accounting state during a live launch.
+            # Only a targeted decision may settle a pre-launch reservation.
+            query += """ AND (EXISTS (
+                SELECT 1 FROM reservation_lifecycle AS l
+                WHERE l.reservation_id=reservations.reservation_id AND l.phase='UNCERTAIN'
+            ) OR (? AND NOT EXISTS (
+                SELECT 1 FROM reservation_lifecycle AS l
+                WHERE l.reservation_id=reservations.reservation_id
+            )))"""
+            params: list[object] = [int(reservation_id is not None)]
             if client:
                 query += " AND client=?"
                 params.append(str(client))
@@ -576,11 +587,7 @@ class QuotaState:
                 rid = int(row["reservation_id"])
                 if norm_outcome == "released":
                     if row["quota_source"] == "bucket":
-                        conn.execute(
-                            "UPDATE quota_buckets SET reserved = reserved - 1 "
-                            "WHERE client=? AND role=? AND reserved > 0",
-                            (row["client"], row["role"]),
-                        )
+                        self._settle_bucket(conn, row, spent=False)
                     conn.execute(
                         "UPDATE reservations SET state='RECONCILED_RELEASED', updated_at=?, "
                         "release_reason=? WHERE reservation_id=?",
@@ -606,11 +613,7 @@ class QuotaState:
                     )
                 else:
                     if row["quota_source"] == "bucket":
-                        conn.execute(
-                            "UPDATE quota_buckets SET reserved = reserved - 1, spent = spent + 1 "
-                            "WHERE client=? AND role=? AND reserved > 0",
-                            (row["client"], row["role"]),
-                        )
+                        self._settle_bucket(conn, row, spent=True)
                     conn.execute(
                         "INSERT OR IGNORE INTO usage_records "
                         "(reservation_id,usage_status,reported_at) VALUES (?,'UNKNOWN',?)",
@@ -678,10 +681,7 @@ class QuotaState:
                 return {"ok": True, "reservation_id": reservation_id,
                         "state": state}
             if row["quota_source"] == "bucket":
-                conn.execute(
-                    "UPDATE quota_buckets SET reserved = reserved - 1 "
-                    "WHERE client=? AND role=? AND reserved > 0",
-                    (row["client"], row["role"]))
+                self._settle_bucket(conn, row, spent=False)
             conn.execute(
                 "UPDATE reservations SET state='RELEASED', updated_at=?, "
                 "release_reason=? WHERE reservation_id=?",
@@ -774,12 +774,7 @@ class QuotaState:
             if outcome == "not_started" and started:
                 return {"ok": False, "code": "ALREADY_STARTED"}
             if row["quota_source"] == "bucket":
-                cur = conn.execute(
-                    'UPDATE quota_buckets SET reserved=reserved-1, spent=spent+? '
-                    'WHERE client=? AND role=? AND reserved>0',
-                    (int(outcome == "consumed"), row["client"], row["role"]))
-                if cur.rowcount != 1:
-                    raise RuntimeError("INCONSISTENT_RESERVATION_COUNTER")
+                self._settle_bucket(conn, row, spent=outcome == "consumed")
             if outcome == "consumed":
                 conn.execute(
                     "INSERT OR IGNORE INTO usage_records "
