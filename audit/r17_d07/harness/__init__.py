@@ -1,0 +1,1 @@
+"""Acceptance harness: real MCP stdio child processes, temp data roots, synthetic workers."""
