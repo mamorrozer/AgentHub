@@ -69,8 +69,8 @@ class RepairJobTests(unittest.TestCase, E05Case):
         baseline = run_fixture()
         self.assertNotEqual(baseline.returncode, 0)
         self.assertIn(b"AssertionError", baseline.stderr)
-        subprocess.run(["git", "apply", "--check", str(patch)], cwd=work, check=True)
-        subprocess.run(["git", "apply", str(patch)], cwd=work, check=True)
+        subprocess.run(["git", "-c", "core.autocrlf=false", "apply", "--check", str(patch)], cwd=work, check=True)
+        subprocess.run(["git", "-c", "core.autocrlf=false", "apply", str(patch)], cwd=work, check=True)
         with ZipFile(items["accept/candidate.zip"]) as z:
             for name in before:
                 self.assertEqual((work / name).read_bytes(), z.read(name))
@@ -105,6 +105,28 @@ class RepairJobTests(unittest.TestCase, E05Case):
         (self.files / "test_missing.py").write_bytes(b"assert False\n")
         with self.assertRaises(AsyncJobError):
             service.submit(job)
+
+    def test_parallel_single_and_double_edit_mixed_newlines(self):
+        job = self.fixture()
+        (self.files / "tax.py").write_bytes(b"def tax(n):\n    return n % 10")
+        service = self.service()
+        key = service.submit(dict(job, goal="fix failing Python tests"))["job_id"]
+        self.assertEqual(self.supervisor().returncode, 0)
+        items = {a["name"]: Path(a["path"]) for a in service.collect(key)["artifacts"]}
+        report = json.loads(items["accept/review.json"].read_bytes())
+        self.assertEqual(report["changed"], ["prices.py", "tax.py"])
+        self.assertEqual(report["reworked"], ["prices.py"])
+        self.assertEqual(report["failed_before"], 5)
+        work = self.root / "patched"
+        work.mkdir()
+        for p in self.files.glob("*.py"):
+            (work / p.name).write_bytes(p.read_bytes())
+        subprocess.run(["git", "-c", "core.autocrlf=false", "apply",
+                        str(items["accept/changes.patch"])], cwd=work, check=True)
+        with ZipFile(items["accept/candidate.zip"]) as z:
+            self.assertEqual(z.read("tax.py"), b"def tax(n):\n    return n // 10")
+            self.assertEqual({p.name: p.read_bytes() for p in work.iterdir()},
+                             {name: z.read(name) for name in z.namelist()})
 
     def test_ambiguous_one_edit_is_not_selected(self):
         job = self.fixture()
