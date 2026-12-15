@@ -41,6 +41,9 @@ class _DummyBroker:
     supports_real_mode = True
     test_only = False
 
+    def __init__(self, data_root=None):
+        self.data_root = data_root
+
     def doctor(self):
         return {
             "status": "READY",
@@ -313,7 +316,7 @@ class DogfoodP0FixesTests(unittest.TestCase):
                         "executable_sha256": sha,
                         "timeout_seconds": 180,
                     },
-                    _DummyBroker(),
+                    _DummyBroker(data_root=data_root),
                     proj / ".agenthub_personal" / "state" / "workers",
                 )
                 with patch.object(_DummyBroker, "prepare", create=True, side_effect=lambda req: {"status": "PREPARED", "state": "PREPARED", "prepared_id": "prep-mock-1", "host_authorized": True, "grant": {"request_sha256": req["request_sha256"]}}):

@@ -17,8 +17,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import secrets
 import sys
+from pathlib import Path
 
 from .security_tier import ExecutionTier, parse_execution_tier, tier_contract
 
@@ -100,9 +102,26 @@ def build_launch_request(
     return payload
 
 
+def _coerce_data_root(value):
+    """Return a normalized explicit data root, or ``None``.
+
+    Mock/callable objects must never be silently stringified into a path; an
+    unusable value is simply unbound, which the admission path rejects.
+    """
+    if value is None or not isinstance(value, (str, os.PathLike)):
+        return None
+    try:
+        text = os.fspath(value)
+    except TypeError:
+        return None
+    if not isinstance(text, str) or not text.strip():
+        return None
+    return str(Path(text).resolve())
+
+
 class HostLaunchBrokerPort:
     def __init__(self, broker, *, trust_catalogue=None, deployment=None,
-                 security_policy=None, expected_scope=None):
+                 security_policy=None, expected_scope=None, data_root=None):
         if broker is None:
             raise BrokerError("LAUNCH_BROKER_UNAVAILABLE", "no broker injected")
         if getattr(broker, "is_host_broker", False) is not True:
@@ -110,6 +129,16 @@ class HostLaunchBrokerPort:
                               "broker must assert is_host_broker=True")
         self.broker = broker
         self.test_only = bool(getattr(broker, "test_only", False))
+        bound_root = data_root if data_root is not None else getattr(broker, "data_root", None)
+        self.data_root = _coerce_data_root(bound_root)
+        if (not self.test_only
+                and getattr(broker, "supports_real_mode", False) is True
+                and getattr(broker, "trust_profile", "") == ExecutionTier.LOCAL_TRUSTED_OWNER.value
+                and self.data_root is None):
+            raise BrokerError(
+                "BROKER_DATA_ROOT_UNBOUND",
+                "LOCAL_TRUSTED_OWNER broker must explicitly bind the authorization data root",
+            )
         self.name = type(broker).__name__
         self.trust_catalogue = trust_catalogue
         self.deployment = deployment
@@ -269,7 +298,13 @@ class HostLaunchBrokerPort:
         digest = request.get("request_sha256")
         if digest in self._owner_tty_confirmed:
             return
-        broker_data_root = getattr(self.broker, "data_root", None)
+        broker_data_root = self.data_root
+        if not broker_data_root:
+            # No silent fallback to AGENTHUB_DATA_DIR/the default data root.
+            raise BrokerError(
+                "BROKER_DATA_ROOT_UNBOUND",
+                "LOCAL_TRUSTED_OWNER authorization requires an explicit data root",
+            )
         from .owner_lease import verify_active_lease
         if verify_active_lease(
             cwd=request.get("cwd"),

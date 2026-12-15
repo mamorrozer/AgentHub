@@ -277,6 +277,15 @@ class TestWorkBuddyStreamParserAndUsage(unittest.TestCase):
         self.assertFalse(mismatch["ok"])
         self.assertEqual(mismatch["reason_code"], "MODEL_MISMATCH")
 
+        unreported = _jsonl(
+            _init_event(model=None),
+            _assistant_text("ok", model=None),
+            _result_event(),
+        )
+        missing = parse_workbuddy_stream(unreported, expected_model="hy4flash")
+        self.assertFalse(missing["ok"])
+        self.assertEqual(missing["reason_code"], "MODEL_UNVERIFIED")
+
     def test_usage_stage_overwrite_snapshot_dedup_and_missing_credits(self):
         stages = [
             {"id": "s1", "source": "llm", "model": "deepseek-v4.1-flash",

@@ -172,16 +172,58 @@ def list_leases(data_root: Path | str | None = None) -> list[dict[str, Any]]:
     return out
 
 
-def revoke_lease(project: Path | str | None = None, *, data_root: Path | str | None = None) -> dict[str, Any]:
+def _lease_contains(item: dict[str, Any], target: Path) -> bool:
+    """True when the lease root is the target or one of its ancestors.
+
+    ``verify_active_lease`` accepts any cwd below the granted root, so
+    revocation must use the same containment rule instead of exact equality.
+    """
+    raw = item.get("project_root")
+    if not isinstance(raw, str) or not raw:
+        return False
+    try:
+        Path(raw).resolve()
+        target.relative_to(Path(raw).resolve())
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def revoke_lease(
+    project: Path | str | None = None,
+    *,
+    data_root: Path | str | None = None,
+    lease_id: str | None = None,
+) -> dict[str, Any]:
+    """Revoke one exact lease, or every lease covering ``project``.
+
+    Passing ``lease_id`` is the preferred path: it cannot be confused by a
+    caller running from a subdirectory.  A missing lease is reported as a
+    failure (``ok=False``) rather than a silent success.
+    """
     path = lease_store_path(data_root)
     if path is None:
-        return {"ok": True, "revoked": 0, "remaining": 0}
+        return {"ok": False, "revoked": 0, "remaining": 0,
+                "detail": "DATA_ROOT_UNSET"}
     leases = _load_store(path)
+    if lease_id is not None:
+        wanted = str(lease_id)
+        kept = [item for item in leases if str(item.get("lease_id") or "") != wanted]
+        revoked = len(leases) - len(kept)
+        if revoked:
+            _save_store(path, kept)
+        return {
+            "ok": revoked > 0,
+            "revoked": revoked,
+            "remaining": len(kept),
+            "lease_id": wanted,
+            "detail": None if revoked else "LEASE_NOT_FOUND",
+        }
     if project is None:
         _save_store(path, [])
         return {"ok": True, "revoked": len(leases), "remaining": 0}
-    target = str(Path(project).resolve()).casefold()
-    kept = [item for item in leases if str(item.get("project_root") or "").casefold() != target]
+    target = Path(project).resolve()
+    kept = [item for item in leases if not _lease_contains(item, target)]
     _save_store(path, kept)
     return {"ok": True, "revoked": len(leases) - len(kept), "remaining": len(kept)}
 
