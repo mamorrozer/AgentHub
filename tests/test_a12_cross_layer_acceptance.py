@@ -42,11 +42,12 @@ from tests.e05_harness import E05Case
 class A12AcceptanceTests(A12CaseMixin, unittest.TestCase, E05Case):
     def setUp(self):
         case_dir = evidence_dir() / self.id().replace(".", "_")
-        self.isolation = Isolation(case_dir)
-        self.isolation.__enter__()
-
-    def tearDown(self):
-        self.isolation.__exit__(None, None, None)
+        if self._testMethodName.startswith(("test_013_", "test_014_")):
+            # Migrated N02 roots must be external even when evidence is in-tree.
+            import tempfile
+            external = self.enterContext(tempfile.TemporaryDirectory())
+            case_dir = Path(external)
+        self.isolation = self.enterContext(Isolation(case_dir))
 
     def _assert_no_model_execution(self, result: dict) -> None:
         self.assertIn(result["data"].get("model_request"), (None, "NONE"))
