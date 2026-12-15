@@ -55,6 +55,34 @@ class ProductVersionMigrationTests(unittest.TestCase):
                 self.assertTrue(verified['ok'], verified)
             self.assertEqual(fsutil.read_json(root / '.ahmig/data_epoch.json')['epoch'], 402)
 
+    def test_v060_candidate_fresh_root_only(self):
+        version = '0.6.0-preview-candidate'
+        self.assertEqual(versions.normalize(version), versions.TARGET)
+        for raw in ('0.6.1-preview-candidate', '0.6.0-preview-candidate-extra', '0.6.0'):
+            self.assertIsNone(versions.normalize(raw), raw)
+        for source in (version, '0.5.1-preview-candidate', '0.4.2-preview'):
+            with self.subTest(source=source), tempfile.TemporaryDirectory() as tmp:
+                root, app = Path(tmp) / 'data', Path(tmp) / 'app'
+                root.mkdir()
+                app.mkdir()
+                fsutil.atomic_write_json(root / 'data_root.meta.json',
+                                         {'version': source, 'build_id': 'test'})
+                fsutil.atomic_write_json(app / 'VERSION.json',
+                                         {'version': version, 'build_id': 'test'})
+                before = fsutil.tree_manifest(root)['tree_digest']
+                with patch.dict(os.environ, {'AGENTHUB_DATA_DIR': str(root)}):
+                    request = {'data_root': str(root), 'app_root': str(app)}
+                    result = api.upgrade(dict(request, mode='apply'))
+                    if source != version:
+                        self.assertFalse(result['ok'], result)
+                        self.assertEqual(result['code'], 'E_VERSION_UNSUPPORTED')
+                        self.assertEqual(fsutil.tree_manifest(root)['tree_digest'], before)
+                        continue
+                    self.assertTrue(result['ok'], result)
+                    verified = api.upgrade(dict(request, mode='verify'))
+                    self.assertTrue(verified['ok'], verified)
+                    self.assertEqual(fsutil.read_json(root / '.ahmig/data_epoch.json')['epoch'], 402)
+
     def test_unknown_product_not_masked_by_known_schema_marker(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

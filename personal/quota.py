@@ -367,6 +367,7 @@ def reconcile_uncertain(
     outcome: str = "released",
     evidence: str = "operator reconcile",
     stale_after_seconds: float = 0,
+    reservation_id: int | None = None,
 ) -> dict:
     """Idempotently settle stuck RESERVED/UNCERTAIN reservations in project quota.sqlite3."""
     from tools.engineering_ops import quota_state
@@ -381,6 +382,7 @@ def reconcile_uncertain(
             outcome=outcome,
             evidence=evidence,
             stale_after_seconds=stale_after_seconds,
+            reservation_id=reservation_id,
         )
     finally:
         state.close()

@@ -547,6 +547,7 @@ class QuotaState:
         outcome="released",
         evidence="",
         stale_after_seconds=0,
+        reservation_id=None,
     ):
         """Idempotently settle RESERVED/UNCERTAIN reservations (released or consumed)."""
         norm_outcome = str(outcome or "").strip().lower()
@@ -564,6 +565,9 @@ class QuotaState:
             if client:
                 query += " AND client=?"
                 params.append(str(client))
+            if reservation_id is not None:
+                query += " AND reservation_id=?"
+                params.append(int(reservation_id))
             if cutoff is not None:
                 query += " AND created_at <= ?"
                 params.append(cutoff)

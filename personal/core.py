@@ -416,7 +416,7 @@ def _antigravity_to_result(run_result: dict, project: Path, state_root: Path, ta
         and str(op.get("status") or "").upper() == "CANCELLED"
         for op in ops
     ):
-        if (project / ".agenthub_personal" / "stop.request").is_file():
+        if _stop_requested(project):
             status = "CANCELLED"
             reason_code = "CANCELLED"
         else:
@@ -469,6 +469,8 @@ def _antigravity_client_for(profile: str) -> str:
 
 
 def _stop_requested(project: Path) -> bool:
+    if (project / ".agenthub_personal" / "stop.request").is_file():
+        return True
     try:
         return bool(load_state(project)["control"].get("stop_requested"))
     except Exception:

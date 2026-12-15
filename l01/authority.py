@@ -241,6 +241,7 @@ class AuthorityGate:
                     result = quota.reconcile_uncertain(
                         self.project,
                         client=self.client,
+                        reservation_id=qdec.get("reservation_id") or -1,
                         outcome="released",
                         evidence=evidence or "start refused before launch",
                     )

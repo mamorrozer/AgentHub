@@ -127,6 +127,11 @@ def check_product_identity(inv: dict, target: str, app_root, checks) -> dict:
     if versions.normalize(identity["version"]) != target:
         raise Refusal("E_VERSION_UNKNOWN", "目标程序版本不在已审查的数据兼容范围",
                       {"program_identity": identity, "schema_target": target}, stage=REFUSAL_STAGE)
+    product = identity["version"].strip().lower().removeprefix("v").replace("_", "-")
+    declared = str(inv["version"].get("declared_version") or "").strip().lower()
+    if product in versions.SAME_PRODUCT_ONLY and declared.removeprefix("v").replace("_", "-") != product:
+        raise Refusal("E_VERSION_UNSUPPORTED", "This candidate requires its own data root",
+                      {"declared_version": declared, "program_identity": identity}, stage=REFUSAL_STAGE)
     source_core = versions.product_core(inv["version"].get("declared_version"))
     target_core = versions.product_core(identity["version"])
     if source_core and target_core and source_core > target_core:

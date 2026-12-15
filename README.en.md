@@ -13,7 +13,7 @@
   <p><sub>Console UI mockup showing the interface direction; it does not imply that every feature shown has passed acceptance.</sub></p>
 </div>
 
-> **Preview notice:** The v0.4.2 Preview candidate is for local acceptance only and has not been published as a GitHub Release. The complete real TTY approval → task execution → result readback flow is still awaiting manual acceptance. The project license is pending a maintainer decision; do not treat this candidate as an official or redistributable release.
+> **v0.6.0 local preview** · [Parallel dispatch](docs/V060_PARALLEL.md) · [MIT](LICENSE). Real provider acceptance and public release are separate steps.
 
 ## From project to result
 
@@ -72,6 +72,6 @@ flowchart LR
 - Online workers are disabled by default and the online budget is zero. Real providers and production workers are outside the local Preview's default acceptance scope.
 - Local execution uses the current Windows user's permissions. Only import projects you trust, and review the project, goal and actions at every approval.
 - A local TTY approval authorizes one explicit task. It is not an operating-system sandbox and cannot isolate arbitrary code that can run with the same Windows account privileges. Windows VM and real-browser isolation still need separate acceptance; this Preview makes no qualification claim for them.
-- The project license is pending a maintainer decision. See the [third-party notices](THIRD_PARTY_NOTICES.md) for third-party license and attribution details.
+- See the [MIT license](LICENSE). See the [third-party notices](THIRD_PARTY_NOTICES.md) for third-party license and attribution details.
 
 See the [known limitations](docs/KNOWN_LIMITATIONS.md) and [changelog](CHANGELOG.md) for current boundaries and version history. Development setup and verification commands are in the [contribution guide](CONTRIBUTING.md).

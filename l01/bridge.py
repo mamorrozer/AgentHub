@@ -678,7 +678,7 @@ def cleanup_step(
 
 def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
                  trust_catalogue=None, deployment=None, security_policy=None,
-                 expected_scope=None) -> dict:
+                 expected_scope=None, delivery_tree: Path | None = None) -> dict:
     """Execute one full L01 worker step through authorization, Host Broker, and delivery."""
     task = dict(request)
     task.setdefault("inputs", [])
@@ -686,6 +686,16 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
     spec = registry.spec(key)
     task["client_id"] = spec.client_id
     project = _project(task)
+    # Internal-only output destination. Keep authority, quota, sessions and
+    # durable evidence on the original project across all parallel attempts.
+    destination = project
+    if delivery_tree is not None:
+        from agenthub_workers.manifest import _no_link_components
+        destination = _no_link_components(delivery_tree, project)
+        if (destination.parent.parent != project
+                or not destination.parent.name.startswith(".ah-parallel-")
+                or not (destination / ".git").is_file()):
+            raise ValueError("INVALID_DELIVERY_WORKTREE")
     task["inputs"] = _project_inputs(project, task.get("inputs") or [])
     config = _worker_config(project, key)
     test_only = bool(config.get("test_only", False))
@@ -831,7 +841,7 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
             host_broker_proof=broker_report.get("proof"), test_only=test_only,
         )
 
-    before = delivery.snapshot(project, expected)
+    before = delivery.snapshot(destination, expected)
     state_root = Path(config.get("state_root") or (
         project / ".agenthub_personal" / "state" / "workers"))
     state_root.mkdir(parents=True, exist_ok=True)
@@ -987,8 +997,8 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
             collected = {"status": "REJECTED", "reason_code": "COLLECT_FAILED",
                          "reason_detail": str(exc)[:200]}
         if _envelope_status(collected) in TERMINAL_OK:
-            publish = delivery.publish(project, run_root, expected, before=before)
-            verify = delivery.verify_project(project, expected)
+            publish = delivery.publish(destination, run_root, expected, before=before)
+            verify = delivery.verify_project(destination, expected)
             if not publish.get("ok") or not verify.get("ok"):
                 status = "REJECTED"
                 reason = publish.get("reason_code") or verify.get("reason_code") or "ARTIFACT_REJECTED"
@@ -1020,9 +1030,11 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
             )
         )
     ):
+        from personal import quota
         rec = quota.reconcile_uncertain(
             project,
             client=spec.client_id,
+            reservation_id=gate_result.get("reservation_id") or -1,
             outcome="released",
             evidence=f"auto-release terminated {reason} with 0 tokens",
         )

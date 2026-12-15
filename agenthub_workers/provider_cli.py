@@ -1046,10 +1046,11 @@ def _execute_single_run(
     timeout: int,
     step_id: str = "run-step-01",
     plan_id: str | None = None,
+    delivery_tree: Path | None = None,
     operation_kind: str = "coding",
 ) -> dict[str, Any]:
     from l01 import bridge
-    from . import owner_lease, trust_policy
+    from . import trust_policy
 
     inputs = _resolve_project_inputs(project, input_relpaths)
     run_token = secrets.token_hex(8)
@@ -1078,7 +1079,23 @@ def _execute_single_run(
         "expected_artifacts": list(expected_artifacts),
         "timeout_seconds": timeout,
     }
-    result = bridge.execute_step(request)
+    admission = trust_policy.daily_admission(
+        project=project, provider=provider, model=model, operation_kind=operation_kind,
+        inputs=input_relpaths, expected_artifacts=expected_artifacts, attempt_id=request["attempt_id"],
+    )
+    try:
+        with admission as debit:
+            if delivery_tree is None:
+                result = bridge.execute_step(request)
+            else:
+                result = bridge.execute_step(request, delivery_tree=delivery_tree)
+    except trust_policy.DailyAdmissionDenied as exc:
+        return {
+            "schema": "agenthub.provider-run/1", "status": "BLOCKED",
+            "reason_code": str(exc).split(":")[0], "detail": str(exc),
+            "model_requests": 0, "attempt_id": request["attempt_id"], "run_id": request["run_id"],
+            "artifacts": [], "production_eligible": False,
+        }
     res_status = str(result.get("status") or "")
     res_reason = str(result.get("reason_code") or "").strip().upper()
     usage = result.get("usage")
@@ -1096,27 +1113,8 @@ def _execute_single_run(
             and res_reason in (ZERO_TOKEN_NON_BILLABLE_REASONS | {"START_FAILED", "TIMEOUT", "UNKNOWN_REQUIRES_RECONCILE", "NO_TERMINAL_RESULT", "POLL_FAILED"})
         )
     )
-    if not non_billable:
-        if owner_lease.verify_active_lease(cwd=project, provider=provider) is None:
-            tier_eval = trust_policy.evaluate_tiered_authorization(
-                project=project,
-                provider=provider,
-                model=model,
-                operation_kind=operation_kind,
-                inputs=input_relpaths,
-                expected_artifacts=expected_artifacts,
-            )
-            if tier_eval.get("auto_allowed") and tier_eval.get("trust_root"):
-                tr = tier_eval["trust_root"]
-                trust_policy.consume_daily_budget(
-                    str(tr["root_id"]),
-                    int(tr["daily_auto_limit"]),
-                    project=project,
-                    provider=provider,
-                    model=model,
-                    tier=tier_eval["tier"],
-                    operation_kind=operation_kind,
-                )
+    if non_billable and not has_positive_tokens and debit is not None:
+        trust_policy.refund_daily_debit(debit)
     stderr_tail = str(result.get("stderr_tail") or "").strip()
     if not stderr_tail:
         err_lines = [

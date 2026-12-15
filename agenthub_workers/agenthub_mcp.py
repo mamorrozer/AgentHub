@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """Ultra-thin stdio JSON-RPC 2.0 MCP server for AgentHub cross-model review.
 
-Exposes exactly four cohesive tools so external AI agents (Antigravity, Claude,
+Exposes bounded project tools so external AI agents (Antigravity, Claude,
 Cursor, Codex) can check readiness/leases, trigger a bounded git-diff cross-model
 review, and read the resulting review report without bypassing AgentHub's
 fail-closed Host Trust, project policy, quota, or Ed25519 owner-lease gates.
@@ -431,6 +431,13 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
 ]
 
 
+from agenthub_workers import parallel_dispatch  # noqa: E402
+
+TOOL_DEFINITIONS.append(parallel_dispatch.definition(next(
+    t["inputSchema"] for t in TOOL_DEFINITIONS if t["name"] == "ah_dispatch_task"
+)))
+
+
 def _ok(payload: dict[str, Any]) -> dict[str, Any]:
     return {
         "content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False, indent=2)}],
@@ -809,7 +816,7 @@ def _handle_ah_review_git_diff(args: dict[str, Any]) -> dict[str, Any]:
         "budget_after": run_res.get("budget_after"),
         "git_context": ctx,
         "model_router": route["model_router"],
-        "model_requests": 1,
+        "model_requests": run_res.get("model_requests", 1),
     })
 
 
@@ -1329,6 +1336,7 @@ def _execute_local_check_core(
         proc = subprocess.run(
             argv,
             cwd=str(work_dir),
+            env={k: v for k, v in os.environ.items() if k.upper() != "PYTHONPATH"},
             shell=False,
             capture_output=True,
             text=True,
@@ -1490,7 +1498,7 @@ def _collect_change_summary(proj: Path, expected_artifacts: list[str], run_res: 
     }
 
 
-def _handle_ah_dispatch_task(args: dict[str, Any]) -> dict[str, Any]:
+def _handle_ah_dispatch_task(args: dict[str, Any], *, delivery_tree: Path | None = None) -> dict[str, Any]:
     proj = _resolve_project_dir(args.get("project"))
     effort = args.get("effort")
     if effort is not None:
@@ -1701,6 +1709,7 @@ def _handle_ah_dispatch_task(args: dict[str, Any]) -> dict[str, Any]:
         timeout=timeout,
         step_id=f"mcp_dispatch_{task_kind}",
         plan_id="agenthub_mcp_dispatch",
+        **({"delivery_tree": delivery_tree} if delivery_tree else {}),
         operation_kind="coding",
     )
     ok = run_res.get("status") == "RESULT_READY"
@@ -1729,7 +1738,7 @@ def _handle_ah_dispatch_task(args: dict[str, Any]) -> dict[str, Any]:
         "quota_status": _post_run_quota_status(proj, provider, auth, run_res),
         "git_context": ctx,
         "model_router": route["model_router"],
-        "model_requests": 1,
+        "model_requests": run_res.get("model_requests", 1),
     }
     if precheck is not None:
         out_payload["precheck"] = precheck
@@ -2243,6 +2252,8 @@ def call_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
                 return _handle_ah_read_review_report(args)
             if name == "ah_run_local_check":
                 return _handle_ah_run_local_check(args)
+            if name == "ah_parallel_dispatch":
+                return _ok(parallel_dispatch.run(args, sys.modules[__name__]))
             if name == "ah_dispatch_task":
                 return _handle_ah_dispatch_task(args)
             if name == "ah_workflow_run":
@@ -2307,9 +2318,9 @@ def main(argv: list[str] | None = None) -> int:
                 "capabilities": {"tools": {"listChanged": False}},
                 "serverInfo": dict(SERVER_INFO),
                 "instructions": (
-                    "AgentHub MCP v0.5.3: check host/lease status (ah_status, ah_authorize_check), "
+                    "AgentHub MCP v0.6.0: check host/lease status (ah_status, ah_authorize_check), "
                     "run 0-token local checks (ah_run_local_check), dispatch bounded coding/test/fix "
-                    "tasks (ah_dispatch_task), run cached git-diff reviews (ah_review_git_diff, "
+                    "tasks (ah_dispatch_task, ah_parallel_dispatch), run cached git-diff reviews (ah_review_git_diff, "
                     "ah_read_review_report), and launch/poll async workflows (ah_workflow_run, "
                     "ah_task_status). Fail-closed: never bypasses owner leases or trust-roots."
                 ),

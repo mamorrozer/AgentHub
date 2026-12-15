@@ -62,8 +62,12 @@ _VERSION_RE = re.compile(r"v?(\d+)\.(\d+)(?:\.(\d+))?(?:-([A-Za-z0-9._-]+))?")
 
 # Product releases may retain the same on-disk migration schema. Keep this
 # allowlist exact: v0.5.1 was reviewed as a host-lifecycle-only update with no
-# data-schema change; v0.5.2/v0.6 remain unknown until separately reviewed.
+# data-schema change. The 0.6.0 candidate adds worker-side routing, trust
+# and cache state without changing the AF05 ledger/registry layout.
+# Only same-product roots are supported for this candidate (see preflight).
+SAME_PRODUCT_ONLY = frozenset({"0.6.0-preview-candidate"})
 COMPATIBLE_PRODUCTS = {
+    **dict.fromkeys(SAME_PRODUCT_ONLY, TARGET),
     "0.5.0-preview": TARGET,
     "0.5.0-preview-candidate": TARGET,
     "0.5.1-preview": TARGET,

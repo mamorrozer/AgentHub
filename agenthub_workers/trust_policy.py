@@ -22,6 +22,8 @@ import json
 import os
 import re
 import secrets
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -462,6 +464,10 @@ def append_tier_audit(event: dict[str, Any], *, data_root: Path | str | None = N
         pass
 
 
+class DailyAdmissionDenied(PermissionError):
+    """The auto-allow decision changed before launch."""
+
+
 def consume_daily_budget(
     root_id: str,
     limit: int,
@@ -476,24 +482,24 @@ def consume_daily_budget(
     path = daily_budget_path(data_root)
     if path is None:
         raise RuntimeError("DATA_ROOT_UNSET: cannot track daily auto budget without a data root")
-    today = _today_utc()
     path.parent.mkdir(parents=True, exist_ok=True)
     with path_lock(path):
-        doc: dict[str, Any] = {}
+        today = _today_utc()
+        roots = {}
         if path.is_file():
-            try:
-                loaded = json.loads(path.read_text(encoding="utf-8-sig"))
-                if isinstance(loaded, dict) and loaded.get("schema") == DAILY_BUDGET_SCHEMA:
-                    doc = loaded
-            except (OSError, ValueError):
-                doc = {}
-        roots = dict(doc.get("roots") or {})
+            loaded = json.loads(path.read_text(encoding="utf-8-sig"))
+            if not isinstance(loaded, dict) or loaded.get("schema") != DAILY_BUDGET_SCHEMA or not isinstance(loaded.get("roots"), dict):
+                raise ValueError("Invalid daily budget ledger")
+            roots = loaded["roots"]
         entry = roots.get(root_id)
+        if root_id in roots and (not isinstance(entry, dict) or not isinstance(entry.get("date"), str)
+                                 or type(entry.get("used")) is not int or entry["used"] < 0):
+            raise ValueError("Invalid daily budget entry")
         used = 0
         if isinstance(entry, dict) and entry.get("date") == today:
             used = max(0, int(entry.get("used") or 0))
         if used >= int(limit):
-            raise PermissionError("DAILY_AUTO_LIMIT_EXHAUSTED: daily auto-allow limit reached")
+            raise DailyAdmissionDenied("DAILY_AUTO_LIMIT_EXHAUSTED: daily auto-allow limit reached")
         used += 1
         roots[root_id] = {"date": today, "used": used, "limit": int(limit), "updated_at": utc_now()}
         atomic_write_json(path, {
@@ -515,6 +521,56 @@ def consume_daily_budget(
         "daily_limit": int(limit),
     }, data_root=data_root)
     return snapshot
+
+
+# Bridge quota and broker recheck the same admission synchronously. Only
+# this call may use the last slot it just debited. Never share it across workers.
+_active_debit = ContextVar("agenthub_daily_debit", default=None)
+
+
+@contextmanager
+def daily_admission(*, project, provider, model, operation_kind, inputs, expected_artifacts, attempt_id):
+    if owner_lease.verify_active_lease(cwd=project, provider=provider) is not None:
+        yield None
+        return
+    decision = evaluate_tiered_authorization(
+        project=project, provider=provider, model=model, operation_kind=operation_kind,
+        inputs=inputs, expected_artifacts=expected_artifacts,
+    )
+    if not decision.get("auto_allowed") or not decision.get("trust_root"):
+        raise DailyAdmissionDenied(decision["reason_code"] + ": " + decision["reason_detail"])
+    root = decision["trust_root"]
+    root_id = str(root["root_id"])
+    snapshot = consume_daily_budget(
+        root_id, int(root["daily_auto_limit"]), project=project, provider=provider,
+        model=model, tier=decision["tier"], operation_kind=operation_kind,
+    )
+    debit = dict(root_id=root_id, date=snapshot["date"], project=fs_security.canonical(project),
+                 provider=owner_lease.canonical_provider(provider), model=model, attempt_id=attempt_id)
+    token = _active_debit.set(debit)
+    try:
+        yield debit
+    finally:
+        _active_debit.reset(token)
+
+
+def refund_daily_debit(debit):
+    """Refund once after a confirmed nonbillable result. Unknown outcomes stay charged."""
+    path = daily_budget_path()
+    if path is None:
+        raise RuntimeError("DATA_ROOT_UNSET: daily budget refund unavailable")
+    with path_lock(path):
+        doc = json.loads(path.read_text(encoding="utf-8-sig"))
+        entry = doc["roots"].get(debit["root_id"])
+        if not entry or entry.get("date") != debit["date"] or debit.get("refunded"):
+            return
+        if doc.get("schema") != DAILY_BUDGET_SCHEMA or entry["used"] < 1:
+            raise ValueError("Invalid daily budget ledger")
+        entry["used"] -= 1
+        entry["updated_at"] = doc["updated_at"] = utc_now()
+        atomic_write_json(path, doc)
+        debit["refunded"] = True
+    append_tier_audit(dict(debit, decision="AUTO_REFUND"))
 
 
 def _is_sensitive_or_escape_relpath(raw: str) -> bool:
@@ -555,6 +611,7 @@ def evaluate_tiered_authorization(
     external_network: bool = False,
     remote_push: bool = False,
     data_root: Path | str | None = None,
+    broker_attempt: str | None = None,
 ) -> dict[str, Any]:
     op = str(operation_kind or "coding").strip().lower()
     if op == "readonly_tool":
@@ -679,7 +736,15 @@ def evaluate_tiered_authorization(
 
     limit = int(matched_root.get("daily_auto_limit") or DEFAULT_DAILY_AUTO_LIMIT)
     budget = inspect_daily_budget(str(matched_root.get("root_id") or ""), limit, data_root=data_root)
-    if budget["remaining"] <= 0:
+    debit = _active_debit.get()
+    already_debited = (
+        debit is not None and debit["date"] == budget["date"]
+        and debit["root_id"] == matched_root.get("root_id")
+        and debit["provider"] == canon_prov and debit["model"] == req_model
+        and (debit["attempt_id"] == broker_attempt if broker_attempt is not None
+             else debit["project"] == fs_security.canonical(project))
+    )
+    if budget["remaining"] <= 0 and not already_debited:
         return {
             "tier": TIER_2,
             "auto_allowed": False,
@@ -773,6 +838,7 @@ def verify_broker_auto_allow(request: dict[str, Any], *, data_root: Path | str |
         operation_kind=op_kind,
         expected_artifacts=expected_artifacts,
         command_text=command_text,
+        broker_attempt=str(request.get("attempt_id") or ""),
         data_root=data_root,
     )
     if not decision.get("auto_allowed"):

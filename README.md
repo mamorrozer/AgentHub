@@ -13,7 +13,7 @@
   <p><sub>控制台界面示意，用于展示布局与视觉方向；不代表所有功能均已通过验收。</sub></p>
 </div>
 
-> **个人预览版 v0.5.1** · [安装与验收说明](docs/V051_INTEGRATION.md)。本地任务、CLI 发现和真实模型执行分别验收。许可证待定。
+> **v0.6.0 本地候选版** · [并行派单与回归](docs/V060_PARALLEL.md) · [MIT 许可证](LICENSE)。真实模型验收和正式发布单独记录。
 
 ## 从项目到结果
 
@@ -72,6 +72,6 @@ flowchart LR
 - 在线 Worker 默认关闭，在线预算默认为零。真实 Provider 和生产 Worker 不在本地 Preview 的默认验收范围内。
 - Local 执行使用当前 Windows 用户的权限。只接入你信任的工程，并在每次审批时核对项目、目标和动作。
 - 本机 TTY 审批确认的是一次明确任务；它不提供操作系统沙箱，也不能隔离同一 Windows 账户下有权运行任意代码的程序。Windows VM 与真实浏览器隔离仍需单独验收。
-- 项目级许可证尚待维护者确认。第三方组件的许可信息与归属见[第三方声明](THIRD_PARTY_NOTICES.md)。
+- 项目使用 [MIT 许可证](LICENSE)。第三方组件的许可信息与归属见[第三方声明](THIRD_PARTY_NOTICES.md)。
 
 开发环境与验证命令见[贡献指南](CONTRIBUTING.md)；已知限制和版本变化见[已知限制](docs/KNOWN_LIMITATIONS.md)与[变更记录](CHANGELOG.md)。
