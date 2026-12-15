@@ -1,8 +1,84 @@
 # AgentHub 能力总览
 
-本文是 AgentHub 面向 GitHub 首页的能力口径：哪些能力已经有本机证据，哪些代码已就绪但真实链路尚未验收，哪些只是适配器，哪些仍在路线图上。包身份（`version` / `channel` / `build_id`）以 `VERSION.json` 为准，历史版本记录保留在 [变更记录](CHANGELOG.md)。
+> **One Leader. Many Agents. Shared Governance.** —— 本文是 AgentHub 面向 GitHub 首页的能力口径：哪些能力已经有本机证据，哪些代码已就绪但真实链路尚未验收，哪些只是适配器，哪些仍在路线图上。包身份（`version` / `channel` / `build_id`）以 `VERSION.json` 为准，历史版本记录保留在 [变更记录](CHANGELOG.md)。
 
 判断原则只有一条：**没有可复现的本机证据，就不写「已完成」。** 真实、合成、未运行三态分开标注，`NOT_RUN` 不会被包装成 `PASS`。已知限制见 [KNOWN_LIMITATIONS](docs/KNOWN_LIMITATIONS.md)。
+
+## R17 目标双层架构与展示口径
+
+> **重要说明：** 以下双层架构图与核心能力总表为 R17 目标架构与阶段性能力总览，不代表 R17 已完成全部真实验收。未验证功能仍以本文件四档阶段与「明确不宣称」章节为准。
+
+```mermaid
+flowchart TB
+    L["Leader · Codex / AGY / Claude / Other"]
+    C["Agent Task Contract · 统一任务契约"]
+    subgraph P["双层执行模式 · Target architecture"]
+        direction LR
+        F["Lightweight Dispatch<br/>低风险 · 快速派单 · 结构化返回"]
+        G["Governed Execution<br/>写入 · 并行 · 长任务 · 高风险"]
+    end
+    S["Shared Control Plane<br/>资源发现 · 权限 · 预算 · 调度 · 任务账本<br/>工作区 · 验证 · 审计 · 恢复"]
+    T["Transport Adapters · CLI / MCP / ACP / HTTP-SSE"]
+    W["Local · WB CN / INTL · Doubao · AGY · Codex · Claude"]
+    E["Evidence · Git commit / Tests / Usage / Artifacts"]
+    L --> C
+    C --> F & G
+    F & G --> S
+    S --> T --> W --> E
+    E --> L
+    classDef leader fill:#312e81,stroke:#818cf8,color:#fff
+    classDef fast fill:#064e3b,stroke:#34d399,color:#fff
+    classDef governed fill:#78350f,stroke:#fbbf24,color:#fff
+    classDef core fill:#172554,stroke:#60a5fa,color:#fff
+    classDef neutral fill:#334155,stroke:#94a3b8,color:#fff
+    class L,C leader
+    class F fast
+    class G governed
+    class S core
+    class T,W,E neutral
+```
+
+两种模式共享权限、预算与审计；轻量不等于绕过权限。原生子 Agent 可以共存，但未经 AgentHub 的操作不自动纳入其治理与用量统计。Agent Runtime、Model Service 与 Channel 分开管理。
+
+**目标闭环**：用户目标 → Leader 拆解 → 资源与权限预检 → 派单执行 → Local 验证 → 证据回收 → Leader 验收。
+
+### R17 核心能力总表
+
+| 能力 | 用户价值 | 当前阶段（R17 验收后更新） |
+| --- | --- | --- |
+| 主控无关 | Codex、AGY、Claude 可替换 | 接入基础已实现；互换场景待验 |
+| 轻量调用 | CLI、MCP、ACP、HTTP 快速派单 | 部分实现；统一入口待验 |
+| 完整治理 | 权限、预算、租约、工作区边界 | 基础已实现；生产隔离待验 |
+| Local-first | 测试、编译、校验不发起模型请求 | 已实测 |
+| 低成本资源池 | 国内/国际 WB、豆包协同 | 接入与验收中 |
+| 智能路由 | 任务能力、额度、成本匹配 | 已实现，策略与真实调用待完善 |
+| 实时额度 | 观测供应商额度和熔断姿态 | AGY 已实测；其他渠道待验 |
+| 并行协作 | 独立 Worktree、分工、候选合入 | 代码已实现，真实多模型闭环待验 |
+| 异步执行 | 持久化任务、状态查询、回收 | 部分实现；跨会话恢复待验 |
+| 任务记忆 | 历史、会话、上下文复用 | 基础已实现 |
+| 独立验收 | Git Diff、测试、哈希、审查 | 已有验证证据 |
+| 异常恢复 | 取消、对账、避免不确定任务重放 | 部分实现；统一生命周期待验 |
+| 自主交付 | 单目标到多 Agent 工程交付 | 最终验收目标 |
+
+### 资源策略
+
+| 资源 | 优先任务 | 约束 |
+| --- | --- | --- |
+| Local | 测试、Git、构建、扫描、校验 | 0 模型请求仅指 AgentHub 本地路径 |
+| WB CN · 混元 4 Flash / DeepSeek Flash | 文档、日志、补测试、局部修复 | 优先接入；真实模型 ID、额度、资格待核实 |
+| WB INTL / 豆包 | 补充低成本独立任务 | 按各自授权与实际可用性启用 |
+| AGY Neon | 日常开发、集成、分析 | 默认轻量选型；保留 Carbon 显式选择 |
+| AGY / Claude 高能力档 | 复杂设计、独立审查 | 按实际能力、额度、风险选择 |
+| Codex 高能力 Extra 档 | 架构、安全、并发疑难问题 | 精确模型与 effort 以本机能力为准 |
+
+### 最终发布前核对
+
+- [ ] R17 集成、版本、全量回归、GitHub Actions、独立安装验收。
+- [ ] 两种执行模式共用任务/结果契约；未知用量为 UNKNOWN。
+- [ ] 经授权的低成本 Worker 真实派单、结果回收、本地验证。
+- [ ] 并行隔离、预算争抢、取消、超时、恢复、不确定状态不重放。
+- [ ] 根据对应 build 的 REAL / SYNTHETIC / NOT_RUN 更新能力总表。
+- [ ] 首页展示图明确为目标架构，不以图片宣称未验收功能完成。
 
 ## 三个设计取向
 

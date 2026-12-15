@@ -1,61 +1,102 @@
 <div align="center">
   <h1>AgentHub</h1>
-  <p><strong>A personal AI workbench for local development projects</strong></p>
-  <p>Bring projects in, prepare task drafts, approve execution yourself, and keep context and result evidence on your machine.</p>
-  <p><code>Windows</code> · <code>Local-first</code> · <code>Cost-aware</code> · <code>Evidence-driven</code> · <code>Preview</code></p>
+  <p><strong>One Leader. Many Agents. Shared Governance.</strong></p>
+  <p>One leader, multiple execution resources, one shared governance plane — keeping project context, local approval, and result evidence on your machine.</p>
+  <p>
+    <a href="https://github.com/mamorrozer/AgentHub/actions/workflows/release-check.yml"><img src="https://github.com/mamorrozer/AgentHub/actions/workflows/release-check.yml/badge.svg" alt="CI Status"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
+    <img src="https://img.shields.io/badge/Python-3.12-3776AB.svg" alt="Python 3.12">
+    <img src="https://img.shields.io/badge/Local--first-1f6feb.svg" alt="Local-first">
+    <img src="https://img.shields.io/badge/Cost--aware-2ea043.svg" alt="Cost-aware">
+    <img src="https://img.shields.io/badge/Evidence--driven-8957e5.svg" alt="Evidence-driven">
+  </p>
   <p>
     <a href="START_HERE.md">Getting started</a> ·
-    <a href="docs/AGENTHUB_CAPABILITIES.md">Capabilities</a> ·
-    <a href="docs/MODULE_MAP.md">Module Map</a> ·
+    <a href="AGENTHUB_CAPABILITIES.md">Capabilities</a> ·
     <a href="docs/INSTALL_AND_USAGE_en.md">Installation guide</a> ·
     <a href="https://github.com/mamorrozer/AgentHub/releases">Releases and past downloads</a> ·
     <a href="README.md">简体中文</a>
   </p>
-  <img src="docs/assets/agenthub-console-preview.svg" alt="AgentHub console UI mockup" width="920">
-  <p><sub>Console UI mockup showing the interface direction; it does not imply that every feature shown has passed acceptance.</sub></p>
+  <a href="docs/assets/agenthub-architecture.png" title="Click to view full 4K image (3840×2160)">
+    <img src="docs/assets/agenthub-architecture.png" alt="AgentHub target architecture and staged capability overview" width="960">
+  </a>
+  <p><sub><strong>Note:</strong> This diagram shows the target architecture and staged capability overview (click to view the 4K original). It does not indicate that R17 has completed all real acceptance checks; unverified features remain governed by their recorded stage in <a href="AGENTHUB_CAPABILITIES.md">Capabilities</a>.</sub></p>
 </div>
 
-> **v0.6.1-preview local preview** · [Parallel dispatch](docs/V060_PARALLEL.md) · [MIT license](LICENSE). Package identity comes from `VERSION.json` (`version` / `channel` / `build_id`); earlier records such as 0.6.0 stay in the [changelog](CHANGELOG.md). Real provider acceptance, public release and production certification are recorded separately, and this preview claims none of them as complete.
+> **v0.6.1-preview local preview** · [Parallel dispatch](docs/V060_PARALLEL.md) · [MIT license](LICENSE). Package identity comes from [VERSION.json](VERSION.json) (`version` / `channel` / `build_id`); earlier records stay in the [changelog](CHANGELOG.md). Real provider acceptance, public release, and production certification are recorded separately, and this preview claims none of them as complete.
 
 ## From project to result
 
 | 01 · Connect a project | 02 · Prepare a task | 03 · Approve locally | 04 · Read back evidence |
 | --- | --- | --- | --- |
-| Scan a repository, choose read-only access or a managed copy, and confirm that the project is ready. | Write the goal, validate and stage the draft, then review the queue and task context. | Review the approval summary in an interactive Windows terminal and type the confirmation yourself before starting execution separately. | Read status, results, logs and artifacts from the task ledger; run a synthetic loopback example in the testing workbench. |
+| Scan a repository, choose read-only access or a managed copy. | Write the goal, validate and stage the task draft. | Review the summary in a Windows terminal and type confirmation yourself. | Read status, results, and artifacts from the task ledger. |
 
-## Capabilities and stages
+## Two-layer architecture (Target architecture)
 
-The three directions are enforced product constraints, not slogans:
+```mermaid
+flowchart TB
+    L["Leader · Codex / AGY / Claude / Other"]
+    C["Agent Task Contract · Unified task contract"]
+    subgraph P["Two-layer execution · Target architecture"]
+        direction LR
+        F["Lightweight Dispatch<br/>Low risk · Fast dispatch · Structured return"]
+        G["Governed Execution<br/>Writes · Parallel · Long tasks · High risk"]
+    end
+    S["Shared Control Plane<br/>Discovery · Permissions · Budget · Scheduling · Ledger<br/>Workspaces · Verification · Audit · Recovery"]
+    T["Transport Adapters · CLI / MCP / ACP / HTTP-SSE"]
+    W["Local · WB CN / INTL · Doubao · AGY · Codex · Claude"]
+    E["Evidence · Git commit / Tests / Usage / Artifacts"]
+    L --> C
+    C --> F & G
+    F & G --> S
+    S --> T --> W --> E
+    E --> L
+    classDef leader fill:#312e81,stroke:#818cf8,color:#fff
+    classDef fast fill:#064e3b,stroke:#34d399,color:#fff
+    classDef governed fill:#78350f,stroke:#fbbf24,color:#fff
+    classDef core fill:#172554,stroke:#60a5fa,color:#fff
+    classDef neutral fill:#334155,stroke:#94a3b8,color:#fff
+    class L,C leader
+    class F fast
+    class G governed
+    class S core
+    class T,W,E neutral
+```
 
-- **Local-first**: the data root is the single authority, and a missing one refuses to start instead of falling back to an old folder; the console listens on `127.0.0.1` only; approval is typed character by character in a local interactive terminal.
-- **Cost-aware**: 0-token checks run first, dispatch defaults to `dry_run`, and the expensive pool only serves review and high-risk work; quota posture is advisory, and real blocking comes from circuit breakers.
-- **Evidence-driven**: the task ledger is the sole registration authority, artifacts are verified by SHA-256, and conclusions are stated as `REAL` / `SYNTHETIC` / `NOT_RUN`.
+Both modes share permissions, budgets, and audit; lightweight dispatch does not bypass gates. Agent Runtime, Model Service, and Channel are managed separately; native sub-agents can coexist, but actions outside AgentHub are not automatically governed or metered.
 
-Every capability sits in exactly one of four stages: **Verified** (local evidence exists), **Implemented, unverified** (code and gates exist, the real external path has not run), **Adapter stage** (adapter ready, dependency undeployed, fail-closed by default) and **Planned** (roadmap only).
+## Core capabilities and current stage
 
-| Capability | Stage |
-| --- | --- |
-| Local install, data root, version migration, backup and restore, diagnostics | Verified |
-| Eight-view console, project intake, task drafts, ledger read-back | Verified |
-| Local deterministic execution (requirements / tests / review templates) | Verified |
-| 0-token MCP tools, Controller MCP, read-only quota observation | Verified |
-| Worktree parallel dispatch, asynchronous workflow, cross-model review | Implemented, unverified |
-| Real Worker / Advisor model execution | Adapter stage |
-| Low-privilege host isolation (Production Host) | Adapter stage |
-| Automatic dispatch, async callbacks, unattended cross-session runs | Planned |
+Three design directions act as verifiable product constraints: **Local-first** (single authoritative data root, `127.0.0.1`-only console, character-by-character local TTY approval), **Cost-aware** (0-token checks first, `dry_run` by default, hard circuit breakers), and **Evidence-driven** (task ledger as sole authority, SHA-256 artifact checks, `REAL` / `SYNTHETIC` / `NOT_RUN` reporting).
 
-The full matrix, a stage-coloured Mermaid diagram and the roadmap are in [Capabilities](docs/AGENTHUB_CAPABILITIES.md).
+| Capability | User value | Current stage (updated after R17 acceptance) |
+| --- | --- | --- |
+| Leader-agnostic | Codex, AGY, Claude interchangeable | Integration baseline implemented; swap scenarios pending verification |
+| Lightweight invocation | Fast dispatch via CLI, MCP, ACP, HTTP | Partially implemented; unified entry pending verification |
+| Full governance | Permissions, budget, leases, workspace boundaries | Baseline implemented; production isolation pending verification |
+| Local-first | Tests, builds, and checks make zero model calls | Verified locally |
+| Low-cost resource pool | CN / INTL WB and Doubao collaboration | Integration and acceptance in progress |
+| Smart routing | Match capability, quota, and cost | Implemented; policy and real calls under refinement |
+| Live quota | Observe provider quota and circuit posture | Verified for AGY; other channels pending verification |
+| Parallel collaboration | Isolated worktrees, sharding, candidate merge | Code implemented; real multi-model loop pending verification |
+| Async execution | Persistent tasks, status polling, collection | Partially implemented; cross-session recovery pending verification |
+| Task memory | History, sessions, and context reuse | Baseline implemented |
+| Independent verification | Git diff, tests, hashes, and review | Verification evidence exists |
+| Failure recovery | Cancel, reconcile, avoid unsafe task replay | Partially implemented; unified lifecycle pending verification |
+| Autonomous delivery | Single goal to multi-agent engineering delivery | Final acceptance target |
+
+See [Capabilities](AGENTHUB_CAPABILITIES.md) for the full four-stage matrix, the 9 Worker MCP and 21 Controller MCP tools, the three execution roles (`Local` / `Worker` / `Advisor`), resource policy, and the roadmap.
 
 ## Workbench at a glance
 
-| Task Center | Testing workbench |
-| --- | --- |
-| ![AgentHub Task Center UI screenshot](docs/assets/agenthub-workbench.jpg) | ![AgentHub testing workbench UI screenshot showing synthetic loopback evidence](docs/assets/agenthub-testing.jpg) |
-| Project tasks, execution status and result evidence. | Synthetic loopback evidence; this is not an online model or real Provider run. |
+| Console UI mockup | Task Center | Testing workbench |
+| --- | --- | --- |
+| ![AgentHub console UI mockup](docs/assets/agenthub-console-preview.svg) | ![AgentHub Task Center UI screenshot](docs/assets/agenthub-workbench.jpg) | ![AgentHub testing workbench UI screenshot showing synthetic loopback evidence](docs/assets/agenthub-testing.jpg) |
+| Interface direction mockup; does not imply all features passed acceptance. | Workspace for project tasks, execution status, and result evidence. | Synthetic loopback evidence; not an online model or real Provider run. |
 
-## Install the Preview
+## Quick start and installation
 
-For local Preview acceptance, use the Windows ZIP together with its matching SHA-256 checksum file. Install **CPython 3.12 x64**, extract the ZIP to a separate writable folder, and open a Windows terminal in that folder. Set a separate data directory on first launch so runtime state stays outside the program folder.
+Install **CPython 3.12 x64**, download the Windows ZIP with its matching SHA-256 checksum file, extract to a writable folder, and run in a Windows terminal:
 
 ```bat
 install.cmd
@@ -64,79 +105,14 @@ doctor.cmd
 start.cmd
 ```
 
-Public `wizard.cmd` flags: `--yes` (non-interactive, accept the values shown in the terminal), `--port <port>` (record the console port), `--dry-run` (show what would be written, write nothing), `--allow-data-root-change` (switch to a new empty data root without migrating old data) and `--force` (only when `config.json` already exists and must be rewritten). `scripts\wizard.cmd` is a separate internal compatibility entry (`agenthub_install.cli` with `--force-data-root` / `--keep-data-root`); do not mix its flags with the root command. Open the console at the local address printed by the launcher. Run `stop.cmd` when finished. Browser MCP also requires Node.js 22 and a browser, which you can install with `install-browser.cmd`. See the [installation and usage guide](docs/INSTALL_AND_USAGE_en.md).
+1. Import a project in **Projects**, then write and validate a task draft in **Task Center**.
+2. In an interactive Windows terminal, run `agenthub-admin.cmd task-scan` and `agenthub-admin.cmd task-approve <task-id>` for verbatim human approval.
+3. Run `agenthub-admin.cmd task-run <task-id>` separately, inspect results with `task-result <task-id>`, and run `stop.cmd` when finished.
 
-The first-run wizard automatically initializes only a **new, empty data root**. If the selected directory already contains data but is missing the AF05 authorization epoch, setup stops with `DATA_ROOT_MIGRATION_REQUIRED` and preserves the data. Follow the Windows [existing data root migration steps](docs/INSTALL_AND_USAGE_en.md#existing-data-root-migration): inspect the data, run preflight, and approve the snapshot plan before applying it. Do not create epoch files by hand.
+See [Getting started](START_HERE.md) and the [installation and usage guide](docs/INSTALL_AND_USAGE_en.md) for public flags, existing data root migration, and Browser MCP setup. See the [client integration guide](docs/AGENT_INTEGRATION_GUIDE.md) and [MCP tools guide](docs/MCP_GUIDE.md) for MCP client setup.
 
-### Create and run your first task
+## Boundaries, license, and docs
 
-1. Import the project from **Projects** and confirm its status is **Ready**.
-2. In **Task Center**, write the goal, validate it, and save the task to the draft inbox.
-3. In a real, interactive Windows terminal, run `agenthub-admin.cmd task-scan`, then `agenthub-admin.cmd task-approve <task-id>`. Check the project, goal, permissions, expiry and approval digest shown there, then type the exact confirmation phrase yourself. A web request, piped input or test mode cannot substitute for human approval.
-4. After approval, run `agenthub-admin.cmd task-run <task-id>` separately. Read the result back with `agenthub-admin.cmd task-result <task-id>`, then check the ledger and history in Task Center.
-5. Review the artifacts and report. The synthetic loopback example in the testing workbench is a separate test and does not represent a real Provider run.
-
-## MCP tools (9)
-
-Two different MCP services run side by side on this machine; do not mix them up:
-
-- **Worker MCP**: `agenthub-mcp.cmd` in the program root (`src/agenthub_workers/agenthub_mcp.py`) exposing the nine `ah_*` tools below over stdio: 0-token local checks, cross-model review, and dispatch to Worker / Advisor. Client configuration is in the [client integration guide](docs/AGENT_INTEGRATION_GUIDE.md).
-- **Controller MCP**: `src/personal/controller/mcp_server.py`, exposing 21 `agenthub_*` tools (project registration, task drafts, status and artifact read-back); generate its client config with `agenthub_n03 mcp generate`. See the [MCP tools guide](docs/MCP_GUIDE.md).
-- **Browser MCP** (L03): Node.js-side browser tools configured by `install-browser.cmd`; it does no model dispatch.
-
-The nine Worker MCP tools still pass the same trust-root, owner-lease and daily-budget gates and never bypass local approval:
-
-| Tool | Purpose | Model calls |
-| --- | --- | --- |
-| `ah_status` | Read-only check of Host Trust, provider pinning, active leases and project readiness, plus the `live_quota` posture | 0 |
-| `ah_authorize_check` | Read-only check that a project / provider / model satisfies every gate and budget; grants nothing and writes nothing | 0 |
-| `ah_run_local_check` | Run an allowlisted local build or test command, returning exit code and a slim failure/error summary | 0 |
-| `ah_review_git_diff` | Auto-discover the git diff and its dependencies, verify the lease, run an independent cross-model review and write a report; `dry_run` returns context only | 0 (`dry_run`/blocked) or 1 |
-| `ah_read_review_report` | Read-only access to a project review report with traversal protection, truncation and severity filtering | 0 |
-| `ah_dispatch_task` | Dispatch a bounded coding, test-authoring or targeted-fix task to a worker, optionally with a `dry_run` precheck | 0 (`dry_run`) or 1 |
-| `ah_parallel_dispatch` | Run 2–4 tasks with disjoint outputs on a clean HEAD, integrate them, run the regression, and create a local candidate branch only on success; `dry_run` by default | 0 (default) or 1 per task |
-| `ah_workflow_run` | Asynchronous multi-stage workflow (implement → local verify → independent review → optional rework) returning a `run_id` immediately | 1 or more |
-| `ah_task_status` | Read-only polling of workflow progress and the final report path | 0 |
-
-Start with `ah_status` / `ah_authorize_check` to confirm the gates and `ah_run_local_check` for a 0-cost baseline before calling any model-backed tool. See [parallel dispatch](docs/V060_PARALLEL.md) for input/output rules and failure handling.
-
-## The three execution roles
-
-| Role | Responsibility | Real acceptance boundary |
-| --- | --- | --- |
-| **Local** | Runs deterministic, template-bounded steps (requirements, tests, review) as the current Windows user after approval, without calling a model. | Deterministic local tasks and real artifact hashes have been exercised; arbitrary code generation is outside the verified scope and capability checks reject unsupported steps. |
-| **Worker** | External CLI models (Antigravity `agy.exe` / Codex CLI) do coding, test authoring and targeted fixes, dispatched through MCP tools under trust-root, owner lease and budget gates. | Disabled by default with a zero online budget. Catalog entries still carry `execution.verified=false` and `auto_executable=false`; AgentHub-side end-to-end real model execution is **NOT_RUN**. |
-| **Advisor** | The higher-cost model tier (Claude pool) used for review and high-risk work, covering independent review and rework decisions. | Called only when role/risk routes to `review_or_high_risk` (or a Claude model is named explicitly); on the `antigravity-cli` channel a Claude pool below 30% returns `ADVISOR_QUOTA_CIRCUIT_OPEN` and needs an explicit `force_override`. Real Advisor calls are equally unverified. |
-
-Quota collection itself is a real, read-only observation: `agy.exe usage --json` percentages surface through `live_quota` in `ah_status`. The posture derived from it is advisory only — see the boundaries below.
-
-## How the components work together
-
-```mermaid
-flowchart LR
-    UI["Local browser workbench"] --> GW["Loopback HTTP gateway"]
-    MCP["MCP client"] --> Tools["agenthub-mcp · 9 ah_* tools"]
-    MCP --> Controller["Controller"]
-    GW --> Catalog["Project catalog and context"]
-    GW --> Ledger["Task drafts and ledger"]
-    Controller --> Catalog
-    Terminal["Local terminal and interactive approval"] --> Ledger
-    Ledger --> Local["Authorized Local execution"]
-    Tools --> Local
-    Tools -. optional .-> Worker["Worker: external CLI models"]
-    Worker -. review/rework .-> Advisor["Advisor: high-cost review model"]
-    Local --> Evidence["Results, logs and artifacts"]
-    Tools --> Evidence
-    GW --> Testing["Testing and reports"]
-    Testing --> Evidence
-```
-
-## Permissions and current boundaries
-
-- Online workers are disabled by default and the online budget is zero. Real model execution by Worker and Advisor is outside the local Preview's default acceptance scope.
-- **Quota posture is advisory only**: when the Gemini pool falls below 30% / 20%, AgentHub only reports `quota_mode` = `THIN_HUB` / `RECOVERY` with `thin_hub_recommended=true`; it does not downgrade models, trim context or pause dispatch automatically. The mechanisms that actually block are `ADVISOR_QUOTA_CIRCUIT_OPEN` (on the `antigravity-cli` channel, Claude pool < 30%) and `REWORK_CIRCUIT_BREAKER` (workflow rework capped at 3 rounds, then handed back to a human).
-- Local execution uses the current Windows user's permissions. Only import projects you trust, and review the project, goal and actions at every approval.
-- A local TTY approval authorizes one explicit task. It is not an operating-system sandbox and cannot isolate arbitrary code that can run with the same Windows account privileges. Windows VM and real-browser isolation still need separate acceptance.
-- The project uses the [MIT license](LICENSE). [Third-party notices](THIRD_PARTY_NOTICES.md) cover third-party licenses and attribution; where that file still describes this project's own license historically, `LICENSE` is authoritative.
-
-See the [known limitations](docs/KNOWN_LIMITATIONS.md) and [changelog](CHANGELOG.md) for current boundaries and version history. Development setup and verification commands are in the [contribution guide](CONTRIBUTING.md). Per-capability boundaries, stage assignment and future work are in [Capabilities](docs/AGENTHUB_CAPABILITIES.md). Historical entries are kept as written; this preview rewrites none of them and claims neither a public release nor completed production certification.
+- **Default offline and cost boundaries**: online workers are disabled by default with zero online budget; quota posture (`THIN_HUB` / `RECOVERY`) is advisory only, while `ADVISOR_QUOTA_CIRCUIT_OPEN` and `REWORK_CIRCUIT_BREAKER` perform real blocking.
+- **Local privilege boundary**: Local execution runs as the current Windows user; a local TTY approval is not an OS sandbox, and Windows VM / real-browser isolation still require separate acceptance.
+- **License and docs**: licensed under the [MIT license](LICENSE) (third-party attributions in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). See the [contribution guide](CONTRIBUTING.md), [known limitations](docs/KNOWN_LIMITATIONS.md), and [changelog](CHANGELOG.md).
