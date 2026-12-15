@@ -11,15 +11,16 @@ Scope and rules
 The file is deliberately split in two halves:
 
 ``CurrentBehaviorTests`` (classes 1-8)
-    Locks in what ``agy_quota`` does **today** at the edges. These assertions are
-    facts about the baseline commit, not an endorsement of it.
+    Edge-case assertions from the R16-A03 baseline. Four entries recorded
+    behavior that was later identified as DEFECT-01/02/04; those assertions
+    were updated to the corrected behavior when the defects were fixed (the
+    method names are kept for traceability).
 
 ``KnownDefectProposedFixTests`` (class 9)
-    Each test asserts the behavior we *want* and is marked
-    ``@unittest.expectedFailure`` so the suite stays green while the gap is
-    documented. When a defect is fixed, the corresponding test turns into an
-    unexpected success and the suite fails loudly, prompting removal of the
-    marker. Defect identifiers match the R16-A03 hand-back report.
+    Each test asserts the behavior we want for DEFECT-01 to DEFECT-04. At the
+    baseline they carried ``@unittest.expectedFailure``; the markers were
+    removed only after the corresponding business-code fixes passed these
+    tests. Defect identifiers match the R16-A03 hand-back report.
 """
 from __future__ import annotations
 
@@ -396,15 +397,16 @@ class BucketOrderAndDuplicateWindowTests(unittest.TestCase):
         self.assertEqual(parsed["mode"], "THIN_HUB")
 
     def test_duplicate_five_hour_last_entry_overwrites_window_detail(self):
-        # Current behavior: the per-window entry is overwritten by the *last*
-        # bucket seen, so it can disagree with the tighter summary value.
+        # Historical name retained. The baseline let the last bucket overwrite
+        # the detail with 40% (DEFECT-04); after the fix summary and detail both
+        # use the genuine tightest 20% margin.
         parsed = parse(gemini_group(
             make_bucket("gemini-4-5h", "5h", 0.20),
             make_bucket("gemini-4-5h", "5h", 0.40),
         ))
         gem = parsed["gemini"]
         self.assertEqual(gem["remaining_pct"], 20.0)
-        self.assertEqual(gem["5h"]["remaining_pct"], 40.0)
+        self.assertEqual(gem["5h"]["remaining_pct"], 20.0)
 
     def test_duplicate_window_with_tighter_value_agrees(self):
         parsed = parse(gemini_group(
@@ -530,12 +532,15 @@ class PayloadShapeAndUnknownSemanticsTests(unittest.TestCase):
         self.assertEqual(parsed["gemini"]["remaining_pct"], 50.0)
 
     def test_unknown_result_omits_posture_keys(self):
-        # Current behavior: the invalid_response path does not attach the
-        # hub-posture fields, unlike every UNKNOWN produced by fetch_agy_usage.
+        # Historical name retained. The baseline omitted these fields (DEFECT-01);
+        # after the fix every UNKNOWN exposes the same stable response shape.
         parsed = agy_quota.parse_agy_usage({})
-        self.assertNotIn("mode", parsed)
-        self.assertNotIn("thin_hub_recommended", parsed)
-        self.assertNotIn("advisor_circuit_open", parsed)
+        self.assertEqual(parsed["status"], "UNKNOWN")
+        self.assertIn("mode", parsed)
+        self.assertIn("thin_hub_recommended", parsed)
+        self.assertIn("advisor_circuit_open", parsed)
+        self.assertIsNone(parsed["gemini"]["remaining_pct"])
+        self.assertIsNone(parsed["claude_gpt"]["remaining_pct"])
 
     def test_partial_when_only_gemini_pool_present(self):
         parsed = parse(gemini_group(make_bucket("gemini-4-5h", "5h", 0.25)))
@@ -662,11 +667,11 @@ class FractionValidationTests(unittest.TestCase):
         self.assertEqual(gem["remaining_pct"], 55.0)
 
     def test_boolean_percentage_is_treated_as_a_number_by_posture_math(self):
-        # Current behavior: fraction validation rejects bool (type() guard), but
-        # evaluate_quota_posture uses isinstance(), so True behaves like 1%.
+        # Historical name retained. The baseline scored True as 1% (DEFECT-02);
+        # after the fix bool percentages stay unknown instead of being scored.
         posture = agy_quota.evaluate_quota_posture({"gemini": {"remaining_pct": True}})
-        self.assertEqual(posture["mode"], "RECOVERY")
-        self.assertTrue(posture["thin_hub_recommended"])
+        self.assertEqual(posture["mode"], "NORMAL")
+        self.assertFalse(posture["thin_hub_recommended"])
 
 
 # --------------------------------------------------------------------------- #
@@ -746,13 +751,14 @@ class CliDelegationAndFailureTests(_TempRootMixin, unittest.TestCase):
         self.assertEqual(result["status"], "ok")
 
     def test_success_envelope_with_no_buckets_loses_posture_keys(self):
-        # Current behavior through the CLI path: parse() returns UNKNOWN without
-        # the posture fields that every other UNKNOWN carries.
+        # Historical name retained. The baseline CLI path lost the posture keys
+        # (DEFECT-01); after the fix UNKNOWN keeps the complete response shape.
         result, _ = self._fetch(return_value=completed(make_payload(gemini_group())))
         self.assertEqual(result["status"], "UNKNOWN")
         self.assertEqual(result["reason"], "invalid_response")
-        self.assertNotIn("mode", result)
-        self.assertNotIn("thin_hub_recommended", result)
+        self.assertIn("mode", result)
+        self.assertIn("thin_hub_recommended", result)
+        self.assertIn("advisor_circuit_open", result)
 
 
 # --------------------------------------------------------------------------- #
@@ -903,17 +909,15 @@ class CacheLifecycleTests(_TempRootMixin, unittest.TestCase):
 
 
 # --------------------------------------------------------------------------- #
-# 8. Known defects: assert the DESIRED behavior, expect it to fail today
+# 8. Known defects: required behavior, fixed in business code (markers removed)
 # --------------------------------------------------------------------------- #
 class KnownDefectProposedFixTests(_TempRootMixin, unittest.TestCase):
-    """Each test below is a documented baseline defect, not a weakened assertion.
+    """Each test below asserts the behavior the caller needs, not a weakened assertion.
 
-    They assert the behavior the caller needs; ``expectedFailure`` records that
-    the baseline does not provide it. Fixing the defect flips these to
-    unexpected success, which forces the marker (and this entry) to be removed.
+    They were baseline defects documented with ``expectedFailure``; the markers
+    were removed after the corresponding business-code fixes made them pass.
     """
 
-    @unittest.expectedFailure
     def test_defect_01_parse_unknown_carries_hub_posture_fields(self):
         """DEFECT-R16-A03-01: UNKNOWN from parse_agy_usage lacks mode/posture keys.
 
@@ -930,7 +934,6 @@ class KnownDefectProposedFixTests(_TempRootMixin, unittest.TestCase):
         self.assertIn("thin_hub_recommended", parsed)
         self.assertIn("advisor_circuit_open", parsed)
 
-    @unittest.expectedFailure
     def test_defect_01b_fetch_unknown_carries_hub_posture_fields(self):
         """DEFECT-R16-A03-01 (CLI path): identical gap via fetch_agy_usage."""
         with patch.object(agy_quota, "_resolve_pinned_agy", return_value=(self.fake_bin, None)):
@@ -940,7 +943,6 @@ class KnownDefectProposedFixTests(_TempRootMixin, unittest.TestCase):
         self.assertEqual(result["status"], "UNKNOWN")
         self.assertIn("mode", result)
 
-    @unittest.expectedFailure
     def test_defect_02_boolean_percentage_is_rejected_by_posture_math(self):
         """DEFECT-R16-A03-02: bool passes isinstance() and is scored as 1%.
 
@@ -956,7 +958,6 @@ class KnownDefectProposedFixTests(_TempRootMixin, unittest.TestCase):
         self.assertFalse(posture["thin_hub_recommended"])
         self.assertFalse(posture["advisor_circuit_open"])
 
-    @unittest.expectedFailure
     def test_defect_03_structurally_corrupt_cache_does_not_crash(self):
         """DEFECT-R16-A03-03: a served cache with non-dict pools raises AttributeError.
 
@@ -975,7 +976,6 @@ class KnownDefectProposedFixTests(_TempRootMixin, unittest.TestCase):
         self.assertFalse(result["cache_hit"])
         self.assertEqual(result["status"], "ok")
 
-    @unittest.expectedFailure
     def test_defect_04_duplicate_window_detail_matches_selected_margin(self):
         """DEFECT-R16-A03-04: duplicate window label leaves detail/summary inconsistent.
 

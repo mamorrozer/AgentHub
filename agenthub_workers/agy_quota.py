@@ -94,22 +94,35 @@ def _empty_pool() -> dict[str, Any]:
     }
 
 
+def _pool_remaining_pct(quota: dict[str, Any], key: str) -> float | int | None:
+    """Return a usable pool percentage; bool and non-numeric values stay unknown."""
+    if not isinstance(quota, dict):
+        return None
+    pool = quota.get(key)
+    if not isinstance(pool, dict):
+        return None
+    pct = pool.get("remaining_pct")
+    if isinstance(pct, bool) or not isinstance(pct, (int, float)):
+        return None
+    return pct
+
+
 def evaluate_quota_posture(quota: dict[str, Any]) -> dict[str, Any]:
     """Compute hub mode and advisor circuit-breaker posture from pool percentages."""
-    gemini_pct = (quota.get("gemini") or {}).get("remaining_pct")
-    claude_pct = (quota.get("claude_gpt") or {}).get("remaining_pct")
+    gemini_pct = _pool_remaining_pct(quota, "gemini")
+    claude_pct = _pool_remaining_pct(quota, "claude_gpt")
 
-    if isinstance(gemini_pct, (int, float)) and gemini_pct < HUB_RECOVERY_THRESHOLD_PCT:
+    if gemini_pct is not None and gemini_pct < HUB_RECOVERY_THRESHOLD_PCT:
         mode = "RECOVERY"
         thin_hub = True
-    elif isinstance(gemini_pct, (int, float)) and gemini_pct < HUB_THIN_THRESHOLD_PCT:
+    elif gemini_pct is not None and gemini_pct < HUB_THIN_THRESHOLD_PCT:
         mode = "THIN_HUB"
         thin_hub = True
     else:
         mode = "NORMAL"
         thin_hub = False
 
-    advisor_circuit_open = isinstance(claude_pct, (int, float)) and claude_pct < ADVISOR_CIRCUIT_THRESHOLD_PCT
+    advisor_circuit_open = claude_pct is not None and claude_pct < ADVISOR_CIRCUIT_THRESHOLD_PCT
     return {
         "mode": mode,
         "thin_hub_recommended": thin_hub,
@@ -117,14 +130,21 @@ def evaluate_quota_posture(quota: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def parse_agy_usage(payload: Any) -> dict[str, Any]:
-    """Extract 5h/7d remaining percentages and tighter limit for Gemini & Claude/GPT pools."""
-    invalid = {
+def _unknown_result(reason: str) -> dict[str, Any]:
+    """Build the complete UNKNOWN response without inventing quota data."""
+    out: dict[str, Any] = {
         "status": "UNKNOWN",
-        "reason": "invalid_response",
+        "reason": reason,
         "gemini": _empty_pool(),
         "claude_gpt": _empty_pool(),
     }
+    out.update(evaluate_quota_posture(out))
+    return out
+
+
+def parse_agy_usage(payload: Any) -> dict[str, Any]:
+    """Extract 5h/7d remaining percentages and tighter limit for Gemini & Claude/GPT pools."""
+    invalid = _unknown_result("invalid_response")
     if not isinstance(payload, dict) or payload.get("status") != "SUCCESS":
         return invalid
     command = payload.get("command")
@@ -139,6 +159,7 @@ def parse_agy_usage(payload: Any) -> dict[str, Any]:
         "claude_gpt": _empty_pool(),
     }
     tightest: dict[str, tuple[float, bool]] = {}
+    window_frac: dict[tuple[str, str], float] = {}
 
     for group in groups:
         if not isinstance(group, dict) or not isinstance(group.get("buckets"), list):
@@ -161,13 +182,18 @@ def parse_agy_usage(payload: Any) -> dict[str, Any]:
             if not label or type(frac) not in (float, int) or not 0 <= frac <= 1:
                 continue
 
-            pct = round(float(frac) * 100.0, 1)
+            raw_frac = float(frac)
+            pct = round(raw_frac * 100.0, 1)
             resets_at = _reset_time(bucket.get("reset_time"))
-            window_info = {"remaining_pct": pct, "resets_at": resets_at}
-            pools[pool_key][label] = window_info
+            # A repeated window may never report a looser value than the
+            # tightest margin already recorded for that same window label.
+            window_key = (pool_key, label)
+            if window_key not in window_frac or raw_frac < window_frac[window_key]:
+                pools[pool_key][label] = {"remaining_pct": pct, "resets_at": resets_at}
+                window_frac[window_key] = raw_frac
 
             # Compare before rounding and prefer 5h when both windows tie.
-            limit = (float(frac), label == "7d")
+            limit = (raw_frac, label == "7d")
             if pool_key not in tightest or limit < tightest[pool_key]:
                 tightest[pool_key] = limit
                 pools[pool_key]["remaining_pct"] = pct
@@ -195,14 +221,7 @@ def fetch_agy_usage(timeout: float = DEFAULT_FETCH_TIMEOUT_SECONDS) -> dict[str,
     """Run bounded `agy.exe usage --json` with isolated environment; degrade gracefully."""
     binary, err = _resolve_pinned_agy()
     if binary is None:
-        out = {
-            "status": "UNKNOWN",
-            "reason": err or "missing_cli",
-            "gemini": _empty_pool(),
-            "claude_gpt": _empty_pool(),
-        }
-        out.update(evaluate_quota_posture(out))
-        return out
+        return _unknown_result(err or "missing_cli")
 
     try:
         proc = subprocess.run(
@@ -227,14 +246,7 @@ def fetch_agy_usage(timeout: float = DEFAULT_FETCH_TIMEOUT_SECONDS) -> dict[str,
     except (OSError, RuntimeError):
         reason = "cli_error"
 
-    out = {
-        "status": "UNKNOWN",
-        "reason": reason,
-        "gemini": _empty_pool(),
-        "claude_gpt": _empty_pool(),
-    }
-    out.update(evaluate_quota_posture(out))
-    return out
+    return _unknown_result(reason)
 
 
 def get_live_quota(
@@ -251,7 +263,12 @@ def get_live_quota(
             age = time.time() - cache_file.stat().st_mtime
             if 0 <= age < ttl_seconds:
                 cached = json.loads(cache_file.read_text(encoding="utf-8-sig"))
-                if isinstance(cached, dict) and cached.get("status") in ("ok", "partial"):
+                if (
+                    isinstance(cached, dict)
+                    and cached.get("status") in ("ok", "partial")
+                    and isinstance(cached.get("gemini"), dict)
+                    and isinstance(cached.get("claude_gpt"), dict)
+                ):
                     cached["cache_hit"] = True
                     cached.update(evaluate_quota_posture(cached))
                     return cached
