@@ -1,7 +1,7 @@
 name: pages (manual preview)
 
 # 草案：默认只在手动触发时构建并发布，等总控审查通过后再决定是否挂 push 触发。
-# 启用方式见 website/README.md。仓库 Pages 源需设为 "GitHub Actions"。
+# 启用方式见 docs/website/README.md。仓库 Pages 源需设为 "GitHub Actions"。
 on:
   workflow_dispatch:
     inputs:
@@ -32,15 +32,15 @@ jobs:
           set -euo pipefail
           # 版本号 / 能力阶段 / 测试与工具数量必须与 VERSION.json、status.json 一致，
           # 漂移时直接失败，避免把旧数字发到线上。
-          python3 website/scripts/showcase_sync.py --check
+          python3 docs/website/scripts/showcase_sync.py --check
 
       - name: Assemble site for project subpath /AgentHub/
         run: |
           set -euo pipefail
           rm -rf _site
           mkdir -p _site
-          # 站点根 = website/，所有页面内链接均使用相对路径，因此项目子路径无需改写。
-          cp -R website/. _site/
+          # 站点根 = docs/website/，所有页面内链接均使用相对路径，因此项目子路径无需改写。
+          cp -R docs/website/. _site/
           rm -f _site/preview.ps1 _site/README.md
           rm -rf _site/scripts _site/.preview _site/.shots
           mkdir -p _site/assets/img

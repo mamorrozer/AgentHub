@@ -9,7 +9,7 @@ GitHub 仓库首页只能先显示文件列表；这个目录提供一份独立�
 ## 目录
 
 ```text
-website/
+docs/website/
 ├── index.html                 # 单页站点：首屏 / 双层架构 / 资源池 / 设计取向 / 能力矩阵 / 边界 / 证据 / Roadmap
 ├── status.json                # 展示状态单一来源：版本、发布、阶段、数量、站点地址
 ├── scripts/showcase_sync.py   # 把 status.json 下发到 status.js / index.html / README 状态块
@@ -27,11 +27,11 @@ website/
 
 ## 状态只有一处来源
 
-版本号、发布状态、控制台视图数、Worker / Controller 工具数、迁移用例、测试函数数都写在 `website/status.json`，由脚本下发：
+版本号、发布状态、控制台视图数、Worker / Controller 工具数、迁移用例、测试函数数都写在 `docs/website/status.json`，由脚本下发：
 
 ```powershell
-python website/scripts/showcase_sync.py           # 写入 status.js、index.html 的 data-status 文本、README 状态块
-python website/scripts/showcase_sync.py --check   # 只校验，漂移则 exit 1（workflow 里会跑这一步）
+python docs/website/scripts/showcase_sync.py           # 写入 status.js、index.html 的 data-status 文本、README 状态块
+python docs/website/scripts/showcase_sync.py --check   # 只校验，漂移则 exit 1（workflow 里会跑这一步）
 ```
 
 脚本会同时核对 `VERSION.json` 的 `version` / `channel`：两者不一致直接失败，避免把旧版本号发到线上。
@@ -54,13 +54,13 @@ python website/scripts/showcase_sync.py --check   # 只校验，漂移则 exit 1
 ## 本地预览
 
 ```powershell
-pwsh website/preview.ps1              # http://127.0.0.1:8080/AgentHub/
-pwsh website/preview.ps1 -Port 8090   # 换端口
-pwsh website/preview.ps1 -Root        # 不加子路径，直接看站点根
+pwsh docs/website/preview.ps1              # http://127.0.0.1:8080/AgentHub/
+pwsh docs/website/preview.ps1 -Port 8090   # 换端口
+pwsh docs/website/preview.ps1 -Root        # 不加子路径，直接看站点根
 ```
 
 脚本依次做四件事：跑状态同步 → 从 `docs/assets/` 复制图片（和存在的演示录像）→ 组装到 `.preview/AgentHub/` → 起静态服务。
-直接用 `file://` 打开 `website/index.html` 也能看，图片会回退到 `../docs/assets/`，但**不要**用这种方式验收子路径。
+直接用 `file://` 打开 `docs/website/index.html` 也能看，图片会回退到 `../docs/assets/`，但**不要**用这种方式验收子路径。
 
 ## 部署（GitHub Pages，项目子路径）
 
@@ -79,7 +79,7 @@ pwsh website/preview.ps1 -Root        # 不加子路径，直接看站点根
 - 站点内所有内部链接都是相对路径（`assets/...`、`#anchor`），没有以 `/` 开头的站点根绝对路径；workflow 的 grep 会拒绝这类写法。
 - `canonical` / `og:url` / `hreflang` 写的是完整项目地址 `https://mamorrozer.github.io/AgentHub/`，不是站点根。
 - 文档类链接指向 GitHub 上的 `blob/main/`，不依赖 Pages 站点根。
-- artifact 由 `website/` 组装而成，`scripts/`、`preview.ps1`、本 README 都不会随站点发布。
+- artifact 由 `docs/website/` 组装而成，`scripts/`、`preview.ps1`、本 README 都不会随站点发布。
 
 ### 构建期资源复制
 
@@ -90,7 +90,7 @@ docs/assets/agenthub-testing.jpg      → _site/assets/img/
 docs/assets/agenthub-demo.mp4         → _site/assets/media/（存在时才复制）
 ```
 
-架构图由 A08 提交到 `docs/assets/agenthub-architecture.png`，本分支只引用该路径，不在 `website/` 里另存一份。
+架构图由 A08 提交到 `docs/assets/agenthub-architecture.png`，本分支只引用该路径，不在 `docs/website/` 里另存一份。
 
 ## 内容口径
 

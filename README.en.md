@@ -25,7 +25,7 @@
 </div>
 
 <!-- SHOWCASE:STATUS:BEGIN -->
-**Showcase status** (auto-synced from `website/status.json`, do not edit by hand)
+**Showcase status** (auto-synced from `docs/website/status.json`, do not edit by hand)
 
 - In development: `0.6.1-preview-candidate` (preview, build `v061-r17-a07-r2`)
 - Last published: `0.4.2-preview+ad04` (2026-12-07) — 0.5.0 and later are local candidates, not releases

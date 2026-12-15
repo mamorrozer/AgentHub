@@ -3,16 +3,16 @@
     本地预览 AgentHub 展示站点（模拟 GitHub Pages 项目子路径 /AgentHub/）。
 
 .DESCRIPTION
-    1) 从 docs/assets 复制架构图与截图到 website/assets/img（仓库不提交副本）；
-    2) 把 website/ 组装到 .preview/AgentHub/；
+    1) 从 docs/assets 复制架构图与截图到 docs/website/assets/img（仓库不提交副本）；
+    2) 把 docs/website/ 组装到 .preview/AgentHub/；
     3) 用 Python 自带的 http.server 起一个本机静态服务。
 
     默认地址：http://127.0.0.1:8080/AgentHub/
 
 .EXAMPLE
-    pwsh website/preview.ps1
-    pwsh website/preview.ps1 -Port 8090
-    pwsh website/preview.ps1 -Root            # 不加 /AgentHub/ 前缀，直接看站点根
+    pwsh docs/website/preview.ps1
+    pwsh docs/website/preview.ps1 -Port 8090
+    pwsh docs/website/preview.ps1 -Root            # 不加 /AgentHub/ 前缀，直接看站点根
 #>
 [CmdletBinding()]
 param(
@@ -23,13 +23,20 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$repoRoot = Split-Path -Parent $PSScriptRoot
+# 站点位于 docs/website/：docs 目录是它的父目录，仓库根再往上一层。
+# 用 VERSION.json 定位仓库根，站点层级再变也不会读错 docs/assets。
+$docsRoot = Split-Path -Parent $PSScriptRoot
+$repoRoot = $docsRoot
+while ($repoRoot -and -not (Test-Path -LiteralPath (Join-Path $repoRoot 'VERSION.json'))) {
+    $repoRoot = Split-Path -Parent $repoRoot
+}
+if (-not $repoRoot) { throw "未能从 $PSScriptRoot 向上找到 VERSION.json" }
 $assetsSrc = Join-Path $repoRoot 'docs/assets'
 $imgDir = Join-Path $PSScriptRoot 'assets/img'
 $stageRoot = Join-Path $PSScriptRoot '.preview'
 $stageDir = if ($Root) { Join-Path $stageRoot 'site' } else { Join-Path $stageRoot 'AgentHub' }
 
-Write-Host "[1/4] 同步展示状态（website/status.json → status.js / index.html / README）..." -ForegroundColor Cyan
+Write-Host "[1/4] 同步展示状态（docs/website/status.json → status.js / index.html / README）..." -ForegroundColor Cyan
 $python = (Get-Command python -ErrorAction SilentlyContinue)
 if ($python) {
     & $python.Source (Join-Path $PSScriptRoot 'scripts/showcase_sync.py')
@@ -39,7 +46,7 @@ else {
     Write-Warning '未找到 python，跳过状态同步。'
 }
 
-Write-Host "[2/4] 复制 docs/assets 图片到 website/assets/img ..." -ForegroundColor Cyan
+Write-Host "[2/4] 复制 docs/assets 图片到 docs/website/assets/img ..." -ForegroundColor Cyan
 New-Item -ItemType Directory -Force -Path $imgDir | Out-Null
 $needed = @(
     'agenthub-architecture.png',
