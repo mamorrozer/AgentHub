@@ -1,0 +1,70 @@
+{
+  "schema": "agenthub.client-service/1",
+  "profile": "PERSONAL_LOCAL",
+  "note": "Fail-closed candidate descriptor for WorkBuddy CN local HTTP Model-only route. Handles text and structured JSON analysis only; never claims Agent file editing, never reads credentials, never follows redirects, never inherits system proxies, and stays disabled until an owner-approved bounded acceptance passes.",
+  "clients": {
+    "workbuddy-cn-http": {
+      "adapter_kind": "workbuddy-http",
+      "client_id": "workbuddy-cn-http",
+      "adapter_id": "workbuddy-cn-http-adapter",
+      "region": "CN",
+      "execution_form": "model_only",
+      "supports_agent_file_edit": false,
+      "enabled": false,
+      "real_mode": false,
+      "real_preflight_approved": false,
+      "availability": "MANUAL_REQUIRED",
+      "execution_verified": false,
+      "auto_executable": false,
+      "auto_dispatch_candidate": false,
+      "manual_handoff": true,
+      "handoff": "workbuddy-manual",
+      "reason_code": "MANUAL_REQUIRED",
+      "real_status": "NOT_PROVEN",
+      "status_reason": "COST_BOUNDARY_AND_EXECUTION_UNVERIFIED",
+      "endpoint": "http://127.0.0.1:8790",
+      "chat_completions_path": "/v1/chat/completions",
+      "allow_redirects": false,
+      "use_env_proxy": false,
+      "connect_timeout_seconds": 5,
+      "read_timeout_seconds": 60,
+      "timeout_seconds": 65,
+      "max_tokens": 512,
+      "max_launches": 1,
+      "retry": "FORBIDDEN",
+      "model": "UNKNOWN",
+      "free_models": [],
+      "paid_fallback": false,
+      "zero_cost_assumed": false,
+      "cost_boundary": {
+        "status": "UNKNOWN",
+        "server_side_cap_verified": false,
+        "owner_accepted_unbounded_risk": false
+      },
+      "quota_source": "UNKNOWN",
+      "quota_state": "UNKNOWN",
+      "quota_remaining": "UNKNOWN",
+      "quota": {
+        "source": "UNKNOWN",
+        "state": "UNKNOWN",
+        "remaining": "UNKNOWN"
+      },
+      "surfaces": {
+        "model_service": {
+          "verified": false,
+          "models": "UNKNOWN",
+          "execution_form": "model_only"
+        },
+        "agent_runtime": {
+          "supported": false,
+          "supports_file_edit": false
+        },
+        "execution_eligibility": {
+          "auto_executable": false,
+          "execution_verified": false,
+          "manual_handoff": true
+        }
+      }
+    }
+  }
+}

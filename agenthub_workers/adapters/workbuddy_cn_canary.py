@@ -20,6 +20,7 @@ from typing import Any
 from .. import host_trust, owner_lease, trust_policy
 from ..storage import atomic_write_json, sha256_file, utc_now
 from .workbuddy_cn_readiness import build_canary_plan
+from .workbuddy_evidence import capture_redacted_evidence_bundle
 from .workbuddy_headless import WorkBuddyHeadlessAdapter, discover_workbuddy_cn_cli
 
 CANARY_PREFLIGHT_SCHEMA = "agenthub.workbuddy.cn-canary-preflight/1"
@@ -60,6 +61,8 @@ def check_canary_preflight(
     owner_approved: bool = False,
     approval_ref: str | None = None,
     canary_a_record: dict[str, Any] | None = None,
+    cost_boundary: dict[str, Any] | None = None,
+    enforce_cost_boundary: bool = False,
 ) -> dict[str, Any]:
     """Check Host Trust, Owner authorization, model, budget, and cost gates.
 
@@ -187,6 +190,17 @@ def check_canary_preflight(
     # 7. Explicit Owner Approval flag
     if not owner_approved:
         blockers.append("OWNER_EXPLICIT_APPROVAL_REQUIRED")
+
+    # 8. Optional hard cost boundary gate (fail-closed when enforced or explicitly declared)
+    cb_doc = cost_boundary if isinstance(cost_boundary, dict) else {}
+    if enforce_cost_boundary or isinstance(cost_boundary, dict):
+        cap_ok = cb_doc.get("server_side_cap_verified") is True
+        waiver_ok = (
+            cb_doc.get("owner_accepted_unbounded_risk") is True
+            and bool(str(cb_doc.get("approval_ref") or approval_ref or "").strip())
+        )
+        if not (cap_ok or waiver_ok):
+            blockers.append("COST_BOUNDARY_UNKNOWN")
 
     plan = build_canary_plan(model=model_id or "hy4flash", execution_form=execution_form)
     plan["approved"] = bool(owner_approved and not blockers)
@@ -440,6 +454,9 @@ def run_workbuddy_cn_canary(
     dry_run: bool = True,
     test_only: bool = False,
     evidence_path: Path | str | None = None,
+    failure_evidence_path: Path | str | None = None,
+    cost_boundary: dict[str, Any] | None = None,
+    enforce_cost_boundary: bool = False,
 ) -> dict[str, Any]:
     """Run one bounded WorkBuddy CN Canary (A: Model-only, B: Agent Runtime).
 
@@ -462,6 +479,8 @@ def run_workbuddy_cn_canary(
         owner_approved=owner_approved,
         approval_ref=approval_ref,
         canary_a_record=canary_a_record,
+        cost_boundary=cost_boundary,
+        enforce_cost_boundary=enforce_cost_boundary,
     )
 
     if dry_run or (not test_only and not preflight["ready_to_launch"]):
@@ -605,8 +624,37 @@ def run_workbuddy_cn_canary(
     task["real_mode"] = not test_only
 
     revoked = False
+    failure_evidence: dict[str, Any] | None = None
     try:
         summary = run_task(adapter, task, install_agent=False, poll_attempts=5, poll_interval=0.05)
+        # Capture redacted diagnostic evidence BEFORE any caller cleans up temp dirs.
+        run_root = adapter._run_root(task)
+        state_doc = {}
+        try:
+            state_doc = adapter._state_for(task).get()
+        except FileNotFoundError:
+            state_doc = {}
+        broker_roots: list[Path | str] = []
+        for attr in ("root", "state_root"):
+            val = getattr(broker, attr, None)
+            if val is not None:
+                broker_roots.append(val)
+        fe_target = failure_evidence_path
+        if fe_target is None and evidence_path is not None:
+            ep = Path(evidence_path)
+            fe_target = ep.with_name(ep.stem + ".failure_evidence.json")
+        failure_evidence = capture_redacted_evidence_bundle(
+            route="official_headless_cli",
+            client_id="workbuddy-cn",
+            adapter_id=adapter.adapter_id,
+            execution_form=execution_form,
+            requested_model=model,
+            state_document=state_doc,
+            run_summary=summary,
+            run_root=run_root,
+            broker_roots=broker_roots,
+            evidence_path=fe_target,
+        )
     finally:
         if not test_only and data_root is not None:
             try:
@@ -649,6 +697,7 @@ def run_workbuddy_cn_canary(
             "operations": summary.get("operations"),
         },
         "zero_cost_assumed": False,
+        "failure_evidence": failure_evidence,
     }
     if evidence_path:
         atomic_write_json(Path(evidence_path), record)
