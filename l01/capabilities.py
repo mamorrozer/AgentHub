@@ -146,7 +146,10 @@ def load() -> dict:
         },
         "doubao": {
             "client_id": "doubao",
-            "adapter_id": "k03a-doubao-adapter",
+            # R17-B08: align the label with registry.py/matrix.py's real
+            # adapter id. This is metadata only: no verified/eligible flag,
+            # blocker or evidence source is changed.
+            "adapter_id": "doubao-cli-adapter",
             "contract": "agenthub.worker-result/1",
             "k03": k03_entry("doubao"),
             "file_write_status": "ADVERTISED_NOT_VERIFIED",

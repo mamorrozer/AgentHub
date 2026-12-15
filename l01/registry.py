@@ -51,10 +51,18 @@ SPECS = {
         family="codex", transport="stdio-jsonl+appserver-jsonrpc",
         adapter_module="agenthub_codex.adapter", adapter_class="CodexDeepAdapter",
     ),
+    # R17-B08: point at the adapter that actually ships in this tree.
+    # The previous entry routed to l01.adapters/K03WorkerAdapter whose
+    # MODULES["doubao"] imports the lab-only "k03a_doubao" package that is not
+    # in the distribution, so create_adapter() succeeded but build_argv()
+    # raised ModuleNotFoundError. client_id stays "doubao": the bridge, quota,
+    # worker profiles and resource binding all match on that key, and changing
+    # it would break the authority chain. Verified/eligible stay False.
     "doubao": ClientSpec(
-        key="doubao", adapter_id="k03a-doubao-adapter", client_id="doubao",
-        family="doubao", transport="cli-print-json+acp-v1",
-        adapter_module="l01.adapters", adapter_class="K03WorkerAdapter",
+        key="doubao", adapter_id="doubao-cli-adapter", client_id="doubao",
+        family="doubao", transport="stdio-json",
+        adapter_module="agenthub_workers.adapters.doubao",
+        adapter_class="DoubaoWorkerAdapter",
     ),
     "workbuddy": ClientSpec(
         key="workbuddy", adapter_id="k03b-workbuddy-adapter", client_id="workbuddy",
