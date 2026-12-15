@@ -15,7 +15,7 @@ from .contracts import ContractValidationError
 
 ALLOWED_TRANSITIONS: dict[str, frozenset[str]] = {
     "NEW": frozenset({"PREPARED", "BLOCKED", "REJECTED", "MANUAL_REQUIRED"}),
-    "PREPARED": frozenset({"RUNNING", "CANCELLED", "BLOCKED", "FAILED", "CLEANED"}),
+    "PREPARED": frozenset({"RUNNING", "CANCELLED", "BLOCKED", "FAILED", "UNCERTAIN", "CLEANED"}),
     "RUNNING": frozenset({"RESULT_READY", "FAILED", "REJECTED", "CANCELLED", "TIMEOUT", "UNCERTAIN"}),
     "UNCERTAIN": frozenset({
         "RUNNING", "RESULT_READY", "FAILED", "REJECTED",
@@ -34,7 +34,7 @@ ALLOWED_TRANSITIONS: dict[str, frozenset[str]] = {
 OPERATION_ALLOWED_TARGETS: dict[str, frozenset[str]] = {
     "doctor": frozenset({"BLOCKED", "MANUAL_REQUIRED"}),
     "prepare": frozenset({"PREPARED", "BLOCKED", "REJECTED", "MANUAL_REQUIRED"}),
-    "start": frozenset({"RUNNING", "BLOCKED", "FAILED", "REJECTED"}),
+    "start": frozenset({"RUNNING", "BLOCKED", "FAILED", "REJECTED", "UNCERTAIN"}),
     "poll": frozenset({"RUNNING", "RESULT_READY", "FAILED", "REJECTED", "CANCELLED", "TIMEOUT", "UNCERTAIN"}),
     "cancel": frozenset({"CANCELLED", "UNCERTAIN", "BLOCKED"}),
     "reconcile": frozenset({

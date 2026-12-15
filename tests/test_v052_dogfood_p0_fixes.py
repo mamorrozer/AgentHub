@@ -269,28 +269,29 @@ class DogfoodP0FixesTests(unittest.TestCase):
                 def fake_adapter(key, cfg, broker_obj, state_root, gate):
                     return _FakeAdapter(cfg, state_root / "runs")
 
+                template = {
+                    "project": str(proj),
+                    "task_id": "t-unauth",
+                    "plan_id": "p-unauth",
+                    "step_id": "s-unauth",
+                    "run_id": "r-unauth",
+                    "attempt": 1,
+                    "attempt_id": "att-unauth-1",
+                    "agent": "antigravity",
+                    "client_id": "antigravity-cli",
+                    "model": "claude-sonnet-5-5-medium",
+                    "role": "execute",
+                    "origin": "cli",
+                    "execution_tier": "LOCAL_TRUSTED_OWNER",
+                    "budget": {"unit": "launches", "max_launches": 1},
+                    "prompt": "Review",
+                    "inputs": ["src/a.c"],
+                    "expected_artifacts": ["outputs/review_report.md"],
+                    "timeout_seconds": 240,
+                }
                 with patch.object(bridge, "_adapter", side_effect=fake_adapter):
                     res = bridge.execute_step(
-                        {
-                            "project": str(proj),
-                            "task_id": "t-unauth",
-                            "plan_id": "p-unauth",
-                            "step_id": "s-unauth",
-                            "run_id": "r-unauth",
-                            "attempt": 1,
-                            "attempt_id": "att-unauth-1",
-                            "agent": "antigravity",
-                            "client_id": "antigravity-cli",
-                            "model": "claude-sonnet-5-5-medium",
-                            "role": "execute",
-                            "origin": "cli",
-                            "execution_tier": "LOCAL_TRUSTED_OWNER",
-                            "budget": {"unit": "launches", "max_launches": 1},
-                            "prompt": "Review",
-                            "inputs": ["src/a.c"],
-                            "expected_artifacts": ["outputs/review_report.md"],
-                            "timeout_seconds": 240,
-                        },
+                        dict(template),
                         broker=_DummyBroker(),
                     )
                 self.assertEqual(seen_prepare_timeouts, [240], res)
@@ -301,6 +302,32 @@ class DogfoodP0FixesTests(unittest.TestCase):
                 snap = quota.snapshot(proj)
                 b = [x for x in snap["buckets"] if x["client"] == "antigravity-cli" and x["role"] == "execute"][0]
                 self.assertEqual((b["spent"], b["reserved"], b["remaining"]), (0, 0, 3))
+
+                # No response or token report is not proof of a free launch.
+                for n, method in enumerate(("poll", "start"), 1):
+                    task = dict(template, task_id=f"lost{n}", step_id=f"s{n}",
+                                run_id=f"lost{n}", attempt_id=f"lost-att{n}")
+                    with patch.object(bridge, "_adapter", side_effect=fake_adapter), patch.object(
+                            _FakeAdapter, method, side_effect=TimeoutError("fixture lost ack")):
+                        lost = bridge.execute_step(task, broker=_DummyBroker())
+                    self.assertEqual(lost["status"], "UNCERTAIN", lost)
+                    bucket = next(x for x in quota.snapshot(proj)["buckets"]
+                                  if x["client"] == "antigravity-cli" and x["role"] == "execute")
+                    self.assertEqual((bucket["spent"], bucket["reserved"]), (0, n))
+
+                task = dict(template, task_id="lost3", step_id="s3", run_id="lost3",
+                            attempt_id="lost-att3")
+                with patch.object(bridge, "_adapter", side_effect=fake_adapter), patch.object(
+                        bridge, "time") as clock, patch.object(
+                        _FakeAdapter, "cancel", create=True, side_effect=TimeoutError()) as cancel:
+                    clock.monotonic.side_effect = [0, 300]
+                    lost = bridge.execute_step(task, broker=_DummyBroker())
+                cancel.assert_called_once()
+                self.assertEqual(lost["status"], "UNCERTAIN")
+                self.assertEqual(lost["quota_settlement"]["action"], "uncertain")
+                bucket = next(x for x in quota.snapshot(proj)["buckets"]
+                              if x["client"] == "antigravity-cli" and x["role"] == "execute")
+                self.assertEqual((bucket["spent"], bucket["reserved"]), (0, 3))
 
                 # Also verify base.py WorkerAdapter.prepare honors task["timeout_seconds"] > worker_profile.timeout_seconds
                 adapter = AntigravityCliWorkerAdapter(

@@ -77,6 +77,21 @@ class DailyAdmissionTests(unittest.TestCase):
                 self.launch()
             self.assertEqual(self.launch()["status"], "BLOCKED")
 
+    def test_lost_poll_is_not_a_refund(self):
+        with patch.object(self.bridge, "execute_step", return_value={
+                "status": "UNCERTAIN", "reason_code": "POLL_FAILED"}) as send:
+            self.assertEqual(self.launch()["status"], "UNCERTAIN")
+            self.assertEqual(policy.inspect_daily_budget("r", 1)["used"], 1)
+            self.assertEqual(self.launch()["reason_code"], "DAILY_AUTO_LIMIT_EXHAUSTED")
+            send.assert_called_once()
+
+    def test_rejection_after_launch_is_not_a_refund(self):
+        with patch.object(self.bridge, "execute_step", return_value={
+                "status": "REJECTED", "reason_code": "ARTIFACT_REJECTED",
+                "launch": {"status": "RUNNING"}}):
+            self.launch()
+            self.assertEqual(policy.inspect_daily_budget("r", 1)["used"], 1)
+
     def test_positive_usage_is_never_refunded(self):
         result = {"status": "BLOCKED", "usage": {"total_tokens": 10}}
         with patch.object(self.bridge, "execute_step", return_value=result):

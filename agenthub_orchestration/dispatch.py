@@ -38,10 +38,15 @@ def execute_owner_step(request: dict, *, delivery_tree: Path | None = None) -> d
         for k in ("input_tokens", "output_tokens", "total_tokens")
     )
     from tools.engineering_ops.quota_state import ZERO_TOKEN_NON_BILLABLE_REASONS
-    non_billable = (
-        (res_status in ("BLOCKED", "REJECTED") and result.get("launch_started") is False)
-        or (res_status == "FAILED" and res_reason in (ZERO_TOKEN_NON_BILLABLE_REASONS | {"START_FAILED"})
-            and result.get("launch_started") is not True)
+    # A rejected artifact can follow a billable launch. Lost responses and
+    # UNCERTAIN outcomes must retain the daily debit even without usage.
+    launch_confirmed = result.get("launch_started") is True or result.get("launch") is not None
+    non_billable = res_status in ("BLOCKED", "REJECTED", "FAILED") and (
+        res_reason in ZERO_TOKEN_NON_BILLABLE_REASONS
+        or (
+            not launch_confirmed
+            and (res_status in ("BLOCKED", "REJECTED") or res_reason == "START_FAILED")
+        )
     )
     if non_billable and not has_positive_tokens and debit is not None:
         trust_policy.refund_daily_debit(debit)

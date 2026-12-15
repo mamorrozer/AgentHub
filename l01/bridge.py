@@ -915,32 +915,30 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
             gate_result=gate_result, requested_model=model,
             host_broker_proof=broker_report.get("proof"), test_only=test_only,
         )
+    # The send boundary has been crossed. A missing or non-running
+    # acknowledgement cannot authorize a retry or a refund, even without usage.
     try:
         started = adapter.start(task)
     except Exception:
-        started = None
-    if not isinstance(started, dict) or _envelope_status(started) not in {
-            "STARTED", "RUNNING", "BLOCKED", "REJECTED", "FAILED"}:
-        settlement = gate.settle(status="UNCERTAIN", launched=True,
-                                 evidence="start acknowledgement unavailable")
+        started = {"status": "UNCERTAIN", "reason_code": "START_ACK_LOST"}
+    if not isinstance(started, dict) or _envelope_status(started) not in {"STARTED", "RUNNING"}:
+        launch_doc = (
+            started if isinstance(started, dict)
+            else {"status": "UNCERTAIN", "reason_code": "START_ACK_LOST"}
+        )
+        settlement = gate.settle(status="UNCERTAIN", launched=False,
+                                 evidence="start not confirmed")
         result = _public_result(
-            task, status="UNCERTAIN", reason="UNKNOWN_REQUIRES_RECONCILE",
-            gate_result=gate_result, requested_model=model, test_only=test_only)
+            task, status="UNCERTAIN",
+            reason=launch_doc.get("reason_code") or "START_UNCONFIRMED",
+            detail=launch_doc.get("reason_detail") or "",
+            gate_result=gate_result, launch=launch_doc, requested_model=model,
+            host_broker_proof=broker_report.get("proof"), test_only=test_only,
+        )
         result.update(quota_settlement=settlement, launch_started=None, real_model_request=None)
         history.append_history(project, result)
         return result
-    launched = _envelope_status(started) in {"STARTED", "RUNNING"}
-    if launched:
-        gate.confirm_started()
-    if not launched:
-        gate.settle(status="UNCERTAIN", launched=False, evidence="start refused")
-        return _public_result(
-            task, status="FAILED",
-            reason=(started or {}).get("reason_code") or "START_FAILED",
-            detail=(started or {}).get("reason_detail") or "",
-            gate_result=gate_result, launch=started, requested_model=model,
-            host_broker_proof=broker_report.get("proof"), test_only=test_only,
-        )
+    gate.confirm_started()
 
     deadline = time.monotonic() + timeout
     polled = started
@@ -966,8 +964,9 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
 
     status = _envelope_status(polled)
     if timed_out:
+        # A deadline is not evidence that the worker tree stopped.
         status = "TIMEOUT" if status in {"CANCELLED", "TIMEOUT"} else "UNCERTAIN"
-    if status == "UNCERTAIN":
+    elif status == "UNCERTAIN":
         try:
             reconciled = adapter.reconcile(
                 task,
@@ -1081,7 +1080,7 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
     )
     result["evidence_dir"] = str(_evidence_dir(project, task))
 
-    if auto_cleanup and status in TERMINAL_OK | TERMINAL_FAIL:
+    if auto_cleanup and status != "UNCERTAIN" and status in TERMINAL_OK | TERMINAL_FAIL:
         try:
             result["cleanup"] = adapter.cleanup(task)
         except Exception as exc:  # noqa: BLE001

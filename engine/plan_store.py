@@ -512,6 +512,19 @@ def create_or_get_plan(conn, spec, artifact_root=None):
     Use ``revise_plan`` only for an explicit, audited revision that keeps the
     same plan_id and the same total launch budget.
     """
+    # Check the winning registration under the same write lock as insertion.
+    # A competing submission must pass every contract and artifact-root check.
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        result = _register_plan_locked(conn, spec, artifact_root)
+        conn.commit()
+        return result
+    except BaseException:
+        conn.rollback()
+        raise
+
+
+def _register_plan_locked(conn, spec, artifact_root):
     existing = get_plan(conn, spec.plan_id)
     current_contract = plan_contract_json(spec)
     if existing:
@@ -533,7 +546,6 @@ def create_or_get_plan(conn, spec, artifact_root=None):
             # only possible source of that state, so backfilling is safe.
             conn.execute("UPDATE plans SET contract_json=?, updated_at=? WHERE plan_id=?",
                          (current_contract, _now(), spec.plan_id))
-            conn.commit()
         elif stored != current_contract:
             # v0.2.5 persisted all previous semantic fields but did not pin the
             # Markdown body.  Backfill the new field only when the exact raw
@@ -547,50 +559,30 @@ def create_or_get_plan(conn, spec, artifact_root=None):
             if stored_payload == legacy_payload:
                 conn.execute("UPDATE plans SET contract_json=?, updated_at=? WHERE plan_id=?",
                              (current_contract, _now(), spec.plan_id))
-                conn.commit()
             else:
                 raise PlanStateError(
                     "plan %s semantic contract differs from persisted state; use a new "
                     "plan_id instead of revising objective/input/acceptance fields"
                     % spec.plan_id
                 )
-        _ensure_steps(conn, spec, commit=True)
+        _ensure_steps(conn, spec, commit=False)
         return get_plan(conn, spec.plan_id)
     ts = _now()
-    conn.execute("BEGIN IMMEDIATE")
-    try:
-        conn.execute(
-            """INSERT INTO plans (plan_id, plan_version, plan_sha256, plan_md_sha256,
-               contract_json, artifact_root, total_launches, launches_reserved, launches_used,
-               status, created_at, updated_at)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
-            (spec.plan_id, spec.version, spec.fingerprint, spec.md_sha256,
-             current_contract, os.path.realpath(artifact_root) if artifact_root else None,
-             int(spec.budget["total_launches"]), 0, 0,
-             "VALIDATED", ts, ts),
-        )
-        _ensure_steps(conn, spec, ts=ts, commit=False)
-        _event(conn, spec.plan_id, None, "PLAN_REGISTERED", {
-            "plan_version": spec.version, "plan_sha256": spec.fingerprint,
-            "total_launches": int(spec.budget["total_launches"]),
-        }, ts)
-        conn.commit()
-    except sqlite3.IntegrityError:
-        # Two schedulers may register the same plan at the same time.  The
-        # loser re-reads the winner's committed registration; a different
-        # revision is still a hard conflict (checked above).
-        conn.rollback()
-        competing = get_plan(conn, spec.plan_id)
-        if (competing
-                and competing["plan_version"] == spec.version
-                and competing["plan_sha256"] == spec.fingerprint
-                and competing["plan_md_sha256"] == spec.md_sha256):
-            _ensure_steps(conn, spec, commit=True)
-            return competing
-        raise
-    except Exception:
-        conn.rollback()
-        raise
+    conn.execute(
+        """INSERT INTO plans (plan_id, plan_version, plan_sha256, plan_md_sha256,
+           contract_json, artifact_root, total_launches, launches_reserved, launches_used,
+           status, created_at, updated_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (spec.plan_id, spec.version, spec.fingerprint, spec.md_sha256,
+         current_contract, os.path.realpath(artifact_root) if artifact_root else None,
+         int(spec.budget["total_launches"]), 0, 0,
+         "VALIDATED", ts, ts),
+    )
+    _ensure_steps(conn, spec, ts=ts, commit=False)
+    _event(conn, spec.plan_id, None, "PLAN_REGISTERED", {
+        "plan_version": spec.version, "plan_sha256": spec.fingerprint,
+        "total_launches": int(spec.budget["total_launches"]),
+    }, ts)
     return get_plan(conn, spec.plan_id)
 
 
