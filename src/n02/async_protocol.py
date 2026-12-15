@@ -86,6 +86,8 @@ def _normalize_unit(raw, index: int, content_root, seen_units):
     if model is None:
         model = "synthetic/echo-v1" if worker == "synthetic" else ""
     model = p._require_str(model, "model", 1, 80)
+    if worker == "synthetic" and model != "synthetic/echo-v1":
+        raise p.DraftError("ASYNC_MODEL_INVALID", "synthetic worker requires its host model")
     if not MODEL_RE.match(model):
         raise p.DraftError("ASYNC_MODEL_INVALID", "invalid model %r" % model)
     prompt = p._require_str(raw.get("prompt"), "prompt", 1, MAX_PROMPT)

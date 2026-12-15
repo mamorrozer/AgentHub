@@ -48,7 +48,7 @@ for _path in (str(_ENGINE), str(_ROOT)):
         sys.path.insert(0, _path)
 
 import plan_store  # noqa: E402
-from src.n02 import (  # noqa: E402
+from n02 import (  # noqa: E402
     approval,
     async_protocol,
     config as n02_config,
@@ -56,7 +56,7 @@ from src.n02 import (  # noqa: E402
     protocol,
     store,
 )
-from src.n02.store import StoreError, TaskStore  # noqa: E402
+from n02.store import StoreError, TaskStore  # noqa: E402
 
 PLAN_PREFIX = "P-"
 ADMITTED = "ASYNC_ADMITTED"
@@ -478,6 +478,9 @@ class AsyncJobService:
         task = self.store.task(task_id)
         if not task.get("async"):
             raise AsyncJobError("NOT_ASYNC_JOB", "task is not an async job")
+        if task["async"]["execution_tier"] != async_protocol.TIER_SYNTHETIC:
+            self._online_gate(task)
+        self._synthetic_gate()
         _snapshot_inputs(self.cfg, task)
         register_plan(self.cfg, task)
         if not _has_task_event(self.store, task_id, TASK_ADMITTED):
@@ -523,25 +526,7 @@ class AsyncJobService:
             raise AsyncJobError("TEST_ROOT_NOT_ABSOLUTE", "test root must be absolute")
 
     def _online_gate(self, payload: dict) -> None:
-        adapter = os.environ.get("AGENTHUB_ONLINE_ADMISSION", "").strip()
-        if adapter:
-            module_name, _, attr = adapter.partition(":")
-            try:
-                import importlib
-                target = importlib.import_module(module_name)
-                decide = getattr(target, attr or "admit")
-                verdict = decide(payload["async"], self.cfg)
-            except Exception as exc:
-                raise AsyncJobError(
-                    "ONLINE_ADMISSION_ADAPTER_FAILED", str(exc),
-                    status="BLOCKED", blockers=ONLINE_BLOCKERS) from None
-            if isinstance(verdict, dict) and verdict.get("ok"):
-                return
-            blockers = (verdict or {}).get("blockers") or ONLINE_BLOCKERS
-            raise AsyncJobError(
-                "ONLINE_EXECUTION_BLOCKED",
-                "production online admission refused by the authority adapter",
-                status="BLOCKED", blockers=blockers)
+        # A plugin verdict cannot substitute for a live, isolated execution port.
         raise AsyncJobError(
             "ONLINE_EXECUTION_BLOCKED",
             "no production identity/cost/host-isolation authority adapter is provisioned; "
@@ -626,6 +611,7 @@ class AsyncJobService:
                 "run_id": (step["launch_run_id"] or step["run_id"]) if step else None,
                 "launch_phase": (step["launch_phase"] if step else None),
                 "launch_id": result.get("launch_id"),
+                "orchestration": result.get("orchestration"),
                 "artifacts": result.get("artifacts") or [],
                 "tree_empty": result.get("tree_empty"),
                 "process_exited": result.get("process_exited"),

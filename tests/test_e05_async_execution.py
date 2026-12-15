@@ -208,6 +208,7 @@ class AsyncExecutionTests(unittest.TestCase, E05Case):
         submitted = service.submit(self.job(
             [self.unit("u1", mode="sleep", timeout=30)], "crash-supervisor"))
         process = self.supervisor(serve=True, lease=1)
+        self.addCleanup(self.stop, process)
         running = self.wait(submitted["job_id"], {"RUNNING"})
         deadline = time.time() + 20
         while time.time() < deadline:
@@ -217,8 +218,7 @@ class AsyncExecutionTests(unittest.TestCase, E05Case):
             time.sleep(.1)
         else:
             self.fail("launch was never confirmed: %s" % running)
-        process.terminate()
-        process.wait(timeout=15)
+        self.stop(process)
         time.sleep(2.0)
         recovered = self.supervisor()
         self.assertEqual(recovered.returncode, 0, recovered.stderr)
@@ -355,7 +355,7 @@ class AsyncExecutionTests(unittest.TestCase, E05Case):
         from concurrent.futures import ThreadPoolExecutor
         from threading import Barrier
 
-        from src.n02 import store
+        from n02 import store
         from agenthub_orchestration.async_jobs import AsyncJobService
 
         job = self.job([self.unit("u1")], "concurrent-idem")

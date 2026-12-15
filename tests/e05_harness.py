@@ -32,7 +32,7 @@ class E05Case:
     project_id = "e05"
 
     def setup(self):
-        from src.n02 import config, store
+        from n02 import config, store
 
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         migrate_root(self.root)
@@ -166,6 +166,6 @@ class E05Case:
 
 
 def task_rows(root: Path):
-    from src.n02 import store
+    from n02 import store
     with closing(store.TaskStore(root / "var/n02.db", read_only=True)) as db:
         return db.list_tasks(limit=200)["tasks"]

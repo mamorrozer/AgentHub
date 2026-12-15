@@ -588,7 +588,7 @@ class A12AcceptanceTests(A12CaseMixin, unittest.TestCase):
                        "collect", "verify", "disconnect"):
             self.assertTrue(callable(getattr(service, method, None)), method)
         self.assertTrue(callable(getattr(detach, "disconnect", None)))
-        from src.n02 import async_protocol
+        from n02 import async_protocol
         self.assertEqual(async_protocol.SCHEMA, "agenthub.async-job/1")
         self.assertEqual(set(async_protocol.TIERS),
                          {"SYNTHETIC", "OWNER_ONLINE"})

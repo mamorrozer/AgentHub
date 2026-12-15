@@ -115,6 +115,19 @@ class ModelOnlyExecutor:
                     return result("UNCERTAIN", "UNCERTAIN_REPLAY_FORBIDDEN")
                 return result("REJECTED", "NO_SAFE_REPLAY")
 
+            if not test:
+                from .authority import verify_authority_snapshot
+                try:
+                    verified = verify_authority_snapshot(
+                        grant.authority_snapshot, project=self.project,
+                        provider=ident["client_id"], model_id=target["model_id"],
+                        service_id=grant.service_id, operation_kind="coding",
+                        attempt_id=ident["attempt_id"], execution_tier=tier,
+                        inputs=list(task["payload"]["inputs"]), expected_artifacts=[])
+                except ContractValidationError as exc:
+                    return result("BLOCKED", exc.reason_code)
+                if verified.get("approval_epoch") != epoch:
+                    return result("BLOCKED", "APPROVAL_EPOCH_REQUIRED")
             envelope = self.port.execute(task, binding)
             projected = _project_envelope(envelope, task, binding, result)
             if grant.on_receipt:

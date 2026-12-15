@@ -108,7 +108,7 @@ def _env_role(default_role: str) -> str:
 
 
 def _load_config(path: str):
-    from src.n02 import config
+    from n02 import config
     root = str(os.environ.get("AGENTHUB_JOB_DATA_ROOT") or "")
     if root:
         if not Path(root).is_absolute():
@@ -121,7 +121,7 @@ def _load_config(path: str):
 
 
 def _open_store(cfg, *, read_only: bool):
-    from src.n02 import store
+    from n02 import store
     return store.TaskStore(cfg.ledger, read_only=read_only)
 
 
@@ -196,8 +196,8 @@ def call(name: str, args: dict, *, prefix: str, default_role: str,
         return _error(getattr(exc, "code", "CONFIG_INVALID"), str(exc)[:300])
 
     from agenthub_orchestration.async_jobs import AsyncJobError, AsyncJobService
-    from src.n02.store import StoreError
-    from src.n02 import protocol
+    from n02.store import StoreError
+    from n02 import protocol
 
     job_id = args.get("job_id")
     if op != "submit" and job_id is not None:

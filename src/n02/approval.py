@@ -271,6 +271,21 @@ def check_executable(config: Config, store: TaskStore, task_id: str) -> dict:
             code = "APPROVAL_INVALIDATED"
         return {"ok": False, "code": code, "detail": detail}
 
+    return _check_bound_content(config, store, task_id, task)
+
+
+def check_running_unit(config, store, task_id):
+    """Recheck the running N02 approval without permitting another begin."""
+    task = store.task(task_id)
+    if task["state"] != RUNNING or not task.get("async"):
+        return {"ok": False, "code": "ASYNC_JOB_NOT_RUNNING"}
+    gate = epoch_gate.check_task(task, config, conn=store.db)
+    if not gate.get("ok"):
+        return gate
+    return _check_bound_content(config, store, task_id, task)
+
+
+def _check_bound_content(config, store, task_id, task):
     stable = intake.read_rescan(config, store, task_id)
     if not stable.get("ok"):
         return {"ok": False, "code": "APPROVAL_INVALIDATED",

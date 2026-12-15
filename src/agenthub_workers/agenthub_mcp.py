@@ -1017,6 +1017,8 @@ def _handle_ah_dispatch_unified(args: dict[str, Any], proj: Path,
         "structured_output": (run_res["orchestration"].get("data") or {}).get("structured_output")
         if execution_class == "MODEL_ONLY" else None,
         "model_requests": run_res["model_requests"],
+        "usage_accounting": run_res.get("usage_accounting"),
+        "authority_snapshot": run_res.get("authority_snapshot"),
     }
     record.update(status=out_payload["status"], result=out_payload, finished_at=utc_now(),
                   reason_code=out_payload["reason_code"])
@@ -2248,6 +2250,8 @@ def _handle_ah_dispatch_task(args: dict[str, Any], *, delivery_tree: Path | None
         "git_context": ctx,
         "model_router": route["model_router"],
         "model_requests": run_res["model_requests"],
+        "usage_accounting": run_res.get("usage_accounting"),
+        "authority_snapshot": run_res.get("authority_snapshot"),
         "process_launches": run_res.get("process_launches"),
         "usage_accounting": run_res.get("usage_accounting"),
         "authority_snapshot": run_res.get("authority_snapshot"),

@@ -55,6 +55,21 @@ class WorkerExecutor:
         self.test_owner_admission = bool(test_owner_admission)
         self.router = OrchestrationRouter(control_plane)
 
+    @staticmethod
+    def start_admitted_unit(port, prepared, *, bindings, target, snapshot, attempt_id, outputs):
+        """Only the isolated supervisor owns a prepared synthetic Broker launch."""
+        binding = resolve_execution_resource(bindings, target, test_only=True,
+                                             expected_artifacts=outputs)
+        if (binding["execution_class"] != AGENT_RUNTIME or not binding.get("synthetic")
+                or snapshot.get("execution_tier") != "TEST_ONLY"
+                or snapshot.get("permission_state") != "VERIFIED"
+                or snapshot.get("attempt_id") != attempt_id
+                or snapshot.get("service_id") != binding["binding_key"]
+                or snapshot.get("provider") != target["client_id"]
+                or snapshot.get("model_id") != target["model_id"]):
+            raise ContractValidationError("PERMISSION_DENIED", "unit binding changed")
+        return port.start(prepared)
+
     def execute(self, task_id: str, *, caller_id: str, layer: str = "LIGHTWEIGHT_INVOKE") -> dict:
         from l01 import authority, history
 

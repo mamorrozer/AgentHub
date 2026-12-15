@@ -615,8 +615,8 @@ class McpInvocationAuthorityTests(unittest.TestCase):
             invocation = mcp_runtime.Invocation(
                 project, PROVIDER, MODEL, _decision("trust_root"))
             service = f"{PROVIDER}/{MODEL}"
-            with patch.object(mcp_runtime, "resolve_binding",
-                              return_value={"binding_key": service}):
+            with patch.object(mcp_runtime, "resolve_execution_resource",
+                              return_value={"binding_key": service, "execution_class": "AGENT_RUNTIME"}):
                 prepared = invocation.prepare()
             self.assertEqual(prepared["status"], "PREPARED", prepared)
             snapshot = invocation.snapshot
@@ -630,8 +630,8 @@ class McpInvocationAuthorityTests(unittest.TestCase):
 
             second = mcp_runtime.Invocation(project, PROVIDER, MODEL,
                                             _decision("trust_root"))
-            with patch.object(mcp_runtime, "resolve_binding",
-                              return_value={"binding_key": service}):
+            with patch.object(mcp_runtime, "resolve_execution_resource",
+                              return_value={"binding_key": service, "execution_class": "AGENT_RUNTIME"}):
                 second.prepare()
             self.assertNotEqual(snapshot["approval_epoch"],
                                 second.snapshot["approval_epoch"])

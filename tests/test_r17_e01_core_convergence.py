@@ -308,8 +308,10 @@ class AcceptanceLedger(unittest.TestCase):
 
         pending = {name for name, c in contracts.CONTRACTS.items()
                    if c.status == contracts.PENDING}
-        self.assertEqual(pending, {"b01.authority_snapshot", "b03.async_submit",
-                                   "b03.session_disconnect", "mcp.entry_parity"})
+        self.assertEqual(pending, set())
+        for name in ("b01.authority_snapshot", "b01.usage_accounting", "b03.async_submit",
+                     "b03.session_disconnect", "mcp.entry_parity"):
+            self.assertEqual(contracts.CONTRACTS[name].status, contracts.AVAILABLE)
 
 
 if __name__ == "__main__":

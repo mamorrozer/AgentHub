@@ -245,8 +245,12 @@ class SyntheticHostProfile:
 
     # ------------------------------------------------------------ snapshot
     def _build_bindings(self) -> dict:
+        return self.discovery_snapshot(self.services)
+
+    @staticmethod
+    def discovery_snapshot(services):
         rows = []
-        for item in self.services:
+        for item in services:
             info = {
                 "client_id": item.provider,
                 "model_id": item.model,
@@ -263,6 +267,8 @@ class SyntheticHostProfile:
             runtime = {
                 "client_id": item.provider,
                 "adapter_id": "synthetic.e03",
+                "execution_form": "agent_runtime",
+                "supports_agent_file_edit": True,
                 "adapter_enabled": False,
                 "adapter_real_mode": False,
                 "registry_availability": "TEST_ONLY",

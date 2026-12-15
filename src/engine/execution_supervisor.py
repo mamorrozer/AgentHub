@@ -229,7 +229,7 @@ def consume(c, key, fence, run, prepared):
 def execute_step(c, key, owner, inputs, lease, checkpoint, port, *,
                  step_id=STEP, cancel_event=CANCEL, permit_event=PERMIT,
                  terminal_event="B06_TERMINAL", settle=None, finalize=None,
-                 plan_status=None, on_reserved=None):
+                 plan_status=None, on_reserved=None, start_unit=None):
     attempt, run = uuid.uuid4().hex, uuid.uuid4().hex
     f = dict(owner, attempt_id=attempt)
     store.try_start_step(c, key, step_id, **f)
@@ -298,12 +298,18 @@ def execute_step(c, key, owner, inputs, lease, checkpoint, port, *,
                         deadline = time.monotonic() + max(1.0, requested) + 3.0
                     else:
                         deadline = time.monotonic() + requested
-                    started = port.start(prepared)
+                    if start_unit is None:
+                        started = port.start(prepared)
+                    else:
+                        started = start_unit(port, prepared, scope)
+                        allowed = started is not None
         if not allowed:
             port.close(prepared)
             store.release_launch(c, key, step_id, "gate closed", f, run_id=run,
                                  start_prevented=True)
-            finish_step(c, key, step_id, terminal_event, f, "CANCELLED",
+            denied = start_unit is not None and not event(c, key, cancel_event)
+            finish_step(c, key, step_id, terminal_event, f, "BLOCKED" if denied else "CANCELLED",
+                        reason_code="AUTHORITY_RECHECK_DENIED" if denied else "CANCELLED",
                         prevented=True, tree_empty=True, plan_status=plan_status)
             if finalize:
                 finalize()
@@ -458,7 +464,7 @@ def _record_unit_result(c, key, unit_id, detail):
     payload = {field: detail.get(field) for field in (
         "status", "run_id", "launch_id", "reason_code", "exit_code",
         "tree_empty", "process_exited", "active_processes", "artifacts",
-        "artifact_errors", "output_dir", "fact_sha256", "tier", "port")}
+        "artifact_errors", "output_dir", "fact_sha256", "tier", "port", "orchestration")}
     if detail.get("status") is None:
         payload["status"] = "UNCERTAIN"
     store._event(c, key, unit_id, ASYNC_UNIT_RESULT, payload)
@@ -532,18 +538,21 @@ def execute_async_plan(c, key, owner, admission, root, lease, checkpoint,
             spec = dict(job_id=admission["job_id"], unit=unit,
                         timeout_ms=timeout_ms,
                         sleep_ms=admission.get("sleep_ms") or 0)
+            evidence = {}
             inputs = dict(schema="agenthub.async-unit-spec/1", **spec)
             execute_step(
                 conn, key, owner, inputs, lease, checkpoint, shared_port,
                 step_id=unit_id, cancel_event=ASYNC_CANCEL,
                 permit_event=ASYNC_PERMIT,
                 terminal_event=ASYNC_UNIT_TERMINAL,
+                start_unit=lambda port, prepared, scope: async_execution.start_unit(
+                    port, prepared, scope, cfg, admission, unit, evidence),
                 plan_status="RUNNING",
                 on_reserved=(reserved.set if reserved is not None else None),
                 settle=lambda outcome, result, prepared, run, unit=unit:
                 async_execution.settle(
                     outcome, result, prepared, run, root=root,
-                    admission=admission, unit=unit))
+                    admission=admission, unit=unit, evidence=evidence))
             detail = step_event(conn, key, unit_id, ASYNC_UNIT_TERMINAL)
             if detail:
                 _record_unit_result(conn, key, unit_id, detail)
@@ -754,8 +763,8 @@ def async_main(args):
         print(json.dumps(dict(status="BLOCKED",
                               blockers=["N02_CONFIG_REQUIRED"])))
         raise SystemExit(3)
-    from src.n02 import config as n02_config
-    from src.n02 import store as n02_store
+    from n02 import config as n02_config
+    from n02 import store as n02_store
 
     # The supervisor is given the isolated root explicitly.  In TEST mode the
     # generic resolver refuses a migrated root that still carries production

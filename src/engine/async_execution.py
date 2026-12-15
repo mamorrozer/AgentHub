@@ -21,7 +21,7 @@ sys.path[:0] = [str(Path(__file__).resolve().parent),
                 str(Path(__file__).resolve().parents[2])]
 
 import plan_store  # noqa: E402
-from src.n02 import approval, protocol  # noqa: E402
+from n02 import approval, protocol  # noqa: E402
 
 WORKER = Path(__file__).with_name("async_worker.py")
 REQUEST_SCHEMA = "agenthub.async-unit-request/1"
@@ -38,6 +38,55 @@ def _job_work(root: Path, job_id: str, unit_id: str, run_id: str) -> Path:
     return Path(root) / "broker" / "work" / "jobs" / job_id / unit_id / run_id
 
 
+def synthetic_scope(task, cfg, admission):
+    from agenthub_orchestration.async_jobs import job_admission, SYNTHETIC_APPROVER
+    return (os.environ.get("AGENTHUB_ASYNC_EXECUTION") == "synthetic"
+            and os.environ.get("AGENTHUB_DATA_ROOT_MODE") == "test"
+            and not os.environ.get("AGENTHUB_DATA_DIR")
+            and task.get("approved_by") == SYNTHETIC_APPROVER
+            and admission.get("test_only") is True
+            and admission["execution_tier"] == "SYNTHETIC"
+            and admission == job_admission(task, cfg)
+            and all(u["worker"] == "synthetic" and u["model"] == "synthetic/echo-v1"
+                    for u in admission["units"]))
+
+
+def start_unit(port, prepared, scope, cfg, admission, unit, evidence):
+    """Called inside the existing fenced start transaction, once per unit."""
+    from contextlib import closing
+    from n02.store import TaskStore
+    from agenthub_orchestration.authority import build_authority_snapshot, authority_block
+    from agenthub_orchestration.host_profile import SyntheticHostProfile, SyntheticService
+    from agenthub_orchestration.runtime import WorkerExecutor
+
+    with closing(TaskStore(cfg.ledger, read_only=True)) as ledger:
+        task = ledger.task(admission["job_id"])
+        if (not synthetic_scope(task, cfg, admission)
+                or port.evidence_tier != "LOCAL_PROCESS_ONLY"
+                or scope.plan_id != admission["plan_id"] or scope.step_id != unit["unit_id"]
+                or unit not in admission["units"] or time.time() >= admission["deadline_at"]):
+            return None
+        gate = approval.check_running_unit(cfg, ledger, task["task_id"])
+        if not gate.get("ok"):
+            return None
+        service = SyntheticService("synthetic", "synthetic/echo-v1",
+                                   "synthetic.async", WORKER, worker_sha256())
+        bindings = SyntheticHostProfile.discovery_snapshot([service])
+        target = dict(client_id=unit["worker"], model_id=unit["model"],
+                      service_id=service.service_id)
+        snapshot = build_authority_snapshot(
+            cfg.project_root(task["project_id"]), provider=unit["worker"],
+            model_id=unit["model"], service_id=service.service_id,
+            attempt_id=scope.attempt_id, operation_kind="coding",
+            execution_tier="TEST_ONLY", test_only=True,
+            decision={"authorized": True, "budget": {"max_launches": 1}})
+        evidence.update(authority=authority_block(snapshot), approval_digest=task["approval_digest"],
+                        attempt_id=scope.attempt_id)
+        return WorkerExecutor.start_admitted_unit(
+            port, prepared, bindings=bindings, target=target, snapshot=snapshot,
+            attempt_id=scope.attempt_id, outputs=unit["expected_artifacts"])
+
+
 def begin_job(n02_store, cfg, admission: dict) -> dict:
     """Cross APPROVED -> RUNNING once, using the existing approval gate.
 
@@ -45,6 +94,8 @@ def begin_job(n02_store, cfg, admission: dict) -> dict:
     is rechecked here rather than trusted from the submit receipt.
     """
     task = n02_store.task(admission["job_id"])
+    if not synthetic_scope(task, cfg, admission):
+        return {"ok": False, "code": "ASYNC_SCOPE_REFUSED", "blocked": True}
     if task["state"] in ("SUCCEEDED", "FAILED", "UNCERTAIN", "REJECTED", "INVALIDATED"):
         return {"ok": False, "state": task["state"], "code": "JOB_NOT_QUEUED"}
     if task["state"] == "RUNNING":
@@ -171,7 +222,29 @@ def _safe_artifact(root: Path, rel: str) -> Path:
 
 
 def settle(outcome, result, prepared, run, *, root: Path, admission: dict,
-           unit: dict):
+           unit: dict, evidence: dict):
+    from agenthub_orchestration.contracts import make_result_contract
+    from agenthub_orchestration.usage import build_usage_accounting
+
+    outcome, proof = _verify_outputs(outcome, result, prepared, run, root=root,
+                                     admission=admission, unit=unit)
+    usage = build_usage_accounting(receipt={"start_outcome": "STARTED"}, test_only=True)
+    status = {"COMPLETED": "RESULT_READY", "UNKNOWN": "UNCERTAIN"}.get(outcome, outcome)
+    reason = {"RESULT_READY": "OK", "UNCERTAIN": "UNKNOWN_REQUIRES_RECONCILE",
+              "CANCELLED": "CANCELLED", "TIMEOUT": "TIMEOUT"}.get(status, "DISPATCH_BLOCKED")
+    proof["orchestration"] = make_result_contract(
+        layer="FULL_GOVERNANCE", operation="start", status=status, reason_code=reason,
+        adapter_id="agenthub.async-synthetic", model_id=unit["model"], test_only=True,
+        identity=dict(task_id=admission["job_id"], leader_task_id=admission["job_id"],
+                      client_id=unit["worker"], step_id=unit["unit_id"],
+                      plan_id=admission["plan_id"], attempt_id=evidence["attempt_id"], run_id=run),
+        budget={"unit": "launches", "max_launches": 1},
+        data={"artifacts": proof.get("artifacts", []), "launch_id": proof["launch_id"]},
+        ext={**evidence, "usage_accounting": usage})
+    return outcome, proof
+
+
+def _verify_outputs(outcome, result, prepared, run, *, root, admission, unit):
     """Recompute artifacts from bytes; never trust the worker's declared hash."""
     proof = {
         "tree_empty": result.get("tree_empty"),
@@ -356,6 +429,8 @@ def finalize_job(c, plan_id: str, n02_store, cfg) -> dict | None:
         raise
 
     task = n02_store.task(job_id)
+    if not synthetic_scope(task, cfg, admission):
+        return {"ok": False, "code": "ASYNC_SCOPE_REFUSED", "blocked": True}
     if task["state"] in ("SUCCEEDED", "FAILED", "UNCERTAIN", "REJECTED", "INVALIDATED"):
         return terminal
     result = {
