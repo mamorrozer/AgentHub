@@ -354,7 +354,7 @@ class V060CostRouterTests(unittest.TestCase):
                 _provision_trust(data_root)
                 trust_policy.add_trust_root(trusted, providers=["antigravity-cli"], daily_auto_limit=50, data_root=data_root)
 
-                # Scenario A: 2 consecutive verify failures trigger escalation neon -> hydrogen, which fixes syntax
+                # Scenario A: 2 consecutive verify failures trigger escalation neon -> claude (existing ladder), which fixes syntax
                 calls_a = []
 
                 def fake_exec_a(req):
@@ -404,11 +404,11 @@ class V060CostRouterTests(unittest.TestCase):
                 self.assertTrue(wf_a["escalation"]["triggered"])
                 self.assertTrue(wf_a["escalation"]["executed"])
                 self.assertEqual(wf_a["escalation"]["from_model"], "gemini-4-neon-medium")
-                self.assertEqual(wf_a["escalation"]["to_model"], "gemini-4-hydrogen-medium")
+                self.assertEqual(wf_a["escalation"]["to_model"], "claude-sonnet-5-5-medium")
                 self.assertEqual(calls_a, [
                     ("implement", "gemini-4-neon-medium"),
                     ("repair", "gemini-4-neon-medium"),
-                    ("repair_escalated", "gemini-4-hydrogen-medium"),
+                    ("repair_escalated", "claude-sonnet-5-5-medium"),
                 ])
 
                 # Scenario B: Escalation to Tier 2 heavy model (claude-sonnet-5-5-medium -> gemini-4-hydrogen-high) is BLOCKED

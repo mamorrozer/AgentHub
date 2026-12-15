@@ -48,6 +48,7 @@ DEFAULT_AUTO_ALLOW_MODELS: dict[str, list[str]] = {
     "antigravity-cli": [
         "gemini-4-hydrogen-medium",
         "gemini-4-neon-medium",
+        "gemini-4-carbon-medium",
         "claude-sonnet-5-5-medium",
     ],
     "codex": [

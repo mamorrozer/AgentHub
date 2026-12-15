@@ -48,8 +48,9 @@ DEFAULT_TIER_MODELS: dict[str, dict[str, str]] = {
 
 ESCALATION_LADDERS: dict[str, list[str]] = {
     "antigravity-cli": [
-        "gemini-4-neon-medium",
+        "gemini-4-carbon-medium",
         "gemini-4-hydrogen-medium",
+        "gemini-4-neon-medium",
         "claude-sonnet-5-5-medium",
         "gemini-4-hydrogen-high",
     ],
@@ -209,27 +210,6 @@ def resolve_provider_and_model(
     else:
         final_provider = base_provider
         final_model = base_model
-
-    # Owner policy: Carbon is not an execution option for this Worker route.
-    # Keep discovery/catalog facts intact; never silently spend on Carbon.
-    if final_provider == "antigravity-cli" and final_model.casefold().startswith("gemini-4-carbon"):
-        return {
-            "ok": False,
-            "blocked": True,
-            "reason_code": "CARBON_MODEL_DISABLED",
-            "reason_detail": "Carbon is disabled by model policy; select Gemini Neon instead.",
-            "cost_tier": tier,
-            "model_router": {
-                "decision": mr.get("decision"),
-                "code": "CARBON_MODEL_DISABLED",
-                "active": bool(mr.get("active")),
-                "applied": False,
-                "cost_tier": tier,
-                "selected_provider": final_provider,
-                "selected_model": final_model,
-                "selection_source": "model_policy_blocked",
-            },
-        }
 
     quota = live_quota if live_quota is not None else agy_quota.get_live_quota()
     posture = agy_quota.evaluate_quota_posture(quota) if isinstance(quota, dict) else {

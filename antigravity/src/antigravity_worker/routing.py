@@ -38,7 +38,7 @@ ROUTING_PROFILES: dict[str, dict[str, Any]] = {
     },
     "independent_review": {
         "primary_model": "claude-sonnet-5-5-medium",
-        "fallback_models": ["gemini-4-neon-medium"],
+        "fallback_models": ["gemini-4-neon-medium", "gemini-4-carbon-medium"],
         "cross_family_alt": "gemini-4-neon-medium",
         "effort": None,
         "cost_tier": "standard",
