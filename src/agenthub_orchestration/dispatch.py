@@ -94,8 +94,8 @@ def execute_owner_step(request: dict, *, delivery_tree: Path | None = None) -> d
     result["daily_billing_disposition"] = disposition
     if refund and debit is not None:
         try:
-            trust_policy.refund_daily_debit(debit)
-            result["daily_refund"] = {"ok": True, "disposition": disposition}
+            receipt = trust_policy.refund_daily_debit(debit)
+            result["daily_refund"] = {**receipt, "disposition": disposition}
         except Exception as exc:  # noqa: BLE001 - keep the result, record the gap
             result["daily_refund"] = {
                 "ok": False, "disposition": disposition,

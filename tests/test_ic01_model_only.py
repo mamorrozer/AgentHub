@@ -73,4 +73,3 @@ class DeepSeekBoundary(unittest.TestCase):
             self.fixture["choices"] = [choice]
             with self.assertRaises(ContractValidationError):
                 self.port.execute(inv.task, inv.resource)
-

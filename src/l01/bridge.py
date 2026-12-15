@@ -216,6 +216,9 @@ def _explicit_start_refusal(value, outcome: str, status: str) -> bool:
         return True
     if outcome in {"STARTED", "STARTED_UNVERIFIED"}:
         return False
+    data = value.get("data") if isinstance(value, dict) else None
+    if isinstance(data, dict) and "start_outcome" in data:
+        return False  # Explicit UNKNOWN or invalid marker is never a legacy refusal.
     if status in {"BLOCKED", "REJECTED", "MANUAL_REQUIRED"}:
         return True
     if status == "FAILED" and str((value or {}).get("reason_code") or "").upper() == "PROCESS_NOT_STARTED":
@@ -1031,13 +1034,21 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
                    "data": {"start_outcome": "UNKNOWN"}}
     launch_status = _envelope_status(started)
     outcome = _start_outcome(started)
+    # Normalize a legacy positive statement once for both quota and daily accounting.
+    data = started.get("data") if isinstance(started, dict) else None
+    marked = isinstance(data, dict) and "start_outcome" in data
+    if launch_status in {"STARTED", "RUNNING"} and not marked:
+        outcome = "STARTED"
+    if outcome == "NOT_STARTED" and (
+            launch_status in {"STARTED", "RUNNING"} or _has_launch_evidence(started)):
+        outcome = "UNKNOWN"
     explicit_not_started = _explicit_start_refusal(started, outcome, launch_status)
     if explicit_not_started:
         terminal_status = launch_status if launch_status in {
             "BLOCKED", "FAILED", "REJECTED", "MANUAL_REQUIRED"} else "BLOCKED"
         settlement = gate.settle(
             status=terminal_status, launched=False,
-            start_outcome="NOT_STARTED" if outcome != "NOT_STARTED" else outcome,
+            start_outcome="NOT_STARTED",
             evidence=_start_evidence(started, "NOT_STARTED"),
             reason_code=str(started.get("reason_code") or terminal_status))
         result = _public_result(
@@ -1047,11 +1058,11 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
             gate_result=gate_result, launch=started, requested_model=model,
             host_broker_proof=broker_report.get("proof"), test_only=test_only,
         )
-        result.update(quota_settlement=settlement, launch_started=False,
+        result.update(quota_settlement=settlement, start_outcome="NOT_STARTED", launch_started=False,
                       launch_verified=False, real_model_request=False)
         history.append_history(project, result)
         return result
-    if outcome not in {"STARTED", "STARTED_UNVERIFIED"} and launch_status not in {"STARTED", "RUNNING"}:
+    if outcome not in {"STARTED", "STARTED_UNVERIFIED"}:
         settlement = gate.settle(status="UNCERTAIN", launched=False,
                                  start_outcome="UNKNOWN",
                                  evidence=_start_evidence(started, outcome))
@@ -1062,7 +1073,7 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
             gate_result=gate_result, launch=started, requested_model=model,
             host_broker_proof=broker_report.get("proof"), test_only=test_only,
         )
-        result.update(quota_settlement=settlement, launch_started=None,
+        result.update(quota_settlement=settlement, start_outcome="UNKNOWN", launch_started=None,
                       launch_verified=False, real_model_request=None)
         history.append_history(project, result)
         return result
@@ -1112,6 +1123,9 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
             pass
     if status not in TERMINAL_OK | TERMINAL_FAIL:
         status = "UNCERTAIN"
+    if outcome == "STARTED_UNVERIFIED":
+        # A later worker response cannot authenticate a missing host receipt.
+        status = "UNCERTAIN"
     reason = "TIMEOUT" if timed_out else ((polled or {}).get("reason_code") or status)
     run_root = _run_root(adapter, task)
     state_document = {}
@@ -1152,9 +1166,9 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
     usage = normalized.get("usage") or {}
     settle = gate.settle(status=status, launched=True, usage=usage,
                          session_id=session_id, observed_model=reported_model,
-                         evidence=_start_evidence(started, outcome or "STARTED"),
+                         evidence=_start_evidence(started, outcome),
                          reason_code=reason,
-                         start_outcome=outcome if outcome in {"STARTED", "STARTED_UNVERIFIED"} else "STARTED")
+                         start_outcome=outcome)
     # Missing usage cannot establish zero cost. Leave uncertain reservations
     # with the existing quota owner until explicit reconciliation.
     if session_id:
@@ -1195,13 +1209,19 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
     result["execution_verified"] = False
     verified_launch = bool(not test_only and result.get("launch_started")
                            and (started.get("data") or {}).get("launch", {}).get("host_fact_verified"))
-    result["real_model_request"] = verified_launch
+    from agenthub_orchestration.usage import build_usage_accounting, provider_request_count
+    result["start_outcome"] = outcome
+    result["usage_accounting"] = build_usage_accounting(
+        receipt=result, test_only=test_only, settlement=settle)
+    requests = provider_request_count(result["usage_accounting"])
+    result["real_model_request"] = None if requests is None else requests > 0
     result["execution_tier"] = tier.value
     result["isolation_claim"] = broker_report.get("isolation_claim")
     result["production_eligible"] = bool(
         tier is ExecutionTier.REAL_LOW_PRIVILEGE
         and broker_report.get("ready") is True
         and verified_launch
+        and result["real_model_request"] is True
         and status == "RESULT_READY"
     )
     result["execution_verified_scope"] = (

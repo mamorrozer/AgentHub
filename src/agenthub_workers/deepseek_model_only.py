@@ -76,4 +76,3 @@ class DeepSeekFixturePort:
                     reported_model=raw["model"], test_only=True, model_requests=0,
                     http_requests_sent=0, structured_output=output, usage=counts,
                     artifacts=[dict(path=str(path), bytes=len(data), sha256=hashlib.sha256(data).hexdigest())])
-

@@ -78,6 +78,43 @@ class ExplicitRefusal(Base):
 
 
 class StartedOutcomes(Base):
+    def test_explicit_unknown_is_not_a_legacy_refusal(self):
+        class Adapter(harness.ScriptedAdapter):
+            start_envelope = {"status": "BLOCKED", "data": {"start_outcome": "UNKNOWN"}}
+
+        result = self.fx.run_dispatch(Adapter)
+        self.assertEqual(result["status"], "UNCERTAIN")
+        self.assertIsNone(result["real_model_request"])
+        self.assert_quota(spent=0, reserved=1, phase="UNCERTAIN")
+        self.assertEqual(self.fx.daily_entry()["used"], 1)
+
+    def test_unverified_start_cannot_release_on_zero_token_error(self):
+        class Adapter(harness.ScriptedAdapter):
+            start_envelope = {"status": "STARTED", "data": {"start_outcome": "STARTED_UNVERIFIED"}}
+            polls = [{"status": "FAILED", "reason_code": "UNAUTHENTICATED"}]
+            stdout_lines = ['{"usage":{"input_tokens":0,"output_tokens":0}}']
+
+        result = self.fx.run_dispatch(Adapter)
+        self.assertEqual(result["quota_settlement"]["action"], "uncertain")
+        self.assertFalse(result["quota_settlement"]["daily_refund_eligible"])
+        self.assert_quota(spent=0, reserved=1, phase="UNCERTAIN")
+        self.assertEqual(self.fx.daily_entry()["used"], 1)
+
+    def test_host_fact_alone_does_not_prove_a_provider_request(self):
+        class Adapter(harness.ScriptedAdapter):
+            start_envelope = {"status": "STARTED", "data": {
+                "start_outcome": "STARTED", "launch": {"host_fact_verified": True}}}
+            polls = [{"status": "FAILED", "reason_code": "WORKER_FAILURE"}]
+
+        result = self.fx.run_dispatch(Adapter)
+        self.assertTrue(result["launch_verified"])
+        self.assertIsNone(result["real_model_request"])
+        counts = result["usage_accounting"]["counters"]
+        self.assertEqual(counts["process_launches"]["value"], 1)
+        self.assertEqual(counts["provider_requests"]["state"], "UNKNOWN")
+        self.assertFalse(result["production_eligible"])
+
+
     def test_zero_token_preflight_failure_refunds_both_layers(self):
         class Adapter(harness.ScriptedAdapter):
             start_envelope = {"status": "STARTED"}

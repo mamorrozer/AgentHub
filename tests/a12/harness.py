@@ -194,8 +194,7 @@ def finalize_report(run_dir: Path, extra: dict[str, Any] | None = None) -> dict[
         "generated_at": _utc_now(),
         "evidence": "SYNTHETIC",
         "real_model_requests": 0,
-        "baseline_commit": "6a506de6929b6e6dc0314805dfe4f8bb238e4b4d",
-        "branch": "r17/a12-orchestration-acceptance",
+        "contract_origin_commit": "6a506de6929b6e6dc0314805dfe4f8bb238e4b4d",
         "environment": {
             "python": sys.version,
             "executable": sys.executable,

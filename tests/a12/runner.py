@@ -23,9 +23,26 @@ def _git_status() -> dict[str, str]:
     try:
         proc = subprocess.run(["git", "status", "--short"], cwd=ROOT, capture_output=True, text=True)
         head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True)
-        return {"head": head.stdout.strip(), "status": proc.stdout.strip()}
+        branch = subprocess.run(["git", "branch", "--show-current"], cwd=ROOT,
+                                capture_output=True, text=True)
+        return {"head": head.stdout.strip() or "UNKNOWN", "status": proc.stdout.strip(),
+                "branch": branch.stdout.strip() or "DETACHED"}
     except OSError as exc:  # pragma: no cover - git is part of the harness
         return {"head": "UNKNOWN", "status": f"ERROR: {exc}"}
+
+
+REQUIRED_CASES = {f"A12-{number:03}" for number in range(1, 17)} | {
+    "A12-005B", "A12-005C", "A12-010B"}
+
+
+def all_passed(report):
+    records = report["cases"]
+    tests = report["unittest"]
+    return (len(records) == len(REQUIRED_CASES) == tests["tests"]
+            and {record["case_id"] for record in records} == REQUIRED_CASES
+            and all(record["outcome"] == "PASS" for record in records)
+            and not any(tests[key] for key in (
+                "errors", "failures", "skipped", "expected_failures", "unexpected_successes")))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -39,21 +56,31 @@ def main(argv: list[str] | None = None) -> int:
     import os
     os.environ[ENV_EVIDENCE] = str(run_dir)
 
+    before = _git_status()
     suite = unittest.defaultTestLoader.loadTestsFromName(TEST_MODULE)
     result = unittest.TextTestRunner(stream=sys.stdout, verbosity=2).run(suite)
+    after = _git_status()
     report = finalize_report(run_dir, extra={
-        "git": _git_status(),
+        "git": after,
+        "git_start": before,
+        "branch": before.get("branch", "UNKNOWN"),
+        "commit": before["head"],
         "unittest": {
             "tests": result.testsRun,
             "failures": len(result.failures),
             "errors": len(result.errors),
             "skipped": len(result.skipped),
+            "unexpected_successes": len(result.unexpectedSuccesses),
             "expected_failures": len(getattr(result, "expectedFailures", [])),
         },
     })
     print(f"\nA12 evidence: {run_dir}")
     print(f"A12 counts: {report['counts']}  unittest: {report['unittest']}")
-    return 1 if (result.failures or result.errors) else 0
+    if not result.wasSuccessful():
+        return 1
+    if not all_passed(report) or before["head"] == "UNKNOWN" or before["head"] != after["head"]:
+        return 2
+    return 0
 
 
 if __name__ == "__main__":

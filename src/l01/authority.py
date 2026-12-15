@@ -311,14 +311,14 @@ class AuthorityGate:
         billable = None
         settled = False
         try:
-            if norm_status == "UNCERTAIN":
+            if norm_status == "UNCERTAIN" or outcome in {"UNKNOWN", "STARTED_UNVERIFIED"}:
                 result = quota.uncertain(qdec)
                 action = "uncertain"
                 disposition = "UNKNOWN"
                 billable = None
             elif (norm_status in {"BLOCKED", "FAILED", "REJECTED"}
                   and norm_reason in ZERO_TOKEN_NON_BILLABLE_REASONS
-                  and outcome != "UNKNOWN"
+                  and outcome in {"STARTED", "NOT_STARTED"}
                   and not accounting["positive_tokens"]
                   and not accounting["positive_cost"]):
                 if outcome == "NOT_STARTED":
@@ -352,23 +352,13 @@ class AuthorityGate:
                     disposition, billable = "STARTED_UNRESOLVED", None
                 elif result.get("code") == "ALREADY_COMMITTED":
                     disposition, billable = "BILLABLE_STARTED", True
-            elif launched or outcome in {"STARTED", "STARTED_UNVERIFIED"}:
+            elif outcome == "STARTED":
                 result = quota.complete(qdec, usage=usage, session_id=session_id,
                                         observed_model=observed_model)
                 action = "consume"
                 settled = bool(result.get("ok"))
                 if settled:
                     disposition, billable = "BILLABLE_STARTED", True
-            elif norm_status in {"BLOCKED", "FAILED", "REJECTED", "MANUAL_REQUIRED"} and outcome == "UNKNOWN":
-                # No positive start evidence and no deliberate launch: keep the
-                # reservation for reconciliation instead of inventing a refund.
-                result = quota.uncertain(qdec)
-                action = "uncertain"
-                disposition, billable = "UNKNOWN", None
-            else:
-                result = quota.uncertain(qdec)
-                action = "uncertain"
-                disposition, billable = "UNKNOWN", None
         except Exception as exc:  # noqa: BLE001 - settlement must report, never pretend
             result = {"ok": False, "code": "SETTLEMENT_EXCEPTION",
                       "detail": "%s: %s" % (type(exc).__name__, str(exc)[:240])}
