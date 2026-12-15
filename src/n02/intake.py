@@ -154,6 +154,11 @@ def read_rescan(config: Config, store: TaskStore, task_id: str) -> dict:
                     "detail": "declared input bytes changed: %s" % item["path"]}
     try:
         raw = protocol.draft_from_bytes(data)
+        if raw.get("schema") == protocol.SCHEMA_V4 and any(
+                u.get("runner_mode") == "host_team" for u in (row.get("async") or {}).get("units", [])):
+            from agenthub_orchestration import engineering_team
+            team = engineering_team.load(config, row["project_id"], row["goal"])
+            marker = dict(marker, host_units=team.units)
         moment = protocol.parse_iso(row["received_at"])
         payload = protocol.normalize_draft(raw, project_root=root, project=marker, moment=moment)
     except protocol.DraftError as exc:
