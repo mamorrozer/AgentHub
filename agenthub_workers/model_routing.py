@@ -1,0 +1,264 @@
+"""Cost-aware model routing and escalation helpers for AgentHub CLI and MCP.
+
+Integrates ``agenthub_model_router.integration`` into ``provider_cli`` and
+``agenthub_mcp`` while preserving Trust-Root Tier 0/1/2 + owner-lease as the
+final non-bypassable security and daily-budget authority.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+LIGHTWEIGHT_ROLES = frozenset({
+    "add_tests",
+    "tests",
+    "test_authoring",
+    "docs",
+    "document",
+    "format",
+    "formatting",
+    "summarize",
+    "report",
+    "log_summary",
+})
+REVIEW_ROLES = frozenset({
+    "review",
+    "independent_review",
+    "audit",
+    "security_review",
+})
+PURE_FIX_ROLES = frozenset({
+    "targeted_fix",
+    "fix",
+    "repair",
+})
+
+DEFAULT_TIER_MODELS: dict[str, dict[str, str]] = {
+    "antigravity-cli": {
+        "lightweight": "gemini-4-carbon-medium",
+        "balanced_coding": "gemini-4-hydrogen-medium",
+        "review_or_high_risk": "claude-sonnet-5-5-medium",
+    },
+    "codex": {
+        "lightweight": "codex-local",
+        "balanced_coding": "gpt-6.1-sol",
+        "review_or_high_risk": "gpt-6.1-sol",
+    },
+}
+
+ESCALATION_LADDERS: dict[str, list[str]] = {
+    "antigravity-cli": [
+        "gemini-4-carbon-medium",
+        "gemini-4-hydrogen-medium",
+        "gemini-4-neon-medium",
+        "claude-sonnet-5-5-medium",
+        "gemini-4-hydrogen-high",
+    ],
+    "codex": [
+        "codex-local",
+        "gpt-6.1-sol",
+    ],
+}
+
+
+def canonical_provider_for_agent(agent: str | None) -> str | None:
+    key = str(agent or "").strip().lower()
+    if key in ("antigravity", "antigravity-cli"):
+        return "antigravity-cli"
+    if key in ("codex", "codex-cli"):
+        return "codex"
+    return None
+
+
+def client_key_for_provider(provider: str) -> str:
+    prov = str(provider or "").strip().lower()
+    if prov == "antigravity-cli":
+        return "antigravity"
+    if prov == "codex":
+        return "codex"
+    raise ValueError(f"UNSUPPORTED_PROVIDER: {provider!r}")
+
+
+def classify_cost_tier(role: str, risk: str = "low", needs_review: bool = False) -> str:
+    role_norm = str(role or "coding").strip().lower()
+    risk_norm = str(risk or "low").strip().lower()
+    if role_norm in REVIEW_ROLES or risk_norm in ("high", "critical") or bool(needs_review):
+        return "review_or_high_risk"
+    if role_norm in LIGHTWEIGHT_ROLES:
+        return "lightweight"
+    return "balanced_coding"
+
+
+def _router_task_type(role: str) -> str:
+    role_norm = str(role or "coding").strip().lower()
+    if role_norm in REVIEW_ROLES:
+        return "review"
+    if role_norm in LIGHTWEIGHT_ROLES:
+        # Map lightweight authoring/summary tasks to "document" so preview.py
+        # does not classify them as DETERMINISTIC_KINDS (which blocks LLMs).
+        return "document"
+    if role_norm in PURE_FIX_ROLES:
+        return "fix"
+    return "build"
+
+
+def resolve_provider_and_model(
+    *,
+    project: Path | str,
+    provider: str | None,
+    model: str | None,
+    role: str = "coding",
+    risk: str = "low",
+    goal: str = "",
+    files_touched: int = 1,
+    needs_review: bool = False,
+) -> dict[str, Any]:
+    from agenthub_model_router import integration as router_integration
+
+    proj = Path(project).resolve()
+    role_norm = str(role or "coding").strip().lower()
+    risk_norm = str(risk or "low").strip().lower() or "low"
+    raw_prov = str(provider or "").strip()
+    raw_model = str(model or "").strip()
+    is_auto_provider = not raw_prov or raw_prov.lower() == "auto"
+    is_auto_model = not raw_model or raw_model.lower() == "auto"
+
+    tier = classify_cost_tier(role_norm, risk_norm, needs_review=needs_review)
+    base_provider = "antigravity-cli" if is_auto_provider else raw_prov
+    if base_provider not in DEFAULT_TIER_MODELS:
+        raise ValueError(f"UNSUPPORTED_PROVIDER: {provider!r}")
+    base_client_key = client_key_for_provider(base_provider)
+    base_model = DEFAULT_TIER_MODELS[base_provider][tier] if is_auto_model else raw_model
+
+    step = {
+        "step_id": f"route_{role_norm}",
+        "role": role_norm,
+        "task_type": _router_task_type(role_norm),
+        "risk": risk_norm,
+        "needs_review": bool(needs_review or role_norm in REVIEW_ROLES),
+        "files_touched": max(1, int(files_touched or 1)),
+        "agent": "auto" if is_auto_provider else base_client_key,
+        "model": "" if is_auto_model else raw_model,
+    }
+    task_dict = router_integration.task_from_step(step, goal=goal)
+    base_rec = {
+        "agent": base_client_key,
+        "model": base_model,
+        "selection_source": "cost_tier_default" if (is_auto_provider or is_auto_model) else "explicit",
+    }
+    routed = router_integration.apply_routing_decision(base_rec, step, goal=goal, project=proj)
+    mr = routed.get("model_router") or {}
+
+    if routed.get("routing_blocked"):
+        code = str(routed.get("router_code") or mr.get("code") or "MODEL_ROUTER_BLOCKED")
+        reasons = list(mr.get("reasons") or [])
+        detail = "; ".join(reasons) if reasons else f"Model router blocked task ({code})."
+        return {
+            "ok": False,
+            "blocked": True,
+            "reason_code": code,
+            "reason_detail": detail,
+            "cost_tier": tier,
+            "model_router": {
+                "decision": mr.get("decision"),
+                "code": mr.get("code"),
+                "active": bool(mr.get("active")),
+                "applied": False,
+                "cost_tier": tier,
+                "task_kind": task_dict.get("kind"),
+                "risk": task_dict.get("risk"),
+                "selected_provider": None,
+                "selected_model": None,
+                "selection_source": "model_router_blocked",
+                "reasons": reasons,
+            },
+        }
+
+    if mr.get("applied"):
+        mapped_provider = canonical_provider_for_agent(routed.get("agent"))
+        selected_model = str(routed.get("model") or "").strip()
+        if not mapped_provider or not selected_model:
+            return {
+                "ok": False,
+                "blocked": True,
+                "reason_code": "MODEL_ROUTER_EXECUTION_AGENT_UNSUPPORTED",
+                "reason_detail": (
+                    f"Router selected unsupported worker agent/model "
+                    f"({routed.get('agent')!r}, {selected_model!r})."
+                ),
+                "cost_tier": tier,
+                "model_router": {
+                    "decision": mr.get("decision"),
+                    "code": mr.get("code"),
+                    "active": bool(mr.get("active")),
+                    "applied": False,
+                    "cost_tier": tier,
+                    "task_kind": task_dict.get("kind"),
+                    "risk": task_dict.get("risk"),
+                    "selected_provider": None,
+                    "selected_model": None,
+                    "selection_source": "model_router_blocked",
+                    "reasons": list(mr.get("reasons") or []),
+                },
+            }
+        final_provider = mapped_provider
+        final_model = selected_model
+    else:
+        final_provider = base_provider
+        final_model = base_model
+
+    return {
+        "ok": True,
+        "blocked": False,
+        "provider": final_provider,
+        "client_key": client_key_for_provider(final_provider),
+        "model": final_model,
+        "cost_tier": tier,
+        "model_router": {
+            "decision": mr.get("decision"),
+            "code": mr.get("code"),
+            "active": bool(mr.get("active")),
+            "applied": bool(mr.get("applied")),
+            "cost_tier": tier,
+            "task_kind": task_dict.get("kind"),
+            "risk": task_dict.get("risk"),
+            "selected_provider": final_provider,
+            "selected_model": final_model,
+            "selection_source": routed.get("selection_source"),
+            "reasons": list(mr.get("reasons") or []),
+        },
+    }
+
+
+def next_escalation_model(
+    provider: str,
+    current_model: str,
+    *,
+    allowed_models: set[str] | None = None,
+) -> str | None:
+    ladder = ESCALATION_LADDERS.get(str(provider or "").strip().lower(), [])
+    if not ladder:
+        return None
+    cur = str(current_model or "").strip()
+    if cur in ladder:
+        start_idx = ladder.index(cur) + 1
+        candidates = ladder[start_idx:]
+    else:
+        candidates = [m for m in ladder[1:] if m != cur]
+    for cand in candidates:
+        if allowed_models is None or cand in allowed_models:
+            return cand
+    return None
+
+
+__all__ = [
+    "DEFAULT_TIER_MODELS",
+    "ESCALATION_LADDERS",
+    "LIGHTWEIGHT_ROLES",
+    "PURE_FIX_ROLES",
+    "REVIEW_ROLES",
+    "classify_cost_tier",
+    "client_key_for_provider",
+    "next_escalation_model",
+    "resolve_provider_and_model",
+]

@@ -1216,6 +1216,8 @@ def _resolve_cli_inputs(project: Path, args) -> tuple[list[str], dict[str, Any] 
 
 
 def cmd_run(args) -> dict[str, Any]:
+    from . import model_routing
+
     project = Path(args.project).resolve()
     if not project.is_dir():
         raise FileNotFoundError(f"project directory does not exist: {project}")
@@ -1223,9 +1225,29 @@ def cmd_run(args) -> dict[str, Any]:
     if not 1 <= timeout <= 600:
         raise ValueError("timeout must be between 1 and 600 seconds")
 
-    provider = args.provider
-    client_key = "antigravity" if provider == "antigravity-cli" else "codex"
-    model = str(args.model or "").strip()
+    route = model_routing.resolve_provider_and_model(
+        project=project,
+        provider=getattr(args, "provider", None),
+        model=getattr(args, "model", None),
+        role=str(getattr(args, "task_kind", None) or "coding"),
+        risk=str(getattr(args, "risk", None) or "low"),
+        goal=str(getattr(args, "prompt", None) or ""),
+        files_touched=len(getattr(args, "expected_artifact", None) or [1]),
+    )
+    if route["blocked"]:
+        return {
+            "schema": "agenthub.provider-run/1",
+            "status": "BLOCKED",
+            "reason_code": route["reason_code"],
+            "reason_detail": route["reason_detail"],
+            "detail": route["reason_detail"],
+            "model_router": route["model_router"],
+            "model_requests": 0,
+        }
+
+    provider = route["provider"]
+    client_key = route["client_key"]
+    model = route["model"]
     ok, pre = _check_run_prerequisites(provider, model, client_key)
     if not ok:
         r_code, r_detail = _prerequisite_failure_info(pre)
@@ -1237,6 +1259,7 @@ def cmd_run(args) -> dict[str, Any]:
             "detail": r_detail,
             "checks": pre.get("checks"),
             "requested_model": model,
+            "model_router": route["model_router"],
             "model_requests": 0,
         }
 
@@ -1249,6 +1272,7 @@ def cmd_run(args) -> dict[str, Any]:
             "reason_detail": "No changed files or explicit inputs found for --from-git-diff.",
             "requested_model": model,
             "git_context": git_ctx,
+            "model_router": route["model_router"],
             "model_requests": 0,
         }
 
@@ -1260,6 +1284,8 @@ def cmd_run(args) -> dict[str, Any]:
         model,
         pre["allowed_models"],
         action_label="run",
+        inputs=input_relpaths,
+        expected_artifacts=list(args.expected_artifact),
     )
     prompt_text = _resolve_prompt_text(args)
     res = _execute_single_run(
@@ -1273,6 +1299,7 @@ def cmd_run(args) -> dict[str, Any]:
         expected_artifacts=list(args.expected_artifact),
         timeout=timeout,
     )
+    res["model_router"] = route["model_router"]
     if git_ctx is not None:
         res["git_context"] = git_ctx
     return res
@@ -1316,6 +1343,8 @@ def cmd_workflow_run(
     *,
     progress_callback: Callable[[str, str, dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
+    from . import model_routing
+
     def _emit(stage: str, status: str, payload: dict[str, Any] | None = None) -> None:
         if progress_callback is None:
             return
@@ -1329,20 +1358,24 @@ def cmd_workflow_run(
         raise FileNotFoundError(f"project directory does not exist: {project}")
     timeout = int(args.timeout)
     verify_timeout = int(getattr(args, "verify_timeout", 120))
+    escalation_threshold = int(getattr(args, "escalation_threshold", 2))
     if not 1 <= timeout <= 600:
         raise ValueError("timeout must be between 1 and 600 seconds")
     if not 1 <= verify_timeout <= 600:
         raise ValueError("verify_timeout must be between 1 and 600 seconds")
+    if not 1 <= escalation_threshold <= 5:
+        raise ValueError("escalation_threshold must be between 1 and 5")
 
-    provider = args.provider
-    client_key = "antigravity" if provider == "antigravity-cli" else "codex"
-    implement_model = str(args.implement_model or "").strip()
-    review_model = str(args.review_model or "").strip()
+    raw_provider = getattr(args, "provider", "antigravity-cli")
+    raw_impl_model = getattr(args, "implement_model", "gemini-4-hydrogen-medium")
+    raw_rev_model = getattr(args, "review_model", "claude-sonnet-5-5-medium")
     review_artifact = str(getattr(args, "review_artifact", "outputs/review_report.md") or "").strip()
     verify_cmd = str(getattr(args, "verify_cmd", None) or "").strip()
     auto_repair = bool(getattr(args, "auto_repair", False))
     review_only = bool(getattr(args, "review_only", False))
     expected = list(getattr(args, "expected_artifact", None) or [])
+    task_kind = str(getattr(args, "task_kind", None) or "coding")
+    risk = str(getattr(args, "risk", None) or "low")
 
     if not review_only and not expected:
         raise ValueError("INPUT_INVALID: --expected-artifact is required unless --review-only is set")
@@ -1350,6 +1383,64 @@ def cmd_workflow_run(
         raise ValueError("INPUT_INVALID: --review-only requires a non-empty --review-artifact")
     if review_only and auto_repair and not expected:
         raise ValueError("INPUT_INVALID: --auto-repair requires --expected-artifact")
+
+    router_summary: dict[str, Any] = {}
+    impl_route: dict[str, Any] | None = None
+    if not review_only:
+        impl_route = model_routing.resolve_provider_and_model(
+            project=project,
+            provider=raw_provider,
+            model=raw_impl_model,
+            role=task_kind,
+            risk=risk,
+            goal=str(getattr(args, "prompt", None) or ""),
+            files_touched=len(expected),
+        )
+        router_summary["implement"] = impl_route["model_router"]
+        if impl_route["blocked"]:
+            return {
+                "schema": "agenthub.provider-workflow-run/1",
+                "status": "BLOCKED",
+                "reason_code": impl_route["reason_code"],
+                "reason_detail": impl_route["reason_detail"],
+                "detail": impl_route["reason_detail"],
+                "stages": {},
+                "model_router": router_summary,
+                "model_requests": 0,
+            }
+
+    rev_route: dict[str, Any] | None = None
+    if review_artifact:
+        rev_provider_in = impl_route["provider"] if impl_route is not None else raw_provider
+        rev_route = model_routing.resolve_provider_and_model(
+            project=project,
+            provider=rev_provider_in,
+            model=raw_rev_model,
+            role="review",
+            risk=risk,
+            goal=str(getattr(args, "review_focus", None) or getattr(args, "prompt", None) or ""),
+            files_touched=len(expected) or 1,
+            needs_review=True,
+        )
+        router_summary["review"] = rev_route["model_router"]
+        if rev_route["blocked"]:
+            return {
+                "schema": "agenthub.provider-workflow-run/1",
+                "status": "BLOCKED",
+                "reason_code": rev_route["reason_code"],
+                "reason_detail": rev_route["reason_detail"],
+                "detail": rev_route["reason_detail"],
+                "stages": {},
+                "model_router": router_summary,
+                "model_requests": 0,
+            }
+
+    active_route = rev_route if review_only else impl_route
+    assert active_route is not None
+    provider = active_route["provider"]
+    client_key = active_route["client_key"]
+    implement_model = impl_route["model"] if impl_route is not None else str(raw_impl_model or "").strip()
+    review_model = rev_route["model"] if rev_route is not None else str(raw_rev_model or "").strip()
 
     primary_model = review_model if review_only else implement_model
     ok, pre = _check_run_prerequisites(provider, primary_model, client_key)
@@ -1365,6 +1456,7 @@ def cmd_workflow_run(
             "detail": r_detail,
             "checks": pre.get("checks"),
             "stages": {},
+            "model_router": router_summary,
             "model_requests": 0,
         }
 
@@ -1378,6 +1470,7 @@ def cmd_workflow_run(
             "detail": "No changed files or explicit inputs found for --from-git-diff.",
             "stages": {},
             "git_context": git_ctx,
+            "model_router": router_summary,
             "model_requests": 0,
         }
 
@@ -1391,6 +1484,7 @@ def cmd_workflow_run(
             "reason_detail": "--review-only requires at least one --input, --review-input, or --from-git-diff file.",
             "detail": "--review-only requires at least one --input, --review-input, or --from-git-diff file.",
             "stages": {},
+            "model_router": router_summary,
             "model_requests": 0,
         }
 
@@ -1454,11 +1548,14 @@ def cmd_workflow_run(
             return out
 
     verify_ok = True
+    consecutive_verify_failures = 0
     if verify_cmd:
         _emit("verify", "RUNNING", {"command": verify_cmd})
         v1 = _run_local_verify_cmd(project, verify_cmd, verify_timeout)
         stages["verify"] = v1
         verify_ok = bool(v1["ok"])
+        if not verify_ok:
+            consecutive_verify_failures += 1
         _emit("verify", "DONE" if verify_ok else "FAILED", {"result": v1})
 
     review_ok = True
@@ -1492,66 +1589,213 @@ def cmd_workflow_run(
             {"result": rev_res, "model_requests": model_requests},
         )
 
+    escalation_info: dict[str, Any] = {
+        "triggered": False,
+        "threshold": escalation_threshold,
+        "consecutive_failures": consecutive_verify_failures,
+    }
     if auto_repair and (not verify_ok or (review_artifact and review_ok)):
-        _emit("repair", "RUNNING", {"model": implement_model})
         repair_inputs = _dedup_relpaths(base_inputs, expected, [review_artifact] if review_artifact and review_ok else [])
-        err_hint = ""
-        if not verify_ok and stages.get("verify", {}).get("output_tail"):
-            err_hint = " Local test error tail: " + stages["verify"]["output_tail"][-600:].replace("\n", " ")
-        repair_prompt = (
-            f"Apply valid high/medium fixes from {review_artifact or 'verification'} cleanly into "
-            f"{', '.join(expected)} without breaking passing behavior.{err_hint}"
-        )
-        rep_res = _execute_single_run(
-            project=project,
-            provider=provider,
-            client_key=client_key,
-            model=implement_model,
-            effort=getattr(args, "effort", None),
-            prompt_text=repair_prompt,
-            input_relpaths=repair_inputs,
-            expected_artifacts=expected,
-            timeout=timeout,
-            step_id="repair",
-            plan_id="antigravity_dual_model",
-            operation_kind="coding",
-        )
-        stages["repair"] = rep_res
-        model_requests += 1
-        _emit(
-            "repair",
-            "DONE" if rep_res.get("status") == "RESULT_READY" else "FAILED",
-            {"result": rep_res, "model_requests": model_requests},
-        )
-        if rep_res.get("status") != "RESULT_READY":
-            out = {
-                "schema": "agenthub.provider-workflow-run/1",
-                "status": "FAILED",
-                "failed_stage": "repair",
-                "reason_code": rep_res.get("reason_code"),
-                "reason_detail": rep_res.get("reason_detail"),
-                "detail": rep_res.get("detail") or rep_res.get("reason_detail"),
-                "stderr_tail": rep_res.get("stderr_tail") or "",
-                "stages": stages,
-                "model_requests": model_requests,
-                "budget_after": rep_res.get("budget_after"),
-                "production_eligible": False,
-            }
-            if git_ctx is not None:
-                out["git_context"] = git_ctx
-            return out
-        if verify_cmd:
-            _emit("final_verify", "RUNNING", {"command": verify_cmd})
-            v2 = _run_local_verify_cmd(project, verify_cmd, verify_timeout)
-            stages["final_verify"] = v2
-            verify_ok = bool(v2["ok"])
-            _emit("final_verify", "DONE" if verify_ok else "FAILED", {"result": v2})
+        if verify_cmd and not verify_ok:
+            base_attempts = max(1, escalation_threshold - consecutive_verify_failures)
+            last_verify = stages.get("verify") or {}
+            for attempt_idx in range(base_attempts):
+                step_name = "repair" if attempt_idx == 0 else f"repair_{attempt_idx + 1}"
+                _emit(step_name, "RUNNING", {"model": implement_model})
+                err_hint = ""
+                if last_verify.get("output_tail"):
+                    err_hint = " Local test error tail: " + str(last_verify["output_tail"])[-600:].replace("\n", " ")
+                repair_prompt = (
+                    f"Apply valid high/medium fixes from {review_artifact or 'verification'} cleanly into "
+                    f"{', '.join(expected)} without breaking passing behavior.{err_hint}"
+                )
+                rep_res = _execute_single_run(
+                    project=project,
+                    provider=provider,
+                    client_key=client_key,
+                    model=implement_model,
+                    effort=getattr(args, "effort", None),
+                    prompt_text=repair_prompt,
+                    input_relpaths=repair_inputs,
+                    expected_artifacts=expected,
+                    timeout=timeout,
+                    step_id=step_name,
+                    plan_id="antigravity_dual_model",
+                    operation_kind="coding",
+                )
+                stages[step_name] = rep_res
+                model_requests += 1
+                _emit(
+                    step_name,
+                    "DONE" if rep_res.get("status") == "RESULT_READY" else "FAILED",
+                    {"result": rep_res, "model_requests": model_requests},
+                )
+                if rep_res.get("status") != "RESULT_READY":
+                    out = {
+                        "schema": "agenthub.provider-workflow-run/1",
+                        "status": "FAILED",
+                        "failed_stage": step_name,
+                        "reason_code": rep_res.get("reason_code"),
+                        "reason_detail": rep_res.get("reason_detail"),
+                        "detail": rep_res.get("detail") or rep_res.get("reason_detail"),
+                        "stderr_tail": rep_res.get("stderr_tail") or "",
+                        "stages": stages,
+                        "model_router": router_summary,
+                        "escalation": escalation_info,
+                        "model_requests": model_requests,
+                        "budget_after": rep_res.get("budget_after"),
+                        "production_eligible": False,
+                    }
+                    if git_ctx is not None:
+                        out["git_context"] = git_ctx
+                    return out
+
+                _emit("final_verify", "RUNNING", {"command": verify_cmd})
+                v_cur = _run_local_verify_cmd(project, verify_cmd, verify_timeout)
+                stages["final_verify"] = v_cur
+                last_verify = v_cur
+                verify_ok = bool(v_cur["ok"])
+                _emit("final_verify", "DONE" if verify_ok else "FAILED", {"result": v_cur})
+                if verify_ok:
+                    break
+                consecutive_verify_failures += 1
+
+            escalation_info["consecutive_failures"] = consecutive_verify_failures
+            if not verify_ok and consecutive_verify_failures >= escalation_threshold:
+                esc_model = model_routing.next_escalation_model(
+                    provider,
+                    implement_model,
+                    allowed_models=pre["allowed_models"],
+                )
+                if esc_model:
+                    esc_auth = inspect_project_authorization(
+                        project,
+                        provider,
+                        client_key,
+                        esc_model,
+                        operation_kind="coding",
+                        inputs=repair_inputs,
+                        expected_artifacts=expected,
+                    )
+                    if not esc_auth["authorized"]:
+                        escalation_info = {
+                            "triggered": True,
+                            "executed": False,
+                            "status": "BLOCKED",
+                            "from_model": implement_model,
+                            "to_model": esc_model,
+                            "threshold": escalation_threshold,
+                            "consecutive_failures": consecutive_verify_failures,
+                            "reason_code": esc_auth["reason_code"],
+                            "auth_tier": esc_auth.get("auth_tier"),
+                        }
+                        stages["escalation"] = escalation_info
+                    else:
+                        _emit("repair_escalated", "RUNNING", {"from_model": implement_model, "to_model": esc_model})
+                        err_hint = ""
+                        if last_verify.get("output_tail"):
+                            err_hint = " Local test error tail: " + str(last_verify["output_tail"])[-600:].replace("\n", " ")
+                        esc_prompt = (
+                            f"Previous attempts with {implement_model} failed verification {consecutive_verify_failures} times. "
+                            f"Apply a decisive fix into {', '.join(expected)} without breaking passing behavior.{err_hint}"
+                        )
+                        esc_res = _execute_single_run(
+                            project=project,
+                            provider=provider,
+                            client_key=client_key,
+                            model=esc_model,
+                            effort=getattr(args, "effort", None),
+                            prompt_text=esc_prompt,
+                            input_relpaths=repair_inputs,
+                            expected_artifacts=expected,
+                            timeout=timeout,
+                            step_id="repair_escalated",
+                            plan_id="antigravity_dual_model",
+                            operation_kind="coding",
+                        )
+                        stages["repair_escalated"] = esc_res
+                        model_requests += 1
+                        _emit(
+                            "repair_escalated",
+                            "DONE" if esc_res.get("status") == "RESULT_READY" else "FAILED",
+                            {"result": esc_res, "model_requests": model_requests},
+                        )
+                        escalation_info = {
+                            "triggered": True,
+                            "executed": True,
+                            "status": esc_res.get("status"),
+                            "from_model": implement_model,
+                            "to_model": esc_model,
+                            "threshold": escalation_threshold,
+                            "consecutive_failures": consecutive_verify_failures,
+                            "auth_tier": esc_auth.get("auth_tier"),
+                        }
+                        if esc_res.get("status") == "RESULT_READY":
+                            _emit("final_verify", "RUNNING", {"command": verify_cmd})
+                            v_esc = _run_local_verify_cmd(project, verify_cmd, verify_timeout)
+                            stages["final_verify"] = v_esc
+                            verify_ok = bool(v_esc["ok"])
+                            _emit("final_verify", "DONE" if verify_ok else "FAILED", {"result": v_esc})
+        else:
+            _emit("repair", "RUNNING", {"model": implement_model})
+            repair_prompt = (
+                f"Apply valid high/medium fixes from {review_artifact or 'verification'} cleanly into "
+                f"{', '.join(expected)} without breaking passing behavior."
+            )
+            rep_res = _execute_single_run(
+                project=project,
+                provider=provider,
+                client_key=client_key,
+                model=implement_model,
+                effort=getattr(args, "effort", None),
+                prompt_text=repair_prompt,
+                input_relpaths=repair_inputs,
+                expected_artifacts=expected,
+                timeout=timeout,
+                step_id="repair",
+                plan_id="antigravity_dual_model",
+                operation_kind="coding",
+            )
+            stages["repair"] = rep_res
+            model_requests += 1
+            _emit(
+                "repair",
+                "DONE" if rep_res.get("status") == "RESULT_READY" else "FAILED",
+                {"result": rep_res, "model_requests": model_requests},
+            )
+            if rep_res.get("status") != "RESULT_READY":
+                out = {
+                    "schema": "agenthub.provider-workflow-run/1",
+                    "status": "FAILED",
+                    "failed_stage": "repair",
+                    "reason_code": rep_res.get("reason_code"),
+                    "reason_detail": rep_res.get("reason_detail"),
+                    "detail": rep_res.get("detail") or rep_res.get("reason_detail"),
+                    "stderr_tail": rep_res.get("stderr_tail") or "",
+                    "stages": stages,
+                    "model_router": router_summary,
+                    "escalation": escalation_info,
+                    "model_requests": model_requests,
+                    "budget_after": rep_res.get("budget_after"),
+                    "production_eligible": False,
+                }
+                if git_ctx is not None:
+                    out["git_context"] = git_ctx
+                return out
+            if verify_cmd:
+                _emit("final_verify", "RUNNING", {"command": verify_cmd})
+                v2 = _run_local_verify_cmd(project, verify_cmd, verify_timeout)
+                stages["final_verify"] = v2
+                verify_ok = bool(v2["ok"])
+                _emit("final_verify", "DONE" if verify_ok else "FAILED", {"result": v2})
 
     final_ok = bool(verify_ok and review_ok)
     out: dict[str, Any] = {
         "schema": "agenthub.provider-workflow-run/1",
         "status": "SUCCEEDED" if final_ok else "FAILED",
         "stages": stages,
+        "model_router": router_summary,
+        "escalation": escalation_info,
         "model_requests": model_requests,
         "budget_after": verification.budget(project, provider),
         "production_eligible": False,
@@ -1953,8 +2197,10 @@ def main(argv: list[str] | None = None) -> int:
     p_exec.add_argument("--max-diff-files", type=int, default=24)
     p_exec.add_argument("--max-diff-bytes", type=int, default=524288)
     p_exec.add_argument("--no-diff-deps", action="store_true")
-    p_exec.add_argument("--provider", default="antigravity-cli", choices=["antigravity-cli", "codex"])
+    p_exec.add_argument("--provider", default="antigravity-cli", choices=["auto", "antigravity-cli", "codex"])
     p_exec.add_argument("--model", default="gemini-4-hydrogen-medium")
+    p_exec.add_argument("--task-kind", default="coding")
+    p_exec.add_argument("--risk", default="low", choices=["low", "medium", "high", "critical"])
     p_exec.add_argument("--effort", default=None)
     p_exec.add_argument("--grant-launches", type=int, default=10)
     p_exec.add_argument("--hours", type=int, default=8)
@@ -1995,9 +2241,12 @@ def main(argv: list[str] | None = None) -> int:
     p_wf.add_argument("--verify-cmd", default=None)
     p_wf.add_argument("--verify-timeout", type=int, default=120)
     p_wf.add_argument("--auto-repair", action="store_true")
-    p_wf.add_argument("--provider", default="antigravity-cli", choices=["antigravity-cli", "codex"])
+    p_wf.add_argument("--provider", default="antigravity-cli", choices=["auto", "antigravity-cli", "codex"])
     p_wf.add_argument("--implement-model", default="gemini-4-hydrogen-medium")
     p_wf.add_argument("--review-model", default="claude-sonnet-5-5-medium")
+    p_wf.add_argument("--task-kind", default="coding")
+    p_wf.add_argument("--risk", default="low", choices=["low", "medium", "high", "critical"])
+    p_wf.add_argument("--escalation-threshold", type=int, default=2)
     p_wf.add_argument("--effort", default=None)
     p_wf.add_argument("--grant-launches", type=int, default=10)
     p_wf.add_argument("--hours", type=int, default=8)
