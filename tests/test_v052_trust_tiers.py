@@ -23,6 +23,15 @@ from agenthub_workers import (
 from agenthub_workers.broker_port import HostLaunchBrokerPort, build_launch_request
 
 
+# R17-D05: advisor routes fail closed on an unmeasured quota; pin a measured
+# healthy pool so the tier tests do not depend on the build machine.
+_HEALTHY_QUOTA = {
+    "status": "ok",
+    "gemini": {"remaining_pct": 90.0},
+    "claude_gpt": {"remaining_pct": 90.0},
+}
+
+
 class _DummyBroker:
     is_host_broker = True
     supports_real_mode = True
@@ -168,6 +177,7 @@ class TrustRootThreeTierTests(unittest.TestCase):
                     patch("agenthub_workers.host_trust._resolve_data_root", return_value=data_root), \
                     patch.object(cli, "_discover_antigravity_readonly", return_value=discover_ok), \
                     patch.object(cli, "get_provider_override", return_value={"executable": str(fake_exe), "executable_sha256": sha}), \
+                    patch("agenthub_workers.agy_quota.get_live_quota", return_value=_HEALTHY_QUOTA), \
                     patch.object(runtime_probe, "valid", return_value=True):
                 _provision_trust(data_root)
                 troot = trust_policy.add_trust_root(

@@ -19,6 +19,15 @@ if str(ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(ROOT / "scripts"))
 
 
+# R17-D05: advisor routes fail closed on an unmeasured quota; these MCP flows
+# pin a measured healthy pool so they stay independent from the build machine.
+_HEALTHY_QUOTA = {
+    "status": "ok",
+    "gemini": {"remaining_pct": 90.0},
+    "claude_gpt": {"remaining_pct": 90.0},
+}
+
+
 def _git(cwd: Path, *args: str) -> None:
     subprocess.run(
         ["git", "-C", str(cwd), *args],
@@ -162,7 +171,8 @@ class V053McpErgonomicsTests(unittest.TestCase):
                     patch("agenthub_workers.host_trust._resolve_data_root", return_value=data_root), \
                     patch.object(cli, "_discover_antigravity_readonly", return_value=discover_ok), \
                     patch.object(cli, "get_provider_override", return_value={"executable": str(fake_exe), "executable_sha256": sha}), \
-                    patch.object(runtime_probe, "valid", return_value=True):
+                    patch.object(runtime_probe, "valid", return_value=True), \
+                    patch("agenthub_workers.agy_quota.get_live_quota", return_value=_HEALTHY_QUOTA):
                 _provision_trust(data_root)
                 trust_policy.add_trust_root(
                     trusted,
@@ -242,7 +252,8 @@ class V053McpErgonomicsTests(unittest.TestCase):
                     patch("agenthub_workers.host_trust._resolve_data_root", return_value=data_root), \
                     patch.object(cli, "_discover_antigravity_readonly", return_value=discover_ok), \
                     patch.object(cli, "get_provider_override", return_value={"executable": str(fake_exe), "executable_sha256": sha}), \
-                    patch.object(runtime_probe, "valid", return_value=True):
+                    patch.object(runtime_probe, "valid", return_value=True), \
+                    patch("agenthub_workers.agy_quota.get_live_quota", return_value=_HEALTHY_QUOTA):
                 _provision_trust(data_root)
                 trust_policy.add_trust_root(
                     trusted,
@@ -350,6 +361,7 @@ class V053McpErgonomicsTests(unittest.TestCase):
                     patch.object(cli, "_discover_antigravity_readonly", return_value=discover_ok), \
                     patch.object(cli, "get_provider_override", return_value={"executable": str(fake_exe), "executable_sha256": sha}), \
                     patch.object(runtime_probe, "valid", return_value=True), \
+                    patch("agenthub_workers.agy_quota.get_live_quota", return_value=_HEALTHY_QUOTA), \
                     patch.object(bridge, "execute_step", side_effect=fake_execute_step):
                 _provision_trust(data_root)
                 trust_policy.add_trust_root(

@@ -21,6 +21,12 @@ The file is deliberately split in two halves:
     baseline they carried ``@unittest.expectedFailure``; the markers were
     removed only after the corresponding business-code fixes passed these
     tests. Defect identifiers match the R16-A03 hand-back report.
+
+``UnknownQuotaAdmissionTests`` (class 10)
+    R17-D05 consumer-side coverage. ``agy_quota`` keeps its A11 mapping of a
+    failed reading to ``status="UNKNOWN"`` + ``mode="NORMAL"``; the routing
+    consumer must not read that as a healthy pool. The former audit-only
+    ``expectedFailure`` was removed once the gate really blocked.
 """
 from __future__ import annotations
 
@@ -1132,37 +1138,188 @@ class CorruptCacheEdgeCaseTests(_TempRootMixin, unittest.TestCase):
         self.assertTrue(out["thin_hub_recommended"])
 
 
-class UnknownQuotaConsumerAuditTests(unittest.TestCase):
-    """只读审计：记录 UNKNOWN+NORMAL 姿态被执行门禁误判为可执行的跨范围缺陷。
+class UnknownQuotaAdmissionTests(unittest.TestCase):
+    """D05: an UNKNOWN quota is a routing signal, never execution authorization.
 
-    本测试不修复消费者，仅把当前缺陷行为固化为可复现证据。
-    修复归属 model_routing.py（本任务不允许修改），届时此测试需随门禁修复更新。
+    ``agy_quota`` intentionally renders a failed fetch as ``status="UNKNOWN"``
+    while absent pools still produce ``mode="NORMAL"`` (the frozen v0.6.1
+    acceptance test asserts that mapping). The consumer therefore has to treat
+    the reading as untrusted instead of inferring a healthy pool from the mode.
     """
 
-    @unittest.expectedFailure
-    def test_audit_unknown_quota_is_currently_treated_as_executable(self):
-        """expectedFailure = 已复现、待跨范围修复；修复后 unexpected success 提示更新。"""
-        with tempfile.TemporaryDirectory() as td:
-            proj = Path(td)
-            unknown = agy_quota.parse_agy_usage({})
-            self.assertEqual(unknown["status"], "UNKNOWN")
-            # agy_quota 自身：UNKNOWN + 合法缺失 -> NORMAL（A11 既有语义）。
-            self.assertEqual(unknown["mode"], "NORMAL")
-            self.assertFalse(unknown["thin_hub_recommended"])
-            self.assertFalse(unknown["advisor_circuit_open"])
+    @staticmethod
+    def _unknown() -> dict:
+        return agy_quota.parse_agy_usage({})
 
-            route = model_routing.resolve_provider_and_model(
-                project=proj,
-                provider="antigravity-cli",
-                model="claude-sonnet-5-5-medium",
-                role="review",
-                needs_review=True,
-                live_quota=unknown,
-            )
-            # 期望行为（跨范围缺陷，当前失败 -> expectedFailure）：
-            # 门禁必须阻断 UNKNOWN 配额的高风险路由，不能当成额度充足。
-            self.assertFalse(route["ok"], "UNKNOWN 配额不应被当成可执行资格")
-            self.assertTrue(route["blocked"], "UNKNOWN 配额应触发阻断")
+    @staticmethod
+    def _healthy() -> dict:
+        return {
+            "status": "ok",
+            "gemini": {"remaining_pct": 90.0},
+            "claude_gpt": {"remaining_pct": 90.0},
+        }
+
+    @staticmethod
+    def _low() -> dict:
+        return {
+            "status": "ok",
+            "gemini": {"remaining_pct": 24.0},
+            "claude_gpt": {"remaining_pct": 18.0},
+        }
+
+    def _route(self, quota, **overrides):
+        params = {
+            "provider": "antigravity-cli",
+            "model": "claude-sonnet-5-5-medium",
+            "role": "review",
+            "needs_review": True,
+            "live_quota": quota,
+        }
+        params.update(overrides)
+        with tempfile.TemporaryDirectory() as td:
+            return model_routing.resolve_provider_and_model(project=Path(td), **params)
+
+    def test_unknown_quota_blocks_high_risk_advisor_route(self):
+        unknown = self._unknown()
+        self.assertEqual(unknown["status"], "UNKNOWN")
+        # agy_quota 自身保持 A11 语义：UNKNOWN + 合法缺失 -> NORMAL。
+        self.assertEqual(unknown["mode"], "NORMAL")
+        self.assertFalse(unknown["advisor_circuit_open"])
+
+        route = self._route(unknown)
+        self.assertFalse(route["ok"], "UNKNOWN 配额不应被当成可执行资格")
+        self.assertTrue(route["blocked"], "UNKNOWN 配额应触发阻断")
+        self.assertFalse(route["execution_authorized"])
+        self.assertEqual(route["reason_code"], "ADVISOR_QUOTA_UNKNOWN")
+        self.assertFalse(route["quota_known"])
+        self.assertEqual(route["quota_mode"], "NORMAL")
+        self.assertEqual(route["model_router"]["code"], "ADVISOR_QUOTA_UNKNOWN")
+        self.assertEqual(route["model_router"]["selection_source"], "quota_unknown_fail_closed")
+        # 路由建议保留，但明确标注仅为建议，不是执行授权。
+        self.assertTrue(route["routing_advice"]["advisory_only"])
+        self.assertEqual(route["routing_advice"]["model"], "claude-sonnet-5-5-medium")
+
+    def test_unknown_quota_blocks_automatic_high_risk_route(self):
+        route = self._route(self._unknown(), provider="auto", model="auto")
+        self.assertTrue(route["blocked"])
+        self.assertEqual(route["reason_code"], "ADVISOR_QUOTA_UNKNOWN")
+        self.assertEqual(route["routing_advice"]["model"], "claude-sonnet-5-5-medium")
+        self.assertEqual(route["cost_tier"], "review_or_high_risk")
+
+    def test_override_booleans_cannot_authorize_unknown_quota(self):
+        cases = (
+            {"force_override": True},
+            {"override_quota_gate": True},
+            {"force_override": True, "override_quota_gate": True},
+        )
+        for overrides in cases:
+            with self.subTest(overrides=overrides):
+                route = self._route(self._unknown(), **overrides)
+                self.assertTrue(route["blocked"])
+                self.assertFalse(route["execution_authorized"])
+                self.assertTrue(route["override_requested"])
+                self.assertFalse(route["override_applied"])
+                self.assertFalse(route["model_router"]["quota_override"])
+
+    def test_empty_quota_mapping_blocks_advisor_route(self):
+        route = self._route({})
+        self.assertTrue(route["blocked"])
+        self.assertEqual(route["reason_code"], "ADVISOR_QUOTA_UNKNOWN")
+        self.assertFalse(route["execution_authorized"])
+
+    def test_partial_reading_without_advisor_pool_blocks_advisor_route(self):
+        partial = {
+            "status": "partial",
+            "gemini": {"remaining_pct": 80.0},
+            "claude_gpt": {"remaining_pct": None},
+        }
+        route = self._route(partial)
+        self.assertTrue(route["blocked"])
+        self.assertEqual(route["reason_code"], "ADVISOR_QUOTA_UNKNOWN")
+        self.assertFalse(route["execution_authorized"])
+
+        # 同一份 partial 读数只影响 advisor 路由，普通编码路由照常。
+        coding = self._route(
+            partial,
+            provider="auto",
+            model="auto",
+            role="coding",
+            needs_review=False,
+        )
+        self.assertTrue(coding["ok"])
+        self.assertTrue(coding["execution_authorized"])
+        # 读数本身可用（Gemini 池已测），只是 advisor 池缺失。
+        self.assertTrue(coding["quota_known"])
+
+    def test_invalid_numeric_posture_blocks_advisor_route(self):
+        for pct in (float("nan"), True, -1.0, 1000.0):
+            with self.subTest(pct=pct):
+                quota = {
+                    "status": "ok",
+                    "gemini": {"remaining_pct": 90.0},
+                    "claude_gpt": {"remaining_pct": pct},
+                }
+                route = self._route(quota)
+                self.assertTrue(route["blocked"])
+                self.assertEqual(route["reason_code"], "ADVISOR_QUOTA_UNKNOWN")
+
+    def test_measured_healthy_quota_still_authorizes_advisor_route(self):
+        route = self._route(self._healthy())
+        self.assertTrue(route["ok"])
+        self.assertTrue(route["execution_authorized"])
+        self.assertTrue(route["quota_known"])
+        self.assertEqual(route["model"], "claude-sonnet-5-5-medium")
+        self.assertFalse(route["model_router"]["quota_override"])
+        self.assertFalse(route["routing_advice"]["advisory_only"])
+
+    def test_measured_low_pool_opens_circuit_without_authorization(self):
+        route = self._route(self._low())
+        self.assertTrue(route["blocked"])
+        self.assertEqual(route["reason_code"], "ADVISOR_QUOTA_CIRCUIT_OPEN")
+        self.assertFalse(route["execution_authorized"])
+        self.assertTrue(route["quota_known"])
+        self.assertEqual(route["quota_mode"], "THIN_HUB")
+        self.assertTrue(route["routing_advice"]["advisory_only"])
+
+    def test_override_can_only_relax_a_measured_low_pool(self):
+        route = self._route(self._low(), force_override=True)
+        self.assertFalse(route["blocked"])
+        self.assertTrue(route["execution_authorized"])
+        self.assertTrue(route["quota_known"])
+        self.assertTrue(route["override_requested"])
+        self.assertTrue(route["override_applied"])
+        self.assertTrue(route["model_router"]["quota_override"])
+
+    def test_local_codex_route_is_immune_to_unknown_advisor_quota(self):
+        local = self._route(self._unknown(), provider="codex", model="codex-local", role="coding")
+        self.assertTrue(local["ok"])
+        self.assertTrue(local["execution_authorized"])
+        self.assertEqual(local["provider"], "codex")
+        self.assertEqual(local["model"], "codex-local")
+        self.assertFalse(local["quota_known"])
+
+        codex_review = self._route(self._unknown(), provider="codex", model="gpt-6.1-sol")
+        self.assertTrue(codex_review["ok"])
+        self.assertTrue(codex_review["execution_authorized"])
+
+    def test_lightweight_neon_default_is_immune_to_unknown_quota(self):
+        route = self._route(self._unknown(), provider="auto", model="auto", role="docs", needs_review=False)
+        self.assertTrue(route["ok"])
+        self.assertTrue(route["execution_authorized"])
+        self.assertEqual(route["model"], "gemini-4-neon-medium")
+        self.assertEqual(route["cost_tier"], "lightweight")
+
+    def test_explicit_carbon_selection_is_immune_to_unknown_quota(self):
+        route = self._route(
+            self._unknown(),
+            model="gemini-4-carbon-medium",
+            role="docs",
+            needs_review=False,
+        )
+        self.assertTrue(route["ok"])
+        self.assertTrue(route["execution_authorized"])
+        self.assertEqual(route["model"], "gemini-4-carbon-medium")
+        self.assertEqual(route["model_router"]["selection_source"], "explicit")
 
 
 if __name__ == "__main__":

@@ -105,6 +105,50 @@ def _router_task_type(role: str) -> str:
     return "build"
 
 
+KNOWN_QUOTA_STATUSES = frozenset({"ok", "partial"})
+KNOWN_QUOTA_MODES = frozenset({"NORMAL", "THIN_HUB", "RECOVERY"})
+UNKNOWN_QUOTA_MODE = "UNKNOWN"
+
+
+def _quota_admission(quota: Any) -> dict[str, Any]:
+    """Return the quota posture together with whether it is a measured reading.
+
+    ``agy_quota`` renders a failed or unreadable fetch as ``status="UNKNOWN"``
+    while legitimately absent pools still produce ``mode="NORMAL"``. Reading
+    only the mode, or only ``advisor_circuit_open``, would therefore mistake
+    missing data for a healthy pool. Execution admission requires a usable
+    status *and* a usable posture; a partial reading whose Claude/advisor pool
+    is absent is still unknown for advisor calls.
+    """
+    from . import agy_quota
+
+    if not isinstance(quota, dict):
+        return {
+            "known": False,
+            "status": None,
+            "mode": UNKNOWN_QUOTA_MODE,
+            "thin_hub_recommended": None,
+            "advisor_circuit_open": None,
+            "advisor_pool_known": False,
+            "advisor_pct": None,
+            "reason": "quota_unavailable",
+        }
+    posture = agy_quota.evaluate_quota_posture(quota)
+    status = str(quota.get("status") or "").strip().lower() or None
+    mode = str(posture.get("mode") or UNKNOWN_QUOTA_MODE).strip().upper()
+    advisor_pct = agy_quota.pool_remaining_pct(quota, "claude_gpt")
+    return {
+        "known": status in KNOWN_QUOTA_STATUSES and mode in KNOWN_QUOTA_MODES,
+        "status": status,
+        "mode": mode,
+        "thin_hub_recommended": posture.get("thin_hub_recommended"),
+        "advisor_circuit_open": posture.get("advisor_circuit_open"),
+        "advisor_pool_known": advisor_pct is not None,
+        "advisor_pct": advisor_pct,
+        "reason": quota.get("reason"),
+    }
+
+
 def resolve_provider_and_model(
     *,
     project: Path | str,
@@ -163,6 +207,7 @@ def resolve_provider_and_model(
         return {
             "ok": False,
             "blocked": True,
+            "execution_authorized": False,
             "reason_code": code,
             "reason_detail": detail,
             "cost_tier": tier,
@@ -188,6 +233,7 @@ def resolve_provider_and_model(
             return {
                 "ok": False,
                 "blocked": True,
+                "execution_authorized": False,
                 "reason_code": "MODEL_ROUTER_EXECUTION_AGENT_UNSUPPORTED",
                 "reason_detail": (
                     f"Router selected unsupported worker agent/model "
@@ -218,33 +264,93 @@ def resolve_provider_and_model(
         final_model = base_model
 
     quota = live_quota if live_quota is not None else agy_quota.get_live_quota()
-    posture = agy_quota.evaluate_quota_posture(quota) if isinstance(quota, dict) else {
-        "mode": "NORMAL",
-        "thin_hub_recommended": False,
-        "advisor_circuit_open": False,
-    }
-    override_active = bool(force_override or override_quota_gate)
+    admission = _quota_admission(quota)
+    quota_mode = admission["mode"]
+    thin_hub_recommended = bool(admission["thin_hub_recommended"])
+    override_requested = bool(force_override or override_quota_gate)
     is_advisor_call = (tier == "review_or_high_risk") or ("claude" in final_model.lower())
-    if (
-        final_provider == "antigravity-cli"
-        and is_advisor_call
-        and posture.get("advisor_circuit_open")
-        and not override_active
-    ):
-        claude_pct = ((quota or {}).get("claude_gpt") or {}).get("remaining_pct")
+    advisor_route = final_provider == "antigravity-cli" and is_advisor_call
+    circuit_open = admission["advisor_circuit_open"] is True
+    # An override can only relax a *measured* open circuit. It is a modifier on
+    # known data, never a source of authorization on its own.
+    override_applied = bool(
+        override_requested
+        and admission["known"]
+        and admission["advisor_pool_known"]
+        and circuit_open
+    )
+    advice = {
+        "provider": final_provider,
+        "model": final_model,
+        "cost_tier": tier,
+        "selection_source": routed.get("selection_source"),
+        "advisor_route": advisor_route,
+    }
+
+    if advisor_route and not (admission["known"] and admission["advisor_pool_known"]):
+        reason = admission["reason"] or "unmeasured"
         detail = (
-            f"Claude/advisor quota pool ({claude_pct}%) is below "
-            f"{agy_quota.ADVISOR_CIRCUIT_THRESHOLD_PCT:.0f}% threshold; "
-            "pass force_override=true to bypass."
+            f"High-risk/advisor route to {final_provider}/{final_model} requires a "
+            "measured Claude/advisor quota pool; "
+            f"status={admission['status'] or 'unavailable'}, "
+            f"posture={quota_mode}, "
+            f"advisor_pool={'known' if admission['advisor_pool_known'] else 'unknown'} "
+            f"(reason={reason}). Routing advice below is advisory only and is not "
+            "execution authorization; override flags cannot authorize an unknown "
+            "quota."
         )
         return {
             "ok": False,
             "blocked": True,
+            "execution_authorized": False,
+            "reason_code": "ADVISOR_QUOTA_UNKNOWN",
+            "reason_detail": detail,
+            "cost_tier": tier,
+            "thin_hub_recommended": thin_hub_recommended,
+            "quota_mode": quota_mode,
+            "quota_known": False,
+            "override_requested": override_requested,
+            "override_applied": False,
+            "routing_advice": dict(advice, advisory_only=True),
+            "model_router": {
+                "decision": mr.get("decision"),
+                "code": "ADVISOR_QUOTA_UNKNOWN",
+                "active": bool(mr.get("active")),
+                "applied": False,
+                "cost_tier": tier,
+                "task_kind": task_dict.get("kind"),
+                "risk": task_dict.get("risk"),
+                "selected_provider": final_provider,
+                "selected_model": final_model,
+                "selection_source": "quota_unknown_fail_closed",
+                "thin_hub_recommended": thin_hub_recommended,
+                "quota_mode": quota_mode,
+                "quota_known": False,
+                "quota_override": False,
+                "reasons": list(mr.get("reasons") or []) + [detail],
+            },
+        }
+
+    if advisor_route and circuit_open and not override_applied:
+        claude_pct = admission["advisor_pct"]
+        detail = (
+            f"Claude/advisor quota pool ({claude_pct}%) is below "
+            f"{agy_quota.ADVISOR_CIRCUIT_THRESHOLD_PCT:.0f}% threshold; "
+            "pass force_override=true to acknowledge a measured low pool."
+        )
+        return {
+            "ok": False,
+            "blocked": True,
+            "execution_authorized": False,
             "reason_code": "ADVISOR_QUOTA_CIRCUIT_OPEN",
             "reason_detail": detail,
             "cost_tier": tier,
-            "thin_hub_recommended": bool(posture.get("thin_hub_recommended")),
-            "quota_mode": posture.get("mode", "NORMAL"),
+            "thin_hub_recommended": thin_hub_recommended,
+            "quota_mode": quota_mode,
+            "quota_known": admission["known"],
+            "override_requested": override_requested,
+            "override_applied": False,
+            "routing_advice": dict(advice, advisory_only=True),
             "model_router": {
                 "decision": mr.get("decision"),
                 "code": "ADVISOR_QUOTA_CIRCUIT_OPEN",
@@ -256,8 +362,9 @@ def resolve_provider_and_model(
                 "selected_provider": final_provider,
                 "selected_model": final_model,
                 "selection_source": "quota_circuit_breaker",
-                "thin_hub_recommended": bool(posture.get("thin_hub_recommended")),
-                "quota_mode": posture.get("mode", "NORMAL"),
+                "thin_hub_recommended": thin_hub_recommended,
+                "quota_mode": quota_mode,
+                "quota_known": admission["known"],
                 "reasons": list(mr.get("reasons") or []) + [detail],
             },
         }
@@ -265,12 +372,17 @@ def resolve_provider_and_model(
     return {
         "ok": True,
         "blocked": False,
+        "execution_authorized": True,
         "provider": final_provider,
         "client_key": client_key_for_provider(final_provider),
         "model": final_model,
         "cost_tier": tier,
-        "thin_hub_recommended": bool(posture.get("thin_hub_recommended")),
-        "quota_mode": posture.get("mode", "NORMAL"),
+        "thin_hub_recommended": thin_hub_recommended,
+        "quota_mode": quota_mode,
+        "quota_known": admission["known"],
+        "override_requested": override_requested,
+        "override_applied": override_applied,
+        "routing_advice": dict(advice, advisory_only=False),
         "model_router": {
             "decision": mr.get("decision"),
             "code": mr.get("code"),
@@ -282,9 +394,10 @@ def resolve_provider_and_model(
             "selected_provider": final_provider,
             "selected_model": final_model,
             "selection_source": routed.get("selection_source"),
-            "thin_hub_recommended": bool(posture.get("thin_hub_recommended")),
-            "quota_mode": posture.get("mode", "NORMAL"),
-            "quota_override": override_active,
+            "thin_hub_recommended": thin_hub_recommended,
+            "quota_mode": quota_mode,
+            "quota_known": admission["known"],
+            "quota_override": override_applied,
             "reasons": list(mr.get("reasons") or []),
         },
     }

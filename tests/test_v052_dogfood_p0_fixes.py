@@ -14,6 +14,16 @@ from unittest.mock import patch
 from agenthub_workers import host_trust, owner_lease, provider_cli as cli, trust_policy
 
 
+# R17-D05: advisor routes fail closed on an unmeasured quota. These tests drive
+# real routing, so they pin a measured healthy pool instead of relying on the
+# build machine's ambient `agy usage` state.
+_HEALTHY_QUOTA = {
+    "status": "ok",
+    "gemini": {"remaining_pct": 90.0},
+    "claude_gpt": {"remaining_pct": 90.0},
+}
+
+
 def _provision_trust(data_root: Path) -> None:
     backend = "windows-job" if os.name == "nt" else "posix-process-group"
     ack = host_trust.expected_acknowledgement(backend)
@@ -113,6 +123,7 @@ class DogfoodP0FixesTests(unittest.TestCase):
                     patch.object(cli, "_discover_antigravity_readonly", return_value=discover_ok), \
                     patch.object(cli, "get_provider_override", return_value={"executable": str(fake_exe), "executable_sha256": sha}), \
                     patch.object(runtime_probe, "valid", return_value=True), \
+                    patch("agenthub_workers.agy_quota.get_live_quota", return_value=_HEALTHY_QUOTA), \
                     patch.object(bridge, "execute_step", side_effect=fake_execute_step):
                 _provision_trust(data_root)
                 trust_policy.add_trust_root(ws, providers=["antigravity-cli"], data_root=data_root)
@@ -400,7 +411,8 @@ class DogfoodP0FixesTests(unittest.TestCase):
             )
             with patch("agenthub_workers.host_trust._resolve_data_root", side_effect=RuntimeError(conflict_msg)), \
                     patch.object(cli, "_discover_antigravity_readonly", return_value={"installed": False, "pin_ok": False}), \
-                    patch.object(cli, "get_provider_override", return_value={}):
+                    patch.object(cli, "get_provider_override", return_value={}), \
+                    patch("agenthub_workers.agy_quota.get_live_quota", return_value=_HEALTHY_QUOTA):
                 auth_out = cli.cmd_authorize(SimpleNamespace(
                     project=str(proj), provider="antigravity-cli", model="claude-sonnet-5-5-medium",
                 ))
@@ -487,6 +499,7 @@ class DogfoodP0FixesTests(unittest.TestCase):
                     patch.object(cli, "_discover_antigravity_readonly", return_value={"installed": True, "executable": str(fake_exe), "sha256": sha, "pin_ok": True}), \
                     patch.object(cli, "get_provider_override", return_value={"executable": str(fake_exe), "executable_sha256": sha}), \
                     patch("l01.runtime_probe.valid", return_value=True), \
+                    patch("agenthub_workers.agy_quota.get_live_quota", return_value=_HEALTHY_QUOTA), \
                     patch.object(bridge, "execute_step", return_value={
                         "status": "REJECTED",
                         "reason_code": "HEADLESS_TOOL_PERMISSION_DENIED",

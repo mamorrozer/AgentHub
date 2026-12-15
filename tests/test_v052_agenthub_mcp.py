@@ -16,6 +16,14 @@ from agenthub_workers import agenthub_mcp as mcp, host_trust, owner_lease, provi
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# R17-D05: the advisor route now fails closed on an unmeasured quota; keep these
+# MCP flow tests independent from the build machine's ambient `agy` state.
+_HEALTHY_QUOTA = {
+    "status": "ok",
+    "gemini": {"remaining_pct": 90.0},
+    "claude_gpt": {"remaining_pct": 90.0},
+}
+
 
 def _git(cwd: Path, *args: str) -> None:
     subprocess.run(
@@ -91,6 +99,7 @@ class AgentHubMcpTests(unittest.TestCase):
                     patch("agenthub_workers.host_trust._resolve_data_root", return_value=data_root), \
                     patch.object(cli, "_discover_antigravity_readonly", return_value=discover_ok), \
                     patch.object(cli, "get_provider_override", return_value={"executable": str(fake_exe), "executable_sha256": sha}), \
+                    patch("agenthub_workers.agy_quota.get_live_quota", return_value=_HEALTHY_QUOTA), \
                     patch.object(runtime_probe, "valid", return_value=True):
                 _provision_local_trust(data_root)
 
