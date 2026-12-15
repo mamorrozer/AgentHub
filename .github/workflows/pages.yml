@@ -1,0 +1,80 @@
+name: pages (manual preview)
+
+# 草案：默认只在手动触发时构建并发布，等总控审查通过后再决定是否挂 push 触发。
+# 启用方式见 website/README.md。仓库 Pages 源需设为 "GitHub Actions"。
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_publish:
+        description: '输入 publish 才会真正部署到 GitHub Pages；其他值只构建 artifact'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build site artifact
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Assemble site for project subpath /AgentHub/
+        run: |
+          set -euo pipefail
+          rm -rf _site
+          mkdir -p _site
+          # 站点根 = website/，所有页面内链接均使用相对路径，因此项目子路径无需改写。
+          cp -R website/. _site/
+          rm -f _site/preview.ps1 _site/README.md
+          mkdir -p _site/assets/img
+          # 架构图与截图由 docs/assets 统一维护，构建期复制，仓库不留重复副本。
+          cp docs/assets/agenthub-architecture.png _site/assets/img/
+          cp docs/assets/agenthub-workbench.jpg _site/assets/img/
+          cp docs/assets/agenthub-testing.jpg _site/assets/img/
+          rm -f _site/.gitignore _site/assets/img/.gitignore
+          touch _site/.nojekyll
+          echo "--- staged files ---"
+          find _site -maxdepth 2 -type f | sort
+
+      - name: Verify staged site
+        run: |
+          set -euo pipefail
+          test -f _site/index.html
+          test -f _site/assets/css/site.css
+          test -f _site/assets/js/site.js
+          test -f _site/assets/img/agenthub-architecture.png
+          # 禁止绝对根路径，否则项目 Pages 会指到 mamorrozer.github.io/ 之外
+          if grep -RInE '(src|href)="/[^/]' _site --include='*.html'; then
+            echo "::error::found site-root-absolute reference; use relative paths for /AgentHub/ subpath"
+            exit 1
+          fi
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: ${{ github.event.inputs.confirm_publish == 'publish' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

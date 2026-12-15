@@ -1,0 +1,4 @@
+# 站点图片（架构图、界面截图）由 docs/assets 在部署时复制进来，见 website/README.md。
+# 仓库里不重复提交同一份图片；favicon.svg 是本目录自有的矢量图标，随仓库提交。
+*.png
+*.jpg
