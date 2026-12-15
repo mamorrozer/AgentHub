@@ -1,6 +1,6 @@
 # AgentHub Module Map & Deep Repository Layout Governance
 
-> Scope: `r17/a07-r2-deep-layout` (based on `r17/integration` `6a506de`, continuing `e6b39ca`, product version `0.6.1-preview-candidate`).
+> Scope: `r17/a07-r2-deep-layout` (based on `r17/integration` `6a506de`, continuing `e6b39ca`, product version `0.6.1-preview-candidate`), extended by `r17/d06-product-layout` (showcase site moved into `docs/website/`).
 > Goal: Converge the GitHub repository root from **95 entries -> 26 entries** (72.6% reduction) so visitors immediately see `README.md` and the product showcase, while preserving 100% runtime stability, `VERSION.json` component contracts, `source_digest` integrity, release hygiene (`release_guard.py`), and AF05 data-root migration compatibility.
 
 ---
@@ -10,10 +10,10 @@
 ### Directories (10)
 | Directory | Purpose |
 |---|---|
-| `.github/` | GitHub Actions CI workflows (`offline.yml`, `release-check.yml`) |
+| `.github/` | GitHub Actions CI workflows (`offline.yml`, `release-check.yml`, `pages.yml`) |
 | `adapters/` | External client & worker adapters (`adapters/antigravity/`, `adapters/client_integration/`) |
 | `config/` | Policies, MCP templates (`config/templates/`), N03 panel template (`config/panel/`), report templates (`config/report_templates/`), L05 fixtures (`config/fixtures/l05/`), N04 assets (`config/n04/{payloads,workflows,task_tools}`), `config/config.example.json` |
-| `docs/` | Active documentation, `docs/MODULE_MAP.md`, `docs/AGENTHUB_CAPABILITIES.md`, `docs/assets/`, `docs/leader/`, `docs/licenses/`, `docs/releases/`, `docs/archive/`, `docs/host_lifecycle_evidence/`, `docs/security_qualification/` |
+| `docs/` | Active documentation, `docs/MODULE_MAP.md`, `docs/AGENTHUB_CAPABILITIES.md`, `docs/assets/`, `docs/leader/`, `docs/licenses/`, `docs/releases/`, `docs/archive/`, `docs/host_lifecycle_evidence/`, `docs/security_qualification/`, and the GitHub Pages showcase site `docs/website/` |
 | `scripts/` | Build (`build_release.py`), guard (`release_guard.py`), manifest (`build_version_manifest.py`), acceptance (`accept_candidate.py`), and secondary Windows launchers (`scripts/bin/*.cmd`) |
 | `src/` | All 34 core Python packages + `src/agenthub_roots.py` |
 | `tests/` | Core offline & regression test suite (`unittest`, Playwright browser regression) |
@@ -69,6 +69,8 @@ Additional core packages under `src/`:
    - `build_release.py` automatically materializes thin root forwarding `.cmd` shims (`@call "%~dp0scripts\bin\<name>.cmd" %*`) in every staged release ZIP so installed copies, `accept_candidate.py`, and existing user workflows remain 100% compatible.
 3. **AF05 Data-Root Migration Compatibility**:
    - `src/n02/config.py` and `src/n02/controller.py` resolve both `src/` + `config/n04/` and legacy root layouts while keeping external data-root schemas (`engineering/{task_tools,payloads,workflows}`, `.ahmig/authorization_epoch.json`) unchanged.
-4. **README, GitHub Pages & Architecture Assets Readiness**:
-   - Visual showcase assets (`agenthub-console-preview.svg`, `agenthub-workbench.jpg`, `agenthub-testing.jpg`) are centralized under `docs/assets/`.
-   - Future GitHub Pages (`docs/` or `docs/site/`) and architecture diagrams can be added directly under `docs/` and `docs/assets/` without adding any new top-level root entries.
+4. **README, GitHub Pages & Architecture Assets**:
+   - Visual showcase assets (`agenthub-console-preview.svg`, `agenthub-workbench.jpg`, `agenthub-testing.jpg`, `agenthub-architecture.png`) are centralized under `docs/assets/`.
+   - The static showcase site lives in `docs/website/` (A09-R2 built it at the repo root as `website/`; D06 moved it, so no new top-level root entry is spent on the site).
+   - Deployment stays branch-layout independent: `.github/workflows/pages.yml` assembles `_site` from `docs/website/`, copies images from `docs/assets/`, and publishes to the project subpath `https://mamorrozer.github.io/AgentHub/` only when the manual `confirm_publish=publish` input is given.
+   - Version / build id have one authority (`VERSION.json`), capability stages have one authority (`docs/AGENTHUB_CAPABILITIES.md`); `docs/website/status.json` only distributes those numbers through `docs/website/scripts/showcase_sync.py --check`.

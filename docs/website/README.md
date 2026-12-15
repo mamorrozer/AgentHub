@@ -6,6 +6,16 @@ GitHub 仓库首页只能先显示文件列表；这个目录提供一份独立�
 - 线上地址（启用 Pages 后）：<https://mamorrozer.github.io/AgentHub/>
 - 英文：同址加 `?lang=en`，或点右上角语言按钮（选择会记在 `localStorage`）
 
+## 为什么放在 `docs/website/`
+
+站点原来是仓库根的 `website/`（A09-R2）。R17-D06 把它整体移进 `docs/website/`：
+
+- 仓库根只留 `README.md` 这类第一眼要看的入口，展示站属于文档资产，跟 `docs/assets/` 同级更自然；
+- 站点引用的架构图/截图本来就在 `docs/assets/`，两者相邻，部署时的复制关系一眼可读；
+- 部署不依赖目录位置：Pages 由 `.github/workflows/pages.yml` 组装 artifact（源设 `GitHub Actions`），站点内全部是相对路径，`/AgentHub/` 子路径无需改写。
+
+如果以后要改成「Deploy from branch → `/docs`」这种传统方式，就得把站点退回 `docs/` 根或改用 `docs/` 作为站点根——**当前方案不依赖那种设置**。
+
 ## 目录
 
 ```text
@@ -60,7 +70,7 @@ pwsh docs/website/preview.ps1 -Root        # 不加子路径，直接看站点�
 ```
 
 脚本依次做四件事：跑状态同步 → 从 `docs/assets/` 复制图片（和存在的演示录像）→ 组装到 `.preview/AgentHub/` → 起静态服务。
-直接用 `file://` 打开 `docs/website/index.html` 也能看，图片会回退到 `../docs/assets/`，但**不要**用这种方式验收子路径。
+直接用 `file://` 打开 `docs/website/index.html` 也能看，图片会回退到 `../assets/`（即 `docs/assets/`），但**不要**用这种方式验收子路径。
 
 ## 部署（GitHub Pages，项目子路径）
 
@@ -104,6 +114,8 @@ docs/assets/agenthub-demo.mp4         → _site/assets/media/（存在时才复�
 | Planned | 只有路线图条目 | 规划阶段 |
 
 没有实现的能力不会写成能力：自动派单、异步回调、跨会话无人值守、生产宿主部署、生产级认证都明确标为 Planned / 未部署。
+
+能力阶段的**唯一权威**是 `docs/AGENTHUB_CAPABILITIES.md`，版本号与构建号的**唯一权威**是 `VERSION.json`；`status.json` 只做下发，不自己发明口径。最终对外发布前，能力阶段要以总控（D01）的真实验收证据为准：`showcase_sync.py --check` 只能证明三处文字一致，证明不了能力真的跑通，两者不能互相替代。
 
 ## 自检清单
 

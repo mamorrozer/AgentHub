@@ -1,3 +1,6 @@
+# 本地复刻 pages.yml 时生成的站点产物（docs/website/scripts/verify_pages_build.sh）
+_site/
+
 # AgentHub distributable source tree
 .agent_task_codex.txt
 .venv/

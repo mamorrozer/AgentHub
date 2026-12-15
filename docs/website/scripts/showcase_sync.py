@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""展示状态单一来源同步器（R17-A09-R2）。
+"""展示状态单一来源同步器（R17-D06：站点位于 docs/website/）。
 
 状态只写在 `docs/website/status.json` 一处，本脚本把它下发到：
 
@@ -25,7 +25,9 @@ import re
 import sys
 from pathlib import Path
 
-WEB_ROOT = Path(__file__).resolve().parents[1]
+WEB_ROOT = Path(__file__).resolve().parents[1]  # docs/website
+
+
 def find_repo_root(start: Path) -> Path:
     """向上找到含 VERSION.json 的目录。
 

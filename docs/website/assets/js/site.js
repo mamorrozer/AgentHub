@@ -314,7 +314,7 @@
 
   /* ---------------- 7. 本地预览兜底 ----------------
      站点资源在部署时由 workflow 从 docs/assets 复制到 assets/img（见 docs/website/README.md）。
-     直接用 file:// 打开分支时没有这一步，这里回退到仓库内的原始路径。 */
+     直接用 file:// 打开分支时没有这一步，这里回退到仓库内的原始路径（docs/assets = ../assets）。 */
   Array.prototype.forEach.call(document.querySelectorAll('img[data-fallback]'), function (img) {
     img.addEventListener('error', function handleError() {
       var fallback = img.getAttribute('data-fallback');
