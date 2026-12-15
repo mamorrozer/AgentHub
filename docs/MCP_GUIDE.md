@@ -71,7 +71,7 @@ agenthub-mcp.cmd
 }
 ```
 
-模板：`config_templates/agenthub_mcp.mcp_config.json`。
+模板：`config/templates/agenthub_mcp.mcp_config.json`。
 
 ### 1.3 接入前必须先有数据根
 

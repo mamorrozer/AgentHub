@@ -69,3 +69,6 @@ config/panel_port.json
 first_run.receipt.json
 config/data_root.json
 .venv.previous*/
+
+adapters/*/tests/TEST_RESULTS.json
+adapters/*/tests/test_raw.log

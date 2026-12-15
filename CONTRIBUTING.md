@@ -42,4 +42,4 @@ an old capture as the current UI.
 
 An official distribution additionally requires a clean-machine install, first-run wizard,
 `runtime_doctor`, Panel, MCP and regression checks from the same ZIP, as listed in
-`GITHUB_RELEASE_CHECKLIST.md`. A passing local build is not a release.
+`docs/releases/GITHUB_RELEASE_CHECKLIST.md`. A passing local build is not a release.

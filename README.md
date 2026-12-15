@@ -5,7 +5,8 @@
   <p><code>Windows</code> · <code>Local-first</code> · <code>Cost-aware</code> · <code>Evidence-driven</code> · <code>Preview</code></p>
   <p>
     <a href="START_HERE.md">快速开始</a> ·
-    <a href="AGENTHUB_CAPABILITIES.md">能力总览</a> ·
+    <a href="docs/AGENTHUB_CAPABILITIES.md">能力总览</a> ·
+    <a href="docs/MODULE_MAP.md">目录与模块地图</a> ·
     <a href="docs/INSTALL_AND_USAGE_zh.md">安装指南</a> ·
     <a href="https://github.com/mamorrozer/AgentHub/releases">版本与历史下载</a> ·
     <a href="README.en.md">English</a>
@@ -43,7 +44,7 @@
 | 宿主低权限隔离（Production Host） | 适配器阶段 |
 | 自动派单、异步回调、跨会话无人值守 | 规划阶段 |
 
-真实能力矩阵、带阶段配色的 Mermaid 架构图和 Roadmap 见[能力总览](AGENTHUB_CAPABILITIES.md)。
+真实能力矩阵、带阶段配色的 Mermaid 架构图和 Roadmap 见[能力总览](docs/AGENTHUB_CAPABILITIES.md)。
 
 ## 工作台一览
 
@@ -79,8 +80,8 @@ start.cmd
 
 本机有两套互不相同的 MCP 服务，接入时不要混用：
 
-- **Worker MCP**：根目录 `agenthub-mcp.cmd`（`agenthub_workers/agenthub_mcp.py`），stdio 暴露下面 9 个 `ah_*` 工具，负责 0-Token 本地检查、跨模型审查，以及向 Worker / Advisor 派单。接入配置见[客户端接入指南](docs/AGENT_INTEGRATION_GUIDE.md)。
-- **Controller MCP**：`personal/controller/mcp_server.py`，暴露 21 个 `agenthub_*` 工具（项目登记、任务草稿、状态与产物回读），客户端配置由 `agenthub_n03 mcp generate` 生成。说明见 [MCP 工具指南](docs/MCP_GUIDE.md)。
+- **Worker MCP**：根目录 `agenthub-mcp.cmd`（`src/agenthub_workers/agenthub_mcp.py`），stdio 暴露下面 9 个 `ah_*` 工具，负责 0-Token 本地检查、跨模型审查，以及向 Worker / Advisor 派单。接入配置见[客户端接入指南](docs/AGENT_INTEGRATION_GUIDE.md)。
+- **Controller MCP**：`src/personal/controller/mcp_server.py`，暴露 21 个 `agenthub_*` 工具（项目登记、任务草稿、状态与产物回读），客户端配置由 `agenthub_n03 mcp generate` 生成。说明见 [MCP 工具指南](docs/MCP_GUIDE.md)。
 - **Browser MCP**（L03）：由 `install-browser.cmd` 配置的 Node.js 侧浏览器工具，不承担模型派单。
 
 Worker MCP 的 9 个工具仍走同一套 trust-root、owner 租约与每日预算门控，不会绕过本机审批：
@@ -138,4 +139,4 @@ flowchart LR
 - 本机 TTY 审批确认的是一次明确任务；它不提供操作系统沙箱，也不能隔离同一 Windows 账户下有权运行任意代码的程序。Windows VM 与真实浏览器隔离仍需单独验收。
 - 项目使用 [MIT 许可证](LICENSE)。[第三方声明](THIRD_PARTY_NOTICES.md)记录第三方组件的许可与归属；该文件里关于本项目自身许可证的历史表述以 `LICENSE` 为准。
 
-开发环境与验证命令见[贡献指南](CONTRIBUTING.md)；已知限制和版本变化见[已知限制](docs/KNOWN_LIMITATIONS.md)与[变更记录](CHANGELOG.md)。逐条能力边界、阶段划分与后续计划见[能力总览](AGENTHUB_CAPABILITIES.md)。历史版本条目按原样保留，本预览不改写，也不宣称已正式发布或通过生产级认证。
+开发环境与验证命令见[贡献指南](CONTRIBUTING.md)；已知限制和版本变化见[已知限制](docs/KNOWN_LIMITATIONS.md)与[变更记录](CHANGELOG.md)。逐条能力边界、阶段划分与后续计划见[能力总览](docs/AGENTHUB_CAPABILITIES.md)。历史版本条目按原样保留，本预览不改写，也不宣称已正式发布或通过生产级认证。

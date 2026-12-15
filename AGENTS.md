@@ -48,21 +48,17 @@ final8 自动化：**PASS / SYNTHETIC**。单一摘要见 `docs/CODEX_ACCEPTANCE
 
 ```
 <repo-root>
-├─ agenthub_onboarding/     安装、向导、doctor、诊断、状态、升级入口（用户接触面）
+├─ src/                     全部核心 Python 包（personal / engine / app / l01 / n02 / n04* / agenthub_* / workspace / modules / upstream）
+├─ adapters/                外部客户端适配器（adapters/antigravity / adapters/client_integration）
+├─ config/                  策略配置、MCP 模板（templates/）、面板模板（panel/）、夹具（fixtures/）、N04 资产（n04/）
+├─ docs/                    文档、模块地图（MODULE_MAP.md）、领导层契约（leader/）、许可证（licenses/）、历史归档（archive/）
+├─ scripts/                 构建、门禁、验收脚本与次级启动器（scripts/bin/*.cmd；发行包自动生成根目录兼容 shim）
+├─ tools/                   af05_migration（迁移）、browser（K06）、l03、local_bridge（K07）、g02_benchmark
+├─ ui/                      统一 8 视图控制台与 ui/devops/
+├─ tests/                   产品回归（unittest + 浏览器回归）
+├─ wheels/                  离线固定 wheel（cryptography / cffi / pycparser）
 ├─ agenthub_data_root.py    数据根唯一权威（版本/路径/双声明冲突一律拒绝）
-├─ personal/                授权、额度、运行时、控制器、MCP server
-├─ src/n02/                 任务账本、纪元门、存储（唯一写者）
-├─ agenthub_task_center/    任务中心 + 统一查询（账本为登记权威）
-├─ agenthub_projects/       项目登记、只读投影、K07 桥元数据
-├─ agenthub_project_identity/ 身份解析与四视图一致性
-├─ agenthub_n03/            MCP 客户端集成
-├─ agenthub_collab_ui/      协作 UI
-├─ panel/  app/             面板与控制台
-├─ engine/                  执行引擎、适配器、监督
-├─ tools/                   af05_migration(迁移)、browser(K06)、local_bridge(K07)
-├─ scripts/                 build_release / build_version_manifest / portability_scan / consistency_report
-├─ tests/                   产品回归（unittest）
-└─ docs/                    说明、报告、限制
+└─ sitecustomize.py         自动注入 src/ 与 adapters/*/src 到 sys.path（保留跨版本遮蔽检测）
 ```
 
 ## 3. 动手前的最小检查

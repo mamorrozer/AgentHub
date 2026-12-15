@@ -71,7 +71,7 @@ Set-Location $ROOT
 
 设置页显示真实 build ID（以 `VERSION.json` 为准）、程序根与当前数据根。MCP、CLI、Panel 读同一个 `project_id`：S03 导入时把 S03 的 id 直接写进身份注册表，不再二次生成。
 
-MCP 客户端接入根目录 `agenthub-mcp.cmd`（Worker MCP）后有 9 个 `ah_*` 工具：`ah_status`、`ah_authorize_check`、`ah_run_local_check`、`ah_review_git_diff`、`ah_read_review_report`、`ah_dispatch_task`、`ah_parallel_dispatch`、`ah_workflow_run`、`ah_task_status`。它不是 `personal/controller/mcp_server.py`（Controller MCP，`agenthub_*` 项目/任务/状态工具，接入见 `docs/MCP_GUIDE.md`）。各自作用与模型调用次数见同目录 `README.md` 的「MCP 工具（9 个）」一节。
+MCP 客户端接入根目录 `agenthub-mcp.cmd`（Worker MCP）后有 9 个 `ah_*` 工具：`ah_status`、`ah_authorize_check`、`ah_run_local_check`、`ah_review_git_diff`、`ah_read_review_report`、`ah_dispatch_task`、`ah_parallel_dispatch`、`ah_workflow_run`、`ah_task_status`。它不是 `src/personal/controller/mcp_server.py`（Controller MCP，`agenthub_*` 项目/任务/状态工具，接入见 `docs/MCP_GUIDE.md`）。各自作用与模型调用次数见同目录 `README.md` 的「MCP 工具（9 个）」一节。
 
 ## 7. 本地真实路径（无网页旁路）
 
@@ -83,7 +83,7 @@ MCP 客户端接入根目录 `agenthub-mcp.cmd`（Worker MCP）后有 9 个 `ah_
 ## 8. 已知边界
 
 - 项目采用 **MIT 许可证**，`LICENSE` 随仓库提供；第三方组件的许可与归属见 `THIRD_PARTY_NOTICES.md`。本候选是预览版，不宣称已正式发布或通过生产级认证。
-- 内部验收与交付报告（如 `docs/PRODUCTION_HOST_LIFECYCLE_TEST_REPORT.md`、`RESULT.json`）**不随包**：它们留在源码树作为历史证据，构建时由 `scripts/release_guard.py` 的拒绝清单排除。包内也不含编辑器备份、编译产物与作者机客户端发现快照。
+- 内部验收与交付报告（如 `docs/PRODUCTION_HOST_LIFECYCLE_TEST_REPORT.md`、`docs/host_lifecycle_evidence/RESULT.json`）**不随包**：它们留在源码树作为历史证据，构建时由 `scripts/release_guard.py` 的拒绝清单排除。包内也不含编辑器备份、编译产物与作者机客户端发现快照。
 - S08 桌面为 `SIMULATED_GUEST` 合成访客；S09 开发页是只读快照，不是实时调度。
 
 ## 9. 校验

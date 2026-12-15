@@ -5,7 +5,8 @@
   <p><code>Windows</code> · <code>Local-first</code> · <code>Cost-aware</code> · <code>Evidence-driven</code> · <code>Preview</code></p>
   <p>
     <a href="START_HERE.md">Getting started</a> ·
-    <a href="AGENTHUB_CAPABILITIES.md">Capabilities</a> ·
+    <a href="docs/AGENTHUB_CAPABILITIES.md">Capabilities</a> ·
+    <a href="docs/MODULE_MAP.md">Module Map</a> ·
     <a href="docs/INSTALL_AND_USAGE_en.md">Installation guide</a> ·
     <a href="https://github.com/mamorrozer/AgentHub/releases">Releases and past downloads</a> ·
     <a href="README.md">简体中文</a>
@@ -43,7 +44,7 @@ Every capability sits in exactly one of four stages: **Verified** (local evidenc
 | Low-privilege host isolation (Production Host) | Adapter stage |
 | Automatic dispatch, async callbacks, unattended cross-session runs | Planned |
 
-The full matrix, a stage-coloured Mermaid diagram and the roadmap are in [Capabilities](AGENTHUB_CAPABILITIES.md).
+The full matrix, a stage-coloured Mermaid diagram and the roadmap are in [Capabilities](docs/AGENTHUB_CAPABILITIES.md).
 
 ## Workbench at a glance
 
@@ -79,8 +80,8 @@ The first-run wizard automatically initializes only a **new, empty data root**. 
 
 Two different MCP services run side by side on this machine; do not mix them up:
 
-- **Worker MCP**: `agenthub-mcp.cmd` in the program root (`agenthub_workers/agenthub_mcp.py`) exposing the nine `ah_*` tools below over stdio: 0-token local checks, cross-model review, and dispatch to Worker / Advisor. Client configuration is in the [client integration guide](docs/AGENT_INTEGRATION_GUIDE.md).
-- **Controller MCP**: `personal/controller/mcp_server.py`, exposing 21 `agenthub_*` tools (project registration, task drafts, status and artifact read-back); generate its client config with `agenthub_n03 mcp generate`. See the [MCP tools guide](docs/MCP_GUIDE.md).
+- **Worker MCP**: `agenthub-mcp.cmd` in the program root (`src/agenthub_workers/agenthub_mcp.py`) exposing the nine `ah_*` tools below over stdio: 0-token local checks, cross-model review, and dispatch to Worker / Advisor. Client configuration is in the [client integration guide](docs/AGENT_INTEGRATION_GUIDE.md).
+- **Controller MCP**: `src/personal/controller/mcp_server.py`, exposing 21 `agenthub_*` tools (project registration, task drafts, status and artifact read-back); generate its client config with `agenthub_n03 mcp generate`. See the [MCP tools guide](docs/MCP_GUIDE.md).
 - **Browser MCP** (L03): Node.js-side browser tools configured by `install-browser.cmd`; it does no model dispatch.
 
 The nine Worker MCP tools still pass the same trust-root, owner-lease and daily-budget gates and never bypass local approval:
@@ -138,4 +139,4 @@ flowchart LR
 - A local TTY approval authorizes one explicit task. It is not an operating-system sandbox and cannot isolate arbitrary code that can run with the same Windows account privileges. Windows VM and real-browser isolation still need separate acceptance.
 - The project uses the [MIT license](LICENSE). [Third-party notices](THIRD_PARTY_NOTICES.md) cover third-party licenses and attribution; where that file still describes this project's own license historically, `LICENSE` is authoritative.
 
-See the [known limitations](docs/KNOWN_LIMITATIONS.md) and [changelog](CHANGELOG.md) for current boundaries and version history. Development setup and verification commands are in the [contribution guide](CONTRIBUTING.md). Per-capability boundaries, stage assignment and future work are in [Capabilities](AGENTHUB_CAPABILITIES.md). Historical entries are kept as written; this preview rewrites none of them and claims neither a public release nor completed production certification.
+See the [known limitations](docs/KNOWN_LIMITATIONS.md) and [changelog](CHANGELOG.md) for current boundaries and version history. Development setup and verification commands are in the [contribution guide](CONTRIBUTING.md). Per-capability boundaries, stage assignment and future work are in [Capabilities](docs/AGENTHUB_CAPABILITIES.md). Historical entries are kept as written; this preview rewrites none of them and claims neither a public release nor completed production certification.
