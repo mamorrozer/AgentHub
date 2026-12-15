@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-DEFAULT_TEMPLATE_PATH = Path(__file__).resolve().parents[2] / "templates" / "BENCHMARK_REPORT_TEMPLATE.md"
+DEFAULT_TEMPLATE_PATH = Path(__file__).resolve().parents[2] / "config" / "report_templates" / "BENCHMARK_REPORT_TEMPLATE.md"
 
 
 def render_reports(

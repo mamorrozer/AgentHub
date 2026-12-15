@@ -23,7 +23,7 @@ from .util import redact_path, utc_now, write_json_atomic
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_GENERATED = ROOT / "generated"
-DEFAULT_PANEL = ROOT / "panel" / "n03_panel_config.json"
+DEFAULT_PANEL = ROOT / "config" / "panel" / "n03_panel_config.json"
 
 CLIENT_CHOICES = list(mcp.CLIENTS)
 

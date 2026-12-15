@@ -113,7 +113,9 @@ def write_config(root, *, client: str = "local", mode: str = "offline", workspac
     if target.is_file() and not force:
         return {"ok": False, "error": "CONFIG_EXISTS", "path": str(target),
                 "hint": "加 --force 覆盖，或保留现有配置"}
-    template_path = root / "config.example.json"
+    template_path = root / "config" / "config.example.json"
+    if not template_path.is_file():
+        template_path = root / "config.example.json"
     if not template_path.is_file():
         return {"ok": False, "error": "TEMPLATE_MISSING", "path": str(template_path)}
     template = json.loads(template_path.read_text(encoding="utf-8-sig"))

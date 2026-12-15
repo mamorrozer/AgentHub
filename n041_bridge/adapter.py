@@ -50,12 +50,15 @@ def ensure_engineering_root(config) -> Path:
     for name in ("source", "manifests", "drafts", "tasks", "state"):
         (root / name).mkdir(parents=True, exist_ok=True)
     source_root = runtime.N04_ROOT
+    source_assets = source_root / "config" / "n04"
+    if not source_assets.is_dir():
+        source_assets = source_root
     tools = root / "task_tools"
     if not tools.is_dir():
-        shutil.copytree(source_root / "task_tools", tools)
+        shutil.copytree(source_assets / "task_tools", tools)
     payloads = root / "payloads"
     if not payloads.is_dir():
-        shutil.copytree(source_root / "payloads", payloads)
+        shutil.copytree(source_assets / "payloads", payloads)
     return root
 
 

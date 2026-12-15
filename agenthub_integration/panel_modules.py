@@ -32,9 +32,9 @@ PAGES = {
     "projects.html": {"file": ROOT / "agenthub_projects" / "ui" / "projects.html", "inject": True},
     "projects.js": {"file": ROOT / "agenthub_projects" / "ui" / "projects.js", "inject": False},
     "projects.css": {"file": ROOT / "agenthub_projects" / "ui" / "projects.css", "inject": False},
-    "devops.html": {"file": ROOT / "agenthub_devops_ui" / "index.html", "inject": False},
-    "devops.js": {"file": ROOT / "agenthub_devops_ui" / "app.js", "inject": False},
-    "devops.css": {"file": ROOT / "agenthub_devops_ui" / "styles.css", "inject": False},
+    "devops.html": {"file": ROOT / "ui" / "devops" / "index.html", "inject": False},
+    "devops.js": {"file": ROOT / "ui" / "devops" / "app.js", "inject": False},
+    "devops.css": {"file": ROOT / "ui" / "devops" / "styles.css", "inject": False},
     "integration.html": {"file": ROOT / "ui" / "integration.html", "inject": False},
     # AE03 手工协作台：同一个面板服务器、同一套注入规则，多三个文件而已。
     # collab.html 走 inject=True，只为把 __L05_STATE_TOKEN__ 换成 meta 里的令牌，

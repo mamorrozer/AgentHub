@@ -14,7 +14,7 @@ from typing import Any
 WEAK_PATTERNS = ("assertTrue(True)", "assert True", "pass  #", "TODO: assert", "assertEqual(1, 1)")
 SKIP_PATTERNS = ("@unittest.skip", "@pytest.mark.skip", "pytest.skip(", "self.skipTest(")
 
-DEFAULT_SCENARIOS_PATH = Path(__file__).resolve().parents[2] / "scenarios" / "benchmark_scenarios.json"
+DEFAULT_SCENARIOS_PATH = Path(__file__).resolve().parent / "scenarios" / "benchmark_scenarios.json"
 
 
 @dataclass

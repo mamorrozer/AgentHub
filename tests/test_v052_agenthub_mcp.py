@@ -285,7 +285,7 @@ class AgentHubMcpTests(unittest.TestCase):
             self.assertTrue(resps[7]["result"]["isError"])
 
     def test_templates_skill_and_launcher_contracts(self):
-        cfg = json.loads((ROOT / "config_templates" / "agenthub_mcp.mcp_config.json").read_text(encoding="utf-8"))
+        cfg = json.loads((ROOT / "config" / "templates" / "agenthub_mcp.mcp_config.json").read_text(encoding="utf-8"))
         self.assertIn("agenthub", cfg["mcpServers"])
         self.assertIn("agenthub-mcp.cmd", cfg["mcpServers"]["agenthub"]["command"])
 

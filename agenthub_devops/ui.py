@@ -21,7 +21,7 @@ from agenthub_devops import (lifecycle, merge, patches, preflight, report,
                              util)
 
 SCHEMA = "s09.ui-snapshot/1"
-DEFAULT_UI_DIR = Path(__file__).resolve().parents[1] / "agenthub_devops_ui"
+DEFAULT_UI_DIR = Path(__file__).resolve().parents[1] / "ui" / "devops"
 
 
 def build(root, draft: dict) -> dict:

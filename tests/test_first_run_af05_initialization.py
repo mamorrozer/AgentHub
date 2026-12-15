@@ -23,7 +23,7 @@ class FirstRunAF05InitializationTests(unittest.TestCase):
         self.app.mkdir()
         self._previous_data_root = os.environ.get("AGENTHUB_DATA_DIR")
         os.environ["AGENTHUB_DATA_DIR"] = str(self.data_root)
-        shutil.copy2(ROOT / "config.example.json", self.app / "config.example.json")
+        shutil.copy2(ROOT / "config" / "config.example.json", self.app / "config.example.json")
         shutil.copy2(ROOT / "VERSION.json", self.app / "VERSION.json")
         shutil.copytree(
             ROOT / "tools" / "af05_migration" / "ahmig",

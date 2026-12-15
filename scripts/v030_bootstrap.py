@@ -172,7 +172,10 @@ def main(argv=None) -> int:
         catalog.ensure_payloads(eng)
         tools = eng / "task_tools"
         tools.mkdir(parents=True, exist_ok=True)
-        for path in sorted((root / "task_tools").glob("*.py")):
+        src_tools = root / "config" / "n04" / "task_tools"
+        if not src_tools.is_dir():
+            src_tools = root / "task_tools"
+        for path in sorted(src_tools.glob("*.py")):
             target = tools / path.name
             if not target.is_file() or target.read_bytes() != path.read_bytes():
                 target.write_bytes(path.read_bytes())

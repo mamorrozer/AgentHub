@@ -47,7 +47,7 @@ REQUIRED_FILES = [
     "docs/QUICKSTART_FRIEND.md",
     "docs/LICENSE_HISTORY.md",
     "docs/LICENSE_REVIEW.md",
-    "panel/n03_panel_config.template.json",
+    "config/panel/n03_panel_config.template.json",
     "README.md",
     "README.en.md",
     "CHANGELOG.md",

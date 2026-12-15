@@ -14,7 +14,7 @@ from pathlib import Path
 L05_ROOT = Path(__file__).resolve().parents[2]
 APP_DIR = L05_ROOT / "app"
 UI_DIR = L05_ROOT / "ui"
-FIXTURE_DIR = L05_ROOT / "fixture"
+FIXTURE_DIR = L05_ROOT / "config" / "fixtures" / "l05"
 CONFIG_DIR = L05_ROOT / "config"
 
 _DEFAULT_CORE = L05_ROOT

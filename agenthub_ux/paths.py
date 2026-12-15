@@ -124,6 +124,9 @@ def cost_config() -> Path:
 
 
 def n03_config() -> Path:
+    primary = APP_ROOT / "config" / "panel" / "n03_panel_config.json"
+    if primary.is_file() or not (APP_ROOT / "panel" / "n03_panel_config.json").is_file():
+        return primary
     return APP_ROOT / "panel" / "n03_panel_config.json"
 
 

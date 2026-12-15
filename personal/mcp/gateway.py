@@ -37,7 +37,11 @@ EVIDENCE_DIR = _runtime.data_root() / "mcp" / "evidence"
 SANDBOX_DIR = MCP_DIR / "sandbox"
 SOURCES_PATH = EVIDENCE_DIR / "sources.json"
 INVOCATIONS_PATH = EVIDENCE_DIR / "invocations.jsonl"
-DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config.example.json"
+DEFAULT_CONFIG_PATH = (
+    PROJECT_ROOT / "config" / "config.example.json"
+    if (PROJECT_ROOT / "config" / "config.example.json").is_file()
+    else PROJECT_ROOT / "config.example.json"
+)
 
 # ---------------------------------------------------------------- limits
 MAX_FILE_BYTES = 64 * 1024

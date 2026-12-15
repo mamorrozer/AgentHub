@@ -99,7 +99,7 @@ class WizardForceTests(unittest.TestCase):
             root.mkdir()
             data_one = Path(tmp) / "data-one"
             shutil.copyfile(tree / "VERSION.json", root / "VERSION.json")
-            shutil.copyfile(tree / "config.example.json", root / "config.example.json")
+            shutil.copyfile(tree / "config" / "config.example.json", root / "config.example.json")
             shutil.copytree(tree / "tools" / "af05_migration" / "ahmig",
                             root / "tools" / "af05_migration" / "ahmig",
                             ignore=shutil.ignore_patterns("__pycache__"))

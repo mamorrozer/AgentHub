@@ -53,6 +53,8 @@ DIGEST_EXCLUDE_REL = {
     "config.json", "config.local.json", "first_run.receipt.json",
     "workspace/runtime",
     "panel/state",
+    "config/panel/state",
+    "config/panel/n03_panel_config.json",
     "scripts/state",
     # AD01 fix (BUG-AA02-03): the wizard writes this data-root selection into
     # the program tree on every first run.  It is legal run-time state, not

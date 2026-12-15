@@ -64,9 +64,9 @@ REQUIRED_FILES = {
     "CHANGELOG.md", "THIRD_PARTY_NOTICES.md", "VERSION.json",
     "config/project_mcp_v030.json", "docs/QUICKSTART_FRIEND.md",
     "agenthub_ux/__init__.py", "ui/start.html", "ui/start.js",
-    "panel/n03_panel_config.template.json",
+    "config/panel/n03_panel_config.template.json",
     "scripts/build_release.py", "app/server/l05_server.py",
-    "GITHUB_RELEASE_CHECKLIST.md", "RELEASE_NOTES_v0.4.0-preview.md",
+    "docs/releases/GITHUB_RELEASE_CHECKLIST.md", "docs/releases/RELEASE_NOTES_v0.4.0-preview.md",
     "licenses/playwright-core-LICENSE", "licenses/playwright-core-NOTICE",
     "tools/browser/package.json", "tools/browser/package-lock.json",
     # v0.4.0 unified modules
