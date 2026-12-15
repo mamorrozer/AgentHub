@@ -72,6 +72,9 @@ class FinalPackagingTests(unittest.TestCase):
             "engine/_orphan_recovery.py",
             "engine/execution_supervisor.py",
             "engine/_fixture_job.py",
+            "engine/launch_port.py",
+            "engine/host_broker_wiring.py",
+            "engine/_fixture_broker.py",
         }
         self.assertTrue(expected.issubset(build_release.REQUIRED_FILES))
         self.assertNotIn("agenthub_orchestration", build_release.ignored(ROOT, ["agenthub_orchestration"], ROOT))

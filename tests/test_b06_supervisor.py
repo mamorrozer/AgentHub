@@ -15,6 +15,7 @@ sys.path[:0] = [str(ROOT / "engine"), str(ROOT)]
 try:
     import execution_supervisor as sup
     import plan_store as store
+    from _fixture_job import FixtureJob
 finally:
     del sys.path[:2]
 
@@ -165,7 +166,7 @@ class SupervisorTests(unittest.TestCase):
                 if phase == "permit":
                     other.execute("UPDATE plans SET lease_expires_at=0")
                     self.assertFalse(sup.sweep(other))
-            with patch.object(sup.FixtureJob, "start") as start, self.assertRaises(store.FenceViolation):
+            with patch.object(FixtureJob, "start") as start, self.assertRaises(store.FenceViolation):
                 sup.sweep(self.c, checkpoint=recover)
             start.assert_not_called()
         self.assertEqual(sup.status(self.c, key)["status"], "UNCERTAIN")
