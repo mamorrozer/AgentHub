@@ -195,7 +195,7 @@ class SinglePackageTests(unittest.TestCase):
                          len(copies))
 
     def test_bridge_has_no_adapter_scope_switch(self):
-        source = (ROOT / "personal" / "workers" / "bridge.py").read_text(
+        source = (ROOT / "src" / "personal" / "workers" / "bridge.py").read_text(
             encoding="utf-8")
         self.assertNotIn("_task46_adapter_scope", source)
 
@@ -241,7 +241,7 @@ class NoLabDependencyTests(unittest.TestCase):
 
     def test_runtime_sources_are_portable(self):
         offenders = []
-        for base in ("personal", "tools", "agenthub_ext", "agenthub_workers",
+        for base in ("src/personal", "tools", "src/agenthub_ext", "src/agenthub_workers",
                      "client_integration/src"):
             for path in (ROOT / base).rglob("*.py"):
                 if "__pycache__" in path.parts:

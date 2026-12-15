@@ -27,7 +27,7 @@ from personal.state_lock import state_lock, atomic_write_json
 STATE_SERIALIZATION = "core/1"
 
 ROOT = Path(__file__).resolve().parents[2]
-PERSONAL = ROOT / "personal"
+PERSONAL = Path(__file__).resolve().parent
 ENGINE = ROOT / "engine"
 STATE_NAME = ".agenthub_personal"
 SCHEMA = "agenthub.personal.state/1"
@@ -159,7 +159,7 @@ def _antigravity_context() -> dict:
     except Exception:
         pass
     try:
-        clients = json.loads((ROOT / "client_integration" / "configs" / "clients.json").read_text(encoding="utf-8"))
+        clients = json.loads((ROOT / "adapters" / "client_integration" / "configs" / "clients.json").read_text(encoding="utf-8"))
         if not pin:
             pin = str((clients.get("antigravity-cli") or {}).get("executable_sha256") or "").strip().lower()
         if model == "gemini-4-hydrogen-medium" and (clients.get("antigravity-cli") or {}).get("model"):
@@ -646,8 +646,8 @@ def _run_antigravity_step(project: Path, request: dict) -> dict:
         return guard["blocked"]
     try:
         integration = _antigravity_integration()
-        clients = json.loads((ROOT / "client_integration" / "configs" / "clients.json").read_text(encoding="utf-8"))
-        policy = json.loads((ROOT / "client_integration" / "configs" / "personal_local.json").read_text(encoding="utf-8"))
+        clients = json.loads((ROOT / "adapters" / "client_integration" / "configs" / "clients.json").read_text(encoding="utf-8"))
+        policy = json.loads((ROOT / "adapters" / "client_integration" / "configs" / "personal_local.json").read_text(encoding="utf-8"))
         mode = context.get("mode", "cli")
         client_id = request.get("antigravity_client_id") or "antigravity-cli"
         if client_id not in (clients.get("clients") or {}):
@@ -909,7 +909,9 @@ def _token_saver_command_safety():
     """
     import ast
 
-    path = ROOT / "token_saver" / "token-saver.py"
+    path = ROOT / "src" / "token_saver" / "token-saver.py"
+    if not path.is_file():
+        path = ROOT / "token_saver" / "token-saver.py"
     if not path.is_file():
         return None
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))

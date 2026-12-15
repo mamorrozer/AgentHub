@@ -192,7 +192,11 @@ def load_inputs(root=None) -> dict:
 
     return {
         "catalog": catalog_mod.load(root=base, apply_manual=False),
-        "clients": _read(base / "client_integration" / "configs" / "clients.json"),
+        "clients": _read(
+            base / "adapters" / "client_integration" / "configs" / "clients.json"
+            if (base / "adapters" / "client_integration" / "configs" / "clients.json").is_file()
+            else base / "client_integration" / "configs" / "clients.json"
+        ),
         "quota_policy": _read(base / "config" / "quota_policy.json"),
         "registry": None,
     }

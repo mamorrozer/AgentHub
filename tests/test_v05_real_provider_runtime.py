@@ -21,8 +21,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-for _p in (str(ROOT), str(ROOT / "src"), str(ROOT / "client_integration" / "src"),
-           str(ROOT / "client_integration" / "vendor" / "task27_src"),
+for _p in (str(ROOT), str(ROOT / "src"), str(ROOT / "adapters" / "client_integration" / "src"),
+           str(ROOT / "adapters" / "client_integration" / "vendor" / "task27_src"),
            str(ROOT / "antigravity" / "src")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
@@ -335,7 +335,7 @@ class V05RealProviderRuntimeTests(unittest.TestCase):
         self._grant_quota("antigravity", "execute", 1)
         self._grant_quota("antigravity-cli", "execute", 1)
 
-        clients_doc = json.loads((ROOT / "client_integration" / "configs" / "clients.json").read_text(encoding="utf-8"))
+        clients_doc = json.loads((ROOT / "adapters" / "client_integration" / "configs" / "clients.json").read_text(encoding="utf-8"))
         clients_doc["antigravity-cli"]["argv_prefix"] = [str(self.fake_cli)]
         clients_doc["antigravity-cli"]["executable"] = sys.executable
         clients_doc["antigravity-cli"]["executable_sha256"] = self.py_sha
@@ -392,7 +392,7 @@ class V05RealProviderRuntimeTests(unittest.TestCase):
             threading.Thread(target=_trigger_stop, daemon=True).start()
 
         orig_read_text = Path.read_text
-        clients_json_path = (ROOT / "client_integration" / "configs" / "clients.json").resolve()
+        clients_json_path = (ROOT / "adapters" / "client_integration" / "configs" / "clients.json").resolve()
 
         def _patched_read_text(path_self, *args, **kwargs):
             if path_self.resolve() == clients_json_path:

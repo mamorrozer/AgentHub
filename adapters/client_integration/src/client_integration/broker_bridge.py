@@ -781,8 +781,12 @@ class OutOfProcessHostBrokerBridge:
 
         repo_root = Path(__file__).resolve().parents[4]
         env = dict(os.environ)
-        py_entries = [str(repo_root), str(repo_root / "client_integration" / "src"),
-                      str(repo_root / "client_integration" / "vendor" / "task27_src")]
+        py_entries = [
+            str(repo_root),
+            str(repo_root / "src"),
+            str(repo_root / "adapters" / "client_integration" / "src"),
+            str(repo_root / "adapters" / "client_integration" / "vendor" / "task27_src"),
+        ]
         existing_pp = env.get("PYTHONPATH", "")
         env["PYTHONPATH"] = os.pathsep.join(py_entries + ([existing_pp] if existing_pp else []))
         cmd = [

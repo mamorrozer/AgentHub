@@ -79,7 +79,7 @@ def _discover_antigravity_readonly() -> dict[str, Any]:
         pin_source = "client_integration/configs/clients.json"
         try:
             clients = json.loads(
-                (ROOT / "client_integration" / "configs" / "clients.json").read_text(encoding="utf-8")
+                (ROOT / "adapters" / "client_integration" / "configs" / "clients.json").read_text(encoding="utf-8")
             )
             pin = str((clients.get("antigravity-cli") or {}).get("executable_sha256") or "").strip().lower()
         except Exception:

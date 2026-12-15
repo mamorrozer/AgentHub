@@ -540,7 +540,7 @@ class PrivacyAndReadOnlyTests(_Temp):
             self.assertTrue(doc["read_only"])
         after = hashlib.sha256(self.db.read_bytes()).hexdigest()
         self.assertEqual(before, after)
-        source_text = (ROOT / "agenthub_task_center" / "n02_history.py").read_text(
+        source_text = (ROOT / "src" / "agenthub_task_center" / "n02_history.py").read_text(
             encoding="utf-8").upper()
         for token in ("INSERT INTO", "UPDATE ", "DELETE FROM", "VACUUM"):
             self.assertNotIn(token, source_text)

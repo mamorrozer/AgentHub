@@ -25,7 +25,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 WORKSPACE = Path(__file__).resolve().parents[3]
-MATRIX_FILE = WORKSPACE / "personal" / "clients" / "CAPABILITY_MATRIX.json"
+MATRIX_FILE = WORKSPACE / "src" / "personal" / "clients" / "CAPABILITY_MATRIX.json"
 
 ORDER = ["local", "doubao", "antigravity", "codex", "opencode", "workbuddy"]
 

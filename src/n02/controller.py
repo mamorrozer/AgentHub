@@ -75,7 +75,7 @@ def authorize(config: Config, task: dict, workspace: Path) -> dict:
     if not verdict.get("ok"):
         return {"allowed": False, "code": verdict["code"], "reason": verdict.get("detail"),
                 "authorization_epoch": state, "granted": False}
-    for path in (str(config.tree), str(config.engine)):
+    for path in (str(config.tree), str(config.tree / "src"), str(config.engine)):
         if path not in sys.path:
             sys.path.insert(0, path)
     from personal import authorization  # noqa: E402  (frozen tree)

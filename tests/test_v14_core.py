@@ -419,7 +419,7 @@ class V14FixRegressionTests(unittest.TestCase):
     def test_fact_ttl_is_configurable(self):
         import subprocess
         import sys
-        vendor = str(Path(__file__).resolve().parents[1] / "client_integration" /
+        vendor = str(Path(__file__).resolve().parents[1] / "adapters" / "client_integration" /
                      "vendor" / "task27_src")
         code = "from launch_broker import facts; print(facts.FACT_TTL_SECONDS)"
         base_env = dict(os.environ, PYTHONPATH=vendor)

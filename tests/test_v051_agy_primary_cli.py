@@ -134,7 +134,7 @@ class AntigravityPrimaryCliTests(unittest.TestCase):
                     self.assertEqual(report["model_requests"], 0)
 
     def test_antigravity_dual_model_workflow_template_is_codex_free(self):
-        wf_path = Path(__file__).resolve().parents[1] / "antigravity" / "workflows" / "antigravity_dual_model.workflow.json"
+        wf_path = Path(__file__).resolve().parents[1] / "adapters" / "antigravity" / "workflows" / "antigravity_dual_model.workflow.json"
         doc = json.loads(wf_path.read_text(encoding="utf-8"))
         self.assertFalse(doc["codex_required"])
         self.assertFalse(doc["paid_overage_enabled"])
@@ -161,7 +161,7 @@ class AntigravityPrimaryCliTests(unittest.TestCase):
             self.assertNotIn("--effort", argv)
 
     def test_antigravity_dual_model_workflow_has_headless_mcp_guardrail(self):
-        wf_path = Path(__file__).resolve().parents[1] / "antigravity" / "workflows" / "antigravity_dual_model.workflow.json"
+        wf_path = Path(__file__).resolve().parents[1] / "adapters" / "antigravity" / "workflows" / "antigravity_dual_model.workflow.json"
         doc = json.loads(wf_path.read_text(encoding="utf-8"))
         hc = doc.get("headless_constraints") or {}
         self.assertIn("mcp_*", hc.get("forbidden_tools") or [])

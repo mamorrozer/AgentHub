@@ -2,7 +2,7 @@
   "baseline_id": "6a506de",
   "baseline_label": "v0.6.1 preview candidate R17 A07-R2 deep layout",
   "build_id": "v061-r17-a07-r2",
-  "built_at": "2026-12-15T07:23:14.084170+00:00",
+  "built_at": "2026-12-15T07:33:52.306878+00:00",
   "channel": "preview",
   "compatibility": {
     "peer_rule": "release 渠道要求 build_id 完全一致；dev/preview 允许同版本不同构建并给出 WARN",
@@ -14,7 +14,7 @@
   },
   "components": {
     "controller": {
-      "digest": "sha256:b0754e0fa896446f0bb95aa5f23e2b62720d3eb372d14737694e7ad27b354c1d",
+      "digest": "sha256:47bb04b08e8fd7a48ff2abeef23ea183433c5325011651d12cf177052a8e9509",
       "entry": "src/personal/controller/mcp_server.py",
       "files": 12,
       "kind": "python",
@@ -86,7 +86,7 @@
       "version_source": "tools/l03/package.json:version"
     },
     "l04": {
-      "digest": "sha256:413361276936566afb8283ca584a16109c1765f0bacdff4fdc5211eded75dc2a",
+      "digest": "sha256:86feaf286f2043d018781ef2539c08fd7699a461603e535b6130622807308a7f",
       "entry": "src/integration/l04_collab/l04_collab/orchestrator.py",
       "files": 27,
       "kind": "python",
@@ -110,7 +110,7 @@
       "version_source": "src/app/l05/l05_views.py:APP_VERSION"
     },
     "n02": {
-      "digest": "sha256:fcbec387cdf1976b957d12ecab02011d62eed759f54eefe9e277286e6cc922d1",
+      "digest": "sha256:4f9c89e9ab8dd7c3729bd73f6537e36bc508b96ceac423b6e7b89567b9e765a8",
       "entry": "src/n02/cli.py",
       "files": 12,
       "kind": "python",
@@ -170,7 +170,7 @@
       "version_source": "src/agenthub_cost/__init__.py:__version__"
     },
     "panel": {
-      "digest": "sha256:9a1adf508469664e9bce8c6c6a89ece800e060b891538ea1006996d918c84a1e",
+      "digest": "sha256:e15c3c27863897d94485497c42a69080e4b070aa1cd43ebf94242697ff401545",
       "entry": "src/personal/panel/server.py",
       "files": 11,
       "kind": "python",
@@ -220,7 +220,7 @@
   "python_requires": ">=3.12,<3.13",
   "python_tested": "3.12.10",
   "schema": "agenthub.release/1",
-  "source_digest": "sha256:0f42dfcd14502c8ef33716a9c1fed9386bccc7e830240aefa0bc0c160db136c4",
+  "source_digest": "sha256:4c8c4004e94c2c506215cb00e0dbc6f8225d396636e90ef3c20b7bde036fa898",
   "source_file_count": 1567,
   "source_origin": "AgentHub_v0.3.0-dev",
   "version": "0.6.1-preview-candidate"

@@ -55,7 +55,11 @@ class Config:
         if not tree.is_absolute():
             tree = (WORKSPACE / tree).resolve()
         self.tree = tree
-        self.engine = tree / "engine"
+        self.engine = (
+            tree / "src" / "engine"
+            if (tree / "src" / "engine" / "agenthub.py").is_file()
+            else tree / "engine"
+        )
         if not (self.engine / "agenthub.py").is_file():
             raise ConfigError("CONFIG_TREE", "frozen Controller not found at %s" % self.engine)
 
@@ -106,21 +110,31 @@ class Config:
             if not self.n04_root.is_absolute():
                 raise ConfigError("CONFIG_WORKFLOW",
                                   "workflow_bridge.n04_root must be absolute")
-            if not (self.n04_root / "n04_workflows" / "batch.py").is_file() or not (
-                    self.n04_root / "n041_bridge" / "adapter.py").is_file():
+            pkg_root = (
+                self.n04_root / "src"
+                if (self.n04_root / "src" / "n04_workflows" / "batch.py").is_file()
+                else self.n04_root
+            )
+            asset_root = (
+                self.n04_root / "config" / "n04"
+                if (self.n04_root / "config" / "n04" / "task_tools").is_dir()
+                else self.n04_root
+            )
+            if not (pkg_root / "n04_workflows" / "batch.py").is_file() or not (
+                    pkg_root / "n041_bridge" / "adapter.py").is_file():
                 # v0.3.0: a data root may be built before the bridge package is
                 # deployed; degrade to L0 instead of refusing every task.
                 self.workflow_enabled = False
                 self.workflow_error = "workflow bridge package missing at %s" % self.n04_root
             else:
-                if not (self.n04_root / "task_tools").is_dir() or not (
-                        self.n04_root / "payloads").is_dir():
+                if not (asset_root / "task_tools").is_dir() or not (
+                        asset_root / "payloads").is_dir():
                     raise ConfigError("CONFIG_WORKFLOW",
                                       "N04 task_tools/payloads are not initialized at %s"
                                       % self.n04_root)
                 self.workflow_root.mkdir(parents=True, exist_ok=True)
                 import sys
-                for path in (str(self.n04_root), str(self.n04_root.parent)):
+                for path in (str(pkg_root), str(self.n04_root), str(self.n04_root.parent)):
                     if path not in sys.path:
                         sys.path.insert(0, path)
 

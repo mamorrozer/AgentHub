@@ -451,7 +451,7 @@ def _dispatch_batch_locked(project, *, wait: bool = False, step_ids: list[str] |
                 for d in s["depends_on"]):
             h = handoff_contract.build_worker_handoff(p, s)
             handoffs.append({"step_id": s["step_id"], **h["metrics"]})
-    cmd = [sys.executable, "-B", "-X", "utf8", str(WORKSPACE / "personal" / "cli.py"),
+    cmd = [sys.executable, "-B", "-X", "utf8", str(WORKSPACE / "src" / "personal" / "cli.py"),
            "--project", str(p), "--json", "run"]
     log = _ctl_dir(p) / f"dispatch_{int(time.time())}.log"
     env = {**os.environ, "PYTHONPATH": str(WORKSPACE), "PYTHONIOENCODING": "utf-8",

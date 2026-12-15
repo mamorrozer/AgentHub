@@ -180,7 +180,7 @@ class ServerProfileTests(Base):
         env = dict(os.environ)
         env.update({"PYTHONPATH": str(APP_ROOT), "AGENTHUB_DATA_DIR": str(self.data),
                     "AGENTHUB_MCP_PROFILE": profile, "PYTHONUTF8": "1"})
-        server = APP_ROOT / "personal" / "controller" / "mcp_server.py"
+        server = APP_ROOT / "src" / "personal" / "controller" / "mcp_server.py"
         payload = "\n".join([
             json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize",
                         "params": {"protocolVersion": "2025-06-18", "capabilities": {}}}),

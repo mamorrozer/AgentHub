@@ -54,7 +54,11 @@ def _locate(root=None) -> Path | None:
             base = Path(candidate).resolve()
         except OSError:
             continue
-        package = base if base.name == "n04_workflows" else base / "n04_workflows"
+        package = base if base.name == "n04_workflows" else (
+            base / "src" / "n04_workflows"
+            if (base / "src" / "n04_workflows" / "store.py").is_file()
+            else base / "n04_workflows"
+        )
         if (package / "store.py").is_file() and (package / "hashing.py").is_file():
             return package.parent
     return None

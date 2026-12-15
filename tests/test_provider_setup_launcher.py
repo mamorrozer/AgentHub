@@ -5,7 +5,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-LAUNCHER = ROOT / "provider-setup.cmd"
+LAUNCHER = ROOT / "scripts" / "bin" / "provider-setup.cmd"
 
 
 class ProviderSetupLauncherTests(unittest.TestCase):

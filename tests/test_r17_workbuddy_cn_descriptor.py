@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CLIENT_INTEGRATION_SRC = ROOT / "client_integration" / "src"
+CLIENT_INTEGRATION_SRC = ROOT / "adapters" / "client_integration" / "src"
 if str(CLIENT_INTEGRATION_SRC) not in sys.path:
     sys.path.insert(0, str(CLIENT_INTEGRATION_SRC))
 
@@ -19,8 +19,8 @@ from client_integration.personal_local import (  # noqa: E402
     unavailable_handoffs,
 )
 
-CN_CONFIG_PATH = ROOT / "client_integration" / "configs" / "workbuddy-cn.service.json"
-INTL_CONFIG_PATH = ROOT / "client_integration" / "configs" / "workbuddy-intl.service.json"
+CN_CONFIG_PATH = ROOT / "adapters" / "client_integration" / "configs" / "workbuddy-cn.service.json"
+INTL_CONFIG_PATH = ROOT / "adapters" / "client_integration" / "configs" / "workbuddy-intl.service.json"
 
 
 class WorkBuddyCnDescriptorTests(unittest.TestCase):

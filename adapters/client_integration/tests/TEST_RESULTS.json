@@ -1,0 +1,486 @@
+{
+  "schema": "agenthub.client-integration.test-results/1",
+  "total": 113,
+  "passed": 113,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "all_ok": true,
+  "cases": [
+    {
+      "name": "test_broker_bridge_validation.TestPrepareValidation.test_argv_empty_refused",
+      "status": "PASS"
+    },
+    {
+      "name": "test_broker_bridge_validation.TestPrepareValidation.test_argv_first_item_not_string_refused",
+      "status": "PASS"
+    },
+    {
+      "name": "test_broker_bridge_validation.TestPrepareValidation.test_argv_item_with_control_character_refused",
+      "status": "PASS"
+    },
+    {
+      "name": "test_broker_bridge_validation.TestPrepareValidation.test_argv_not_list_refused",
+      "status": "PASS"
+    },
+    {
+      "name": "test_broker_bridge_validation.TestPrepareValidation.test_directory_as_executable_refused",
+      "status": "PASS"
+    },
+    {
+      "name": "test_broker_bridge_validation.TestPrepareValidation.test_doctor_reports_real_process_and_verified_fact",
+      "status": "PASS"
+    },
+    {
+      "name": "test_broker_bridge_validation.TestPrepareValidation.test_forbidden_env_key_refused",
+      "status": "PASS"
+    },
+    {
+      "name": "test_broker_bridge_validation.TestPrepareValidation.test_missing_cwd_refused",
+      "status": "PASS"
+    },
+    {
+      "name": "test_broker_bridge_validation.TestPrepareValidation.test_missing_identity_fields_refused_before_launch",
+      "status": "PASS"
+    },
+    {
+      "name": "test_broker_bridge_validation.TestPrepareValidation.test_missing_or_elevated_tier_refused",
+      "status": "PASS"
+    },
+    {
+      "name": "test_broker_bridge_validation.TestPrepareValidation.test_non_dict_request_refused",
+      "status": "PASS"
+    },
+    {
+      "name": "test_broker_bridge_validation.TestPrepareValidation.test_nonexistent_executable_refused",
+      "status": "PASS"
+    },
+    {
+      "name": "test_broker_bridge_validation.TestPrepareValidation.test_poll_unknown_launch_is_unknown",
+      "status": "PASS"
+    },
+    {
+      "name": "test_broker_bridge_validation.TestPrepareValidation.test_reserved_env_key_refused",
+      "status": "PASS"
+    },
+    {
+      "name": "test_broker_bridge_validation.TestPrepareValidation.test_start_without_host_authorization_refused",
+      "status": "PASS"
+    },
+    {
+      "name": "test_broker_bridge_validation.TestPrepareValidation.test_timeout_out_of_range_refused",
+      "status": "PASS"
+    },
+    {
+      "name": "test_broker_bridge_validation.TestPrepareValidation.test_verify_launch_fact_rejects_malformed_response",
+      "status": "PASS"
+    },
+    {
+      "name": "test_broker_bridge_validation.TestPrepareValidation.test_verify_launch_fact_rejects_unknown_grant",
+      "status": "PASS"
+    },
+    {
+      "name": "test_broker_bridge_validation.TestPrepareValidation.test_wrong_schema_refused",
+      "status": "PASS"
+    },
+    {
+      "name": "test_cancel_reconcile_regression.TestCancelReconcileRegression.test_cancel_then_poll_does_not_fabricate_an_outcome",
+      "status": "PASS"
+    },
+    {
+      "name": "test_cancel_reconcile_regression.TestCancelReconcileRegression.test_cancel_then_reconcile_returns_cancelled_not_not_started",
+      "status": "PASS"
+    },
+    {
+      "name": "test_cancel_reconcile_regression.TestCancelReconcileRegression.test_real_outcome_fact_wins_over_cancel_marker",
+      "status": "PASS"
+    },
+    {
+      "name": "test_cancel_reconcile_regression.TestCancelReconcileRegression.test_reconcile_accepts_integer_and_string_started_flags",
+      "status": "PASS"
+    },
+    {
+      "name": "test_cancel_reconcile_regression.TestCancelReconcileRegression.test_reconcile_still_reports_not_started_for_zero_flag",
+      "status": "PASS"
+    },
+    {
+      "name": "test_client_integration.TestPersonalLocalPolicy.test_policy_allows_only_approved_clients",
+      "status": "PASS"
+    },
+    {
+      "name": "test_client_integration.TestRealBrokerLifecycle.test_cancel_and_no_replay",
+      "status": "PASS"
+    },
+    {
+      "name": "test_client_integration.TestRealBrokerLifecycle.test_full_pipeline_result_ready",
+      "status": "PASS"
+    },
+    {
+      "name": "test_client_integration.TestRealBrokerLifecycle.test_status_query_reconcile_after_broker_outcome",
+      "status": "PASS"
+    },
+    {
+      "name": "test_client_integration.TestRealBrokerLifecycle.test_unknown_grant_cannot_verify",
+      "status": "PASS"
+    },
+    {
+      "name": "test_client_integration.TestStrictOutputParsers.test_artifact_verification_rejects_wrong_schema",
+      "status": "PASS"
+    },
+    {
+      "name": "test_client_integration.TestStrictOutputParsers.test_doubao_json_success_and_failure",
+      "status": "PASS"
+    },
+    {
+      "name": "test_client_integration.TestStrictOutputParsers.test_opencode_jsonl_success_and_rejection",
+      "status": "PASS"
+    },
+    {
+      "name": "test_hash_unpack.TestEvidenceHashUnpackRegression.test_collect_artifacts_no_artifacts",
+      "status": "PASS"
+    },
+    {
+      "name": "test_hash_unpack.TestEvidenceHashUnpackRegression.test_collect_artifacts_records_string_hashes",
+      "status": "PASS"
+    },
+    {
+      "name": "test_hash_unpack.TestEvidenceHashUnpackRegression.test_collect_artifacts_work_dir_unavailable",
+      "status": "PASS"
+    },
+    {
+      "name": "test_hash_unpack.TestEvidenceHashUnpackRegression.test_refresh_evidence_match_after_unpack",
+      "status": "PASS"
+    },
+    {
+      "name": "test_hash_unpack.TestEvidenceHashUnpackRegression.test_refresh_evidence_mismatch_still_detected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_hash_unpack.TestEvidenceHashUnpackRegression.test_refresh_evidence_missing_source_is_skipped",
+      "status": "PASS"
+    },
+    {
+      "name": "test_hash_unpack.TestSha256FileContract.test_binding_sha256_file_returns_tuple",
+      "status": "PASS"
+    },
+    {
+      "name": "test_hash_unpack.TestSha256FileContract.test_worker_storage_sha256_file_returns_str",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestAcpCodec.test_receive_parses_ndjson_chunks",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestAcpCodec.test_receive_rejects_non_jsonrpc_frame",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestAcpCodec.test_request_framing_and_ids",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestAcpCodec.test_validate_initialize_accepts_synthetic_response",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestAcpCodec.test_validate_initialize_rejects_bad_shapes",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestDoubaoParser.test_empty_result_text_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestDoubaoParser.test_error_subtype_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestDoubaoParser.test_is_error_true_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestDoubaoParser.test_missing_session_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestDoubaoParser.test_multiple_result_objects_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestDoubaoParser.test_nested_task_id_match_accepted",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestDoubaoParser.test_no_json_object_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestDoubaoParser.test_report_only_rejects_ambiguous_or_other_destinations",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestDoubaoParser.test_scoped_tool_call_accepted",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestDoubaoParser.test_session_mismatch_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestDoubaoParser.test_task_id_mismatch_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestDoubaoParser.test_tool_calls_rejected_by_default",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestDoubaoParser.test_tool_path_outside_work_dir_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestDoubaoParser.test_unscoped_tool_name_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestDoubaoParser.test_valid_result_json",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestOpenCodeParser.test_empty_stdout_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestOpenCodeParser.test_error_event_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestOpenCodeParser.test_expected_model_without_model_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestOpenCodeParser.test_expected_session_mismatch_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestOpenCodeParser.test_invalid_json_line_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestOpenCodeParser.test_missing_session_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestOpenCodeParser.test_multiple_sessions_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestOpenCodeParser.test_no_terminal_event_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestOpenCodeParser.test_no_text_events_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestOpenCodeParser.test_non_string_text_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestOpenCodeParser.test_step_finish_error_reason_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestOpenCodeParser.test_step_finish_tool_calls_reason_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestOpenCodeParser.test_tool_event_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_parsers.TestOpenCodeParser.test_valid_jsonl_stream",
+      "status": "PASS"
+    },
+    {
+      "name": "test_personal_local.TestClientConfig.test_doubao_cli_merges_executable_profile",
+      "status": "PASS"
+    },
+    {
+      "name": "test_personal_local.TestClientConfig.test_enabled_is_normalized_to_strict_bool",
+      "status": "PASS"
+    },
+    {
+      "name": "test_personal_local.TestClientConfig.test_non_cli_client_has_no_executable_profile",
+      "status": "PASS"
+    },
+    {
+      "name": "test_personal_local.TestClientConfig.test_opencode_cli_b_merges_executable_profile",
+      "status": "PASS"
+    },
+    {
+      "name": "test_personal_local.TestCreatePersonalLocalAdapter.test_codex_is_blocked_before_adapter_creation",
+      "status": "PASS"
+    },
+    {
+      "name": "test_personal_local.TestCreatePersonalLocalAdapter.test_disabled_client_is_blocked_after_policy_check",
+      "status": "PASS"
+    },
+    {
+      "name": "test_personal_local.TestCreatePersonalLocalAdapter.test_opencode_cli_b_constructed_with_dedicated_identity",
+      "status": "PASS"
+    },
+    {
+      "name": "test_personal_local.TestCreatePersonalLocalAdapter.test_opencode_cli_uses_registry_default_identity",
+      "status": "PASS"
+    },
+    {
+      "name": "test_personal_local.TestCreatePersonalLocalAdapter.test_workbuddy_manual_is_manual_adapter",
+      "status": "PASS"
+    },
+    {
+      "name": "test_personal_local.TestPersonalLocalPolicy.test_approved_clients_allowed",
+      "status": "PASS"
+    },
+    {
+      "name": "test_personal_local.TestPersonalLocalPolicy.test_codex_is_forbidden",
+      "status": "PASS"
+    },
+    {
+      "name": "test_personal_local.TestPersonalLocalPolicy.test_describe_exposes_asserted_sets",
+      "status": "PASS"
+    },
+    {
+      "name": "test_personal_local.TestPersonalLocalPolicy.test_dispatch_requirements_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_personal_local.TestPersonalLocalPolicy.test_manual_handoff_flag",
+      "status": "PASS"
+    },
+    {
+      "name": "test_personal_local.TestPersonalLocalPolicy.test_other_forbidden_entries_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_personal_local.TestPersonalLocalPolicy.test_unapproved_client_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_personal_local.TestPersonalLocalPolicy.test_wrong_mode_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "test_personal_local.TestUnavailableHandoffs.test_default_reason_and_handoff",
+      "status": "PASS"
+    },
+    {
+      "name": "test_personal_local.TestUnavailableHandoffs.test_enabled_clients_are_not_handoffs",
+      "status": "PASS"
+    },
+    {
+      "name": "test_personal_local.TestUnavailableHandoffs.test_real_config_keeps_explicit_human_handoffs",
+      "status": "PASS"
+    },
+    {
+      "name": "test_pipeline.TestArtifactPrompt.test_answer_is_coerced_to_int",
+      "status": "PASS"
+    },
+    {
+      "name": "test_pipeline.TestArtifactPrompt.test_prompt_is_single_line_and_carries_json_object",
+      "status": "PASS"
+    },
+    {
+      "name": "test_pipeline.TestCollectSummary.test_empty_polls_and_missing_artifacts",
+      "status": "PASS"
+    },
+    {
+      "name": "test_pipeline.TestCollectSummary.test_flattened_summary",
+      "status": "PASS"
+    },
+    {
+      "name": "test_pipeline.TestCollectSummary.test_reason_code_falls_back_to_final_status",
+      "status": "PASS"
+    },
+    {
+      "name": "test_pipeline.TestCollectSummary.test_reconcile_fields_are_flattened",
+      "status": "PASS"
+    },
+    {
+      "name": "test_pipeline.TestMakeTask.test_default_fields",
+      "status": "PASS"
+    },
+    {
+      "name": "test_pipeline.TestMakeTask.test_explicit_overrides",
+      "status": "PASS"
+    },
+    {
+      "name": "test_pipeline.TestRunCancelDemo.test_cancel_demo_records_no_replay",
+      "status": "PASS"
+    },
+    {
+      "name": "test_pipeline.TestRunTaskWithStub.test_doctor_blocked_short_circuits",
+      "status": "PASS"
+    },
+    {
+      "name": "test_pipeline.TestRunTaskWithStub.test_external_judgement_keeps_custom_prompt_without_answer",
+      "status": "PASS"
+    },
+    {
+      "name": "test_pipeline.TestRunTaskWithStub.test_full_lifecycle_with_artifact_upgrade",
+      "status": "PASS"
+    },
+    {
+      "name": "test_pipeline.TestRunTaskWithStub.test_prepare_rejected_short_circuits",
+      "status": "PASS"
+    },
+    {
+      "name": "test_pipeline.TestRunTaskWithStub.test_start_failed_short_circuits",
+      "status": "PASS"
+    },
+    {
+      "name": "test_pipeline.TestRunTaskWithStub.test_verified_artifact_does_not_overwrite_terminal_states",
+      "status": "PASS"
+    },
+    {
+      "name": "test_pipeline.TestRunTaskWithStub.test_verified_artifact_still_resolves_unresolved_run",
+      "status": "PASS"
+    },
+    {
+      "name": "test_verified_evidence.TestVerifiedEvidence.test_all_match_after_one_refresh",
+      "status": "PASS"
+    },
+    {
+      "name": "test_verified_evidence.TestVerifiedEvidence.test_mismatch_stays_unknown_after_bounded_retries",
+      "status": "PASS"
+    },
+    {
+      "name": "test_verified_evidence.TestVerifiedEvidence.test_zero_retries_still_refreshes_once",
+      "status": "PASS"
+    }
+  ],
+  "history": [
+    {
+      "test": "test_broker_bridge_validation.TestPrepareValidation.test_argv_item_with_control_character_refused",
+      "first_failure": {
+        "expected": "reason_code == 'SCHEMA_INVALID'",
+        "actual": "reason_code == 'LAUNCH_SCHEMA_INVALID', detail='LAUNCH_SCHEMA_INVALID: argv item contains control characters'",
+        "cause": "测试期望写错：vendor/task27_src/launch_broker/errors.py:13 定义 SCHEMA_INVALID = 'LAUNCH_SCHEMA_INVALID'；binding.py:73-74 正确拒绝 argv 中的控制字符。源码拒绝行为正确。"
+      },
+      "correction": "将断言 reason_code 改为 LAUNCH_SCHEMA_INVALID，并保留对 'control characters' detail 的校验。",
+      "status": "FIXED"
+    },
+    {
+      "test": "test_pipeline.TestCollectSummary.test_flattened_summary",
+      "first_failure": {
+        "expected": "collect_summary 扁平化结果不含 reconcile 字段",
+        "actual": "多出 reconcile_status=None 与 reconcile_reason_code=None",
+        "cause": "测试编写期间 src/client_integration/pipeline.py:213-214 被并行更新，新增 reconcile 字段扁平化；测试预期未同步。源码行为正确。"
+      },
+      "correction": "按当前源码补齐两个字段的预期，并新增 test_reconcile_fields_are_flattened 覆盖。",
+      "status": "FIXED"
+    }
+  ],
+  "raw_log": "tests/test_raw.log"
+}

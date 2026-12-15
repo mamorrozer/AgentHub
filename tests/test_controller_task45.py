@@ -259,7 +259,7 @@ class Task45ControllerTests(unittest.TestCase):
                 {"jsonrpc": "2.0", "id": 6, "method": "shutdown", "params": {}},
             ]
             mcp_proc = subprocess.run(
-                [sys.executable, "-u", str(V14_ROOT / "personal" / "controller" / "mcp_server.py")],
+                [sys.executable, "-u", str(V14_ROOT / "src" / "personal" / "controller" / "mcp_server.py")],
                 input="\n".join(json.dumps(m) for m in messages) + "\n",
                 cwd=str(V14_ROOT),
                 capture_output=True,

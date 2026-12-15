@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any
 
 _ROOT = Path(__file__).resolve().parents[3]
-for _path in (str(_ROOT), str(_ROOT / "client_integration" / "src")):
+for _path in (str(_ROOT), str(_ROOT / "src"), str(_ROOT / "adapters" / "client_integration" / "src")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 

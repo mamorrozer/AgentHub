@@ -258,7 +258,7 @@ class AgentHubMcpTests(unittest.TestCase):
                 str(ROOT),
                 str(ROOT / "src"),
                 str(ROOT / "client_integration" / "src"),
-                str(ROOT / "antigravity" / "src"),
+                str(ROOT / "adapters" / "antigravity" / "src"),
             ])
             proc = subprocess.run(
                 [sys.executable, "-B", "-X", "utf8", "-m", "agenthub_workers.agenthub_mcp"],
@@ -289,7 +289,7 @@ class AgentHubMcpTests(unittest.TestCase):
         self.assertIn("agenthub", cfg["mcpServers"])
         self.assertIn("agenthub-mcp.cmd", cfg["mcpServers"]["agenthub"]["command"])
 
-        skill_text = (ROOT / "antigravity" / "configs" / "skills" / "agenthub-cross-review" / "SKILL.md").read_text(
+        skill_text = (ROOT / "adapters" / "antigravity" / "configs" / "skills" / "agenthub-cross-review" / "SKILL.md").read_text(
             encoding="utf-8"
         )
         self.assertTrue(skill_text.startswith("---\nname: agenthub-cross-review\n"))

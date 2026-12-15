@@ -39,7 +39,11 @@ class BootstrapError(RuntimeError):
 
 def _qualifies(candidate: Path) -> bool:
     try:
-        return all((candidate.joinpath(*parts)).is_file() for parts in ANCHORS)
+        return all(
+            (candidate.joinpath(*parts)).is_file()
+            or (candidate / "src").joinpath(*parts).is_file()
+            for parts in ANCHORS
+        )
     except OSError:
         return False
 
@@ -123,12 +127,12 @@ def bootstrap(root=None) -> dict:
     """Make the production tree importable and return the resolved facts."""
     global _bootstrapped_root
     resolved = Path(root).resolve() if root else discover_root()
-    engine = resolved / "engine"
+    engine = resolved / "src" / "engine" if (resolved / "src" / "engine").is_dir() else resolved / "engine"
     l04 = l04_home()
     added = []
     # ``engine`` flat imports (plan_store) require the directory on sys.path;
-    # ``personal`` is a package so only the tree root is needed.
-    for entry in (resolved, engine, l04):
+    # ``personal`` is a package so only the tree root (and src/) is needed.
+    for entry in (resolved, resolved / "src", engine, l04):
         text = str(entry)
         if text not in sys.path:
             sys.path.insert(0, text)

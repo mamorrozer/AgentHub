@@ -20,7 +20,7 @@ from pathlib import Path
 from . import data_root
 
 ROOT = Path(__file__).resolve().parents[2]
-TESTING_DIR = ROOT / "testing_studio"
+TESTING_DIR = ROOT / "src" / "testing_studio"
 if TESTING_DIR.is_dir() and str(TESTING_DIR) not in sys.path:
     sys.path.insert(0, str(TESTING_DIR))
 

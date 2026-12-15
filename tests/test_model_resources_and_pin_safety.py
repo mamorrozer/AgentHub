@@ -119,8 +119,8 @@ class ProviderResourceTests(unittest.TestCase):
 
 class ToolchainPinSafetyTests(unittest.TestCase):
     def test_current_pins_match_and_historical_request_is_unchanged(self):
-        clients = read("client_integration/configs/clients.json")
-        antigravity = read("antigravity/configs/antigravity.json")
+        clients = read("adapters/client_integration/configs/clients.json")
+        antigravity = read("adapters/antigravity/configs/antigravity.json")
         for doc in (clients, antigravity):
             self.assertEqual(doc["antigravity-cli"]["client_version"], "1.5.29")
             self.assertEqual(doc["antigravity-cli"]["executable_sha256"], PIN)

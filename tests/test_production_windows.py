@@ -48,7 +48,7 @@ class WindowsMeasurementTests(unittest.TestCase):
             sys.modules["client_integration"] = shadow
             loaded = api._native()
             self.assertTrue(os.path.samefile(loaded.__file__, os.path.join(
-                os.path.dirname(os.path.dirname(api.__file__)), "client_integration",
+                os.path.dirname(os.path.dirname(os.path.dirname(api.__file__))), "adapters", "client_integration",
                 "vendor", "task27_src", "launch_broker", "backends", "winapi.py")))
             self.assertIs(sys.modules["client_integration"], shadow)
             self.assertIs(api._native(), loaded)

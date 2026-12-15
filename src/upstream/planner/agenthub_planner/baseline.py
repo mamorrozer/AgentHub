@@ -71,9 +71,9 @@ def import_broker_bridge():
 def load_clients_and_policy() -> tuple[dict[str, Any], dict[str, Any]]:
     root = ensure_mainline_paths()
     clients = json.loads(
-        (root / "client_integration" / "configs" / "clients.json").read_text(encoding="utf-8")
+        (root / "adapters" / "client_integration" / "configs" / "clients.json").read_text(encoding="utf-8")
     )
     policy = json.loads(
-        (root / "client_integration" / "configs" / "personal_local.json").read_text(encoding="utf-8")
+        (root / "adapters" / "client_integration" / "configs" / "personal_local.json").read_text(encoding="utf-8")
     )
     return clients, policy
