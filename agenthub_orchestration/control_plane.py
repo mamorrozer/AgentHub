@@ -107,6 +107,10 @@ class TaskCenterCollectionAdapter:
         return None
 
 
+class ExecutorPort(Protocol):
+    def execute(self, task_id: str, *, caller_id: str, layer: str) -> dict: ...
+
+
 @dataclass
 class SharedControlPlane:
     """Shared read/gate control plane consumed by both orchestration layers."""
@@ -115,12 +119,13 @@ class SharedControlPlane:
     model_catalog: ModelCatalogPort | None = None
     task_center: TaskCenterPort | None = None
     launch_broker: LaunchBrokerPort | None = None
+    executor: ExecutorPort | None = None
 
 
 class OrchestrationRouter:
     """Fail-closed admission router for ``LIGHTWEIGHT_INVOKE`` and ``FULL_GOVERNANCE``.
 
-    Does not spawn processes or perform real provider/model requests. Evaluates
+    evaluate() does not spawn processes or perform provider/model requests. It evaluates
     the contract and control-plane gates and emits a validated
     ``agenthub.agent-result/1`` admission decision.
     """
@@ -129,6 +134,13 @@ class OrchestrationRouter:
 
     def __init__(self, control_plane: SharedControlPlane | None = None):
         self.control_plane = control_plane or SharedControlPlane()
+
+    def execute(self, task_id: str, *, caller_id: str, layer: str = "FULL_GOVERNANCE") -> dict:
+        """Execute by host-bound ID only. evaluate() is a preview, never a capability."""
+        executor = self.control_plane.executor
+        if executor is None:
+            raise ContractValidationError("PERMISSION_DENIED", "no host executor bound")
+        return executor.execute(task_id, caller_id=caller_id, layer=layer)
 
     @staticmethod
     def _fallback_identity(raw_task: Any, *, operation: str) -> dict[str, Any]:
@@ -276,7 +288,9 @@ class OrchestrationRouter:
         if client_id != "local" and self.control_plane.model_catalog is not None:
             lookup_key = target.get("service_id") or target.get("model_id") or ""
             resolved_service = self.control_plane.model_catalog.find_service(lookup_key)
-            if resolved_service is None:
+            if (resolved_service is None or resolved_service.get("client_id") != client_id
+                    or (target.get("service_id") and resolved_service.get("service_id") != target["service_id"])
+                    or (target.get("model_id") and resolved_service.get("model_id") != target["model_id"])):
                 return make_result_contract(
                     layer=layer,
                     operation=operation,
@@ -305,7 +319,7 @@ class OrchestrationRouter:
                     verification=unverified_claim(test_only=test_only),
                     test_only=test_only,
                 )
-            exec_verified = bool((resolved_service.get("execution") or {}).get("verified"))
+            exec_verified = (resolved_service.get("execution") or {}).get("verified") is True
             if not exec_verified and not test_only:
                 return make_result_contract(
                     layer=layer,
@@ -327,7 +341,8 @@ class OrchestrationRouter:
             broker_doc = self.control_plane.launch_broker.doctor()
             broker_status = str(broker_doc.get("status") or "BLOCKED").upper()
             allowed_broker = {"SUPPORTED_TEST_ONLY", "READY", "SUPPORTED"} if test_only else {"READY", "SUPPORTED"}
-            if broker_status not in allowed_broker:
+            if broker_status not in allowed_broker or (
+                    not test_only and broker_doc.get("test_only") is not False):
                 return make_result_contract(
                     layer=layer,
                     operation=operation,
@@ -370,6 +385,7 @@ class OrchestrationRouter:
 
 __all__ = [
     "AgentRegistryPort",
+    "ExecutorPort",
     "ExtRegistryAdapter",
     "LaunchBrokerPort",
     "ModelCatalogPort",

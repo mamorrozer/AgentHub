@@ -46,6 +46,12 @@ def attempt_key(request: dict) -> str:
                     ("task_id", "plan_id", "step_id", "run_id", "attempt_id"))
 
 
+def attempt_path(request: dict) -> Path:
+    project = Path(request["project"]).resolve()
+    digest = hashlib.sha256(attempt_key(request).encode("utf-8")).hexdigest()
+    return _gate_root(project) / (digest[:32] + ".json")
+
+
 def request_fingerprint(request: dict) -> str:
     return _sha({
         "project": str(Path(str(request.get("project") or "")).resolve()),
@@ -103,8 +109,7 @@ class AuthorityGate:
         self.test_only = bool(test_only)
         self.key = attempt_key(self.request)
         self.fingerprint = request_fingerprint(self.request)
-        self.path = _gate_root(self.project) / ("%s.json" % hashlib.sha256(
-            self.key.encode("utf-8")).hexdigest()[:32])
+        self.path = attempt_path(self.request)
         self.decision = None
 
     def _load(self) -> dict:

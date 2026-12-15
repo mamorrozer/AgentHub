@@ -35,6 +35,7 @@ from .contracts import (
 )
 from .control_plane import (
     AgentRegistryPort,
+    ExecutorPort,
     ExtRegistryAdapter,
     LaunchBrokerPort,
     ModelCatalogPort,
@@ -44,6 +45,8 @@ from .control_plane import (
     TaskCenterCollectionAdapter,
     TaskCenterPort,
 )
+from .runtime import HostAttempt, WorkerExecutor
+from .resources import resolve_binding
 from .lifecycle import (
     ALLOWED_TRANSITIONS,
     OPERATION_ALLOWED_TARGETS,
@@ -54,6 +57,10 @@ from .lifecycle import (
 __all__ = [
     "ALLOWED_TRANSITIONS",
     "AgentRegistryPort",
+    "ExecutorPort",
+    "HostAttempt",
+    "WorkerExecutor",
+    "resolve_binding",
     "CALLER_ROLES",
     "CONTRACT_VERSION",
     "ContractValidationError",
