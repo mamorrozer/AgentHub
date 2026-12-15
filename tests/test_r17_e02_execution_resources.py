@@ -136,7 +136,9 @@ class ExecutionResourceTests(unittest.TestCase):
 
     def test_auto_does_not_pick_first_of_two_channels(self):
         snapshot = copy.deepcopy(_workbuddy_snapshot())
-        row = copy.deepcopy(_bound_row(snapshot, "workbuddy-cn-http"))
+        original = _bound_row(snapshot, "workbuddy-cn-http")
+        _make_real(original, execution_form="model_only")
+        row = copy.deepcopy(original)
         row["binding_key"] = row["model_service"]["service_id"] = "other-service"
         snapshot["bindings"].append(row)
         with self.assertRaises(ContractValidationError) as caught:

@@ -51,6 +51,59 @@ class AsyncExecutionTests(unittest.TestCase, E05Case):
         self.assertTrue(repeat["duplicate"])
         self.assertEqual(repeat["state"], "COMPLETED")
 
+    def test_two_producers_feed_only_verified_bytes_to_consumer(self):
+        service = self.service()
+        units = [self.unit("alpha", artifacts=("one.json",)),
+                 self.unit("beta", artifacts=("two.json",)),
+                 self.unit("consumer", inputs=(), artifacts=("joined.json",),
+                           depends_on=["alpha", "beta"])]
+        key = service.submit(self.job(units, "join-units"))["job_id"]
+        result = self.supervisor()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        artifacts = {a["name"]: a for a in service.collect(key)["artifacts"]}
+        joined = json.loads(Path(artifacts["consumer/joined.json"]["path"]).read_bytes())
+        self.assertEqual({v["name"]: v["sha256"] for v in joined["dependencies"]},
+                         {k: artifacts[k]["sha256"] for k in ("alpha/one.json", "beta/two.json")})
+        self.assertTrue(service.verify(key)["verified"])
+
+    def test_terminal_bytes_must_match_both_ledgers(self):
+        from agenthub_orchestration.async_jobs import AsyncJobError
+        from n02 import protocol
+        service = self.service()
+        key = service.submit(self.job([self.unit()], "terminal-proof"))["job_id"]
+        self.assertEqual(self.supervisor().returncode, 0)
+        self.assertTrue(service.verify(key)["verified"])
+        task = self.store.task(key)
+        path = self.root / task["result_rel_path"]
+        self.assertEqual(protocol.sha256_file(path), task["result_sha256"])
+        path.write_bytes(b"{}")
+        self.assertFalse(service.verify(key)["verified"])
+        with self.assertRaises(AsyncJobError):
+            service.collect(key)
+
+    def test_terminal_publication_failure_held_across_restart(self):
+        from agenthub_orchestration.async_jobs import AsyncJobError
+        service = self.service()
+        key = service.submit(self.job([self.unit()], "publish-gap"))["job_id"]
+        argv = self.supervisor_argv()
+        code = ("import runpy; from unittest.mock import patch; from n02 import store; "
+                "patch.object(store.TaskStore, 'finish', side_effect=OSError('publication fault')).start(); "
+                "runpy.run_module('engine.execution_supervisor', run_name='__main__')")
+        failure = subprocess.run([argv[0], "-c", code, *argv[3:]], cwd=ROOT,
+                                 capture_output=True, text=True, env=self.env(), timeout=45)
+        self.assertNotEqual(failure.returncode, 0)
+        self.assertIn("publication fault", failure.stderr)
+        before = service.status(key)
+        self.assertEqual(before["state"], "UNCERTAIN")
+        self.assertFalse(service.verify(key)["verified"])
+        self.assertEqual(self.supervisor().returncode, 0)
+        service.reconcile(key)
+        after = self.service(session="restart").status(key)
+        self.assertEqual(after["task_state"], "UNCERTAIN")
+        self.assertEqual(before["units"], after["units"])
+        with self.assertRaises(AsyncJobError):
+            service.rework(key, self.job([self.unit()], "no-rework"))
+
     def test_explicit_expiry_is_bound_but_does_not_change_content(self):
         service = self.service()
         job = self.job([self.unit("u1")], "explicit-expiry")
