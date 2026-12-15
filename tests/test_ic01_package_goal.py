@@ -63,3 +63,27 @@ class PackageGoalTests(unittest.TestCase, E05Case):
                          {"goal": "custom", "units": [self.unit(mode="python_review")]}):
             with self.subTest(override=override), self.assertRaises(AsyncJobError):
                 service.submit({**job, **override})
+
+    def test_reviewer_rejects_consistently_hashed_wrong_content(self):
+        from contextlib import chdir
+        from engine.async_worker import package_output
+        self.prepare()
+        with chdir(self.project):
+            Path("inputs").mkdir()
+            Path("dependencies/check").mkdir(parents=True)
+            Path("dependencies/bundle").mkdir()
+            source = b"answer = 42"
+            Path("inputs/main.py").write_bytes(source)
+            inputs = [{"path": "main.py", "size": len(source),
+                       "sha256": hashlib.sha256(source).hexdigest()}]
+            manifest = Path("dependencies/check/manifest.json")
+            manifest.write_text(json.dumps(inputs))
+            archive = Path("dependencies/bundle/sources.zip")
+            with ZipFile(archive, "w") as z:
+                z.writestr("main.py", b"answer = 41")
+            dependencies = [{"name": path.relative_to("dependencies").as_posix(),
+                             "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                             "size": path.stat().st_size} for path in (manifest, archive)]
+            with self.assertRaisesRegex(ValueError, "archive content mismatch"):
+                package_output({"mode": "python_review", "inputs": inputs,
+                                "dependencies": dependencies})
