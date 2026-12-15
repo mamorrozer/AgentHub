@@ -65,7 +65,9 @@ def dependency_strategy(root, lock_path=None) -> dict:
     lock = parse_lock(lock_path or root / "requirements.lock") if (lock_path or root / "requirements.lock").is_file() else {"pins": {}, "sha256": ""}
     venv_root = root / ".venv"
     venv_pkgs = installed_versions(site_packages(venv_root)) if venv_root.is_dir() else {}
-    deps_dir = root / "client_integration" / ".deps"
+    deps_dir = root / "adapters" / "client_integration" / ".deps"
+    if not deps_dir.is_dir():
+        deps_dir = root / "client_integration" / ".deps"
     deps_pkgs = installed_versions(deps_dir) if deps_dir.is_dir() else {}
     issues = []
     if venv_pkgs and deps_pkgs:

@@ -37,8 +37,8 @@ The licence column above was re-read from each pinned wheel's `.dist-info/METADA
 
 `playwright-core` is vendored under `tools/browser/node_modules/playwright-core` (115 files,
 each pinned by SHA-256 in `tools/browser/NODE_MODULES_SHA256.txt`). Its `LICENSE` and `NOTICE`
-are retained both in that package directory and under `licenses/`
-(`licenses/playwright-core-LICENSE`, `licenses/playwright-core-NOTICE`). The NOTICE records
+are retained both in that package directory and under `docs/licenses/`
+(`docs/licenses/playwright-core-LICENSE`, `docs/licenses/playwright-core-NOTICE`). The NOTICE records
 code derived from the Puppeteer project, also Apache-2.0.
 
 The vendored tree also keeps the upstream third-party evidence that ships with the package, so

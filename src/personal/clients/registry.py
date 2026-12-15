@@ -166,9 +166,9 @@ def _agy_module():
 def _configured_agy_pin() -> str:
     try:
         _ci_cfg = Path(__file__).resolve().parents[3] / "adapters" / "client_integration" / "configs" / "clients.json"
-    if not _ci_cfg.is_file():
-        _ci_cfg = Path(__file__).resolve().parents[3] / "client_integration" / "configs" / "clients.json"
-    config = json.loads(_ci_cfg.read_text(encoding="utf-8"))
+        if not _ci_cfg.is_file():
+            _ci_cfg = Path(__file__).resolve().parents[3] / "client_integration" / "configs" / "clients.json"
+        config = json.loads(_ci_cfg.read_text(encoding="utf-8"))
         return str((config.get("antigravity-cli") or {}).get("executable_sha256") or "").strip().lower()
     except Exception:
         return ""

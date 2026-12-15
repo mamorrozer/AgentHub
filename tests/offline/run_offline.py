@@ -30,10 +30,10 @@ ROOT = Path(__file__).resolve().parents[2]
 REQUIRED_FILES = [
     "install.cmd",
     "start.cmd",
-    "stop.cmd",
-    "doctor.cmd",
-    "uninstall.cmd",
-    "run_tests.cmd",
+    "scripts/bin/stop.cmd",
+    "scripts/bin/doctor.cmd",
+    "scripts/bin/uninstall.cmd",
+    "scripts/bin/run_tests.cmd",
     "src/personal/cli.py",
     "src/personal/panel/server.py",
     "src/personal/panel/index.html",
@@ -58,7 +58,7 @@ REQUIRED_FILES = [
 # 哪些内部报告/开发残留不进包由 scripts/release_guard.py 的 DENY_PATHS 统一裁决，
 # 这里不再复制第二份清单，避免两处策略漂移。
 # .venv 由 install.cmd 在安装时生成，构建时被排除，因此这里只查内嵌依赖副本。
-FORBIDDEN_DIRS = [".deps", "client_integration/.deps"]
+FORBIDDEN_DIRS = [".deps", "client_integration/.deps", "adapters/client_integration/.deps"]
 # node_modules 只允许出现在固定版本的浏览器 bundle 里。
 ALLOWED_NODE_MODULES = ["tools/browser/node_modules"]
 # 构建设备痕迹；出现即说明候选树混入了私有内容。
@@ -66,6 +66,8 @@ FORBIDDEN_PATHS = [
     "evidence",
     "client_integration/evidence",
     "client_integration/.deps",
+    "adapters/client_integration/evidence",
+    "adapters/client_integration/.deps",
     "src/personal/workers/evidence",
 ]
 _SEP = "\\"
@@ -228,7 +230,7 @@ def check_negative_control(rep: Report) -> None:
 def check_unittests(rep: Report) -> None:
     suites = [
         ("personal/面板单元测试", ["-m", "unittest", "discover", "-s", "tests", "-t", ".", "-q"]),
-        ("Antigravity 适配器单元测试", ["-m", "unittest", "discover", "-s", "antigravity/tests", "-q"]),
+        ("Antigravity 适配器单元测试", ["-m", "unittest", "discover", "-s", "adapters/antigravity/tests", "-q"]),
     ]
     # worker 证据默认落在 personal/workers/evidence；测试必须写到临时目录，
     # 否则每跑一次回归都会在候选树里堆运行证据。

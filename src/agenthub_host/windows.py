@@ -44,10 +44,10 @@ def _native():
             # its fixed application-relative path, never through sys.path or
             # that unrelated package's namespace. No sys.path entries change.
             _repo_root = Path(__file__).resolve().parents[2]
-    _ci_root = _repo_root / "adapters" / "client_integration"
-    if not _ci_root.is_dir():
-        _ci_root = _repo_root / "client_integration"
-    path = (_ci_root /
+            _ci_root = _repo_root / "adapters" / "client_integration"
+            if not _ci_root.is_dir():
+                _ci_root = _repo_root / "client_integration"
+            path = (_ci_root /
                     "vendor" / "task27_src" / "launch_broker" / "backends" / "winapi.py")
             if not path.is_file():
                 raise WindowsHostBlocked("VENDORED_WINDOWS_API_MISSING")

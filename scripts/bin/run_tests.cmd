@@ -1,7 +1,7 @@
 @echo off
 setlocal
 chcp 65001 >nul
-set "ROOT=%~dp0"
+for %%I in ("%~dp0..\..") do set "ROOT=%%~fI\"
 cd /d "%ROOT%"
 
 REM --- Portable Python resolution -----------------------------------------
@@ -44,9 +44,9 @@ echo. >> "%LOG%"
 set "RC1=%ERRORLEVEL%"
 
 echo ===== Antigravity native adapter tests ===== >> "%LOG%"
-echo Command: "%PY%" -B -X utf8 antigravity\tests\run_tests.py >> "%LOG%"
+echo Command: "%PY%" -B -X utf8 adapters\antigravity\tests\run_tests.py >> "%LOG%"
 echo. >> "%LOG%"
-"%PY%" -B -X utf8 antigravity\tests\run_tests.py >> "%LOG%" 2>&1
+"%PY%" -B -X utf8 adapters\antigravity\tests\run_tests.py >> "%LOG%" 2>&1
 set "RC2=%ERRORLEVEL%"
 
 echo ===== AF05 migration and bypass tests ===== >> "%LOG%"

@@ -179,9 +179,9 @@ def _resolve_broker(project: Path, *, tier: ExecutionTier, broker=None,
             }
         if broker is None:
             _repo_root = Path(__file__).resolve().parents[2]
-    ci_src = _repo_root / "adapters" / "client_integration" / "src"
-    if not ci_src.is_dir():
-        ci_src = _repo_root / "client_integration" / "src"
+            ci_src = _repo_root / "adapters" / "client_integration" / "src"
+            if not ci_src.is_dir():
+                ci_src = _repo_root / "client_integration" / "src"
             if str(ci_src) not in sys.path:
                 sys.path.insert(0, str(ci_src))
             from client_integration.broker_bridge import Task27HostBrokerBridge

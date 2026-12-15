@@ -38,29 +38,40 @@ def _discover_roots() -> tuple[Path, Path, Path]:
     # 1. Explicit operator overrides always win.
     main_override = _env_path("AGENTHUB_PERSONAL_ROOT", "AGENTHUB_ROOT")
     ci_override = _env_path("AGENTHUB_CLIENT_INTEGRATION_ROOT")
-    if main_override is not None and (main_override / "client_integration").is_dir():
+    if main_override is not None and (
+        (main_override / "adapters" / "client_integration").is_dir()
+        or (main_override / "client_integration").is_dir()
+    ):
         main_root = main_override
     else:
         # 2. Walk upward from this package. A main-line root owns a real
-        #    client_integration/src/client_integration package.
+        #    adapters/client_integration/src/client_integration or client_integration/src/client_integration package.
         main_root = None
         for ancestor in (ROOT, *ROOT.parents):
-            if (ancestor / "client_integration" / "src" / "client_integration").is_dir():
+            if (
+                (ancestor / "adapters" / "client_integration" / "src" / "client_integration").is_dir()
+                or (ancestor / "client_integration" / "src" / "client_integration").is_dir()
+            ):
                 main_root = ancestor
                 break
         if main_root is None:
             # 3. Parallel-lab fallback: the sibling client_integration of the
             #    directory that contains this antigravity package.
-            main_root = ROOT.parent
+            main_root = ROOT.parents[1] if ROOT.parent.name == "adapters" else ROOT.parent
 
-    client_integration = ci_override or (main_root / "client_integration")
+    if ci_override:
+        client_integration = ci_override
+    elif (main_root / "adapters" / "client_integration").is_dir():
+        client_integration = main_root / "adapters" / "client_integration"
+    else:
+        client_integration = main_root / "client_integration"
 
     # The personal main line may be the same root, or a sibling directory in
     # the parallel lab.  Prefer whichever actually contains personal/core.py.
     personal = main_root
-    if not (personal / "personal" / "core.py").is_file():
+    if not ((personal / "src" / "personal" / "core.py").is_file() or (personal / "personal" / "core.py").is_file()):
         sibling = main_root.parent / "agenthub_v1_personal"  # portability:ignore: lab-only sibling fallback, absent in a release tree
-        if (sibling / "personal" / "core.py").is_file():
+        if (sibling / "src" / "personal" / "core.py").is_file() or (sibling / "personal" / "core.py").is_file():
             personal = sibling
     return main_root, client_integration, personal
 
@@ -75,6 +86,7 @@ _CANDIDATE_PATHS = (
     CLIENT_INTEGRATION_ROOT / "vendor" / "task27_src",
     CLIENT_INTEGRATION_ROOT / "vendor",
     CLIENT_INTEGRATION_ROOT / "src",
+    PERSONAL_ROOT / "src",
     PERSONAL_ROOT,
 )
 

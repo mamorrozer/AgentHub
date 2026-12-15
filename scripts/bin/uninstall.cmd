@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableDelayedExpansion
-set "ROOT=%~dp0"
+for %%I in ("%~dp0..\..") do set "ROOT=%%~fI\"
 cd /d "%ROOT%"
 
 echo [WARNING] This removes ONLY these generated items:

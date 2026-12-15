@@ -12,12 +12,12 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]          # <dist>/client_integration
-PRODUCT_ROOT = ROOT.parent                          # <dist>
+ROOT = Path(__file__).resolve().parents[2]          # <dist>/adapters/client_integration
+PRODUCT_ROOT = ROOT.parents[1] if ROOT.parent.name == "adapters" else ROOT.parent
 VENDOR = ROOT / "vendor"
 SRC = ROOT / "src"
 
-for _path in (str(PRODUCT_ROOT), str(VENDOR / "task27_src"), str(SRC), str(VENDOR)):
+for _path in (str(PRODUCT_ROOT), str(PRODUCT_ROOT / "src"), str(VENDOR / "task27_src"), str(SRC), str(VENDOR)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 

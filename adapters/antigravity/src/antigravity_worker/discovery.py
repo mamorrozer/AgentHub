@@ -26,7 +26,7 @@ from launch_broker.binding import sha256_file
 from .models import AntigravityModelCatalog
 
 SCHEMA = "agenthub.antigravity.discovery/2"
-DEFAULT_STANDALONE_AGY = Path(__file__).resolve().parents[3] / "tools" / "agy" / "bin" / "agy.exe"
+DEFAULT_STANDALONE_AGY = Path(__file__).resolve().parents[4] / "tools" / "agy" / "bin" / "agy.exe"
 
 _SAFE_ENV_PRESENCE_KEYS = (
     "ANTIGRAVITY_AGENT",

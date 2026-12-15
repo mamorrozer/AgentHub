@@ -68,7 +68,7 @@ REQUIRED_FILES = {
     "config/panel/n03_panel_config.template.json",
     "scripts/build_release.py", "src/app/server/l05_server.py",
     "docs/releases/GITHUB_RELEASE_CHECKLIST.md", "docs/releases/RELEASE_NOTES_v0.4.0-preview.md",
-    "licenses/playwright-core-LICENSE", "licenses/playwright-core-NOTICE",
+    "docs/licenses/playwright-core-LICENSE", "docs/licenses/playwright-core-NOTICE",
     "tools/browser/package.json", "tools/browser/package-lock.json",
     # v0.4.0 unified modules
     "src/agenthub_integration/panel_modules.py",
@@ -120,7 +120,7 @@ def ignored(src: Path, names: list[str], source: Path) -> set[str]:
         if any(child.startswith(prefix + "/") for prefix in EXCLUDE_REL_DIRS):
             out.add(name)
             continue
-        if any(child.startswith(prefix + "/") for prefix in DENY_PREFIXES):
+        if child in DENY_PREFIXES or any(child.startswith(prefix + "/") for prefix in DENY_PREFIXES):
             out.add(name)
             continue
         if name in EXCLUDE_FILE_NAMES:
@@ -306,6 +306,18 @@ def build(source: Path, stage: Path, version: str, *, edition: str,
     if stage.exists():
         raise SystemExit("REFUSE: stage already exists; choose a new stage to preserve evidence")
     shutil.copytree(source, stage, ignore=lambda s, n: ignored(s, n, source))
+
+    # Materialize root forwarding shims for secondary launchers stored in scripts/bin/
+    # so extracted release packages preserve 100% legacy root *.cmd compatibility.
+    bin_dir = stage / "scripts" / "bin"
+    if bin_dir.is_dir():
+        for cmd_file in sorted(bin_dir.glob("*.cmd")):
+            shim = stage / cmd_file.name
+            if not shim.exists():
+                shim.write_text(
+                    f'@echo off\r\ncall "%~dp0scripts\\bin\\{cmd_file.name}" %*\r\nexit /b %ERRORLEVEL%\r\n',
+                    encoding="utf-8",
+                )
 
     clean_k07(stage / "tools" / "local_bridge" / "config" / "projects.json", version)
     check_defaults(stage)

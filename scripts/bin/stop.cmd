@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableDelayedExpansion
 chcp 65001 >nul
-set "ROOT=%~dp0"
+for %%I in ("%~dp0..\..") do set "ROOT=%%~fI\"
 cd /d "%ROOT%"
 set "MODE=stop"
 
@@ -47,7 +47,7 @@ set "PYTHONPATH=%ROOT%;%ROOT%src"
 if /i "%MODE%"=="status" goto do_status
 if /i "%MODE%"=="diagnose" goto do_diagnose
 
-if not defined AGENTHUB_DATA_DIR call "%~dp0scripts\data_root_env.cmd"
+if not defined AGENTHUB_DATA_DIR call "%ROOT%scripts\data_root_env.cmd"
 if not defined AGENTHUB_DATA_DIR (
   echo [STOP] E_DATA_ROOT_UNSET  No data root is declared; nothing to address.
   echo [FIX ] wizard.cmd --data-root ^<absolute path^>

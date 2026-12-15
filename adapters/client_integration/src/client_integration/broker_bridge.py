@@ -779,7 +779,7 @@ class OutOfProcessHostBrokerBridge:
             executor_sid=self.executor_sid,
             work_root=str(self.work_root))
 
-        repo_root = Path(__file__).resolve().parents[3]
+        repo_root = Path(__file__).resolve().parents[4]
         env = dict(os.environ)
         py_entries = [str(repo_root), str(repo_root / "client_integration" / "src"),
                       str(repo_root / "client_integration" / "vendor" / "task27_src")]

@@ -93,6 +93,8 @@ EXCLUDE_SUFFIXES = {".sqlite", ".sqlite3", ".db", ".pyc", ".log"}
 DENY_PATHS = {
     "antigravity/tests/TEST_RESULTS.json",
     "client_integration/tests/TEST_RESULTS.json",
+    "adapters/antigravity/tests/TEST_RESULTS.json",
+    "adapters/client_integration/tests/TEST_RESULTS.json",
     ".agent_task_codex.txt",
     # internal acceptance/delivery reports - excluded from the package, kept in
     # the repository so the historical evidence is not destroyed
@@ -143,6 +145,10 @@ DENY_REASONS = {
     "antigravity/tests/TEST_RESULTS.json":
         ("test_runtime", "generated test results contain machine-specific runtime facts"),
     "client_integration/tests/TEST_RESULTS.json":
+        ("test_runtime", "generated test results contain machine-specific runtime facts"),
+    "adapters/antigravity/tests/TEST_RESULTS.json":
+        ("test_runtime", "generated test results contain machine-specific runtime facts"),
+    "adapters/client_integration/tests/TEST_RESULTS.json":
         ("test_runtime", "generated test results contain machine-specific runtime facts"),
     ".agent_task_codex.txt":
         ("internal_process", "worktree implementation instructions are not product content"),

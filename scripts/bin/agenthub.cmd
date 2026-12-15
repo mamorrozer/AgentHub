@@ -1,9 +1,9 @@
 @echo off
 setlocal
-set "ROOT=%~dp0"
+for %%I in ("%~dp0..\..") do set "ROOT=%%~fI\"
 set "ROOT=%ROOT:~0,-1%"
 set "PYTHONPATH=%ROOT%;%ROOT%\src"
-if not defined AGENTHUB_DATA_DIR call "%~dp0scripts\data_root_env.cmd"
+if not defined AGENTHUB_DATA_DIR call "%ROOT%scripts\data_root_env.cmd"
 if not defined AGENTHUB_DATA_DIR (
   echo [REFUSED] AGENTHUB_DATA_DIR is not configured. Run wizard.cmd --data-root ^<absolute path^>.
   exit /b 5

@@ -1,41 +1,35 @@
 {
   "schema": "agenthub.antigravity_native.test-results/1",
   "total": 21,
-  "passed": 15,
+  "passed": 21,
   "failed": 0,
   "errors": 0,
-  "skipped": 6,
+  "skipped": 0,
   "all_ok": true,
   "cases": [
     {
       "name": "test_adapter_lifecycle.TestAdapterLifecycle.test_cli_adapter_cancel_while_running",
-      "status": "SKIP",
-      "detail": "cryptography not installed; run install.cmd --with-deps"
+      "status": "PASS"
     },
     {
       "name": "test_adapter_lifecycle.TestAdapterLifecycle.test_cli_adapter_full_lifecycle_and_continuation",
-      "status": "SKIP",
-      "detail": "cryptography not installed; run install.cmd --with-deps"
+      "status": "PASS"
     },
     {
       "name": "test_adapter_lifecycle.TestAdapterLifecycle.test_cli_adapter_preserves_relative_inputs_handles_collisions_and_augments_prompt",
-      "status": "SKIP",
-      "detail": "cryptography not installed; run install.cmd --with-deps"
+      "status": "PASS"
     },
     {
       "name": "test_adapter_lifecycle.TestAdapterLifecycle.test_cli_adapter_quota_and_unauth_classification",
-      "status": "SKIP",
-      "detail": "cryptography not installed; run install.cmd --with-deps"
+      "status": "PASS"
     },
     {
       "name": "test_adapter_lifecycle.TestAdapterLifecycle.test_factory_blocks_codex",
-      "status": "SKIP",
-      "detail": "cryptography not installed; run install.cmd --with-deps"
+      "status": "PASS"
     },
     {
       "name": "test_adapter_lifecycle.TestAdapterLifecycle.test_local_fallback_adapter_zero_secret_leak",
-      "status": "SKIP",
-      "detail": "cryptography not installed; run install.cmd --with-deps"
+      "status": "PASS"
     },
     {
       "name": "test_commands_and_parsers.TestCommandsAndParsers.test_agentapi_and_conversation_state_compat",
