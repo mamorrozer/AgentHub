@@ -2,12 +2,21 @@
 
 本文件记录 AgentHub 对外版本。格式参考 Keep a Changelog；版本号遵循 SemVer 的预览语义。
 
+0.5.x 与 0.6.0 条目依据本地 Git 提交、各次构建写入的 `VERSION.json`、`docs/V05_*`、`docs/V051_INTEGRATION.md`、`docs/V060_PARALLEL.md` 以及独立安装验收证据补齐。仓库没有这些版本的 Git tag，因此条目只写源码提交与构建日期，不写发布日期；本地候选、真实验收与正式 Release 分开记。
+
 ## [Unreleased]
 
 - 导入结果显示真实就绪状态，未完成时保留表单和恢复入口。
 - 任务中心恢复暂存、投递及报告落盘，统一首页区分待审批、待执行和运行中。
 - 修复工作台多标签页会话、测试路由和开发协作快照显示。
 - 发布检查统一使用 CPython 3.12，并从同一 ZIP 验证清单、干净安装和离线流程。
+
+### R15 首次初始化阻断（未关闭）
+
+- **数据根无法初始化**：`v0.6.1-preview-candidate`（build `v061-r15-785e6d8e`，源码 `785e6d8`）在独立目录安装完成后，`wizard.cmd` 以 `DATA_ROOT_INITIALIZATION_FAILED` / `E_VERSION_UNKNOWN`（`stage=preflight`、`detected_version=null`、`recoverable=false`）退出。安装五步与 `doctor`（6 项检查 PASS）均正常，阻断只发生在第一次写数据根；数据根侧只写入了 `data_root.meta.json`（`agenthub.data-root/1`）。
+- **根因位置**：`tools/af05_migration/ahmig/versions.py` 的 `COMPATIBLE_PRODUCTS` 只登记到 `0.6.0-preview-candidate`（另含 `0.5.0` / `0.5.1` 的 preview 与 candidate 拼写），没有 `0.6.1-preview-candidate`。同一份白名单也从未登记 `0.5.2`、`0.5.3`，这两个版本的数据根升级一直只由合成数据验证。
+- **状态：未修复，缺陷未关闭**。R16 的 AF-05 任务（分支 `r16/a07-af05-v061`）正在补精确匹配项，截至本条目编写仍是未提交的工作区改动，未跑通、未复验。A07 通过独立验收前，不得把本项记为已修复，也不得宣称 0.6.1 可以沿用或升级旧数据根启动。
+- **版本事实源不一致**：源码树 `VERSION.json` 停在 `0.6.0-preview-candidate`（build `v060-r14-parallel`），`0.6.1-preview-candidate` 只由构建期写入包内清单（`build.log` / `manifest.log`）。包身份与源码身份需在使用升级路径前统一。
 
 ## [0.6.1-preview] - 2026-12-15
 
@@ -16,6 +25,129 @@ MIT 开源发布候选（`codex/v061-dogfood-and-quota`）：
 - **9 工具 MCP 矩阵 & 成本感知自动路由**：提供 `ah_status` / `ah_run_local_check` / `ah_dispatch_task` / `ah_parallel_dispatch` / `ah_workflow_run` / `ah_task_status` / `ah_review_git_diff` / `ah_read_review_report` / `ah_authorize_check`，支持 worktree 并行派单与三级成本路由。
 - **真实 Antigravity 额度感知与熔断护栏**：新增 `agenthub_workers/agy_quota.py`（复用钉扎 `agy.exe`、`agy.exe usage --json` 隔离采集与 60s 本地缓存），`ah_status` 暴露 `live_quota`；`model_routing.py` 在 Claude 池 `< 30%` 触发 `ADVISOR_QUOTA_CIRCUIT_OPEN`（支持 `force_override`），Gemini 池 `< 30%` / `< 20%` 建议 `THIN_HUB` / `RECOVERY`；`cmd_workflow_run` 增加 `max_rework_rounds = 3` 返工熔断（`REWORK_CIRCUIT_BREAKER`）。
 - **实战边界修复**：修复 `fs_security.assert_no_links_in_chain` 单仓库信任根 `root == target` 误报、`ah_run_local_check` 自动识别项目 `.venv` 可执行文件，以及 `trust_policy.daily_admission` `daily_used` 真实扣减与超限拦截。
+
+## [0.6.0] - 未发布（本地候选；源码提交 2026-12-15）
+
+- **源码**：`2541951`（接入 `agenthub_model_router`、成本感知升级、precheck、severity filter）→ `957f7c5`（额度感知并行派单）→ `a50c781`（AF05 预览升级校验与 staged package guard）→ `b2c2ecf`（取消后先 drain 输出读取器再清理）。分支 `codex/v060-cost-router`，基线 `2541951`，最终 `b2c2ecf`。
+- **本地候选**：`v0.6.0-preview-candidate`，三次构建 `v060-r12-957f7c5c` / `v060-r13-a50c7812` / `v060-r14-b2c2ecf3`（R12 / R13 / R14，同一 `VERSION.json` 版本号）。R14 ZIP 为 1652 个清单文件，SHA-256 `17a8fa1fb3a04620ed99924a5084687fc259cb86ef705dbf8a4c4ca56acbdce0`，校验 1653 项。
+- **真实验收**：R14 独立安装 + 新数据根，`installation-evidence.json` 记录 10 个安装步骤全 0 退出、`doctor: PASS`、MCP 列出 9 个工具；`regression-evidence.json` 记录主套件 `790` 项 `OK (skipped=5)`、附加 `21 + 22 + 10 + 10` 全通过，合计 **848 通过 / 5 跳过、exit 0**，跳过项均为未配置 Codex CLI 的内置环境条件。
+- **正式 Release**：无。未打 tag、未建 GitHub Release，包为本地候选。
+
+### Added
+
+- `agenthub_workers/model_routing.py`：按角色分档选模型（`lightweight` / `balanced_coding` / `review_or_high_risk`），Trust-Root 的 Tier 0/1/2 与 owner lease 仍是不可绕过的最终授权与每日预算权威。
+- 第 9 个 MCP 工具 `ah_parallel_dispatch`：只接受已签名 trust-root 覆盖且可自动授权的 Git 项目，同时跑 2–4 个输出互斥的任务并执行 `unittest` / `pytest` 回归；返回 `DRY_RUN` / `CANDIDATE_READY` / `BLOCKED` 三态，候选仅在另一份全新检出上回归，不自动切换原项目分支。用法与边界见 `docs/V060_PARALLEL.md`。
+- AF05 对预览版本升级的显式校验（`a50c781`），把同产品判定从单一候选扩为精确白名单，并为分阶段打包守卫补测试。
+
+### Fixed
+
+- 取消后在返回清理流程前排空宿主输出读取器（`b2c2ecf`）。
+
+### 回归记录
+
+- R12 首次全量重跑 `rc=1`（`789` 项，34 failures / 3 errors / 5 skipped），日志同时出现 `VENV_PYTHON_MISSING` 与依赖环境断言失败；R13 在 `.venv` 就绪的目录重跑为 `789` 项 `OK (skipped=5)`、Antigravity `21/21`、`rc=0`；R14 再增至 `790` 项并全部通过。三次结果连同运行环境一并保留，未把 R12 的失败改判为通过，也未逐项归因。
+
+### Boundaries
+
+- 真实 Worker 仍 `NOT_RUN`：Host Trust 未建立、信任根 0 个、Codex Worker 未固定且登录状态未验证；并行派单的双 Worker 链路使用测试替身，日志中的请求数是合成计数。
+- 并行回归只支持 Python `unittest` / `pytest`，Git 工作树不提供操作系统级隔离；真实费用节省比例、虚拟机隔离、生产宿主资格均未验收。
+
+## [0.5.3] - 未发布（仅源码提交；2026-12-14）
+
+- **源码**：`c00f9da`（分支 `codex/v053-mcp-ergonomics`）。`VERSION.json` 未提升，仍是 `0.5.1-preview-candidate` / `v051-agy-primary-20261213-r9`。
+- **本地候选**：未找到 0.5.3 的候选 ZIP、安装目录或验收记录，按源码提交记录，不按候选包装记录。
+- **正式 Release**：无。
+
+### Added
+
+- MCP 工具从 4 个扩到 8 个：新增 `ah_run_local_check`、`ah_dispatch_task`、`ah_workflow_run`、`ah_task_status`，与既有 `ah_status`、`ah_authorize_check`、`ah_review_git_diff`、`ah_read_review_report` 组成首版完整派单矩阵。
+- 评审指纹缓存与 Git 上下文扩展（`agenthub_workers/git_context.py`、`agenthub_workers/agenthub_mcp.py`），用于复用未变更的评审输入。
+- 根目录 `LICENSE` 改为 MIT；`scripts/release_guard.py` 的 `project_license` 由 `UNRESOLVED_PENDING_OWNER_DECISION` 改为 `MIT`，并新增 `license_file: LICENSE`，官方构建的许可证闸门从"无许可证即拒绝"变为"必须有 LICENSE 文件"。
+- 提交信息记为依赖精简；本次改动文件只涉及 `agenthub_workers/*` 与 `scripts/release_guard.py`，未改 `requirements.lock`，精简幅度未独立核实。
+- 新增 `tests/test_v053_mcp_ergonomics.py` 回归（471 行）。
+
+### Boundaries
+
+- MIT 声明止于源码 `LICENSE` 与 `release_guard`；`docs/LICENSE_HISTORY.md`、`THIRD_PARTY_NOTICES.md` 仍保留 0.4.x 时期"待所有者选定、需新增 LICENSE"的表述，本文件不改写这两个文档的结论。
+- 0.5.3 没有独立安装验收，不能凭此条宣称 0.5.3 已通过验收。
+
+## [0.5.2] - 未发布（本地候选；源码提交 2026-12-14）
+
+- **源码**：`b57ef3d`（`--from-git-diff` 自动上下文与瘦 MCP stdio 服务）→ `d42c9e1`（常驻 trust-root、三级风险/成本授权）→ `5a98f1f`（`workflow --review-only`、超时覆盖、0-token / `UNCERTAIN` 额度、stderr 传播修复）。分支 `codex/v052-agent-ergonomics`。`VERSION.json` 未提升。
+- **本地候选**：`AgentHub_v0.5.2-preview-candidate.zip` 两次构建——R10（对应 `d42c9e1`，12:55）与 R11（18:29 构建，晚于 `5a98f1f` 的 18:28 提交），均有独立安装目录，`D:\AgentHub\personal-v052-r10\DAILY_MANUAL.md` 记录 build `v052-ergonomics-20261214-r10`。
+- **真实验收**：未留存该版本统一验收 JSON / 报告，验收状态只到"本地安装 + 日常使用验证"，不升级为通过。
+- **正式 Release**：无。
+
+### Added
+
+- `ah*` MCP 矩阵成形：`ah_status`、`ah_authorize_check`、`ah_review_git_diff`、`ah_read_review_report`，通过 `agenthub-mcp.cmd` 以 stdio 暴露，配置模板见 `config_templates/agenthub_mcp.mcp_config.json`。
+- `--from-git-diff` 从改动自动发现评审上下文（`agenthub_workers/git_context.py`）。
+- 一次性常驻信任根：`trust-root add / list / remove`，长期有效（无 8 小时过期），子项目自动继承，`--daily-limit` 默认 50，与原 8 小时 Ed25519 工程租约并存且向后兼容。
+- 三级风险与成本分层：Tier 0（只读工具与只输出审查报告的跨模型审查）免授权自动放行、Tier 1（信任根内、不触网、不推送的定点改动）免弹窗自动放行并写 `tier_auth_audit.jsonl`、Tier 2（越界路径、符号链接/NTFS Junction 逃逸、重型或未放行模型、超预算、敏感路径、远端推送）强制真实 TTY。
+
+### Fixed
+
+- `workflow --review-only` 未按只评审执行；超时参数被默认值覆盖。
+- 0-token 与 `UNCERTAIN` 场景的额度结算错误，新增 `tools/engineering_ops/quota_state.py` 固化状态。
+- 子进程 stderr 未传播导致的静默失败。
+
+### Boundaries
+
+- AF05 仍未登记 0.5.2 数据根，升级会被拒绝（`docs/V060_PARALLEL.md` 明示"未登记的 0.5.2 数据根仍会被拒绝"）。
+- 无 tag、无 Release；本地安装与 ZIP 保留，但不构成验收结论。
+
+## [0.5.1] - 未发布（本地候选；源码提交 2026-12-12 至 2026-12-13）
+
+- **源码**：`f8e50ac`（面板与 CLI 客户端真实状态同步）→ `122c5d0`（多文件输入与无头易用性）→ `c0fa5dc`（外部工程同步、`authorize`、五阶段 `workflow-run`）→ `1827002`（提升 `VERSION.json` 为 `0.5.1-preview-candidate`，build `v051-agy-primary-20261213-r9`）。分支 `codex/v051-client-integration`，纯本地未推送。
+- **本地候选**：R9 `AgentHub_v0.5.1-preview-candidate.zip`，清单 1633 项 / 校验 1634 项，SHA-256 `164b20864ca7514bfa9287e959f37f484cbcb4a221fa75c6943cbe24201995d6`；R8 安装目录原样保留作回滚基线。
+- **真实验收（本地安装，整体 `PARTIAL_NO_TTY`）**：核心测试 `748` 项、743 通过、5 跳过；Antigravity 专项 `21/21`。安装、向导、`doctor`（17 OK / 1 WARN 仅真实 VMware 未配置 / 0 FAIL）、启动与重复启动、两标签 8 视图只读浏览（`build_id: v051-agy-primary-20261213-r9`、`source: live`）、停止、可丢弃副本备份恢复（`AUTHORIZATION_EPOCH_ROLLED_BACK` 仍 fail-closed）、重启持久化全部 `PASS`；未审批任务与无 TTY 审批按预期拒绝（`APPROVAL_REQUIRED`）；回环自测 `69/69` 标 `TEST_ONLY`。
+- **未验收部分**：`task_approval`、`task_execution`、`real_providers` 均为 `NOT_RUN`，本轮 0 次模型调用。
+- **正式 Release**：无。`LICENSE` 当时仍未决，生产隔离 `BLOCKED`。
+
+### Added
+
+- 面板与 CLI 的客户端目录融合数据根 `providers.local.json`、`evidence/runtime/antigravity.json` 与 `owner_leases.json`，修复已钉扎却显示"未安装/合成样本"。
+- `agy.exe` 固定为 1.5.29，SHA-256 `1E6BC614F11310A6C6E9C6D643D3309F071D7D9F099E7E24C9007F0FEA59E88C`，发现位置优先 `%LOCALAPPDATA%\agy\bin\agy.exe`；包内不分发该程序。
+- `provider-setup.cmd authorize`：0 模型调用签发工程策略、8 小时 Ed25519 租约与额度。
+- `provider-setup.cmd workflow-run`：实现 → 本地验收 → 跨家族独立审查 → 可选自动修复 → 终验的五阶段原生编排。
+- `--prompt-file` / `--prompt-stdin`，绕开 PowerShell 到 `.cmd %*` 的引号转义；无头 Prompt 自动注入 `[Staged Inputs]` / `[Expected Outputs]` 与读写工具约束。
+- 多文件输入保留项目相对路径，并规避不同目录同名文件互相覆盖。
+
+### Fixed
+
+- `agenthub.cmd import --mode link` 的工程不出现在 `agenthub.cmd projects` 与 `resolve()`。
+- `agenthub_ux/clients.py` 导入路径错误。
+
+### Boundaries
+
+- `docs/V051_INTEGRATION.md` 记明：本地所有者模式没有文件或网络沙箱，生产隔离资格仍为 `BLOCKED`；预览验收不等于真实模型或正式发布资格。
+
+## [0.5.0] - 未发布（本地候选；源码提交 2026-12-10）
+
+- **源码**：R1 基线 `acdcb0f`（`0.5.0-preview`，build `v05-core-20261210-r1`，分支 `codex/agenthub-v05-usability-20261209`）；三分支整合 A `f1870cd`（生产宿主基座）、B `def2664`（Gemini / Antigravity 与 Codex 供应商接入）、C `408e54b`（本地可信所有者真实运行时），合并提交 `62361af` / `8115af9` / `f30fdd9`，整合树 `c74ffc1`（build `v05-integration-20261210`）。
+- **本地候选**：core R1 ZIP `1d941630027804d674866fd1bdcb3b3ef71ac81489733aa5b8575e03e85afd39`（首个冻结 `54fa4065…` 因祖先 MCP 诊断误报撤回并保留）；整合候选 bundle-03 `7be7ff446f2098f24e0e67edb4f5d9002c343f340c4f916100189522e6ca67d7`（1610 清单 / 1611 校验）；bundle-04 `367b44d3a4ebcb6dddc711ac54be5e9a2c9926f7378d766bcd6137622d519db9`（build `v05-integration-20261210-r3`）。
+- **真实验收**：源码 `541` 项、536 通过、5 既有跳过、0 失败 0 错误（新增 49 例）；整合全量 Python `627` 项、622 通过、5 跳过；Production Host `60/60`、Provider Integration `9/9`、Real Provider 七个方法 `7/7`（`SYNTHETIC_CLIENTS_ONLY`，`live_calls=0`）、Antigravity `19/19`、安全层与注册表 `21/21`、Browser MCP `17/17`、Local Bridge `45/45`、Unified Tools `15/15`、Offline Hygiene `19/19`。独立安装（解压、向导、安装后测试、`doctor`、启动与重复启动、两标签 8 视图、停止、恢复后重启、备份还原）逐项 `PASS`，整体标 `PARTIAL_NO_TTY`。
+- **未验收部分**：`task_approval` / `task_execution` / `real_providers` 为 `NOT_RUN`；真人 TTY 会话停在 `WAITING_APPROVAL`（任务 `RECEIVED`，0 审批 0 执行）；`local_trusted_owner=MOCK_PASS`、`real_low_privilege=BLOCKED`；Production Host `production_outcome=BLOCKED`、`implementation_state=PARTIAL_FOUNDATIONS`、`publishable=false`。
+- **正式 Release**：无。未改 `main`、未 force push、未建 Release（`docs/V05_INTEGRATION_REPORT.md`）；`LICENSE` 为 `UNRESOLVED`，仅作个人预览候选。
+
+### Added
+
+- `agenthub_host`：CNG 密钥、Windows Job / AppContainer 生命周期原语、协议与签名 Grant/Replay、认证调度与命名管道传输、文件与网络隔离 canary 资格框架、两阶段 `prepare` → `start` → `poll` / `cancel` / `reconcile` / `cleanup` 与签名 Launch / Outcome Fact。
+- `l01` 侧 `provider_discovery`、`host_broker`、`history`、`events` 与统一供应商执行入口，执行层级区分 `TEST_ONLY`、`LOCAL_TRUSTED_OWNER`、`REAL_LOW_PRIVILEGE`。
+- 审批可恢复：`agenthub_task_center/lifecycle.py` 让审批观察超时先检查点再停止，恢复时校验身份与纪元，而不是恢复活动根。
+- 验收工具重构：`scripts/accept_candidate.py` 重写并新增 `scripts/acceptance_session.py`（验收会话与恢复），安装流程自身隔离。
+- 文档 `docs/V05_DELIVERY_GUIDE.md`、`V05_DELIVERY_STATUS.md`、`V05_INSTALL_USAGE.md`、`V05_TASK_LIFECYCLE.md`、`V05_TEST_REPORT.md`、`V05_SECURITY_ACCEPTANCE.md`、`PRODUCTION_HOST_*.md`。
+
+### Fixed
+
+- 首个候选冻结暴露的祖先目录 MCP 诊断误报（R1 收窄默认发现范围，显式外部诊断与陈旧绑定检查仍保留测试）。
+- Provider 分支先前的 8 failures / 3 errors 由整合树重跑覆盖为 0 failures / 0 errors。
+- 源码摘要审计把运行日志摘要计入的问题，并新增运行日志摘要与 Offline Hygiene 测试隔离回归。
+- 内置 `agy.exe` Pin 从 1.5.21 同步到本地已验签的 1.5.27（`CN=Google LLC`），严格 fail-closed 校验不变，历史 1.5.20 记录保留。
+
+### Boundaries
+
+- 无独立身份 / OS 隔离 / 生产 KeyProvider 时不得仅删安全闸启用真实 Worker；真实 Gemini 与 Codex 调用均为 `NOT_RUN`。
 
 ## [0.4.2-preview+ad04] - 2026-12-07
 
