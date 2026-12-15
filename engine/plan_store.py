@@ -51,6 +51,21 @@ STEP_STATUSES = (
 
 SATISFIED_STATUSES = ("COMPLETED", "COMPLETED_REVIEW_REQUIRED", "ACCEPTED")
 
+# R17-C01: a plan whose scheduler generation lost its lease is held at the
+# plan level until a trusted operator reconciles it.  RECOVERY_REQUIRED is an
+# existing plan status; it becomes a durable execution fence, not a display
+# value.  A step that had not started when the hold was placed is parked as
+# BLOCKED with this error_code so a manual reconcile can restore exactly it.
+QUARANTINED_PLAN_STATUS = "RECOVERY_REQUIRED"
+QUARANTINE_UNSTARTED_ERROR = "PLAN_QUARANTINED_UNSTARTED"
+
+
+def is_plan_quarantined(conn, plan_id):
+    """True when the plan is held by a recovery quarantine (read-only)."""
+    plan = get_plan(conn, plan_id)
+    return bool(plan and plan["status"] == QUARANTINED_PLAN_STATUS)
+
+
 def dependency_satisfied(step, dependency_id, status):
     """A review-pending artifact is readable only by a fixed L0 validator.
 
@@ -201,6 +216,10 @@ class PlanLeaseConflict(PlanStoreError):
 
 class StepCasConflict(PlanStateError):
     """The step was already claimed by another attempt (CAS lost)."""
+
+
+class PlanQuarantined(PlanStateError):
+    """A quarantined plan may not enter RUNNING until manually reconciled."""
 
 
 class FenceViolation(PlanStateError):
@@ -825,12 +844,46 @@ def record_event(conn, plan_id, step_id, event, detail=None, fence=None):
         raise
 
 
+def begin_running(conn, plan_id, detail=None, fence=None):
+    """Atomically transition VALIDATED -> RUNNING under the scheduler fence.
+
+    R17-C01: reading the plan status and writing RUNNING must be one locked
+    operation.  Otherwise two schedulers can both pass a pre-check while a
+    quarantine is being placed, or a late scheduler can overwrite
+    RECOVERY_REQUIRED back to RUNNING and reopen the plan.
+    """
+    fence = _coerce_fence(fence)
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        plan = _assert_scheduler_fence(conn, plan_id, fence)
+        if plan["status"] == QUARANTINED_PLAN_STATUS:
+            conn.rollback()
+            raise PlanQuarantined(
+                "plan %s is quarantined; manual reconciliation is required "
+                "before it may run" % plan_id)
+        conn.execute("UPDATE plans SET status='RUNNING', updated_at=? WHERE plan_id=?",
+                     (_now(), plan_id))
+        _event(conn, plan_id, None, "PLAN_STATUS", {"status": "RUNNING", "detail": detail})
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
+    return get_plan(conn, plan_id)
+
+
 def set_plan_status(conn, plan_id, status, detail=None, fence=None):
     """Persist plan status for the current scheduler."""
     fence = _coerce_fence(fence)
     conn.execute("BEGIN IMMEDIATE")
     try:
-        _assert_scheduler_fence(conn, plan_id, fence)
+        plan = _assert_scheduler_fence(conn, plan_id, fence)
+        # R17-C01: a scheduler must never overwrite a recovery quarantine back
+        # to RUNNING.  begin_running is the only sanctioned VALIDATED->RUNNING
+        # path; every other caller (including the B06 supervisor) is fenced.
+        if status == "RUNNING" and plan["status"] == QUARANTINED_PLAN_STATUS:
+            conn.rollback()
+            raise PlanQuarantined(
+                "plan %s is quarantined; it may not be set to RUNNING" % plan_id)
         conn.execute("UPDATE plans SET status=?, updated_at=? WHERE plan_id=?",
                      (status, _now(), plan_id))
         _event(conn, plan_id, None, "PLAN_STATUS", {"status": status, "detail": detail})
@@ -1434,6 +1487,15 @@ def try_start_step(conn, plan_id, step_id, owner_token, epoch=None, attempt_id=N
     conn.execute("BEGIN IMMEDIATE")
     try:
         _assert_scheduler_fence(conn, plan_id, fence)
+        # R17-C01 hard gate: no step of a quarantined plan may be claimed by
+        # any scheduler generation, even one holding a freshly acquired lease.
+        # This is the lowest common gate for PlanRunner, B06 supervisor and
+        # any other caller of the start CAS.
+        current = get_plan(conn, plan_id)
+        if current["status"] == QUARANTINED_PLAN_STATUS:
+            raise StepCasConflict(
+                "plan %s is quarantined for manual recovery; no step may start "
+                "until an operator clears the quarantine" % plan_id)
         if conn.execute(
             "SELECT 1 FROM plan_events WHERE plan_id=? AND step_id=? AND event='STEP_STARTED' "
             "AND json_extract(detail, '$.attempt_id')=?",
