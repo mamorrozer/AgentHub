@@ -86,6 +86,12 @@ REQUIRED_FILES = {
     "agenthub_integration/project_bridge.py",
     "agenthub_project_identity/__init__.py",
     "agenthub_project_identity/resolver.py",
+    # R17 two-layer orchestration core
+    "agenthub_orchestration/__init__.py",
+    "agenthub_orchestration/contracts.py",
+    "agenthub_orchestration/lifecycle.py",
+    "agenthub_orchestration/compat.py",
+    "agenthub_orchestration/control_plane.py",
     "ui/index.html", "ui/app.js", "ui/core.js", "ui/views.js",
 }
 

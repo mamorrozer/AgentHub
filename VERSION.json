@@ -2,7 +2,7 @@
   "baseline_id": "785e6d8",
   "baseline_label": "v0.6.1 preview candidate R16 integration",
   "build_id": "v061-r16-integration",
-  "built_at": "2026-12-15T05:14:32.726345+00:00",
+  "built_at": "2026-12-15T06:51:58Z",
   "channel": "preview",
   "compatibility": {
     "peer_rule": "release 渠道要求 build_id 完全一致；dev/preview 允许同版本不同构建并给出 WARN",
@@ -220,8 +220,8 @@
   "python_requires": ">=3.12,<3.13",
   "python_tested": "3.12.10",
   "schema": "agenthub.release/1",
-  "source_digest": "sha256:8c23f18792ef6f5f4f2789c636e45f16fb817246ab41983f3385ec2428970edd",
-  "source_file_count": 1554,
-  "source_origin": "AgentHub_v0.3.0-dev",
+  "source_digest": "sha256:99947fbaf12c25280c49d484b798ed152368aa7c560b73d4ea7f647dd6961adc",
+  "source_file_count": 1566,
+  "source_origin": "release-package",
   "version": "0.6.1-preview-candidate"
 }
