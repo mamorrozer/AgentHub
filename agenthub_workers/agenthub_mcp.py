@@ -83,7 +83,7 @@ _SHELL_META_RE = re.compile(r"[;&|`><\n\r\x00]|\$\(")
 _RUN_ID_RE = re.compile(r"^[A-Za-z0-9_-]{4,64}$")
 
 _ASYNC_TASKS_LOCK = threading.Lock()
-_ASYNC_TASKS: dict[str, dict[str, Any]] = {}
+_ASYNC_TASKS: dict[tuple[Path, str], dict[str, Any]] = {}
 
 TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
@@ -1770,11 +1770,12 @@ def _handle_ah_dispatch_task(args: dict[str, Any], *, delivery_tree: Path | None
                         reason_code="STATE_UNAVAILABLE", model_requests=0))
     try:
         run_res = invocation.execute(proj, effort, delivery_tree)
+        change_summary = _collect_change_summary(proj, expected_artifacts, run_res)
+        quota_status = _post_run_quota_status(proj, provider, auth, run_res)
     except Exception:
         return _ok(dict(record, schema="agenthub.mcp.dispatch-task/1", ok=False,
                         model_requests=None, reconcile_required=True, replay_allowed=False))
     ok = run_res.get("status") == "RESULT_READY"
-    change_summary = _collect_change_summary(proj, expected_artifacts, run_res)
     out_payload: dict[str, Any] = {
         "schema": "agenthub.mcp.dispatch-task/1",
         "ok": ok,
@@ -1799,10 +1800,10 @@ def _handle_ah_dispatch_task(args: dict[str, Any], *, delivery_tree: Path | None
         "artifact_paths": change_summary["artifact_paths"],
         "artifacts": run_res.get("artifacts"),
         "change_summary": change_summary,
-        "quota_status": _post_run_quota_status(proj, provider, auth, run_res),
+        "quota_status": quota_status,
         "git_context": ctx,
         "model_router": route["model_router"],
-        "model_requests": run_res.get("model_requests", 1),
+        "model_requests": run_res["model_requests"],
     }
     if precheck is not None:
         out_payload["precheck"] = precheck
@@ -1810,7 +1811,7 @@ def _handle_ah_dispatch_task(args: dict[str, Any], *, delivery_tree: Path | None
                   reason_code=out_payload["reason_code"])
     try:
         atomic_write_json(path, record)
-    except OSError:
+    except (OSError, TypeError, ValueError):
         return _ok(dict(schema=out_payload["schema"], ok=False, run_id=invocation.run_id,
                         status="UNCERTAIN", reason_code="STATE_WRITE_FAILED",
                         reconcile_required=True, replay_allowed=False,
@@ -1825,17 +1826,26 @@ def _workflow_state_dir(data_root: Path | None = None) -> Path | None:
     return dr / "state" / "mcp_workflows"
 
 
-def _persist_workflow_state(record: dict[str, Any], data_root: Path | None) -> None:
+def _uncertain(record, reason="UNKNOWN_REQUIRES_RECONCILE"):
+    return dict(record, status="UNCERTAIN", reason_code=reason,
+                replay_allowed=False, reconcile_required=True)
+
+
+def _persist_workflow_state(record: dict[str, Any], data_root: Path | None) -> bool:
+    from tools.reliability.proc_lifecycle import creation_time
+
     run_id = str(record.get("run_id") or "")
-    with _ASYNC_TASKS_LOCK:
-        _ASYNC_TASKS[run_id] = dict(record)
     sdir = _workflow_state_dir(data_root)
-    if sdir is not None and _RUN_ID_RE.fullmatch(run_id):
-        try:
-            sdir.mkdir(parents=True, exist_ok=True)
-            atomic_write_json(sdir / f"{run_id}.json", record)
-        except Exception:
-            pass
+    if sdir is None or not _RUN_ID_RE.fullmatch(run_id):
+        return False
+    saved = dict(record, host_pid=os.getpid(), host_created=creation_time(os.getpid()))
+    try:
+        atomic_write_json(sdir / f"{run_id}.json", saved)
+    except (OSError, ValueError, TypeError):
+        saved = _uncertain(record, "STATE_WRITE_FAILED")
+    with _ASYNC_TASKS_LOCK:
+        _ASYNC_TASKS[(sdir, run_id)] = saved
+    return saved.get("reason_code") != "STATE_WRITE_FAILED"
 
 
 def _handle_ah_workflow_run(args: dict[str, Any]) -> dict[str, Any]:
@@ -2138,7 +2148,9 @@ def _handle_ah_workflow_run(args: dict[str, Any]) -> dict[str, Any]:
         "updated_at": now,
         "finished_at": None,
     }
-    _persist_workflow_state(initial_state, captured_data_root)
+    if not _persist_workflow_state(initial_state, captured_data_root):
+        return _ok(dict(schema="agenthub.mcp.workflow-run/1", status="BLOCKED", ok=False,
+                        reason_code="STATE_UNAVAILABLE", model_requests=0))
 
     def _run_bg() -> None:
         state = dict(initial_state)
@@ -2205,16 +2217,36 @@ def _handle_ah_workflow_run(args: dict[str, Any]) -> dict[str, Any]:
 
 
 def _load_workflow_record(run_id: str) -> dict[str, Any] | None:
+    from tools.reliability.proc_lifecycle import creation_time, pid_alive
+
+    sdir = _workflow_state_dir()
+    if sdir is None:
+        return None
     with _ASYNC_TASKS_LOCK:
-        mem = _ASYNC_TASKS.get(run_id)
+        mem = _ASYNC_TASKS.get((sdir, run_id))
         if mem is not None:
             return dict(mem)
-    sdir = _workflow_state_dir()
-    if sdir is not None:
-        disk = read_json(sdir / f"{run_id}.json", default=None)
-        if isinstance(disk, dict) and disk.get("run_id") == run_id:
-            return disk
-    return None
+    parallel = run_id.startswith("parallel-")
+    directory = sdir.parent.parent / "parallel" if parallel else sdir
+    try:
+        disk = read_json(directory / f"{run_id}.json", default=None)
+    except (OSError, ValueError):
+        return _uncertain(dict(run_id=run_id), "STATE_UNREADABLE")
+    if not isinstance(disk, dict) or disk.get("run_id") != run_id:
+        return None
+    if disk.get("status") in ("QUEUED", "RUNNING"):
+        pid = disk.get("host_pid")
+        if (type(pid) is not int or not 0 < pid < 2**31 or not pid_alive(pid)
+                or creation_time(pid) != disk.get("host_created")):
+            return _uncertain(disk)
+    if parallel:
+        return dict(disk, result=disk)
+    if run_id.startswith("mcp-") and disk.get("status") != "UNCERTAIN":
+        payload = disk.get("result")
+        if (not isinstance(payload, dict) or payload.get("run_id") != run_id
+                or payload.get("status") != disk.get("status")):
+            return _uncertain(dict(run_id=run_id), "STATE_INCONSISTENT")
+    return disk
 
 
 def _handle_ah_task_status(args: dict[str, Any]) -> dict[str, Any]:
@@ -2223,15 +2255,15 @@ def _handle_ah_task_status(args: dict[str, Any]) -> dict[str, Any]:
 
     if raw_run_id is None or not str(raw_run_id).strip():
         records: dict[str, dict[str, Any]] = {}
-        with _ASYNC_TASKS_LOCK:
-            for k, v in _ASYNC_TASKS.items():
-                records[k] = dict(v)
         sdir = _workflow_state_dir()
-        if sdir is not None and sdir.is_dir():
-            for fp in sdir.glob("wf-*.json"):
-                d = read_json(fp, default=None)
-                if isinstance(d, dict) and d.get("run_id") and d["run_id"] not in records:
-                    records[str(d["run_id"])] = d
+        if sdir is not None:
+            for directory, pattern in ((sdir, "wf-*.json"), (sdir, "mcp-*.json"),
+                                       (sdir.parent.parent / "parallel", "parallel-*.json")):
+                for fp in directory.glob(pattern):
+                    if _RUN_ID_RE.fullmatch(fp.stem):
+                        record = _load_workflow_record(fp.stem)
+                        if record:
+                            records[fp.stem] = record
         ordered = sorted(records.values(), key=lambda x: str(x.get("created_at") or ""), reverse=True)[:20]
         tasks = [
             {
@@ -2260,14 +2292,7 @@ def _handle_ah_task_status(args: dict[str, Any]) -> dict[str, Any]:
     if not _RUN_ID_RE.fullmatch(run_id):
         raise ValueError(f"INVALID_RUN_ID: {raw_run_id!r}")
 
-    if re.fullmatch(r"parallel-[a-f0-9]{16}", run_id):
-        root = _resolve_data_root_safe()
-        report = read_json(root / "parallel" / (run_id + ".json"), default=None) if root else None
-        if not isinstance(report, dict) or report.get("run_id") != run_id:
-            raise FileNotFoundError(f"TASK_NOT_FOUND: {run_id}")
-        rec = dict(report, result=report)
-    else:
-        rec = _load_workflow_record(run_id)
+    rec = _load_workflow_record(run_id)
     if rec is None:
         raise FileNotFoundError(f"TASK_NOT_FOUND: {run_id}")
 

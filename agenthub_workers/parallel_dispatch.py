@@ -9,7 +9,7 @@ from contextlib import ExitStack
 from pathlib import Path
 
 from .manifest import MAX_ARTIFACT_BYTES, _no_link_components, _regular_file
-from .storage import atomic_write_json, sha256_file
+from .storage import atomic_write_json, sha256_file, utc_now
 
 FIELDS = ("prompt", "expected_artifacts", "inputs", "task_kind", "risk",
           "provider", "model", "effort", "timeout")
@@ -130,7 +130,7 @@ def integrate(tree, jobs, workers, results):
 
 def run(args, mcp):
     run_id = "parallel-" + secrets.token_hex(8)
-    out = dict(schema="agenthub.mcp.parallel/1", run_id=run_id,
+    out = dict(schema="agenthub.mcp.parallel/1", run_id=run_id, created_at=utc_now(),
                ok=False, status="BLOCKED", model_requests=0)
     try:
         if type(args.get("dry_run", True)) is not bool:
