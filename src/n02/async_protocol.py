@@ -40,7 +40,8 @@ MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{1,79}$")
 ARTIFACT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,158}$")
 JOB_ID_RE = re.compile(r"^N02-[A-Z0-9][A-Z0-9-]{3,40}$")
 
-RUNNER_MODES = ("ok", "sleep", "fail", "partial", "mismatch", "tree", "crash")
+RUNNER_MODES = ("ok", "sleep", "fail", "partial", "mismatch", "tree", "crash",
+                "python_bundle", "python_check", "python_review")
 
 MAX_UNITS = 4
 MAX_UNIT_INPUTS = 12
@@ -62,6 +63,32 @@ def _artifact_rel(value: str) -> str:
             "ASYNC_ARTIFACT_PATH",
             "expected artifact must be a relative path without '.'/'..': %r" % value)
     return text
+
+
+def plan_goal(goal):
+    """Compile a supported goal into an ordinary bounded E05 DAG."""
+    if not isinstance(goal, str):
+        return None
+    match = re.fullmatch(r"(?:打包并校验 Python 源码|package Python sources)[:：](.+)", goal.strip())
+    if not match:
+        return None
+    paths = sorted(part.strip() for part in re.split("[,，]", match[1]))
+    if (not 1 <= len(paths) <= MAX_UNIT_INPUTS
+            or len(set(path.casefold() for path in paths)) != len(paths)
+            or not all(re.fullmatch(r"(?:[\w-]+/)*[\w-]+\.py", path) for path in paths)):
+        raise p.DraftError("PACKAGE_INPUTS", "expected distinct relative Python file names")
+
+    def unit(name, artifact, prompt, dependencies=()):
+        return {"unit_id": name, "worker": "synthetic", "inputs": paths,
+                "prompt": prompt, "runner_mode": "python_" + name,
+                "expected_artifacts": [artifact], "depends_on": list(dependencies)}
+
+    return [
+        unit("bundle", "sources.zip", "Build a deterministic Python source archive"),
+        unit("check", "manifest.json", "Compile without execution and fingerprint each source"),
+        unit("review", "acceptance.json", "Compare both outputs to the approved snapshot",
+             ("bundle", "check")),
+    ]
 
 
 def _normalize_unit(raw, index: int, content_root, seen_units):
@@ -193,6 +220,13 @@ def normalize(raw: dict, *, project_root, project, moment):
         raise p.DraftError("ASYNC_SCHEMA", "async.schema must be %r" % SCHEMA)
 
     units_raw = spec.get("units")
+    plan = plan_goal(goal)
+    if plan is not None:
+        if ("units" in spec and units_raw != plan) or constraints:
+            raise p.DraftError("PACKAGE_PLAN", "package goal requires the fixed review plan")
+        units_raw = plan
+    elif "units" not in spec:
+        raise p.DraftError("GOAL_UNSUPPORTED", "provide units or a supported goal")
     if not isinstance(units_raw, list) or not 1 <= len(units_raw) <= MAX_UNITS:
         raise p.DraftError("ASYNC_UNITS", "units must contain 1-%d entries" % MAX_UNITS)
 
@@ -206,10 +240,14 @@ def normalize(raw: dict, *, project_root, project, moment):
     resolved = {}
     for index, item in enumerate(units_raw):
         unit = _normalize_unit(item, index, content_root, seen_units)
+        if plan is None and unit["runner_mode"].startswith("python_"):
+            raise p.DraftError("PACKAGE_PLAN", "package modes require the complete goal plan")
         seen_units.add(unit["unit_id"])
         units.append(unit)
         for source in unit["inputs"]:
-            resolved[source["path"]] = source
+            previous = resolved.setdefault(source["path"], source)
+            if previous != source:
+                raise p.DraftError("INPUT_CHANGED", "source changed while planning")
     total_artifacts = sum(len(unit["expected_artifacts"]) for unit in units)
     if total_artifacts > MAX_TOTAL_ARTIFACTS:
         raise p.DraftError("ASYNC_ARTIFACTS",

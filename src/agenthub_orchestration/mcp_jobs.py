@@ -45,7 +45,7 @@ def definitions(prefix: str = "ah_job_", *, include_legacy: bool = False) -> lis
     for op in OPS:
         if op == "submit":
             properties = {"job": {"type": "object",
-                                  "description": "agenthub.async-job/1 submission"}}
+                                  "description": "agenthub.async-job/1 with units or TEST_ONLY goal: package Python sources: main.py,lib.py"}}
             required = ["job"]
             one_of = None
             if include_legacy:

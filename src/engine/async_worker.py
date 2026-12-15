@@ -86,6 +86,58 @@ def artifact_body(request: dict, rel: str) -> bytes:
     ).encode("utf-8")
 
 
+def package_output(request: dict) -> bytes:
+    """Pure file transformations. Never import or execute the submitted modules."""
+    from io import BytesIO
+    from zipfile import ZIP_STORED, ZipFile, ZipInfo
+
+    sources = {}
+    for item in request["inputs"]:
+        data = (Path("inputs") / item["path"]).read_bytes()
+        if hashlib.sha256(data).hexdigest() != item["sha256"]:
+            raise ValueError("snapshot changed")
+        sources[item["path"]] = data
+    mode = request["mode"]
+    if mode == "python_bundle":
+        stream = BytesIO()
+        with ZipFile(stream, "w") as archive:
+            for name, data in sorted(sources.items()):
+                info = ZipInfo(name)
+                info.create_system = 3
+                info.external_attr = 0o100644 << 16
+                archive.writestr(info, data)
+        return stream.getvalue()
+    if mode == "python_check":
+        manifest = []
+        for name, data in sorted(sources.items()):
+            compile(data, name, "exec", dont_inherit=True)
+            manifest.append({"path": name, "sha256": hashlib.sha256(data).hexdigest(),
+                             "size": len(data)})
+        return canonical(manifest).encode("utf-8")
+
+    # The reviewer has its own input snapshot and validates both producers.
+    directory = Path("dependencies")
+    manifest = json.loads((directory / "check/manifest.json").read_bytes())
+    expected = sorted(request["inputs"], key=lambda item: item["path"])
+    if canonical(manifest) != canonical(expected):
+        raise ValueError("manifest differs from approved inputs")
+    path = directory / "bundle/sources.zip"
+    with ZipFile(path) as archive:
+        if archive.namelist() != sorted(sources):
+            raise ValueError("unexpected archive members or order")
+        for member in archive.infolist():
+            original = sources[member.filename]
+            if (member.compress_type != ZIP_STORED or member.file_size != len(original)
+                    or archive.read(member) != original):
+                raise ValueError("archive content mismatch")
+            compile(original, member.filename, "exec", dont_inherit=True)
+    return canonical({"schema": "agenthub.python-source-acceptance/1",
+                      "test_only": True, "files": manifest,
+                      "archive_sha256": sha256_file(path),
+                      "checks": ["membership", "bytes", "sha256", "compile"],
+                      "dependencies": request["dependencies"]}).encode("utf-8")
+
+
 def main(argv: list[str]) -> int:
     if len(argv) != 3:
         return 64
@@ -140,7 +192,13 @@ def main(argv: list[str]) -> int:
     for rel in written:
         target = outputs / rel
         target.parent.mkdir(parents=True, exist_ok=True)
-        payload = artifact_body(request, rel)
+        if mode.startswith("python_"):
+            try:
+                payload = package_output(request)
+            except (OSError, ValueError, SyntaxError, RecursionError) as exc:
+                return fail(request, "PACKAGE_REJECTED", type(exc).__name__)
+        else:
+            payload = artifact_body(request, rel)
         target.write_bytes(payload)
         declared = hashlib.sha256(payload).hexdigest()
         if mode == "mismatch":
