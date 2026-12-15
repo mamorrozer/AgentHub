@@ -751,6 +751,12 @@ def cmd_plan_recover(args):
     return 0
 
 
+def cmd_plan_clear_quarantine(args):
+    runner = _plan_runner(args)
+    _emit(runner.clear_quarantine(by=args.by, reason=args.reason))
+    return 0
+
+
 def cmd_plan_reconcile_budget(args):
     runner = _plan_runner(args)
     _emit(runner.reconcile_budget(
@@ -889,6 +895,13 @@ def build_parser():
     prcv.add_argument("--by", required=True)
     prcv.add_argument("--reason", required=True)
     prcv.set_defaults(func=cmd_plan_recover)
+
+    pcq = plan_parser("clear-quarantine",
+                      "human reconciliation: lift a recovery quarantine and restore "
+                      "never-started steps (never replays UNCERTAIN)")
+    pcq.add_argument("--by", required=True)
+    pcq.add_argument("--reason", required=True)
+    pcq.set_defaults(func=cmd_plan_clear_quarantine)
 
     prb = plan_parser("reconcile-budget", "settle one unresolved reservation from operator evidence")
     prb.add_argument("--step", required=True)
