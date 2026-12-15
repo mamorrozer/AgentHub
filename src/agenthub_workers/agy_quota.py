@@ -17,6 +17,8 @@ HUB_THIN_THRESHOLD_PCT = 30.0
 HUB_RECOVERY_THRESHOLD_PCT = 20.0
 ADVISOR_CIRCUIT_THRESHOLD_PCT = 30.0
 
+_INVALID_PCT_STRINGS = {"nan", "inf", "+inf", "-inf", "infinity", "+infinity", "-infinity"}
+
 _ISOLATED_ENV_KEYS = (
     "HOME",
     "PATH",
@@ -96,7 +98,7 @@ def _empty_pool() -> dict[str, Any]:
 
 
 def _pool_remaining_pct(quota: dict[str, Any], key: str) -> float | int | None:
-    """Return a usable pool percentage in [0, 100]; invalid values stay unknown."""
+    """Return a usable pool percentage; bool and non-numeric values stay unknown."""
     if not isinstance(quota, dict):
         return None
     pool = quota.get(key)
@@ -110,17 +112,40 @@ def _pool_remaining_pct(quota: dict[str, Any], key: str) -> float | int | None:
     return pct
 
 
-def _is_valid_cached_pool(pool: Any) -> bool:
-    if not isinstance(pool, dict):
-        return False
-    pct = pool.get("remaining_pct")
-    if pct is None:
-        return True
-    return _pool_remaining_pct({"pool": pool}, "pool") is not None
+def _is_valid_pool_shape(pool: Any) -> bool:
+    """A present pool must be a dict; None/empty dict are legitimate absence."""
+    return pool is None or isinstance(pool, dict)
+
+
+def _is_invalid_percentage(value: Any) -> bool:
+    """Explicit numeric values outside [0, 100], or non-finite, are invalid."""
+    if isinstance(value, bool):
+        return False  # A11 already treats bool as absent/ignored.
+    if isinstance(value, str):
+        # JSON 文件里 NaN/Infinity 只能以字符串形态出现；不得被当作合法缺失。
+        return value.strip().lower() in _INVALID_PCT_STRINGS
+    if not isinstance(value, (int, float)):
+        return False  # A11 already treats non-numeric as absent/ignored.
+    return not (math.isfinite(value) and 0.0 <= float(value) <= 100.0)
 
 
 def evaluate_quota_posture(quota: dict[str, Any]) -> dict[str, Any]:
     """Compute hub mode and advisor circuit-breaker posture from pool percentages."""
+    unknown = {
+        "mode": "UNKNOWN",
+        "thin_hub_recommended": None,
+        "advisor_circuit_open": None,
+    }
+    if isinstance(quota, dict):
+        for key in ("gemini", "claude_gpt"):
+            pool = quota.get(key)
+            if not _is_valid_pool_shape(pool):
+                return dict(unknown)
+            if isinstance(pool, dict):
+                raw_pct = pool.get("remaining_pct")
+                if _is_invalid_percentage(raw_pct):
+                    return dict(unknown)
+
     gemini_pct = _pool_remaining_pct(quota, "gemini")
     claude_pct = _pool_remaining_pct(quota, "claude_gpt")
 
@@ -261,6 +286,27 @@ def fetch_agy_usage(timeout: float = DEFAULT_FETCH_TIMEOUT_SECONDS) -> dict[str,
     return _unknown_result(reason)
 
 
+def _is_usable_cached_quota(cached: Any) -> bool:
+    """Only serve a cache whose status, pools and window entries are structurally sane."""
+    if not isinstance(cached, dict) or cached.get("status") not in ("ok", "partial"):
+        return False
+    if evaluate_quota_posture(cached)["mode"] == "UNKNOWN":
+        return False
+    for key in ("gemini", "claude_gpt"):
+        pool = cached.get(key)
+        if not isinstance(pool, dict):
+            return False
+        for window in ("5h", "7d"):
+            detail = pool.get(window)
+            if detail is None:
+                continue
+            if not isinstance(detail, dict):
+                return False
+            if _is_invalid_percentage(detail.get("remaining_pct")):
+                return False
+    return True
+
+
 def get_live_quota(
     *,
     data_root: Path | str | None = None,
@@ -275,12 +321,7 @@ def get_live_quota(
             age = time.time() - cache_file.stat().st_mtime
             if 0 <= age < ttl_seconds:
                 cached = json.loads(cache_file.read_text(encoding="utf-8-sig"))
-                if (
-                    isinstance(cached, dict)
-                    and cached.get("status") in ("ok", "partial")
-                    and _is_valid_cached_pool(cached.get("gemini"))
-                    and _is_valid_cached_pool(cached.get("claude_gpt"))
-                ):
+                if _is_usable_cached_quota(cached):
                     cached["cache_hit"] = True
                     cached.update(evaluate_quota_posture(cached))
                     return cached
