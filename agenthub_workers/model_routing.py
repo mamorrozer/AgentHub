@@ -48,7 +48,6 @@ DEFAULT_TIER_MODELS: dict[str, dict[str, str]] = {
 
 ESCALATION_LADDERS: dict[str, list[str]] = {
     "antigravity-cli": [
-        "gemini-4-carbon-medium",
         "gemini-4-hydrogen-medium",
         "gemini-4-neon-medium",
         "claude-sonnet-5-5-medium",
@@ -59,6 +58,10 @@ ESCALATION_LADDERS: dict[str, list[str]] = {
         "gpt-6.1-sol",
     ],
 }
+
+
+def _is_carbon_model(model_name: str | None) -> bool:
+    return "carbon" in str(model_name or "").strip().lower()
 
 
 def canonical_provider_for_agent(agent: str | None) -> str | None:
@@ -206,7 +209,10 @@ def resolve_provider_and_model(
                 },
             }
         final_provider = mapped_provider
-        final_model = selected_model
+        if is_auto_model and _is_carbon_model(selected_model):
+            final_model = DEFAULT_TIER_MODELS.get(mapped_provider, {}).get(tier, base_model)
+        else:
+            final_model = selected_model
     else:
         final_provider = base_provider
         final_model = base_model
@@ -300,6 +306,8 @@ def next_escalation_model(
     else:
         candidates = [m for m in ladder[1:] if m != cur]
     for cand in candidates:
+        if _is_carbon_model(cand):
+            continue
         if allowed_models is None or cand in allowed_models:
             return cand
     return None
