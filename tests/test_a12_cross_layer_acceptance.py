@@ -267,6 +267,47 @@ class A12AcceptanceTests(A12CaseMixin, unittest.TestCase):
         self.a12_detail({"expected": "UNVERIFIED_CLAIM_FORBIDDEN",
                          "observed": "baseline accepts caller-supplied REAL_VERIFIED evidence"})
 
+    @case("A12-005C", "服务端 Authority Snapshot 不可伪造，用量未知不得推断",
+          "agenthub_orchestration.authority:build_authority_snapshot + usage:build_usage_accounting")
+    def test_005c_authority_snapshot_and_honest_usage(self):
+        build_snapshot = contracts.require(self, "b01.authority_snapshot")
+        build_usage = contracts.require(self, "b01.usage_accounting")
+        self.assertTrue(callable(build_snapshot))
+        self.assertTrue(callable(build_usage))
+        project = self.isolation.work / "authority-project"
+        project.mkdir()
+        # A caller-supplied authorized=True document without a live signed
+        # trust root must NOT produce a VERIFIED snapshot or an epoch.
+        forged = build_snapshot(
+            project, provider="codex", model_id="gpt-6.1-sol",
+            decision={"authorized": True, "auth_source": "trust_root",
+                      "reason_code": "OK"},
+            service_id="codex/gpt-6.1-sol", operation_kind="coding",
+            attempt_id="ATT-A12-005C")
+        self.assertEqual(forged["schema"], "agenthub.authority-snapshot/1")
+        self.assertEqual(forged["permission_state"], "DENIED")
+        self.assertIsNone(forged["approval_epoch"])
+        self.assertFalse(forged["trusted"])
+        self.assertRegex(forged["digest"], r"^[0-9a-f]{64}$")
+        self.assertTrue((forged.get("blocker") or {}).get("code"))
+
+        # A process launch is one process launch; it is not one provider
+        # request, and zero reported tokens do not prove zero cost.
+        accounting = build_usage(receipt={"launch_started": True})
+        counters = accounting["counters"]
+        self.assertEqual(counters["process_launches"]["state"], "MEASURED")
+        self.assertEqual(counters["process_launches"]["value"], 1)
+        self.assertEqual(counters["provider_requests"]["state"], "UNKNOWN")
+        self.assertIsNone(counters["provider_requests"]["value"])
+        self.assertEqual(counters["total_tokens"]["state"], "UNKNOWN")
+        self.assertIsNone(counters["total_tokens"]["value"])
+        self.assertEqual(counters["cost_usd"]["state"], "UNKNOWN")
+        self.assertIsNone(counters["cost_usd"]["value"])
+        self.a12_detail({"snapshot": forged["permission_state"],
+                         "epoch": forged["approval_epoch"],
+                         "provider_requests": counters["provider_requests"]["state"],
+                         "cost_usd": counters["cost_usd"]["state"]})
+
     # ------------------------------------------------------------------ A12-006
     @case("A12-006", "任务幂等与重复派单拒绝",
           "agenthub_workers.budget.BudgetLedger + ids.attempt_key + manual adapter")

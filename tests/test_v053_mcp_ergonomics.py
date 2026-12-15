@@ -239,7 +239,11 @@ class V053McpErgonomicsTests(unittest.TestCase):
                 self.assertEqual(res["auth_tier"], trust_policy.TIER_1)
                 self.assertEqual(res["artifact_paths"], ["src/main.py"])
                 self.assertEqual(res["quota_status"]["daily_budget"]["used"], 1)
-                self.assertEqual(res["model_requests"], 1)
+                # R17-E04: a launch is not a proven provider request.
+                self.assertIsNone(res["model_requests"])
+                self.assertEqual(res["process_launches"], 1)
+                self.assertEqual(
+                    res["usage_accounting"]["counters"]["provider_requests"]["state"], "UNKNOWN")
 
     def test_ah_workflow_run_and_ah_task_status_async(self):
         from l01 import bridge, runtime_probe
@@ -295,6 +299,7 @@ class V053McpErgonomicsTests(unittest.TestCase):
                         "reason_code": "OK",
                         "reported_model": req["model"],
                         "model_match": True,
+                        "actual_model_requests": 1,
                         "usage": {"total_tokens": 25},
                         "artifacts": [{"path": r, "sha256": "d" * 64, "bytes": 32} for r in req["expected_artifacts"]],
                     }
@@ -379,7 +384,10 @@ class V053McpErgonomicsTests(unittest.TestCase):
                 r1 = mcp.call_tool("ah_review_git_diff", {"project": str(proj)})["structuredContent"]
                 self.assertEqual(r1["status"], "RESULT_READY")
                 self.assertFalse(r1["cache_hit"])
-                self.assertEqual(r1["model_requests"], 1)
+                # R17-E04: execution happened, provider requests are unproven.
+                self.assertIsNone(r1["model_requests"])
+                self.assertEqual(
+                    r1["usage_accounting"]["counters"]["provider_requests"]["state"], "UNKNOWN")
                 self.assertEqual(len(calls), 1)
 
                 # Delete local report to prove cache hit restores it cleanly
@@ -397,7 +405,7 @@ class V053McpErgonomicsTests(unittest.TestCase):
                 # force_refresh=True -> bypasses cache
                 r3 = mcp.call_tool("ah_review_git_diff", {"project": str(proj), "force_refresh": True})["structuredContent"]
                 self.assertFalse(r3["cache_hit"])
-                self.assertEqual(r3["model_requests"], 1)
+                self.assertIsNone(r3["model_requests"])
                 self.assertEqual(len(calls), 2)
 
                 # Changing focus (prompt_hash) invalidates cache

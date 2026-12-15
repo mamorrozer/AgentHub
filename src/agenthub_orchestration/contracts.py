@@ -12,6 +12,8 @@ forbid Worker -> Leader recursion, and enforce Carbon explicit-human-only rules.
 from __future__ import annotations
 
 import copy
+import os
+from pathlib import Path
 from typing import Any
 
 from agenthub_workers.contract import OPERATIONS, REDACTED, redact_text, safe_data
@@ -63,6 +65,14 @@ ORCHESTRATION_REASONS = (
     "HOST_ATTEMPT_MISMATCH",
     "DISPATCH_BLOCKED",
     "WORKER_FAILURE",
+    # R17-E04: authority snapshot + honest accounting (additive).
+    "AUTHORITY_SNAPSHOT_REQUIRED",
+    "AUTHORITY_SNAPSHOT_INVALID",
+    "AUTHORITY_SNAPSHOT_MISMATCH",
+    "AUTHORITY_SNAPSHOT_STALE",
+    "AUTHORITY_UNAVAILABLE",
+    "EVIDENCE_MODEL_MISMATCH",
+    "EVIDENCE_CHANNEL_MISMATCH",
 )
 
 REASON_CODES = tuple(dict.fromkeys((*REASONS, *ORCHESTRATION_REASONS)))
@@ -417,6 +427,10 @@ def _validate_verification(
     strict_unknown_fields: bool,
     attestation: Any = None,
     identity: dict[str, Any] | None = None,
+    model_id: str | None = None,
+    service_id: str | None = None,
+    project_root: str | None = None,
+    approval_epoch: str | None = None,
 ) -> dict[str, Any]:
     """校验 verification 数据块（结构层）。
 
@@ -445,14 +459,23 @@ def _validate_verification(
 
     any_claimed = exec_v or auto_v or prod_v
     # 权威事实：REAL_VERIFIED 断言只能由验证通过的 attestation 提供。
-    trusted = (_verification_from_attestation(attestation, identity=identity)
-               if attestation is not None else None)
+    trusted = (_verification_from_attestation(
+        attestation, identity=identity, model_id=model_id, service_id=service_id,
+        project_root=project_root, approval_epoch=approval_epoch)
+        if attestation is not None else None)
     if trusted is not None and test_only:
         # 合成路径永远不能升级为真实验证。
         raise ContractValidationError(
             "UNVERIFIED_CLAIM_FORBIDDEN",
             "test_only result cannot carry REAL_VERIFIED attestation",
         )
+    if trusted is not None:
+        from .evidence import _artifacts_digest
+        if _artifacts_digest(evidence) != attestation.get("artifacts_digest"):
+            raise ContractValidationError(
+                "UNVERIFIED_CLAIM_FORBIDDEN",
+                "attestation artifacts do not match the result evidence",
+            )
     if trusted is not None:
         # 调用方自填断言必须与权威产物一致，否则视为伪造。
         if any_claimed and not (exec_v == trusted["execution_verified"]
@@ -501,13 +524,15 @@ def unverified_claim(*, test_only: bool = True) -> dict[str, Any]:
 
 
 def _verification_from_attestation(
-    attestation: Any, *, identity: dict[str, Any] | None = None
+    attestation: Any, *, identity: dict[str, Any] | None = None,
+    model_id: str | None = None, service_id: str | None = None,
+    project_root: str | None = None, approval_epoch: str | None = None,
 ) -> dict[str, Any] | None:
     """把已验签的 attestation 转成 verification 块（延迟导入避免循环）。
 
-    token 由宿主用权威密钥签发，签发时已绑定身份/项目/epoch；此处做
-    自包含复验，并在提供 ``identity`` 时交叉校验 token 身份与 result 身份，
-    防止调用方拿"为其它任务签发的合法 token"给当前 result 背书。
+    token 由宿主用权威密钥签发，签发时已绑定身份/项目/模型/通道/epoch；
+    此处做自包含复验，并在提供 ``identity`` 时交叉校验 token 身份与 result
+    身份，防止调用方拿"为其它任务签发的合法 token"给当前 result 背书。
     """
     from .evidence import (
         ATTESTATION_SCHEMA,
@@ -521,18 +546,58 @@ def _verification_from_attestation(
             "UNVERIFIED_CLAIM_FORBIDDEN",
             "attestation is not a valid signed execution-evidence token",
         )
+    if attestation.get("schema") != ATTESTATION_SCHEMA:
+        # Legacy v1 tokens cannot name a model or channel; they must not back
+        # a REAL_VERIFIED result whose execution identity is model-bound.
+        raise ContractValidationError(
+            "UNVERIFIED_CLAIM_FORBIDDEN",
+            "execution evidence must be v2 and bind model/channel",
+        )
+    body = {
+        k: v for k, v in attestation.items()
+        if k not in ("signature", "authority_key_id")
+    }
     if identity is not None:
-        body = {
-            k: v for k, v in attestation.items()
-            if k not in ("signature", "authority_key_id")
-        }
         att_ident = body.get("identity")
-        if (body.get("schema") != ATTESTATION_SCHEMA
-                or not isinstance(att_ident, dict)
+        if (not isinstance(att_ident, dict)
                 or any(att_ident.get(k) != identity.get(k) for k in IDENTITY_KEYS)):
             raise ContractValidationError(
                 "UNVERIFIED_CLAIM_FORBIDDEN",
                 "attestation identity does not match result identity",
+            )
+    if model_id is not None or body.get("model_id") is not None:
+        if body.get("model_id") != model_id:
+            raise ContractValidationError(
+                "UNVERIFIED_CLAIM_FORBIDDEN",
+                "attestation model does not match result model",
+            )
+    if service_id is not None or body.get("service_id") is not None:
+        if body.get("service_id") != service_id:
+            raise ContractValidationError(
+                "UNVERIFIED_CLAIM_FORBIDDEN",
+                "attestation channel does not match the execution channel",
+            )
+    if project_root is not None:
+        try:
+            att_project = os.path.normcase(
+                str(Path(str(body.get("project_root"))).resolve()))
+            want_project = os.path.normcase(str(Path(project_root).resolve()))
+        except (OSError, ValueError):
+            raise ContractValidationError(
+                "UNVERIFIED_CLAIM_FORBIDDEN",
+                "attestation project_root is invalid",
+            )
+        if att_project != want_project:
+            raise ContractValidationError(
+                "UNVERIFIED_CLAIM_FORBIDDEN",
+                "attestation belongs to another project",
+            )
+    if approval_epoch is not None:
+        if (not isinstance(body.get("approval_epoch"), str)
+                or body["approval_epoch"] != approval_epoch):
+            raise ContractValidationError(
+                "UNVERIFIED_CLAIM_FORBIDDEN",
+                "attestation approval epoch does not match this execution",
             )
     return verified
 
@@ -621,6 +686,9 @@ def validate_result_contract(
     *,
     strict_unknown_fields: bool = True,
     attestation: Any = None,
+    service_id: str | None = None,
+    project_root: str | None = None,
+    approval_epoch: str | None = None,
 ) -> dict[str, Any]:
     """Validate and return a sanitized copy of an ``agenthub.agent-result/1`` contract."""
     if not isinstance(result, dict):
@@ -670,6 +738,10 @@ def validate_result_contract(
         strict_unknown_fields=strict_unknown_fields,
         attestation=attestation,
         identity=ident,
+        model_id=result.get("model_id"),
+        service_id=service_id,
+        project_root=project_root,
+        approval_epoch=approval_epoch,
     )
 
     replay_allowed = result.get("replay_allowed", False)
@@ -761,6 +833,9 @@ def make_result_contract(
     next_attempt_required: bool | None = None,
     ext: dict[str, Any] | None = None,
     attestation: Any = None,
+    service_id: str | None = None,
+    project_root: str | None = None,
+    approval_epoch: str | None = None,
 ) -> dict[str, Any]:
     """Construct and validate an ``agenthub.agent-result/1`` document.
 
@@ -795,7 +870,10 @@ def make_result_contract(
         "test_only": test_only,
         "ext": ext or {},
     }
-    return validate_result_contract(doc, attestation=attestation)
+    return validate_result_contract(doc, attestation=attestation,
+                                    service_id=service_id,
+                                    project_root=project_root,
+                                    approval_epoch=approval_epoch)
 
 
 __all__ = [

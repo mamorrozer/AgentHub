@@ -2,16 +2,20 @@
 from __future__ import annotations
 
 import secrets
+from pathlib import Path
 
 from agenthub_workers.storage import read_json
 from agenthub_model_router import policy, resource_binding
+from .authority import (AUTHORITY_UNAVAILABLE, authority_block, build_authority_snapshot,
+                        contract_authority)
 from .contracts import (CONTRACT_VERSION, REASON_CODES, TASK_CONTRACT_SCHEMA,
-                        ContractValidationError)
+                        ContractValidationError, make_result_contract)
 from .control_plane import OrchestrationRouter, SharedControlPlane
 from .execution_resources import MODEL_ONLY, resolve_execution_resource
 from .model_only import ModelOnlyExecutor
 from .host_profile import ProductHostProfile
 from .runtime import HostAttempt, WorkerExecutor
+from .usage import build_usage_accounting, process_launch_count, provider_request_count
 
 
 def host_authorization():
@@ -45,14 +49,25 @@ _PRODUCT_PROFILE = ProductHostProfile()
 
 
 class Invocation:
-    def __init__(self, provider, model, authorized, *, kind="coding", prompt="Check authorization",
-                 inputs=None, outputs=None, timeout=180, execution_class=None,
-                 service_id=None, output_schema=None, profile=None):
+    """A single MCP dispatch whose authority is computed by the host.
+
+    ``decision`` is the existing unified authorization document
+    (``provider_cli.inspect_project_authorization``).  The invocation does not
+    turn a boolean into a grant: :meth:`prepare` builds a server-side snapshot,
+    which re-resolves the signed lease/trust-root behind the decision and mints
+    an attempt-bound approval epoch.  Nothing here is read from caller JSON.
+    """
+
+    def __init__(self, project, provider, model, decision, *, kind="coding",
+                 prompt="Check authorization", inputs=None, outputs=None, timeout=180,
+                 execution_class=None, service_id=None, output_schema=None, profile=None):
         token = secrets.token_hex(12)
         self.run_id = "mcp-" + token
-        # Host-minted epoch for this attempt. It is never parsed from caller
-        # JSON; F8 requires the task epoch and the host attempt epoch to match.
-        self.epoch = "mcp-epoch-" + token
+        self.project = Path(project).resolve()
+        self.provider = provider
+        self.model = model
+        self.kind = kind
+        self.decision = decision if isinstance(decision, dict) else {"authorized": False}
         self.plane = SharedControlPlane()
         self.router = OrchestrationRouter(self.plane)
         # The profile is chosen when the host process is constructed. MCP
@@ -69,6 +84,7 @@ class Invocation:
         payload = dict(prompt=prompt, inputs=inputs or [], expected_artifacts=outputs or [])
         if output_schema is not None:
             payload["output_schema"] = output_schema
+        self.snapshot = None
         self.task = {
             "schema": TASK_CONTRACT_SCHEMA, "version": CONTRACT_VERSION,
             "layer": "LIGHTWEIGHT_INVOKE", "operation": "prepare",
@@ -76,19 +92,31 @@ class Invocation:
                              attempt_id="att-" + token, client_id=provider,
                              plan_id="agenthub_mcp_dispatch", step_id="mcp_dispatch_" + kind),
             "caller": dict(role="LEADER", caller_id="mcp-host", planning_depth=0),
-            "authority": dict(permission_state="VERIFIED" if authorized is True else "DENIED",
-                              identity_state="VERIFIED", quota_state="VERIFIED",
+            "authority": dict(permission_state="UNKNOWN", identity_state="UNKNOWN",
+                              quota_state="UNKNOWN",
                               execution_tier="TEST_ONLY" if self.test else "LOCAL_TRUSTED_OWNER",
-                              approval_epoch=None if self.test else self.epoch),
+                              approval_epoch=None),
             "target": target,
             "budget": dict(unit="launches", max_launches=1), "timeout_seconds": timeout,
             "payload": payload,
         }
 
+    def _blocked(self, reason, *, snapshot=None, detail=None, extra=None):
+        data = {"authority": authority_block(snapshot) if snapshot else None}
+        if detail:
+            data["detail"] = detail
+        if extra:
+            data.update(extra)
+        return make_result_contract(
+            layer=self.task["layer"], operation="prepare", identity=self.task["identity"],
+            adapter_id="mcp-host", model_id=self.task["target"]["model_id"],
+            test_only=self.test, status="BLOCKED", reason_code=reason,
+            data=data)
+
     def prepare(self):
         target = self.task["target"]
         try:
-            if self.task["authority"]["permission_state"] == "VERIFIED":
+            if self.decision.get("authorized") is True:
                 binding = resolve_execution_resource(
                     self.profile.bindings(), target, test_only=self.test,
                     expected_artifacts=self.task["payload"]["expected_artifacts"])
@@ -119,15 +147,48 @@ class Invocation:
                 adapter_id="mcp-host", model_id=target["model_id"], test_only=self.test,
                 status=status, reason_code=code,
                 data={"binding_code": getattr(exc, "reason_code", type(exc).__name__)})
+        identity = self.task["identity"]
+        payload = self.task["payload"]
+        service_id = target.get("service_id")
+        try:
+            self.snapshot = build_authority_snapshot(
+                self.project, provider=target["client_id"], model_id=target["model_id"],
+                decision=self.decision, service_id=service_id, operation_kind="coding",
+                attempt_id=identity["attempt_id"],
+                execution_tier=self.task["authority"]["execution_tier"],
+                inputs=list(payload["inputs"]),
+                expected_artifacts=list(payload["expected_artifacts"]),
+                test_only=self.test,
+            )
+        except Exception as exc:  # noqa: BLE001 - fail closed, never fabricate
+            return self._blocked(AUTHORITY_UNAVAILABLE,
+                                 detail=f"{type(exc).__name__}: {str(exc)[:300]}")
+        if self.snapshot.get("permission_state") != "VERIFIED":
+            blocker = self.snapshot.get("blocker") or {}
+            code = str(blocker.get("code") or "")
+            reason = code if code in REASON_CODES else "PERMISSION_DENIED"
+            return self._blocked(reason, snapshot=self.snapshot,
+                                 detail=str(blocker.get("detail") or ""),
+                                 extra={"authority_code": code or reason})
+        self.task["authority"] = contract_authority(self.snapshot)
         return self.router.evaluate(self.task)
 
     def execute(self, project, effort, delivery_tree):
+        if self.snapshot is None:
+            prepared = self.prepare()
+            if prepared.get("status") != "PREPARED":
+                return dict(prepared, status=prepared.get("status"), orchestration=prepared,
+                            reason_code=prepared.get("reason_code"), model_requests=0,
+                            usage_accounting=None, authority_snapshot=None,
+                            run_id=self.run_id, attempt_id=self.task["identity"]["attempt_id"],
+                            artifacts=[])
         task = dict(self.task, operation="start")
         receipt = {}
         grant = HostAttempt(task, task["target"]["service_id"],
-                            current_epoch=None if self.test else self.epoch,
+                            current_epoch=self.snapshot.get("approval_epoch") if self.snapshot else None,
                             delivery_tree=delivery_tree,
-                            effort=effort, on_receipt=receipt.update)
+                            effort=effort, on_receipt=receipt.update,
+                            authority_snapshot=self.snapshot)
         if self.execution_class == MODEL_ONLY:
             port = host_model_only_port(project, self.resource)
             if port is None:
@@ -151,16 +212,17 @@ class Invocation:
                 bindings=self.profile.bindings, control_plane=self.plane,
                 test_owner_admission=self.profile.test_owner_admission)
         result = self.router.execute(self.run_id, caller_id="mcp-host", layer=task["layer"])
-        count = receipt.get("model_requests")
-        if count is None:
-            if self.test or receipt.get("launch_started") is False:
-                count = 0
-            elif receipt.get("launch_started") is True:
-                count = 1
-            elif not receipt and result["status"] != "UNCERTAIN":
-                count = 0
+        accounting = ((result.get("ext") or {}).get("usage_accounting")
+                      or build_usage_accounting(
+                          receipt=receipt or None, test_only=self.test,
+                          adapter_kind=self.task["identity"]["client_id"],
+                          settlement=(receipt or {}).get("quota_settlement")))
+        count = provider_request_count(accounting)
         return dict(receipt, status=result["status"], orchestration=result,
                     reason_code=receipt.get("reason_code") if receipt.get("status") == result["status"]
                     else result["reason_code"], model_requests=count,
+                    process_launches=process_launch_count(accounting),
+                    usage_accounting=accounting,
+                    authority_snapshot=authority_block(self.snapshot) if self.snapshot else None,
                     run_id=self.run_id, attempt_id=task["identity"]["attempt_id"],
                     artifacts=result.get("evidence") or [])

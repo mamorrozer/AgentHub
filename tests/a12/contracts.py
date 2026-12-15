@@ -126,8 +126,10 @@ CONTRACTS = {
         "agenthub_orchestration.runtime", "WorkerExecutor"),
     "b01.authority_snapshot": _c(
         "b01.authority_snapshot", "Trusted authority snapshot that cannot be forged by the caller",
-        status=PENDING,
-        expected="server-side permission/identity/quota/model/epoch snapshot with provenance"),
+        "agenthub_orchestration.authority", "build_authority_snapshot"),
+    "b01.usage_accounting": _c(
+        "b01.usage_accounting", "Honest usage accounting: launch, host HTTP, provider requests, tokens, cost",
+        "agenthub_orchestration.usage", "build_usage_accounting"),
     "b03.async_submit": _c(
         "b03.async_submit", "B03 asynchronous execution submission and lifecycle events",
         status=PENDING,

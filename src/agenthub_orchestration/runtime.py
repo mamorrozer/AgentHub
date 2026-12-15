@@ -14,6 +14,7 @@ from .contracts import (ContractValidationError, REASON_CODES, make_result_contr
                         validate_task_contract)
 from .control_plane import OrchestrationRouter, SharedControlPlane
 from .execution_resources import AGENT_RUNTIME, resolve_execution_resource
+from .authority import verify_authority_snapshot
 
 
 @dataclass(frozen=True)
@@ -30,6 +31,10 @@ class HostAttempt:
     delivery_tree: Path | None = None
     effort: str | None = None
     on_receipt: Callable[[dict], None] | None = None
+    # R17-E04: the server-computed snapshot this attempt was prepared from.
+    # Required for every non-TEST_ONLY execution; verified against live
+    # grants immediately before a worker may be launched.
+    authority_snapshot: dict | None = None
 
 
 class WorkerExecutor:
@@ -74,6 +79,9 @@ class WorkerExecutor:
                 return make_result_contract(
                     layer=layer, operation="start", identity=ident, adapter_id="l01",
                     model_id=target["model_id"], test_only=test, budget=task["budget"],
+                    service_id=None if test else grant.service_id,
+                    project_root=str(self.project),
+                    approval_epoch=epoch if not test else None,
                     status=status, reason_code=reason, **kwargs)
 
             decision = self.router.evaluate(raw)
@@ -102,6 +110,30 @@ class WorkerExecutor:
                 return result("BLOCKED", "APPROVAL_EPOCH_REQUIRED")
             if tier not in ("TEST_ONLY", "LOCAL_TRUSTED_OWNER"):
                 return result("BLOCKED", "PERMISSION_DENIED")
+            verified_snapshot = None
+            if not test:
+                # R17-E04: an epoch string alone is not an approval.  The
+                # server-computed snapshot must re-verify against the live
+                # signed grant for this exact project/provider/model/channel.
+                if not isinstance(grant.authority_snapshot, dict):
+                    return result("BLOCKED", "AUTHORITY_SNAPSHOT_REQUIRED")
+                try:
+                    verified_snapshot = verify_authority_snapshot(
+                        grant.authority_snapshot, project=self.project,
+                        provider=ident["client_id"], model_id=target["model_id"],
+                        service_id=grant.service_id, operation_kind="coding",
+                        attempt_id=ident["attempt_id"], execution_tier=tier,
+                        inputs=list(task["payload"]["inputs"]),
+                        expected_artifacts=list(task["payload"]["expected_artifacts"]),
+                    )
+                except ContractValidationError as exc:
+                    code = exc.reason_code if exc.reason_code in REASON_CODES else \
+                        "AUTHORITY_SNAPSHOT_INVALID"
+                    return result("BLOCKED", code,
+                                  data={"authority_code": exc.reason_code,
+                                        "authority_detail": str(exc)[:500]})
+                if verified_snapshot.get("approval_epoch") != epoch:
+                    return result("BLOCKED", "APPROVAL_EPOCH_REQUIRED")
             try:
                 binding = resolve_execution_resource(
                     self.bindings(), target, test_only=test,
@@ -147,7 +179,10 @@ class WorkerExecutor:
                     # launch ledger are exercised end to end.
                     from .dispatch import execute_owner_step
                     worker = execute_owner_step(request, **kwargs)
-                projected = _project_result(worker, request, result, grant.service_id)
+                projected = _project_result(worker, request, result, grant.service_id,
+                                            project=self.project,
+                                            snapshot=verified_snapshot if not test else None,
+                                            approval_epoch=epoch)
                 if grant.on_receipt:
                     grant.on_receipt(worker)
                 return projected
@@ -206,9 +241,13 @@ class WorkerExecutor:
                     expected_artifacts=outputs)
 
 
-def _project_result(worker, request, result, service_id):
+def _project_result(worker, request, result, service_id, *, project=None, snapshot=None,
+                    approval_epoch=None):
     """L01 flat receipts differ from WorkerAdapter envelopes despite the schema name."""
     from l01 import registry
+
+    from .authority import authority_block
+    from .usage import build_usage_accounting
 
     status = worker["status"]
     if (worker.get("schema") != "agenthub.worker-result/1"
@@ -236,9 +275,44 @@ def _project_result(worker, request, result, service_id):
     reported = worker.get("usage")
     counters = {k: reported[k] for k in ("input_tokens", "output_tokens", "total_tokens")
                 if isinstance(reported, dict) and type(reported.get(k)) is int and reported[k] >= 0}
+    test = request["execution_tier"] == "TEST_ONLY"
+    daily_after = None
+    if snapshot and snapshot.get("auth_source") == "trust_root":
+        grant = snapshot.get("grant") or {}
+        try:
+            from agenthub_workers import trust_policy
+            daily_after = trust_policy.inspect_daily_budget(
+                str(grant.get("grant_id") or ""),
+                int(grant.get("daily_auto_limit") or 1))
+        except Exception:
+            daily_after = None
+    accounting = build_usage_accounting(
+        receipt=worker, test_only=test, adapter_kind=request["client_id"],
+        settlement=worker.get("quota_settlement"), daily_budget=daily_after)
+    attestation = None
+    if not test and worker.get("launch_started") is True and project is not None:
+        try:
+            from .evidence import issue_execution_attestation
+            attestation = issue_execution_attestation(
+                identity=request, project_root=project,
+                execution_tier=request["execution_tier"],
+                approval_epoch=approval_epoch, result_status=status,
+                artifacts=artifacts, model_id=request["model"], service_id=service_id,
+            )
+        except Exception:
+            # Evidence is never fabricated: an unsigned result stays UNVERIFIED.
+            attestation = None
+    authority = authority_block(snapshot) if snapshot else None
+    kwargs = {"attestation": attestation} if attestation is not None else {}
     return result(status, code, evidence=artifacts, session_id=worker.get("session_id"),
-                  data={"service_id": service_id, "worker_code": reason, "reported_usage": counters or None,
+                  ext={"usage_accounting": accounting, "authority": authority},
+                  data={"service_id": service_id, "worker_code": reason,
+                        "reported_usage": counters or None,
                         "reported_model": worker.get("reported_model") or "UNKNOWN",
                         "model_match": worker.get("model_match"),
                         "reservation_id": worker.get("quota_reservation_id"),
-                        "launch_started": worker.get("launch_started")})
+                        "launch_started": worker.get("launch_started"),
+                        "authority": authority,
+                        "attestation_status": "SIGNED" if attestation else (
+                            "TEST_ONLY" if test else "UNAVAILABLE")},
+                  **kwargs)
