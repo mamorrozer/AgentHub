@@ -76,7 +76,8 @@ def append_history(project: Path, result: dict[str, Any]) -> Path:
         "result_sha256": _canonical_sha256(result),
         "host_broker_proof": result.get("host_broker_proof"),
         "test_only": bool(result.get("test_only", True)),
-        "real_model_request": bool(result.get("real_model_request", False)),
+        "real_model_request": (result.get("real_model_request")
+                               if type(result.get("real_model_request")) is bool else None),
         "recorded_at": result.get("result_at") or utc_now(),
     }
     line = json.dumps(entry, ensure_ascii=False, sort_keys=True) + "\n"

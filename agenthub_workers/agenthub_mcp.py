@@ -2275,6 +2275,8 @@ def _handle_ah_task_status(args: dict[str, Any]) -> dict[str, Any]:
         "finished_at": rec.get("finished_at"),
         "model_requests": 0,
     }
+    if rec.get("status") == "UNCERTAIN":
+        out.update(replay_allowed=False, reconcile_required=True)
     if include_stages:
         out["stages"] = rec.get("stages") or {}
     return _ok(out)

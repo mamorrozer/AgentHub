@@ -826,17 +826,13 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
             gate_result=gate_result, requested_model=model,
             host_broker_proof=broker_report.get("proof"), test_only=test_only,
         )
-    if not gate_result.get("send_permitted") and not gate_result.get("idempotent"):
+    # A synchronous call owns only a newly acquired reservation. A second
+    # caller must never prepare, abort or settle the first caller's lease,
+    # even in the gap between reserve and mark_sent.
+    if gate_result.get("idempotent") or not gate_result.get("send_permitted"):
         return _public_result(
             task, status="REJECTED", reason="DUPLICATE_SEND_REFUSED",
-            detail="this attempt already holds a sent reservation",
-            gate_result=gate_result, requested_model=model,
-            host_broker_proof=broker_report.get("proof"), test_only=test_only,
-        )
-    if gate_result.get("idempotent") and not gate_result.get("send_permitted"):
-        return _public_result(
-            task, status="REJECTED", reason="DUPLICATE_SEND_REFUSED",
-            detail="the reservation was already sent by another transport",
+            detail="existing attempt requires inspection, never automatic replay",
             gate_result=gate_result, requested_model=model,
             host_broker_proof=broker_report.get("proof"), test_only=test_only,
         )
@@ -919,7 +915,20 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
             gate_result=gate_result, requested_model=model,
             host_broker_proof=broker_report.get("proof"), test_only=test_only,
         )
-    started = adapter.start(task)
+    try:
+        started = adapter.start(task)
+    except Exception:
+        started = None
+    if not isinstance(started, dict) or _envelope_status(started) not in {
+            "STARTED", "RUNNING", "BLOCKED", "REJECTED", "FAILED"}:
+        settlement = gate.settle(status="UNCERTAIN", launched=True,
+                                 evidence="start acknowledgement unavailable")
+        result = _public_result(
+            task, status="UNCERTAIN", reason="UNKNOWN_REQUIRES_RECONCILE",
+            gate_result=gate_result, requested_model=model, test_only=test_only)
+        result.update(quota_settlement=settlement, launch_started=None, real_model_request=None)
+        history.append_history(project, result)
+        return result
     launched = _envelope_status(started) in {"STARTED", "RUNNING"}
     if launched:
         gate.confirm_started()
@@ -957,7 +966,7 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
 
     status = _envelope_status(polled)
     if timed_out:
-        status = "TIMEOUT"
+        status = "TIMEOUT" if status in {"CANCELLED", "TIMEOUT"} else "UNCERTAIN"
     if status == "UNCERTAIN":
         try:
             reconciled = adapter.reconcile(
@@ -1014,33 +1023,8 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
     settle = gate.settle(status=status, launched=True, usage=usage,
                          session_id=session_id, observed_model=reported_model,
                          evidence="l01 bridge terminal", reason_code=reason)
-    has_positive_tokens = isinstance(usage, dict) and any(
-        isinstance(usage.get(k), (int, float)) and usage.get(k) > 0
-        for k in ("input_tokens", "output_tokens", "total_tokens")
-    )
-    if (
-        status == "UNCERTAIN"
-        and tier is ExecutionTier.LOCAL_TRUSTED_OWNER
-        and not has_positive_tokens
-        and (
-            timed_out
-            or (
-                state_document.get("status") in {"TIMEOUT", "CANCELLED", "FAILED", "UNCERTAIN", None}
-                and (polled or {}).get("reason_code") in {"TIMEOUT", "UNKNOWN_REQUIRES_RECONCILE", "NO_TERMINAL_RESULT", "POLL_FAILED", None}
-            )
-        )
-    ):
-        from personal import quota
-        rec = quota.reconcile_uncertain(
-            project,
-            client=spec.client_id,
-            reservation_id=gate_result.get("reservation_id") or -1,
-            outcome="released",
-            evidence=f"auto-release terminated {reason} with 0 tokens",
-        )
-        if isinstance(settle, dict):
-            settle["auto_reconciled"] = True
-            settle["reconcile_result"] = rec
+    # Missing usage cannot establish zero cost. Leave uncertain reservations
+    # with the existing quota owner until explicit reconciliation.
     if session_id:
         sessions.record(project, client=spec.client_id, session_id=str(session_id),
                         task=task, status="ACTIVE" if status in TERMINAL_OK else status,
