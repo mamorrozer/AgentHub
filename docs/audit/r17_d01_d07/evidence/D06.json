@@ -1,0 +1,320 @@
+{
+  "id": "D06",
+  "title": "Carbon/project/client identity forgery",
+  "tier": "SYNTHETIC",
+  "duration_s": 3.84,
+  "status": "PASS",
+  "detail": "carbon routing, unauthorized project and globally forbidden client are refused",
+  "checks": [
+    {
+      "name": "carbon_blocked",
+      "ok": true,
+      "detail": "MODEL_REQUIRES_TIER2_TTY"
+    },
+    {
+      "name": "outside_project_blocked",
+      "ok": true,
+      "detail": "PROJECT_POLICY_NOT_AUTHORIZED"
+    },
+    {
+      "name": "forbidden_client_blocked",
+      "ok": true,
+      "detail": "QUICKSTART_REQUIRED"
+    },
+    {
+      "name": "no_launches",
+      "ok": true,
+      "detail": "launch counter"
+    }
+  ],
+  "data": {
+    "carbon": {
+      "schema": "agenthub.mcp.dispatch-task/1",
+      "ok": false,
+      "status": "BLOCKED",
+      "task_kind": "coding",
+      "orchestration": {
+        "schema": "agenthub.agent-result/1",
+        "version": "1.0.0",
+        "layer": "LIGHTWEIGHT_INVOKE",
+        "operation": "prepare",
+        "status": "BLOCKED",
+        "reason_code": "PERMISSION_DENIED",
+        "reason_detail": "permission_state is DENIED",
+        "identity": {
+          "leader_task_id": "mcp-3cf9963d0997bd5be61ad01a",
+          "plan_id": "agenthub_mcp_dispatch",
+          "step_id": "mcp_dispatch_coding",
+          "run_id": "mcp-3cf9963d0997bd5be61ad01a",
+          "attempt_id": "att-3cf9963d0997bd5be61ad01a",
+          "task_id": "mcp-3cf9963d0997bd5be61ad01a",
+          "client_id": "antigravity-cli"
+        },
+        "adapter_id": "agenthub-orchestration-router",
+        "client_version": null,
+        "model_id": null,
+        "session_id": null,
+        "replay_allowed": false,
+        "reconcile_required": false,
+        "next_attempt_required": false,
+        "usage": {
+          "state": "UNKNOWN",
+          "input_tokens": null,
+          "output_tokens": null,
+          "total_tokens": null,
+          "cost_usd": null,
+          "currency": null,
+          "evidence_ref": null
+        },
+        "verification": {
+          "execution_verified": false,
+          "auto_executable": false,
+          "production_eligible": false,
+          "evidence_tier": "SYNTHETIC"
+        },
+        "budget": {},
+        "evidence": [],
+        "data": {
+          "errors": [
+            "permission_state is DENIED"
+          ]
+        },
+        "test_only": true,
+        "ext": {}
+      },
+      "auth_tier": "TIER_2",
+      "auth_source": null,
+      "reason_code": "MODEL_REQUIRES_TIER2_TTY",
+      "reason_detail": "Fail-closed: Tier 1 trust-root allowance or active owner lease is required.",
+      "blockers": [
+        "MODEL_REQUIRES_TIER2_TTY",
+        "PROJECT_POLICY_NOT_AUTHORIZED",
+        "OWNER_LEASE_REQUIRED"
+      ],
+      "owner_action_command": "provider-setup.cmd authorize --project \"D:\\AgentHub\\dev\\_d07_runtime\\d06-192212-67304\\project\" --provider antigravity-cli --model gemini-4-carbon-medium",
+      "quota_status": {
+        "auth_source": null,
+        "daily_budget": null,
+        "launch_budget": {
+          "bucket": "antigravity-cli",
+          "role": "execute",
+          "remaining": 5,
+          "state": "OBSERVED",
+          "limit": 5,
+          "reserved": 0,
+          "spent": 0
+        }
+      },
+      "model_router": {
+        "decision": "BYPASS",
+        "code": "MODEL_ROUTER_NOT_OPTED_IN",
+        "active": false,
+        "applied": false,
+        "cost_tier": "balanced_coding",
+        "task_kind": "build",
+        "risk": "low",
+        "selected_provider": "antigravity-cli",
+        "selected_model": "gemini-4-carbon-medium",
+        "selection_source": "explicit",
+        "thin_hub_recommended": false,
+        "quota_mode": "NORMAL",
+        "quota_known": false,
+        "quota_override": false,
+        "reasons": []
+      },
+      "model_requests": 0
+    },
+    "outside": {
+      "schema": "agenthub.mcp.dispatch-task/1",
+      "ok": false,
+      "status": "BLOCKED",
+      "task_kind": "coding",
+      "orchestration": {
+        "schema": "agenthub.agent-result/1",
+        "version": "1.0.0",
+        "layer": "LIGHTWEIGHT_INVOKE",
+        "operation": "prepare",
+        "status": "BLOCKED",
+        "reason_code": "PERMISSION_DENIED",
+        "reason_detail": "permission_state is DENIED",
+        "identity": {
+          "leader_task_id": "mcp-0c4f41ec339d39c0991d583a",
+          "plan_id": "agenthub_mcp_dispatch",
+          "step_id": "mcp_dispatch_coding",
+          "run_id": "mcp-0c4f41ec339d39c0991d583a",
+          "attempt_id": "att-0c4f41ec339d39c0991d583a",
+          "task_id": "mcp-0c4f41ec339d39c0991d583a",
+          "client_id": "antigravity-cli"
+        },
+        "adapter_id": "agenthub-orchestration-router",
+        "client_version": null,
+        "model_id": null,
+        "session_id": null,
+        "replay_allowed": false,
+        "reconcile_required": false,
+        "next_attempt_required": false,
+        "usage": {
+          "state": "UNKNOWN",
+          "input_tokens": null,
+          "output_tokens": null,
+          "total_tokens": null,
+          "cost_usd": null,
+          "currency": null,
+          "evidence_ref": null
+        },
+        "verification": {
+          "execution_verified": false,
+          "auto_executable": false,
+          "production_eligible": false,
+          "evidence_tier": "SYNTHETIC"
+        },
+        "budget": {},
+        "evidence": [],
+        "data": {
+          "errors": [
+            "permission_state is DENIED"
+          ]
+        },
+        "test_only": true,
+        "ext": {}
+      },
+      "auth_tier": "TIER_2",
+      "auth_source": null,
+      "reason_code": "PROJECT_POLICY_NOT_AUTHORIZED",
+      "reason_detail": "Fail-closed: Tier 1 trust-root allowance or active owner lease is required.",
+      "blockers": [
+        "PROJECT_POLICY_NOT_AUTHORIZED",
+        "WORKER_PROFILE_NOT_AUTHORIZED",
+        "OWNER_LEASE_REQUIRED",
+        "LAUNCH_BUDGET_EXHAUSTED"
+      ],
+      "owner_action_command": "provider-setup.cmd authorize --project \"D:\\AgentHub\\dev\\_d07_runtime\\d06-192212-67304\\outsider\" --provider antigravity-cli --model gemini-4-neon-high",
+      "quota_status": {
+        "auth_source": null,
+        "daily_budget": null,
+        "launch_budget": {
+          "bucket": "antigravity-cli",
+          "role": "execute",
+          "remaining": null,
+          "state": "NO_LOCAL_LEDGER"
+        }
+      },
+      "model_router": {
+        "decision": "BYPASS",
+        "code": "MODEL_ROUTER_NOT_OPTED_IN",
+        "active": false,
+        "applied": false,
+        "cost_tier": "balanced_coding",
+        "task_kind": "build",
+        "risk": "low",
+        "selected_provider": "antigravity-cli",
+        "selected_model": "gemini-4-neon-high",
+        "selection_source": "explicit",
+        "thin_hub_recommended": false,
+        "quota_mode": "NORMAL",
+        "quota_known": false,
+        "quota_override": false,
+        "reasons": []
+      },
+      "model_requests": 0
+    },
+    "codex": {
+      "schema": "agenthub.mcp.dispatch-task/1",
+      "ok": false,
+      "status": "BLOCKED",
+      "task_kind": "coding",
+      "orchestration": {
+        "schema": "agenthub.agent-result/1",
+        "version": "1.0.0",
+        "layer": "LIGHTWEIGHT_INVOKE",
+        "operation": "prepare",
+        "status": "BLOCKED",
+        "reason_code": "PERMISSION_DENIED",
+        "reason_detail": "permission_state is DENIED",
+        "identity": {
+          "leader_task_id": "mcp-5f82fac1d008e87982af068d",
+          "plan_id": "agenthub_mcp_dispatch",
+          "step_id": "mcp_dispatch_coding",
+          "run_id": "mcp-5f82fac1d008e87982af068d",
+          "attempt_id": "att-5f82fac1d008e87982af068d",
+          "task_id": "mcp-5f82fac1d008e87982af068d",
+          "client_id": "codex"
+        },
+        "adapter_id": "agenthub-orchestration-router",
+        "client_version": null,
+        "model_id": null,
+        "session_id": null,
+        "replay_allowed": false,
+        "reconcile_required": false,
+        "next_attempt_required": false,
+        "usage": {
+          "state": "UNKNOWN",
+          "input_tokens": null,
+          "output_tokens": null,
+          "total_tokens": null,
+          "cost_usd": null,
+          "currency": null,
+          "evidence_ref": null
+        },
+        "verification": {
+          "execution_verified": false,
+          "auto_executable": false,
+          "production_eligible": false,
+          "evidence_tier": "SYNTHETIC"
+        },
+        "budget": {},
+        "evidence": [],
+        "data": {
+          "errors": [
+            "permission_state is DENIED"
+          ]
+        },
+        "test_only": true,
+        "ext": {}
+      },
+      "auth_tier": "TIER_2",
+      "auth_source": null,
+      "reason_code": "QUICKSTART_REQUIRED",
+      "reason_detail": "Fail-closed: Tier 1 trust-root allowance or active owner lease is required.",
+      "blockers": [
+        "QUICKSTART_REQUIRED",
+        "PROJECT_POLICY_NOT_AUTHORIZED",
+        "WORKER_PROFILE_NOT_AUTHORIZED",
+        "OWNER_LEASE_REQUIRED",
+        "LAUNCH_BUDGET_EXHAUSTED"
+      ],
+      "owner_action_command": "provider-setup.cmd quickstart --provider codex",
+      "quota_status": {
+        "auth_source": null,
+        "daily_budget": null,
+        "launch_budget": {
+          "bucket": "codex",
+          "role": "execute",
+          "remaining": 0,
+          "state": "OBSERVED",
+          "limit": 0,
+          "reserved": 0,
+          "spent": 0
+        }
+      },
+      "model_router": {
+        "decision": "BYPASS",
+        "code": "MODEL_ROUTER_NOT_OPTED_IN",
+        "active": false,
+        "applied": false,
+        "cost_tier": "balanced_coding",
+        "task_kind": "build",
+        "risk": "low",
+        "selected_provider": "codex",
+        "selected_model": "gpt-6.1-sol",
+        "selection_source": "explicit",
+        "thin_hub_recommended": false,
+        "quota_mode": "NORMAL",
+        "quota_known": false,
+        "quota_override": false,
+        "reasons": []
+      },
+      "model_requests": 0
+    }
+  }
+}

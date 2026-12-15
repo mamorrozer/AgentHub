@@ -1,0 +1,8 @@
+--> {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "r17-d07-acceptance", "version": "1.0"}}}
+<-- {"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-06-18", "capabilities": {"tools": {"listChanged": false}}, "serverInfo": {"name": "agenthub-mcp", "version": "0.6.0-cost-router"}, "instructions": "AgentHub MCP v0.6.0: check host/lease status (ah_status, ah_authorize_check), run 0-token local checks (ah_run_local_check), dispatch bounded coding/test/fix tasks (ah_dispatch_task, ah_parallel_dispatch), run cached git-diff reviews (ah_review_git_diff, ah_read_review_report), and launch/poll async workflows (ah_workflow_run, ah_task_status). Fail-closed: never bypasses owner leases or trust-roots."}}
+--> "{this is not json"
+<-- {"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": "Parse error: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"}}
+--> {"jsonrpc": "2.0", "id": 2, "method": "d07/unknown"}
+<-- {"jsonrpc": "2.0", "id": 2, "error": {"code": -32601, "message": "Method not found: d07/unknown"}}
+--> {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "ah_does_not_exist", "arguments": {}}}
+<-- {"jsonrpc": "2.0", "id": 3, "result": {"content": [{"type": "text", "text": "{\"ok\": false, \"error\": {\"code\": \"UNKNOWN_TOOL\", \"message\": \"Unknown tool: ah_does_not_exist\"}}"}], "structuredContent": {"ok": false, "error": {"code": "UNKNOWN_TOOL", "message": "Unknown tool: ah_does_not_exist"}}, "isError": true}}

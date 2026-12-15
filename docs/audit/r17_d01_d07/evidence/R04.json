@@ -1,0 +1,108 @@
+{
+  "id": "R04",
+  "title": "Fastpath local-vs-model routing",
+  "tier": "REAL_LOCAL",
+  "duration_s": 0.11,
+  "status": "PASS",
+  "detail": "fastpath keeps deterministic work local and ambiguous work on a model route",
+  "checks": [
+    {
+      "name": "format_local",
+      "ok": true,
+      "detail": {
+        "schema": "agenthub.effops.fastpath/1.route",
+        "route": "local",
+        "model_calls": 0,
+        "reasons": [
+          "deterministic operation; no model needed"
+        ],
+        "acceptance_required": true,
+        "override": false
+      }
+    },
+    {
+      "name": "fix_requires_model",
+      "ok": true,
+      "detail": {
+        "schema": "agenthub.effops.fastpath/1.route",
+        "route": "fastpath",
+        "model_calls": 1,
+        "reasons": [
+          "single objective; one worker is enough"
+        ],
+        "acceptance_required": true,
+        "override": false
+      }
+    },
+    {
+      "name": "run_only_test_local",
+      "ok": true,
+      "detail": {
+        "schema": "agenthub.effops.fastpath/1.route",
+        "route": "local",
+        "model_calls": 0,
+        "reasons": [
+          "existing test/verify command; no model needed"
+        ],
+        "acceptance_required": true,
+        "override": false
+      }
+    },
+    {
+      "name": "bare_test_not_local",
+      "ok": true,
+      "detail": {
+        "schema": "agenthub.effops.fastpath/1.route",
+        "route": "fastpath",
+        "model_calls": 1,
+        "reasons": [
+          "single objective; one worker is enough"
+        ],
+        "acceptance_required": true,
+        "override": false
+      }
+    }
+  ],
+  "data": {
+    "format": {
+      "schema": "agenthub.effops.fastpath/1.route",
+      "route": "local",
+      "model_calls": 0,
+      "reasons": [
+        "deterministic operation; no model needed"
+      ],
+      "acceptance_required": true,
+      "override": false
+    },
+    "fix": {
+      "schema": "agenthub.effops.fastpath/1.route",
+      "route": "fastpath",
+      "model_calls": 1,
+      "reasons": [
+        "single objective; one worker is enough"
+      ],
+      "acceptance_required": true,
+      "override": false
+    },
+    "run_only_test": {
+      "schema": "agenthub.effops.fastpath/1.route",
+      "route": "local",
+      "model_calls": 0,
+      "reasons": [
+        "existing test/verify command; no model needed"
+      ],
+      "acceptance_required": true,
+      "override": false
+    },
+    "test_no_run": {
+      "schema": "agenthub.effops.fastpath/1.route",
+      "route": "fastpath",
+      "model_calls": 1,
+      "reasons": [
+        "single objective; one worker is enough"
+      ],
+      "acceptance_required": true,
+      "override": false
+    }
+  }
+}

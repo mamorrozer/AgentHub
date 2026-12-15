@@ -1,0 +1,2 @@
+[BUILD_ID_NOTE] build_id 已变化（status.json=v061-r17-a07-r2 / VERSION.json=v061-r17-d01-integration-rc），仅提示，不阻断
+[OK] 展示状态一致：index.html / status.js / README 均与 docs/website/status.json 对齐

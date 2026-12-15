@@ -1,0 +1,455 @@
+{
+  "schema": "agenthub.release-guard/2",
+  "source": "D:\\AgentHub\\dev\\r17-d01-freeze",
+  "mode": "tree",
+  "ok": true,
+  "blocking_total": 0,
+  "info_total": 11,
+  "license": {
+    "path": "LICENSE",
+    "present": true,
+    "notice_present": false,
+    "spdx": "MIT",
+    "status": "DECLARED"
+  },
+  "policy": {
+    "schema": "agenthub.release-policy/1",
+    "generated_by": "scripts/release_guard.py",
+    "exclude_dir_names": [
+      ".af04_backup",
+      ".af04_state",
+      ".agenthub_personal",
+      ".ahmig",
+      ".git",
+      ".mypy_cache",
+      ".n01_backup",
+      ".preview",
+      ".pytest_cache",
+      ".ruff_cache",
+      ".shots",
+      ".venv",
+      ".venv.previous",
+      "__pycache__",
+      "venv"
+    ],
+    "exclude_rel_dirs": [
+      ".context_store",
+      ".github",
+      "config/panel/state",
+      "data",
+      "docs/host_lifecycle_evidence",
+      "evidence",
+      "modules/s05_browser_workspace/evidence",
+      "modules/s05_browser_workspace/var",
+      "modules/s08_desktop_workspace/evidence",
+      "modules/s08_desktop_workspace/runtime",
+      "modules/s08_desktop_workspace/tools",
+      "panel/state",
+      "private",
+      "projects",
+      "runs",
+      "runtime",
+      "scripts/state",
+      "secrets",
+      "src/modules/s05_browser_workspace/evidence",
+      "src/modules/s05_browser_workspace/var",
+      "src/modules/s08_desktop_workspace/evidence",
+      "src/modules/s08_desktop_workspace/runtime",
+      "src/modules/s08_desktop_workspace/tools",
+      "src/workspace/V14词频统计",
+      "src/workspace/evidence",
+      "src/workspace/imp__ext_sample",
+      "src/workspace/runtime",
+      "tools/browser/downloads",
+      "tools/browser/evidence",
+      "tools/browser/logs",
+      "tools/browser/node_modules/.bin",
+      "tools/browser/profiles",
+      "tools/browser/uploads",
+      "tools/browser/var",
+      "tools/l03/V14词频统计",
+      "tools/l03/evidence",
+      "tools/l03/var",
+      "tools/local_bridge/var",
+      "workers",
+      "workspace/V14词频统计",
+      "workspace/evidence",
+      "workspace/imp__ext_sample",
+      "workspace/runtime"
+    ],
+    "exclude_file_names": [
+      "RELEASE_DRAFT.md",
+      "RELEASE_NOTES_v0.2.0-preview.md",
+      "REPORT_v0.2.0-preview.md",
+      "STATE.json",
+      "audit.jsonl",
+      "budget_overrides.json",
+      "controller.jsonl",
+      "events.jsonl",
+      "guest_actions.jsonl",
+      "guest_audit.jsonl",
+      "l02_events.jsonl",
+      "operations.jsonl",
+      "session_index.json",
+      "state.lock"
+    ],
+    "exclude_suffixes": [
+      ".db",
+      ".log",
+      ".pyc",
+      ".sqlite",
+      ".sqlite3"
+    ],
+    "deny_paths": [
+      ".agent_task_codex.txt",
+      "LICENSE_OPTIONS.md",
+      "RESULT.json",
+      "adapters/antigravity/tests/TEST_RESULTS.json",
+      "adapters/client_integration/tests/TEST_RESULTS.json",
+      "antigravity/tests/TEST_RESULTS.json",
+      "client_integration/tests/TEST_RESULTS.json",
+      "config.json",
+      "config.local.json",
+      "config/data_root.json",
+      "config/panel/n03_panel_config.json",
+      "config/panel_port.json",
+      "docs/DEPLOY_CHECKLIST.md",
+      "docs/DEPLOY_GUIDE_v0.3.0.md",
+      "docs/INSTALL_EXPERIENCE_REPORT.md",
+      "docs/J05_FINAL_ACCEPTANCE_REPORT.md",
+      "docs/P02_CORRECTIONS.md",
+      "docs/PORTABILITY_REPORT.md",
+      "docs/PRODUCTION_HOST_LIFECYCLE_TEST_REPORT.md",
+      "docs/Q01_DEPLOYMENT.md",
+      "docs/UI_ACCEPTANCE_REPORT.md",
+      "docs/V05_INTEGRATION_RESULTS.json",
+      "docs/host_lifecycle_evidence/RESULT.json",
+      "docs/security_qualification/RAW_TEST_LOG.txt",
+      "docs/security_qualification/RESULT.json",
+      "first_run.receipt.json",
+      "panel/n03_panel_config.json",
+      "src/personal/controller/cli.py.l04.bak",
+      "src/testing_studio/tools/snap1_probe.exe",
+      "tools/browser/REPORT_K06.md",
+      "tools/browser/node_modules/.package-lock.json",
+      "tools/l03/REPORT_L03.md",
+      "tools/local_bridge/K07_REPORT.md",
+      "tools/local_bridge/config/demo.json"
+    ],
+    "deny_path_reasons": {
+      ".agent_task_codex.txt": {
+        "category": "internal_process",
+        "reason": "worktree implementation instructions are not product content"
+      },
+      "LICENSE_OPTIONS.md": {
+        "category": "license",
+        "reason": "a licence chooser in the root reads like a licence grant; history lives under docs/"
+      },
+      "RESULT.json": {
+        "category": "internal_report",
+        "reason": "generated host lifecycle delivery report contains local worktree paths"
+      },
+      "adapters/antigravity/tests/TEST_RESULTS.json": {
+        "category": "test_runtime",
+        "reason": "generated test results contain machine-specific runtime facts"
+      },
+      "adapters/client_integration/tests/TEST_RESULTS.json": {
+        "category": "test_runtime",
+        "reason": "generated test results contain machine-specific runtime facts"
+      },
+      "antigravity/tests/TEST_RESULTS.json": {
+        "category": "test_runtime",
+        "reason": "generated test results contain machine-specific runtime facts"
+      },
+      "client_integration/tests/TEST_RESULTS.json": {
+        "category": "test_runtime",
+        "reason": "generated test results contain machine-specific runtime facts"
+      },
+      "config.json": {
+        "category": "runtime_generated",
+        "reason": "root configuration written by the first-run wizard; keep config.example.json as the template"
+      },
+      "config.local.json": {
+        "category": "runtime_generated",
+        "reason": "local settings for the current installation"
+      },
+      "config/data_root.json": {
+        "category": "runtime_generated",
+        "reason": "binds the current installation to its external data directory"
+      },
+      "config/panel/n03_panel_config.json": {
+        "category": "runtime_generated",
+        "reason": "written by the N03 panel on first run, per machine"
+      },
+      "config/panel_port.json": {
+        "category": "runtime_generated",
+        "reason": "records the port used by the current installation"
+      },
+      "docs/DEPLOY_CHECKLIST.md": {
+        "category": "stale_doc",
+        "reason": "v0.3.0 deployment checklist; superseded by docs/INSTALL_AND_USAGE_*.md"
+      },
+      "docs/DEPLOY_GUIDE_v0.3.0.md": {
+        "category": "stale_doc",
+        "reason": "describes v0.3.0 files that are not in this package"
+      },
+      "docs/INSTALL_EXPERIENCE_REPORT.md": {
+        "category": "internal_report",
+        "reason": "install experience study is internal process material"
+      },
+      "docs/J05_FINAL_ACCEPTANCE_REPORT.md": {
+        "category": "internal_report",
+        "reason": "J05 acceptance report is development process material, not product docs"
+      },
+      "docs/P02_CORRECTIONS.md": {
+        "category": "internal_report",
+        "reason": "P02 correction log is internal process material"
+      },
+      "docs/PORTABILITY_REPORT.md": {
+        "category": "internal_report",
+        "reason": "portability study is internal process material"
+      },
+      "docs/PRODUCTION_HOST_LIFECYCLE_TEST_REPORT.md": {
+        "category": "internal_report",
+        "reason": "host lifecycle qualification report is internal evidence, not product documentation"
+      },
+      "docs/Q01_DEPLOYMENT.md": {
+        "category": "internal_report",
+        "reason": "Q01 deployment note is internal process material"
+      },
+      "docs/UI_ACCEPTANCE_REPORT.md": {
+        "category": "internal_report",
+        "reason": "UI acceptance report is development process material, not product docs"
+      },
+      "docs/V05_INTEGRATION_RESULTS.json": {
+        "category": "internal_report",
+        "reason": "integration evidence index references local external evidence and is not product documentation"
+      },
+      "docs/host_lifecycle_evidence/RESULT.json": {
+        "category": "internal_report",
+        "reason": "generated host lifecycle delivery report contains local worktree paths"
+      },
+      "docs/security_qualification/RAW_TEST_LOG.txt": {
+        "category": "test_runtime",
+        "reason": "raw security qualification log contains machine-specific runtime paths"
+      },
+      "docs/security_qualification/RESULT.json": {
+        "category": "internal_report",
+        "reason": "generated security qualification result is internal evidence"
+      },
+      "first_run.receipt.json": {
+        "category": "runtime_generated",
+        "reason": "first-run wizard receipt for the current installation"
+      },
+      "panel/n03_panel_config.json": {
+        "category": "runtime_generated",
+        "reason": "written by the N03 panel on first run, per machine"
+      },
+      "src/personal/controller/cli.py.l04.bak": {
+        "category": "dev_residue",
+        "reason": "editor backup of a superseded controller CLI"
+      },
+      "src/testing_studio/tools/snap1_probe.exe": {
+        "category": "dev_residue",
+        "reason": "compiled probe binary from the developer machine"
+      },
+      "tools/browser/REPORT_K06.md": {
+        "category": "internal_report",
+        "reason": "K06 module report is internal process material"
+      },
+      "tools/browser/node_modules/.package-lock.json": {
+        "category": "build_metadata",
+        "reason": "npm-generated installation metadata; the pinned package lock is shipped separately"
+      },
+      "tools/l03/REPORT_L03.md": {
+        "category": "internal_report",
+        "reason": "L03 module report is internal process material"
+      },
+      "tools/local_bridge/K07_REPORT.md": {
+        "category": "internal_report",
+        "reason": "K07 module report is internal process material"
+      },
+      "tools/local_bridge/config/demo.json": {
+        "category": "runtime_generated",
+        "reason": "generated by `node tools/init-demo.mjs` on first use"
+      }
+    },
+    "deny_prefixes": [
+      "docs/archive",
+      "docs/audit",
+      "docs/internal"
+    ],
+    "runtime_generated": {
+      "config/panel/n03_panel_config.json": "generated by `python -m agenthub_n03 panel` on first run",
+      "render/": "client configs rendered by scripts/render_client_configs.py",
+      "tools/browser/var/": "browser evidence/downloads/uploads/profiles",
+      "tools/local_bridge/config/demo.json": "generated by `node tools/init-demo.mjs`"
+    },
+    "allow_vendor": {
+      "playwright_core": {
+        "path": "tools/browser/node_modules",
+        "version": "1.64.0",
+        "hash_list": "tools/browser/NODE_MODULES_SHA256.txt",
+        "rule": "version must equal 1.64.0 and every file must match the recorded hash"
+      },
+      "wheels": {
+        "path": "wheels",
+        "files": {
+          "cffi-2.1.1-cp312-cp312-win_amd64.whl": "f53e442b08449d42821fa4a4fba000095af9f62742a500f978a9f557ec44339a",
+          "cryptography-50.0.2-cp311-abi3-win_amd64.whl": "7afa5a6602a9f29af1f3a2965f831bae7c9d5d597b7cbb716d41ab3b7d89879c",
+          "pycparser-3.12-py3-none-any.whl": "a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e"
+        },
+        "rule": "exactly these pinned wheels, nothing else"
+      }
+    },
+    "license": {
+      "project_license": "MIT",
+      "license_file": "LICENSE",
+      "rule": "MIT License declared in root LICENSE file",
+      "official_build_gate": "LICENSE required; Apache-2.0 additionally requires NOTICE"
+    },
+    "doc_rules": [
+      {
+        "path": "THIRD_PARTY_NOTICES.md",
+        "must_contain": [
+          "cryptography",
+          "cffi",
+          "pycparser",
+          "playwright-core",
+          "1.64.0",
+          "ThirdPartyNotices.txt",
+          "webp_codec.LICENSE",
+          "utilsBundle.js.LICENSE",
+          "serverRegistry.js.LICENSE"
+        ],
+        "must_not_contain": [
+          "v0.3.0-dev",
+          "The two projects under"
+        ]
+      },
+      {
+        "path": "docs/LICENSE_HISTORY.md",
+        "must_contain": [
+          "wheels/"
+        ],
+        "must_not_contain": [
+          "不随源码树分发"
+        ]
+      },
+      {
+        "path": "docs/LICENSE_REVIEW.md",
+        "must_contain": [
+          "wheels/"
+        ],
+        "must_not_contain": [
+          "不随包分发"
+        ]
+      },
+      {
+        "path": "START_HERE.md",
+        "must_not_contain": [
+          "包内保留 5 份内部任务报告"
+        ]
+      },
+      {
+        "path": "README.en.md",
+        "must_not_contain": [
+          "RESULT.json",
+          "docs/DEPLOY_GUIDE_v0.3.0.md"
+        ]
+      }
+    ]
+  },
+  "findings": [
+    {
+      "code": "DENIED_PATH",
+      "path": "docs/host_lifecycle_evidence/RESULT.json",
+      "severity": "BLOCKER",
+      "blocking": false,
+      "detail": "policy excludes this file from the release package"
+    },
+    {
+      "code": "DENIED_PATH",
+      "path": "docs/PRODUCTION_HOST_LIFECYCLE_TEST_REPORT.md",
+      "severity": "BLOCKER",
+      "blocking": false,
+      "detail": "policy excludes this file from the release package"
+    },
+    {
+      "code": "DENIED_PATH",
+      "path": "docs/security_qualification/RAW_TEST_LOG.txt",
+      "severity": "BLOCKER",
+      "blocking": false,
+      "detail": "policy excludes this file from the release package"
+    },
+    {
+      "code": "DENIED_PATH",
+      "path": "docs/security_qualification/RESULT.json",
+      "severity": "BLOCKER",
+      "blocking": false,
+      "detail": "policy excludes this file from the release package"
+    },
+    {
+      "code": "DENIED_PATH",
+      "path": "docs/V05_INTEGRATION_RESULTS.json",
+      "severity": "BLOCKER",
+      "blocking": false,
+      "detail": "policy excludes this file from the release package"
+    },
+    {
+      "code": "DENIED_PATH",
+      "path": "tools/browser/node_modules/.package-lock.json",
+      "severity": "BLOCKER",
+      "blocking": false,
+      "detail": "policy excludes this file from the release package"
+    },
+    {
+      "code": "DENIED_PREFIX",
+      "path": "docs/archive",
+      "severity": "BLOCKER",
+      "blocking": false,
+      "detail": "policy excludes this directory from the release package"
+    },
+    {
+      "code": "DENIED_PREFIX",
+      "path": "docs/audit",
+      "severity": "BLOCKER",
+      "blocking": false,
+      "detail": "policy excludes this directory from the release package"
+    },
+    {
+      "code": "VENDOR_OK",
+      "path": "tools/browser/node_modules",
+      "severity": "INFO",
+      "blocking": false,
+      "detail": "115 files match 1.64.0"
+    },
+    {
+      "code": "WHEELS_OK",
+      "path": "wheels/",
+      "severity": "INFO",
+      "blocking": false,
+      "detail": "3 pinned wheels match their recorded hashes"
+    },
+    {
+      "code": "LICENSE_OK",
+      "path": "LICENSE",
+      "severity": "INFO",
+      "blocking": false,
+      "detail": "MIT declared"
+    }
+  ],
+  "portability": {
+    "files_scanned": 1662,
+    "findings_total": 456,
+    "blocking_total": 0,
+    "acknowledged_total": 17,
+    "excluded_total": 439,
+    "by_class": {
+      "USER_PATH": 331,
+      "INTERNAL_PROJECT_ROOT": 114,
+      "AUTHOR_DEV_ROOT": 1,
+      "AUTHOR_TOOLCHAIN": 10
+    }
+  }
+}

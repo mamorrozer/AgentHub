@@ -1,0 +1,24 @@
+.......................................................F............
+======================================================================
+FAIL: test_two_supervisors_compete_for_one_launch (tests.test_d04_runtime_supervisor.RuntimeSupervisorTests.test_two_supervisors_compete_for_one_launch)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_d04_runtime_supervisor.py", line 192, in test_two_supervisors_compete_for_one_launch
+    self.assertEqual([peer.wait(timeout=40) for peer in peers], [0, 0])
+AssertionError: Lists differ: [1, 0] != [0, 0]
+
+First differing element 0:
+1
+0
+
+- [1, 0]
+?  ^
+
++ [0, 0]
+?  ^
+
+
+----------------------------------------------------------------------
+Ran 68 tests in 84.810s
+
+FAILED (failures=1)

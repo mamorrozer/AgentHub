@@ -1,0 +1,26 @@
+test_001_layer_parity (tests.test_a12_cross_layer_acceptance.A12AcceptanceTests.test_001_layer_parity) ... ok
+test_002_local_first_zero_model_calls (tests.test_a12_cross_layer_acceptance.A12AcceptanceTests.test_002_local_first_zero_model_calls) ... ok
+test_003_workbuddy_cn_manual_handoff (tests.test_a12_cross_layer_acceptance.A12AcceptanceTests.test_003_workbuddy_cn_manual_handoff) ... ok
+test_004_unknown_authority_fail_closed (tests.test_a12_cross_layer_acceptance.A12AcceptanceTests.test_004_unknown_authority_fail_closed) ... ok
+test_005_forged_verified_cannot_execute (tests.test_a12_cross_layer_acceptance.A12AcceptanceTests.test_005_forged_verified_cannot_execute) ... ok
+test_005b_result_verification_cannot_be_forged (tests.test_a12_cross_layer_acceptance.A12AcceptanceTests.test_005b_result_verification_cannot_be_forged) ... ok
+test_006_idempotent_dispatch_and_duplicate_rejection (tests.test_a12_cross_layer_acceptance.A12AcceptanceTests.test_006_idempotent_dispatch_and_duplicate_rejection) ... ok
+test_007_multi_worker_budget_contention (tests.test_a12_cross_layer_acceptance.A12AcceptanceTests.test_007_multi_worker_budget_contention) ... ok
+test_008_fault_scenarios (tests.test_a12_cross_layer_acceptance.A12AcceptanceTests.test_008_fault_scenarios) ... ok
+test_009_uncertain_no_auto_replay (tests.test_a12_cross_layer_acceptance.A12AcceptanceTests.test_009_uncertain_no_auto_replay) ... ok
+test_010_evidence_reconciliation (tests.test_a12_cross_layer_acceptance.A12AcceptanceTests.test_010_evidence_reconciliation) ... ok
+test_010b_workbuddy_unknown_credits (tests.test_a12_cross_layer_acceptance.A12AcceptanceTests.test_010b_workbuddy_unknown_credits) ... ok
+test_011_unknown_usage_never_zero (tests.test_a12_cross_layer_acceptance.A12AcceptanceTests.test_011_unknown_usage_never_zero) ... ok
+test_012_b01_dispatch_pending (tests.test_a12_cross_layer_acceptance.A12AcceptanceTests.test_012_b01_dispatch_pending) ... skipped '待接入: b01.dispatch — OrchestrationRouter.execute / execute_owner_step on r17/b01-core, not in 6a506de'
+test_013_b03_async_submit_pending (tests.test_a12_cross_layer_acceptance.A12AcceptanceTests.test_013_b03_async_submit_pending) ... skipped '待接入: b03.async_submit — submit(task) -> run_id with terminal or UNCERTAIN lifecycle event stream'
+test_014_mcp_entry_parity_pending (tests.test_a12_cross_layer_acceptance.A12AcceptanceTests.test_014_mcp_entry_parity_pending) ... skipped '待接入: mcp.entry_parity — both MCP entrypoints route through the B01 shared control plane'
+test_015_b01_executor_pending (tests.test_a12_cross_layer_acceptance.A12AcceptanceTests.test_015_b01_executor_pending) ... skipped '待接入: b01.executor — r17/b01-core adds ExecutorPort/execute/runtime.py/resources.py; not merged at baseline'
+test_016_b03_b06_supervisor_pending (tests.test_a12_cross_layer_acceptance.A12AcceptanceTests.test_016_b03_b06_supervisor_pending) ... skipped '待接入: b03.supervisor — r17/b03-r2 + r17/b06-supervisor add execution_supervisor/quarantine_expired; not merged'
+
+----------------------------------------------------------------------
+Ran 18 tests in 1.825s
+
+OK (skipped=5)
+
+A12 evidence: D:\AgentHub\temp\d01\a12-runs\run-1797332257632
+A12 counts: {'PASS': 13, 'FAIL': 0, 'BLOCKED': 0, 'NOT_VERIFIED': 0, 'PENDING': 5}  unittest: {'tests': 18, 'failures': 0, 'errors': 0, 'skipped': 5, 'expected_failures': 0}

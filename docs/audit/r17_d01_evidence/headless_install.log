@@ -1,0 +1,21 @@
+== AgentHub 安装（AF04 受控安装，5 步）==
+  版本   : 0.6.1-preview-candidate  build v061-r17-d01-integration-rc
+  安装位置: D:\AgentHub\temp\d01\headless\app  [ASCII]
+  日志   : D:\AgentHub\temp\d01\headless\app\.af04_state\logs
+[1/5] 解释器与支持矩阵 ...
+      OK C:\Users\Song\AppData\Local\Programs\Python\Python312\python.exe  Python 3.12.10  [VERIFIED]
+[2/5] 创建独立 .venv ...
+      OK (8.1s)  D:\AgentHub\temp\d01\headless\app\.venv\Scripts\python.exe
+[3/5] 记录 venv 来源 ...
+      OK (0.3s)
+[4/5] 离线安装依赖（wheels） ...
+      · 离线索引 Looking in links: d:\AgentHub\temp\d01\headless\app\wheels
+      · 安装 pycparser, cffi, cryptography
+      · 完成 cffi-2.1.1 cryptography-50.0.2 pycparser-3.12
+      OK (5.6s)
+[5/5] 环境自检 doctor ...
+      WARN (0.2s)  → doctor.cmd --explain 查看原因
+
+[DONE] 安装完成
+[NEXT] wizard.cmd   （显示数据根/端口后再写入配置）
+[NEXT] start.cmd    （启动后显示版本/实例/诊断入口）

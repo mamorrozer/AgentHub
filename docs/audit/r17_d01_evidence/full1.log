@@ -1,0 +1,840 @@
+.............sssss............................................................................................................................F....EE........................EF.EE....................E.......[AgentHub runtime] component=panel status=WARN version=0.6.1-preview-candidate build=v061-r17-d01-integration-rc root=D:\AgentHub\dev\r17-d01-integration-rc python=C:\Users\Song\AppData\Local\Programs\Python\Python312\python.exe
+.............[v0.4.0] 程序根：D:\AgentHub\dev\r17-d01-integration-rc
+[v0.4.0] 数据根：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_v4sxzcmc\data
+[v0.4.0] N02 配置：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_v4sxzcmc\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_v4sxzcmc\data
+IDENT  D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_v4sxzcmc\data\integration\identity.json
+S10-RC 0
+[v0.4.0] 程序根：D:\AgentHub\dev\r17-d01-integration-rc
+[v0.4.0] 数据根：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_n1eamebf\data
+[v0.4.0] N02 配置：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_n1eamebf\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_n1eamebf\data
+IDENT  D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_n1eamebf\data\integration\identity.json
+S10-RC 0
+{"ok": true, "root": "D:\\AgentHub\\dev\\_ah_safe_test_tmp\\ah_closure_ctd_n1eamebf\\data\\devops", "layout": ["goals", "drafts", "task_briefs", "dev_workspaces", "patches", "checks", "merge", "release", "state", "preflight", "reports", "ui/data", "evidence", "repair"]}
+[v0.4.0] 程序根：D:\AgentHub\dev\r17-d01-integration-rc
+[v0.4.0] 数据根：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_jinnvid0\data
+[v0.4.0] N02 配置：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_jinnvid0\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_jinnvid0\data
+IDENT  D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_jinnvid0\data\integration\identity.json
+S10-RC 0
+[v0.4.0] 程序根：D:\AgentHub\dev\r17-d01-integration-rc
+[v0.4.0] 数据根：C:\Users\Song\AppData\Local\Temp\ah_closure_ro_6xxxtbkv\data
+[v0.4.0] N02 配置：C:\Users\Song\AppData\Local\Temp\ah_closure_ro_6xxxtbkv\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   C:\Users\Song\AppData\Local\Temp\ah_closure_ro_6xxxtbkv\data
+IDENT  C:\Users\Song\AppData\Local\Temp\ah_closure_ro_6xxxtbkv\data\integration\identity.json
+S10-RC 0
+[v0.4.0] 程序根：D:\AgentHub\dev\r17-d01-integration-rc
+[v0.4.0] 数据根：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_60jiqnkk\data
+[v0.4.0] N02 配置：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_60jiqnkk\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_60jiqnkk\data
+IDENT  D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_60jiqnkk\data\integration\identity.json
+S10-RC 0
+[v0.4.0] 程序根：D:\AgentHub\dev\r17-d01-integration-rc
+[v0.4.0] 数据根：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_mhytavm8\data
+[v0.4.0] N02 配置：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_mhytavm8\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_mhytavm8\data
+IDENT  D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_mhytavm8\data\integration\identity.json
+S10-RC 0
+[v0.4.0] 程序根：D:\AgentHub\dev\r17-d01-integration-rc
+[v0.4.0] 数据根：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_5ljdknzn\data
+[v0.4.0] N02 配置：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_5ljdknzn\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_5ljdknzn\data
+IDENT  D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_5ljdknzn\data\integration\identity.json
+S10-RC 0
+[v0.4.0] 程序根：D:\AgentHub\dev\r17-d01-integration-rc
+[v0.4.0] 数据根：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_p0ao8cro\data
+[v0.4.0] N02 配置：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_p0ao8cro\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_p0ao8cro\data
+IDENT  D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_p0ao8cro\data\integration\identity.json
+S10-RC 0
+{
+  "ok": false,
+  "code": "CLI_ERROR",
+  "error": "S03 approval requires a real local TTY"
+}
+== AgentHub 安装（AF04 受控安装，5 步）==
+  版本   : test  build test
+  安装位置: C:\Users\Song\AppData\Local\Temp\tmp5irzc2_s  [test]
+  日志   : C:\Users\Song\AppData\Local\Temp\tmp5irzc2_s\.af04_state\logs
+[1/5] 解释器与支持矩阵 ...
+      OK C:\Users\Song\AppData\Local\Programs\Python\Python312\python.exe  Python 3.12.10  [None]
+[2/5] 创建独立 .venv ... SKIP（断点续装：已存在）
+[3/5] 记录 venv 来源 ...
+      OK (0.0s)
+
+[STOP] E_WHEELS_MISSING
+[HINT] 修复后：install.cmd --resume（断点续装，不重复已完成步骤）
+[HINT] 需要支持时：diagnose.cmd --copy（脱敏、可复制）
+....................................................................................................................[registry] antigravity: AGY_CLI_SHA_MISMATCH: AGY_CLI_SHA_MISMATCH: agy.exe 的 SHA-256 与固定值不一致，fail-closed
+.............F.F..F.................................................F...F.................FFFFFF...........................................................................................................................................................................................FFFFFF....EE.E...............F........EEE...............................EE.............................................E.....E.sss.........................................................Exception in thread Thread-663 (_readerthread):
+Traceback (most recent call last):
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1075, in _bootstrap_inner
+    self.run()
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1012, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\subprocess.py", line 1599, in _readerthread
+    buffer.append(fh.read())
+                  ^^^^^^^^^
+  File "<frozen codecs>", line 322, in decode
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0xb4 in position 138: invalid start byte
+..F...E..Waiting for interactive local approval for SYNTHETIC
+Session paused; task, ledger and authorization epochs preserved.
+.Waiting for interactive local approval for SYNTHETIC
+Session paused; task, ledger and authorization epochs preserved.
+...Waiting for interactive local approval for SYNTHETIC
+Session paused; task, ledger and authorization epochs preserved.
+Waiting for interactive local approval for SYNTHETIC
+Session paused; task, ledger and authorization epochs preserved.
+.....Waiting for interactive local approval for SYNTHETIC
+Session paused; task, ledger and authorization epochs preserved.
+Waiting for interactive local approval for SYNTHETIC
+Session paused; task, ledger and authorization epochs preserved.
+Waiting for interactive local approval for SYNTHETIC
+Session paused; task, ledger and authorization epochs preserved.
+Waiting for interactive local approval for SYNTHETIC
+Session paused; task, ledger and authorization epochs preserved.
+..................................................{
+  "ok": false,
+  "error": "PermissionError",
+  "detail": "TTY_REQUIRED: trust init must be run from an interactive local terminal"
+}
+{
+  "ok": true,
+  "code": "OK",
+  "detail": "host trust verified",
+  "manifest_path": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmpagmcm2io\\data_root\\config\\host_trust.json",
+  "data_root": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmpagmcm2io\\data_root",
+  "trust_profile": "LOCAL_TRUSTED_OWNER",
+  "execution_mode": "LOCAL_TRUSTED_OWNER",
+  "isolation_claim": "LOCAL_OWNER_JOB_LIFECYCLE_NOT_A_SANDBOX",
+  "backend_id": "windows-job",
+  "key_provider_kind": "windows_dpapi",
+  "key_mode": "LOCAL_SEALED",
+  "host_instance_id": "AH-HOST-OWNER-E46B74AE8E57",
+  "consumer_id": "AH-PERSONAL-OWNER",
+  "owner_identity": "Song",
+  "host_key_id": "8e8c7fb6e6dea033fda8547c592f34d920ffc11e20522ce7dc309dcc009af194",
+  "authority_key_id": "1265be70337c9adebe3914c3a18accfd873cbdeacf7f07f7b6b447eac7f1208d",
+  "allowed_providers": [
+    "antigravity-cli",
+    "codex"
+  ],
+  "key_dir": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmpagmcm2io\\data_root\\keys\\host_trust",
+  "host_sid": "S-1-5-21-2512887839-1262954501-4183974643-1002"
+}
+{
+  "schema": "agenthub.provider-doctor/1",
+  "checked_at": "2026-12-15T10:24:30.507+00:00",
+  "read_only": true,
+  "host_trust": {
+    "ok": true,
+    "code": "OK",
+    "detail": "host trust verified",
+    "manifest_path": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmpagmcm2io\\data_root\\config\\host_trust.json",
+    "data_root": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmpagmcm2io\\data_root",
+    "trust_profile": "LOCAL_TRUSTED_OWNER",
+    "execution_mode": "LOCAL_TRUSTED_OWNER",
+    "isolation_claim": "LOCAL_OWNER_JOB_LIFECYCLE_NOT_A_SANDBOX",
+    "backend_id": "windows-job",
+    "key_provider_kind": "windows_dpapi",
+    "key_mode": "LOCAL_SEALED",
+    "host_instance_id": "AH-HOST-OWNER-E46B74AE8E57",
+    "consumer_id": "AH-PERSONAL-OWNER",
+    "owner_identity": "Song",
+    "host_key_id": "8e8c7fb6e6dea033fda8547c592f34d920ffc11e20522ce7dc309dcc009af194",
+    "authority_key_id": "1265be70337c9adebe3914c3a18accfd873cbdeacf7f07f7b6b447eac7f1208d",
+    "allowed_providers": [
+      "antigravity-cli",
+      "codex"
+    ],
+    "key_dir": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmpagmcm2io\\data_root\\keys\\host_trust",
+    "host_sid": "S-1-5-21-2512887839-1262954501-4183974643-1002"
+  },
+  "backends": {
+    "windows-job": {
+      "backend_id": "windows-job",
+      "supported": true,
+      "code": "JOB_LIFECYCLE_AVAILABLE",
+      "detail": "Job Object created with active-process and kill-on-close limits",
+      "platform": "windows",
+      "lifecycle_control": "JOB_OBJECT",
+      "is_sandbox": false,
+      "real_principal_available": false,
+      "measured_sid": "S-1-5-21-2512887839-1262954501-4183974643-1002",
+      "measured_integrity": "MEDIUM",
+      "restricted_sid_count": 0
+    },
+    "windows-restricted-token": {
+      "backend_id": "windows-restricted-token",
+      "supported": true,
+      "code": "RESTRICTED_TOKEN_AVAILABLE",
+      "detail": "restricted token created; low-integrity set=True",
+      "platform": "windows",
+      "lifecycle_control": "JOB_OBJECT+RESTRICTED_TOKEN",
+      "is_sandbox": false,
+      "real_principal_available": false,
+      "measured_sid": "S-1-5-21-2512887839-1262954501-4183974643-1002",
+      "measured_integrity": "LOW",
+      "restricted_sid_count": 0
+    }
+  },
+  "providers": {
+    "antigravity-cli": {
+      "provider": "antigravity-cli",
+      "installed": true,
+      "executable": "C:\\Users\\Song\\AppData\\Local\\agy\\bin\\agy.exe",
+      "sha256": "398ebccb80f95b5f181b8217efaa871d32ef98b4675b1d1188327102325e9c8b",
+      "pin_sha256": "1e6bc614f11310a6c6e9c6d643d3309f071d7d9f099e7e24c9007f0fea59e88c",
+      "pin_source": "client_integration/configs/clients.json",
+      "pin_ok": false,
+      "auth_state": "UNVERIFIED",
+      "note": "agy.exe auth is only proven by a bounded authorized run; no live call made by doctor",
+      "runtime_probe_valid": false
+    },
+    "codex": {
+      "provider": "codex",
+      "installed": true,
+      "executable": "D:\\npm-global\\node_modules\\@openai\\codex\\node_modules\\@openai\\codex-win32-x64\\vendor\\x86_64-pc-windows-msvc\\bin\\codex.exe",
+      "version": "codex-cli 0.172.0",
+      "sha256": "3f42b12274b353ecb3ec555e6c8d0a43f6c6cb29c3a546179bc12dee4855deb6",
+      "pin_sha256": null,
+      "pin_source": "UNPINNED",
+      "pin_ok": false,
+      "auth_status": "UNVERIFIED",
+      "auth_method": "UNVERIFIED"
+    }
+  },
+  "trust_roots": [],
+  "project": {
+    "project": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmpagmcm2io\\project",
+    "policy_file": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmpagmcm2io\\project\\.agenthub_personal\\worker_policy.json",
+    "codex_gate": {
+      "eligible": true,
+      "reasons": []
+    },
+    "budgets": {
+      "antigravity-cli": {
+        "bucket": "antigravity-cli",
+        "role": "execute",
+        "remaining": null,
+        "state": "NO_LOCAL_LEDGER"
+      },
+      "codex": {
+        "bucket": "codex",
+        "role": "execute",
+        "remaining": null,
+        "state": "NO_LOCAL_LEDGER"
+      }
+    }
+  },
+  "local_overrides_path": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmpagmcm2io\\data_root\\config\\providers.local.json",
+  "next_steps": [
+    "Sync Antigravity pin: provider-setup.cmd pin-sync --provider antigravity-cli",
+    "Sync Codex pin: provider-setup.cmd pin-sync --provider codex",
+    "Codex authentication remains UNVERIFIED; validate it locally when you approve a bounded run"
+  ]
+}
+{
+  "schema": "agenthub.provider-verify-plan/1",
+  "provider": "codex",
+  "execution_tier": "LOCAL_TRUSTED_OWNER",
+  "model": "gpt-6.1-sol",
+  "work_dir": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmpagmcm2io\\verify_sample",
+  "worker_profile_path": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmpagmcm2io\\verify_sample\\.agenthub_personal\\workers\\codex.json",
+  "worker_profile_created_disabled": true,
+  "input_sha256": "b414e3e8a1cc84d091471727544c353f60db59fc2bea10ee562ece77410915be",
+  "expected_output": "outputs/verify_note.txt",
+  "max_launches": 1,
+  "retry": "FORBIDDEN",
+  "budget_approval": "PENDING_SEPARATE_OWNER_APPROVAL",
+  "tty_confirmation": "REQUIRED_FOR_EACH_PROVIDER_ATTEMPT",
+  "production_isolation": "NOT_CLAIMED",
+  "live_call_made": false,
+  "runbook": [
+    "1. Inspect readiness without a model call: provider-setup.cmd doctor --project \"C:\\Users\\Song\\AppData\\Local\\Temp\\tmpagmcm2io\\verify_sample\" --json",
+    "2. Pin only this local executable and SHA-256: provider-setup.cmd pin-sync --provider codex",
+    "2a. Inspect all blockers with provider-setup.cmd verify-check --provider codex --model gpt-6.1-sol --work \"C:\\Users\\Song\\AppData\\Local\\Temp\\tmpagmcm2io\\verify_sample\" --json. No model is launched.",
+    "2b. After owner review, record the separate runtime version probe for codex. Configure the exact local worker_policy.json project entry, authentication and subscription. Do not infer authorization or quota from discovery.",
+    "3. Review LOCAL_TRUSTED_OWNER: DPAPI-protected local keys, owner TTY, one-launch budget, authorized project, and Job Object lifecycle; this is NOT a security sandbox or production isolation.",
+    "4. If Host Trust is not provisioned, the owner provisions LOCAL_TRUSTED_OWNER from a local TTY and acknowledges the displayed NOT_A_SANDBOX claim.",
+    "5. Separately approve exactly one execute launch for codex on this project. The approval is an external project budget grant; verify-run does not create or increase it. Only after approval, set budget_approval to OWNER_APPROVED_SEPARATELY in verify_plan.json.",
+    "6. After approval only, review and explicitly enable \"C:\\Users\\Song\\AppData\\Local\\Temp\\tmpagmcm2io\\verify_sample\\.agenthub_personal\\workers\\codex.json\" with enabled=true, real_mode=true, and real_preflight_approved=true; keep execution_tier=LOCAL_TRUSTED_OWNER.",
+    "7. From a local TTY, run verify-run once. Personally type the displayed attempt challenge. Any failure after launch begins is terminal; retry is forbidden."
+  ]
+}
+....................F.F.....................................................................................................................s....s..........................................[registry] codex: CLIENT_DISABLED: CLIENT_FORBIDDEN_FOR_ORIGIN（可选客户端默认关闭；在 panel/client_enable.json 显式启用后才参与调度）
+............................................................
+======================================================================
+ERROR: test_full_profile_still_available_for_other_tasks (tests.test_ae05_n03_mcp_clients.ServerProfileTests.test_full_profile_still_available_for_other_tasks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_ae05_n03_mcp_clients.py", line 210, in test_full_profile_still_available_for_other_tasks
+    names = self._list_tools("all")
+            ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_ae05_n03_mcp_clients.py", line 189, in _list_tools
+    proc = subprocess.run(
+           ^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\subprocess.py", line 548, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\subprocess.py", line 1538, in _execute_child
+    hp, ht, pid, tid = _winapi.CreateProcess(executable, args,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [WinError 2] 系统找不到指定的文件。
+
+======================================================================
+ERROR: test_readonly_profile_hides_execution_tools (tests.test_ae05_n03_mcp_clients.ServerProfileTests.test_readonly_profile_hides_execution_tools)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_ae05_n03_mcp_clients.py", line 204, in test_readonly_profile_hides_execution_tools
+    names = self._list_tools("readonly")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_ae05_n03_mcp_clients.py", line 189, in _list_tools
+    proc = subprocess.run(
+           ^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\subprocess.py", line 548, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\subprocess.py", line 1538, in _execute_child
+    hp, ht, pid, tid = _winapi.CreateProcess(executable, args,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [WinError 2] 系统找不到指定的文件。
+
+======================================================================
+ERROR: tests.test_b03_recovery (unittest.loader._FailedTest.tests.test_b03_recovery)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: tests.test_b03_recovery
+Traceback (most recent call last):
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\unittest\loader.py", line 396, in _find_test_path
+    module = self._get_module_from_name(name)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\unittest\loader.py", line 339, in _get_module_from_name
+    __import__(name)
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_b03_recovery.py", line 17, in <module>
+    import plan_store as store
+ModuleNotFoundError: No module named 'plan_store'
+
+
+======================================================================
+ERROR: tests.test_b06_supervisor (unittest.loader._FailedTest.tests.test_b06_supervisor)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: tests.test_b06_supervisor
+Traceback (most recent call last):
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\unittest\loader.py", line 396, in _find_test_path
+    module = self._get_module_from_name(name)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\unittest\loader.py", line 339, in _get_module_from_name
+    __import__(name)
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_b06_supervisor.py", line 16, in <module>
+    import execution_supervisor as sup
+ModuleNotFoundError: No module named 'execution_supervisor'
+
+
+======================================================================
+ERROR: tests.test_c01_recovery_quarantine (unittest.loader._FailedTest.tests.test_c01_recovery_quarantine)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: tests.test_c01_recovery_quarantine
+Traceback (most recent call last):
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\unittest\loader.py", line 396, in _find_test_path
+    module = self._get_module_from_name(name)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\unittest\loader.py", line 339, in _get_module_from_name
+    __import__(name)
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_c01_recovery_quarantine.py", line 20, in <module>
+    import plan_store as store
+ModuleNotFoundError: No module named 'plan_store'
+
+
+======================================================================
+ERROR: tests.test_d04_runtime_supervisor (unittest.loader._FailedTest.tests.test_d04_runtime_supervisor)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: tests.test_d04_runtime_supervisor
+Traceback (most recent call last):
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\unittest\loader.py", line 396, in _find_test_path
+    module = self._get_module_from_name(name)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\unittest\loader.py", line 339, in _get_module_from_name
+    __import__(name)
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_d04_runtime_supervisor.py", line 23, in <module>
+    import execution_supervisor as sup
+ModuleNotFoundError: No module named 'execution_supervisor'
+
+
+======================================================================
+ERROR: test_cli_has_no_mcp_config_entry (tests.test_r17_b08_doubao_readiness.TestFailClosedDefaults.test_cli_has_no_mcp_config_entry)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_r17_b08_doubao_readiness.py", line 241, in test_cli_has_no_mcp_config_entry
+    cfg = json.loads((ROOT / "engine" / "configs" / "doubao_cli.json").read_text(
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'D:\\AgentHub\\dev\\r17-d01-integration-rc\\engine\\configs\\doubao_cli.json'
+
+======================================================================
+ERROR: test_engine_config_defaults_disabled (tests.test_r17_b08_doubao_readiness.TestFailClosedDefaults.test_engine_config_defaults_disabled)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_r17_b08_doubao_readiness.py", line 210, in test_engine_config_defaults_disabled
+    cfg = json.loads((ROOT / "engine" / "configs" / "doubao_cli.json").read_text(
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'D:\\AgentHub\\dev\\r17-d01-integration-rc\\engine\\configs\\doubao_cli.json'
+
+======================================================================
+ERROR: test_sha_pin_present_in_adapter_table (tests.test_r17_b08_doubao_readiness.TestFailClosedDefaults.test_sha_pin_present_in_adapter_table)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_r17_b08_doubao_readiness.py", line 232, in test_sha_pin_present_in_adapter_table
+    "clients.json").read_text(encoding="utf-8"))
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'D:\\AgentHub\\dev\\r17-d01-integration-rc\\client_integration\\configs\\clients.json'
+
+======================================================================
+ERROR: test_contract_vs_source_gap_documented (tests.test_r17_b10_leader_orchestration_doc.ToolNameIntegrity.test_contract_vs_source_gap_documented)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_r17_b10_leader_orchestration_doc.py", line 94, in setUp
+    self.real = _real_worker_tools() | _real_controller_tools()
+                ^^^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_r17_b10_leader_orchestration_doc.py", line 42, in _real_worker_tools
+    names.update(TOOL_RE.findall(_read(ROOT / rel)))
+                                 ^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_r17_b10_leader_orchestration_doc.py", line 35, in _read
+    return path.read_text(encoding="utf-8")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'D:\\AgentHub\\dev\\r17-d01-integration-rc\\agenthub_workers\\agenthub_mcp.py'
+
+======================================================================
+ERROR: test_docs_only_name_real_tools (tests.test_r17_b10_leader_orchestration_doc.ToolNameIntegrity.test_docs_only_name_real_tools)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_r17_b10_leader_orchestration_doc.py", line 94, in setUp
+    self.real = _real_worker_tools() | _real_controller_tools()
+                ^^^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_r17_b10_leader_orchestration_doc.py", line 42, in _real_worker_tools
+    names.update(TOOL_RE.findall(_read(ROOT / rel)))
+                                 ^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_r17_b10_leader_orchestration_doc.py", line 35, in _read
+    return path.read_text(encoding="utf-8")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'D:\\AgentHub\\dev\\r17-d01-integration-rc\\agenthub_workers\\agenthub_mcp.py'
+
+======================================================================
+ERROR: test_source_extraction_nonempty (tests.test_r17_b10_leader_orchestration_doc.ToolNameIntegrity.test_source_extraction_nonempty)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_r17_b10_leader_orchestration_doc.py", line 94, in setUp
+    self.real = _real_worker_tools() | _real_controller_tools()
+                ^^^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_r17_b10_leader_orchestration_doc.py", line 42, in _real_worker_tools
+    names.update(TOOL_RE.findall(_read(ROOT / rel)))
+                                 ^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_r17_b10_leader_orchestration_doc.py", line 35, in _read
+    return path.read_text(encoding="utf-8")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'D:\\AgentHub\\dev\\r17-d01-integration-rc\\agenthub_workers\\agenthub_mcp.py'
+
+======================================================================
+ERROR: test_canary_a_fails_closed_when_cli_advertises_tools (tests.test_r17_d03_workbuddy_final.CliIdentityAndToolCapabilityTests.test_canary_a_fails_closed_when_cli_advertises_tools)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_r17_d03_workbuddy_final.py", line 600, in test_canary_a_fails_closed_when_cli_advertises_tools
+    from test_client_integration import FixtureBroker
+ModuleNotFoundError: No module named 'test_client_integration'
+
+======================================================================
+ERROR: test_canary_a_passes_when_no_tools_are_advertised (tests.test_r17_d03_workbuddy_final.CliIdentityAndToolCapabilityTests.test_canary_a_passes_when_no_tools_are_advertised)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_r17_d03_workbuddy_final.py", line 625, in test_canary_a_passes_when_no_tools_are_advertised
+    from test_client_integration import FixtureBroker
+ModuleNotFoundError: No module named 'test_client_integration'
+
+======================================================================
+ERROR: tests.test_r17_workbuddy_cn_canary (unittest.loader._FailedTest.tests.test_r17_workbuddy_cn_canary)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: tests.test_r17_workbuddy_cn_canary
+Traceback (most recent call last):
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\unittest\loader.py", line 396, in _find_test_path
+    module = self._get_module_from_name(name)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\unittest\loader.py", line 339, in _get_module_from_name
+    __import__(name)
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_r17_workbuddy_cn_canary.py", line 19, in <module>
+    from test_client_integration import FixtureBroker  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'test_client_integration'
+
+
+======================================================================
+ERROR: tests.test_r17_workbuddy_dual_channel (unittest.loader._FailedTest.tests.test_r17_workbuddy_dual_channel)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: tests.test_r17_workbuddy_dual_channel
+Traceback (most recent call last):
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\unittest\loader.py", line 396, in _find_test_path
+    module = self._get_module_from_name(name)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\unittest\loader.py", line 339, in _get_module_from_name
+    __import__(name)
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_r17_workbuddy_dual_channel.py", line 34, in <module>
+    from test_client_integration import FixtureBroker  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'test_client_integration'
+
+
+======================================================================
+ERROR: test_mit_license_and_release_guard_unblocked (tests.test_v053_mcp_ergonomics.V053McpErgonomicsTests.test_mit_license_and_release_guard_unblocked)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_v053_mcp_ergonomics.py", line 482, in test_mit_license_and_release_guard_unblocked
+    build_release.build(ROOT, stage, "0.6.0-preview-candidate",
+  File "D:\AgentHub\dev\r17-d01-integration-rc\scripts\build_release.py", line 353, in build
+    raise SystemExit("REFUSE: release hygiene gate failed: %s (%s)"
+SystemExit: REFUSE: release hygiene gate failed: MACHINE_PATH (R17-A10-R5.md, R17-D03.md, audit/r17_d02/REPORT.md, audit/r17_d03/HANDOFF_D01.md, audit/r17_d04/AUDIT.md, audit/r17_d04/blockers.json, audit/r17_d04/live_transcript.txt, docs/R17_B08_DOUBAO_WORKER_READINESS.md)
+
+======================================================================
+FAIL: test_diagnose_ok_after_generate (tests.test_ae05_n03_mcp_clients.LifecycleTests.test_diagnose_ok_after_generate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_ae05_n03_mcp_clients.py", line 245, in test_diagnose_ok_after_generate
+    self.assertEqual(doc["verdict"], "OK", doc["findings"])
+AssertionError: 'WARN' != 'OK'
+- WARN
++ OK
+ : [{'code': 'VENV_PYTHON_MISSING', 'severity': 'WARN', 'message': 'missing D:\\AgentHub\\dev\\r17-d01-integration-rc\\.venv\\Scripts\\python.exe (generated config falls back to bare python)'}, {'code': 'DATA_ROOT_OK', 'severity': 'INFO', 'message': 'data root: C:\\Users\\Song\\AppData\\Local\\Temp\\tmplywsjjbu\\data'}]
+
+======================================================================
+FAIL: test_list_detail_and_initial_disk_failure (tests.test_b06_mcp.LegacyWorkflowTests.test_list_detail_and_initial_disk_failure)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_b06_mcp.py", line 32, in test_list_detail_and_initial_disk_failure
+    self.assertEqual(m._load_workflow_record(key)["status"], expected)
+AssertionError: 'QUEUED' != 'UNCERTAIN'
+- QUEUED
++ UNCERTAIN
+
+
+======================================================================
+FAIL: test_01_doctor_on_current_snapshot (tests.test_n01_runtime.N01RuntimeTests.test_01_doctor_on_current_snapshot)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_n01_runtime.py", line 78, in test_01_doctor_on_current_snapshot
+    self.assertEqual(doc["identity"]["source_digest"], doc["source"]["sha256"])
+AssertionError: 'sha256:fcecb4adfa58412058df3e101194c33ab1a41a3ccb42c40692743a8d8fa5efc4' != 'sha256:50d330f13b784a031bbe2d83fd698250ff1a3405328848b957a0732e007fba2e'
+- sha256:fcecb4adfa58412058df3e101194c33ab1a41a3ccb42c40692743a8d8fa5efc4
++ sha256:50d330f13b784a031bbe2d83fd698250ff1a3405328848b957a0732e007fba2e
+
+
+======================================================================
+FAIL: test_03_copy_to_new_path_keeps_digest (tests.test_n01_runtime.N01RuntimeTests.test_03_copy_to_new_path_keeps_digest)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_n01_runtime.py", line 111, in test_03_copy_to_new_path_keeps_digest
+    self.assertEqual(doc["identity"]["source_digest"], doc["source"]["sha256"])
+AssertionError: 'sha256:fcecb4adfa58412058df3e101194c33ab1a41a3ccb42c40692743a8d8fa5efc4' != 'sha256:50d330f13b784a031bbe2d83fd698250ff1a3405328848b957a0732e007fba2e'
+- sha256:fcecb4adfa58412058df3e101194c33ab1a41a3ccb42c40692743a8d8fa5efc4
++ sha256:50d330f13b784a031bbe2d83fd698250ff1a3405328848b957a0732e007fba2e
+
+
+======================================================================
+FAIL: test_06_switch_and_drift_guard (tests.test_n01_runtime.N01RuntimeTests.test_06_switch_and_drift_guard)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_n01_runtime.py", line 185, in test_06_switch_and_drift_guard
+    self.assertEqual(activate.returncode, 0, activate.stderr[-2000:])
+AssertionError: 2 != 0 : switch activate 被拒绝：基线 dev 源码已漂移（记录 sha256:fcecb4adfa584120 / 实际 sha256:50d330f13b784a03）；确认后加 --allow-drift
+
+
+======================================================================
+FAIL: test_no_fail_in_merged_snapshot (tests.test_p03_usability.TestDoctors.test_no_fail_in_merged_snapshot)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_p03_usability.py", line 253, in test_no_fail_in_merged_snapshot
+    self.assertNotIn("FAIL", [c["status"] for c in doc["checks"]])
+AssertionError: 'FAIL' unexpectedly found in ['OK', 'OK', 'WARN', 'FAIL', 'OK', 'OK', 'OK', 'OK', 'OK', 'OK', 'OK', 'OK', 'OK', 'OK', 'OK', 'WARN', 'OK', 'OK']
+
+======================================================================
+FAIL: test_preflight_passes_in_tree (tests.test_p03_usability.TestLifecycleShape.test_preflight_passes_in_tree)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_p03_usability.py", line 277, in test_preflight_passes_in_tree
+    self.assertEqual(failed, [])
+AssertionError: Lists differ: [{'id': 'venv', 'label': 'Python 运行环境', 's[65 chars]2）'}] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+{'id': 'venv', 'label': 'Python 运行环境', 'status': 'FAIL', 'detail': '缺少 .venv；先运行 install.cmd（官方 Python 3.12）'}
+
++ []
+- [{'detail': '缺少 .venv；先运行 install.cmd（官方 Python 3.12）',
+-   'id': 'venv',
+-   'label': 'Python 运行环境',
+-   'status': 'FAIL'}]
+
+======================================================================
+FAIL: test_bad_hash (tests.test_parallel_dispatch.ParallelTests.test_bad_hash)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_parallel_dispatch.py", line 105, in test_bad_hash
+    self.assertEqual(self.call()["reason_code"], "ARTIFACT_HASH_MISMATCH")
+AssertionError: 'APPROVAL_EPOCH_REQUIRED' != 'ARTIFACT_HASH_MISMATCH'
+- APPROVAL_EPOCH_REQUIRED
++ ARTIFACT_HASH_MISMATCH
+
+
+======================================================================
+FAIL: test_concurrent_merge (tests.test_parallel_dispatch.ParallelTests.test_concurrent_merge)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_parallel_dispatch.py", line 79, in test_concurrent_merge
+    self.assertTrue(result["ok"], result)
+AssertionError: False is not true : {'schema': 'agenthub.mcp.parallel/1', 'run_id': 'parallel-3552d99e21b26dd7', 'created_at': '2026-12-15T10:22:25.723+00:00', 'ok': False, 'status': 'BLOCKED', 'model_requests': 0, 'base': '79d0f70ac0c6e5ee53d4c1a7d9b6b6659d117ccb', 'workers': [{'schema': 'agenthub.mcp.dispatch-task/1', 'ok': False, 'status': 'BLOCKED', 'task_kind': 'coding', 'reason_code': 'APPROVAL_EPOCH_REQUIRED', 'orchestration': {'schema': 'agenthub.agent-result/1', 'version': '1.0.0', 'layer': 'LIGHTWEIGHT_INVOKE', 'operation': 'prepare', 'status': 'BLOCKED', 'reason_code': 'APPROVAL_EPOCH_REQUIRED', 'reason_detail': 'non-TEST_ONLY LIGHTWEIGHT_INVOKE prepare/start requires non-empty authority.approval_epoch', 'identity': {'leader_task_id': 'mcp-a115d0221ddd94011712f8ec', 'plan_id': 'agenthub_mcp_dispatch', 'step_id': 'mcp_dispatch_coding', 'run_id': 'mcp-a115d0221ddd94011712f8ec', 'attempt_id': 'att-a115d0221ddd94011712f8ec', 'task_id': 'mcp-a115d0221ddd94011712f8ec', 'client_id': 'antigravity-cli'}, 'adapter_id': 'agenthub-orchestration-router', 'client_version': None, 'model_id': None, 'session_id': None, 'replay_allowed': False, 'reconcile_required': False, 'next_attempt_required': False, 'usage': {'state': 'UNKNOWN', 'input_tokens': None, 'output_tokens': None, 'total_tokens': None, 'cost_usd': None, 'currency': None, 'evidence_ref': None}, 'verification': {'execution_verified': False, 'auto_executable': False, 'production_eligible': False, 'evidence_tier': 'SYNTHETIC'}, 'budget': {}, 'evidence': [], 'data': {'errors': ['non-TEST_ONLY LIGHTWEIGHT_INVOKE prepare/start requires non-empty authority.approval_epoch']}, 'test_only': True, 'ext': {}}, 'model_router': {'decision': 'BYPASS', 'code': 'MODEL_ROUTER_NOT_OPTED_IN', 'active': False, 'applied': False, 'cost_tier': 'balanced_coding', 'task_kind': 'build', 'risk': 'low', 'selected_provider': 'antigravity-cli', 'selected_model': 'gemini-4-hydrogen-medium', 'selection_source': 'cost_tier_default', 'thin_hub_recommended': False, 'quota_mode': 'NORMAL', 'quota_known': False, 'quota_override': False, 'reasons': []}, 'model_requests': 0}, {'schema': 'agenthub.mcp.dispatch-task/1', 'ok': False, 'status': 'BLOCKED', 'task_kind': 'add_tests', 'reason_code': 'APPROVAL_EPOCH_REQUIRED', 'orchestration': {'schema': 'agenthub.agent-result/1', 'version': '1.0.0', 'layer': 'LIGHTWEIGHT_INVOKE', 'operation': 'prepare', 'status': 'BLOCKED', 'reason_code': 'APPROVAL_EPOCH_REQUIRED', 'reason_detail': 'non-TEST_ONLY LIGHTWEIGHT_INVOKE prepare/start requires non-empty authority.approval_epoch', 'identity': {'leader_task_id': 'mcp-3a24c2db68cd690553965b7f', 'plan_id': 'agenthub_mcp_dispatch', 'step_id': 'mcp_dispatch_add_tests', 'run_id': 'mcp-3a24c2db68cd690553965b7f', 'attempt_id': 'att-3a24c2db68cd690553965b7f', 'task_id': 'mcp-3a24c2db68cd690553965b7f', 'client_id': 'antigravity-cli'}, 'adapter_id': 'agenthub-orchestration-router', 'client_version': None, 'model_id': None, 'session_id': None, 'replay_allowed': False, 'reconcile_required': False, 'next_attempt_required': False, 'usage': {'state': 'UNKNOWN', 'input_tokens': None, 'output_tokens': None, 'total_tokens': None, 'cost_usd': None, 'currency': None, 'evidence_ref': None}, 'verification': {'execution_verified': False, 'auto_executable': False, 'production_eligible': False, 'evidence_tier': 'SYNTHETIC'}, 'budget': {}, 'evidence': [], 'data': {'errors': ['non-TEST_ONLY LIGHTWEIGHT_INVOKE prepare/start requires non-empty authority.approval_epoch']}, 'test_only': True, 'ext': {}}, 'model_router': {'decision': 'BYPASS', 'code': 'MODEL_ROUTER_NOT_OPTED_IN', 'active': False, 'applied': False, 'cost_tier': 'lightweight', 'task_kind': 'document', 'risk': 'low', 'selected_provider': 'antigravity-cli', 'selected_model': 'gemini-4-neon-medium', 'selection_source': 'cost_tier_default', 'thin_hub_recommended': False, 'quota_mode': 'NORMAL', 'quota_known': False, 'quota_override': False, 'reasons': []}, 'model_requests': 0}], 'reason_code': 'APPROVAL_EPOCH_REQUIRED'}
+
+======================================================================
+FAIL: test_default_dry_and_rejections (tests.test_parallel_dispatch.ParallelTests.test_default_dry_and_rejections)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_parallel_dispatch.py", line 89, in test_default_dry_and_rejections
+    self.assertEqual(result.get("status"), "DRY_RUN", result)
+AssertionError: 'BLOCKED' != 'DRY_RUN'
+- BLOCKED
++ DRY_RUN
+ : {'schema': 'agenthub.mcp.parallel/1', 'run_id': 'parallel-6f55b487f3acd610', 'created_at': '2026-12-15T10:22:26.736+00:00', 'ok': False, 'status': 'BLOCKED', 'model_requests': 0, 'base': '0b939868df543d7b28b6581b1b6d54a5b9910432', 'workers': [{'schema': 'agenthub.mcp.dispatch-task/1', 'ok': False, 'status': 'BLOCKED', 'task_kind': 'coding', 'reason_code': 'APPROVAL_EPOCH_REQUIRED', 'orchestration': {'schema': 'agenthub.agent-result/1', 'version': '1.0.0', 'layer': 'LIGHTWEIGHT_INVOKE', 'operation': 'prepare', 'status': 'BLOCKED', 'reason_code': 'APPROVAL_EPOCH_REQUIRED', 'reason_detail': 'non-TEST_ONLY LIGHTWEIGHT_INVOKE prepare/start requires non-empty authority.approval_epoch', 'identity': {'leader_task_id': 'mcp-dc0a9748850921a9fa1ab155', 'plan_id': 'agenthub_mcp_dispatch', 'step_id': 'mcp_dispatch_coding', 'run_id': 'mcp-dc0a9748850921a9fa1ab155', 'attempt_id': 'att-dc0a9748850921a9fa1ab155', 'task_id': 'mcp-dc0a9748850921a9fa1ab155', 'client_id': 'antigravity-cli'}, 'adapter_id': 'agenthub-orchestration-router', 'client_version': None, 'model_id': None, 'session_id': None, 'replay_allowed': False, 'reconcile_required': False, 'next_attempt_required': False, 'usage': {'state': 'UNKNOWN', 'input_tokens': None, 'output_tokens': None, 'total_tokens': None, 'cost_usd': None, 'currency': None, 'evidence_ref': None}, 'verification': {'execution_verified': False, 'auto_executable': False, 'production_eligible': False, 'evidence_tier': 'SYNTHETIC'}, 'budget': {}, 'evidence': [], 'data': {'errors': ['non-TEST_ONLY LIGHTWEIGHT_INVOKE prepare/start requires non-empty authority.approval_epoch']}, 'test_only': True, 'ext': {}}, 'model_router': {'decision': 'BYPASS', 'code': 'MODEL_ROUTER_NOT_OPTED_IN', 'active': False, 'applied': False, 'cost_tier': 'balanced_coding', 'task_kind': 'build', 'risk': 'low', 'selected_provider': 'antigravity-cli', 'selected_model': 'gemini-4-hydrogen-medium', 'selection_source': 'cost_tier_default', 'thin_hub_recommended': False, 'quota_mode': 'NORMAL', 'quota_known': False, 'quota_override': False, 'reasons': []}, 'model_requests': 0}, {'schema': 'agenthub.mcp.dispatch-task/1', 'ok': False, 'status': 'BLOCKED', 'task_kind': 'add_tests', 'reason_code': 'APPROVAL_EPOCH_REQUIRED', 'orchestration': {'schema': 'agenthub.agent-result/1', 'version': '1.0.0', 'layer': 'LIGHTWEIGHT_INVOKE', 'operation': 'prepare', 'status': 'BLOCKED', 'reason_code': 'APPROVAL_EPOCH_REQUIRED', 'reason_detail': 'non-TEST_ONLY LIGHTWEIGHT_INVOKE prepare/start requires non-empty authority.approval_epoch', 'identity': {'leader_task_id': 'mcp-b97e643b5f538d045f373fd6', 'plan_id': 'agenthub_mcp_dispatch', 'step_id': 'mcp_dispatch_add_tests', 'run_id': 'mcp-b97e643b5f538d045f373fd6', 'attempt_id': 'att-b97e643b5f538d045f373fd6', 'task_id': 'mcp-b97e643b5f538d045f373fd6', 'client_id': 'antigravity-cli'}, 'adapter_id': 'agenthub-orchestration-router', 'client_version': None, 'model_id': None, 'session_id': None, 'replay_allowed': False, 'reconcile_required': False, 'next_attempt_required': False, 'usage': {'state': 'UNKNOWN', 'input_tokens': None, 'output_tokens': None, 'total_tokens': None, 'cost_usd': None, 'currency': None, 'evidence_ref': None}, 'verification': {'execution_verified': False, 'auto_executable': False, 'production_eligible': False, 'evidence_tier': 'SYNTHETIC'}, 'budget': {}, 'evidence': [], 'data': {'errors': ['non-TEST_ONLY LIGHTWEIGHT_INVOKE prepare/start requires non-empty authority.approval_epoch']}, 'test_only': True, 'ext': {}}, 'model_router': {'decision': 'BYPASS', 'code': 'MODEL_ROUTER_NOT_OPTED_IN', 'active': False, 'applied': False, 'cost_tier': 'lightweight', 'task_kind': 'document', 'risk': 'low', 'selected_provider': 'antigravity-cli', 'selected_model': 'gemini-4-neon-medium', 'selection_source': 'cost_tier_default', 'thin_hub_recommended': False, 'quota_mode': 'NORMAL', 'quota_known': False, 'quota_override': False, 'reasons': []}, 'model_requests': 0}], 'reason_code': 'APPROVAL_EPOCH_REQUIRED'}
+
+======================================================================
+FAIL: test_empty_regression (tests.test_parallel_dispatch.ParallelTests.test_empty_regression)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_parallel_dispatch.py", line 101, in test_empty_regression
+    self.assertEqual(self.call()["reason_code"], "NO_EXECUTED_TESTS")
+AssertionError: 'APPROVAL_EPOCH_REQUIRED' != 'NO_EXECUTED_TESTS'
+- APPROVAL_EPOCH_REQUIRED
++ NO_EXECUTED_TESTS
+
+
+======================================================================
+FAIL: test_regression_failure (tests.test_parallel_dispatch.ParallelTests.test_regression_failure)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_parallel_dispatch.py", line 109, in test_regression_failure
+    self.assertEqual(self.call()["reason_code"], "REGRESSION_FAILED")
+AssertionError: 'APPROVAL_EPOCH_REQUIRED' != 'REGRESSION_FAILED'
+- APPROVAL_EPOCH_REQUIRED
++ REGRESSION_FAILED
+
+
+======================================================================
+FAIL: test_worker_failure (tests.test_parallel_dispatch.ParallelTests.test_worker_failure)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_parallel_dispatch.py", line 113, in test_worker_failure
+    self.assertEqual(self.call()["reason_code"], "WORKER_FAILED")
+AssertionError: 'APPROVAL_EPOCH_REQUIRED' != 'WORKER_FAILED'
+- APPROVAL_EPOCH_REQUIRED
++ WORKER_FAILED
+
+
+======================================================================
+FAIL: test_a11_quota_posture_rejects_nonfinite_and_out_of_range_values (tests.test_r17_b05_core_integration.B05CoreIntegrationTests.test_a11_quota_posture_rejects_nonfinite_and_out_of_range_values) (bad=nan)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_r17_b05_core_integration.py", line 106, in test_a11_quota_posture_rejects_nonfinite_and_out_of_range_values
+    self.assertEqual(posture, {
+AssertionError: {'mode': 'UNKNOWN', 'thin_hub_recommended': None, 'advisor_circuit_open': None} != {'mode': 'NORMAL', 'thin_hub_recommended': False, 'advisor_circuit_open': False}
+- {'advisor_circuit_open': None, 'mode': 'UNKNOWN', 'thin_hub_recommended': None}
+?                          ^^^            ---  ^^                           ^^^
+
++ {'advisor_circuit_open': False, 'mode': 'NORMAL', 'thin_hub_recommended': False}
+?                          ^^^^              ^^^^                           ^^^^
+
+
+======================================================================
+FAIL: test_a11_quota_posture_rejects_nonfinite_and_out_of_range_values (tests.test_r17_b05_core_integration.B05CoreIntegrationTests.test_a11_quota_posture_rejects_nonfinite_and_out_of_range_values) (bad=inf)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_r17_b05_core_integration.py", line 106, in test_a11_quota_posture_rejects_nonfinite_and_out_of_range_values
+    self.assertEqual(posture, {
+AssertionError: {'mode': 'UNKNOWN', 'thin_hub_recommended': None, 'advisor_circuit_open': None} != {'mode': 'NORMAL', 'thin_hub_recommended': False, 'advisor_circuit_open': False}
+- {'advisor_circuit_open': None, 'mode': 'UNKNOWN', 'thin_hub_recommended': None}
+?                          ^^^            ---  ^^                           ^^^
+
++ {'advisor_circuit_open': False, 'mode': 'NORMAL', 'thin_hub_recommended': False}
+?                          ^^^^              ^^^^                           ^^^^
+
+
+======================================================================
+FAIL: test_a11_quota_posture_rejects_nonfinite_and_out_of_range_values (tests.test_r17_b05_core_integration.B05CoreIntegrationTests.test_a11_quota_posture_rejects_nonfinite_and_out_of_range_values) (bad=-inf)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_r17_b05_core_integration.py", line 106, in test_a11_quota_posture_rejects_nonfinite_and_out_of_range_values
+    self.assertEqual(posture, {
+AssertionError: {'mode': 'UNKNOWN', 'thin_hub_recommended': None, 'advisor_circuit_open': None} != {'mode': 'NORMAL', 'thin_hub_recommended': False, 'advisor_circuit_open': False}
+- {'advisor_circuit_open': None, 'mode': 'UNKNOWN', 'thin_hub_recommended': None}
+?                          ^^^            ---  ^^                           ^^^
+
++ {'advisor_circuit_open': False, 'mode': 'NORMAL', 'thin_hub_recommended': False}
+?                          ^^^^              ^^^^                           ^^^^
+
+
+======================================================================
+FAIL: test_a11_quota_posture_rejects_nonfinite_and_out_of_range_values (tests.test_r17_b05_core_integration.B05CoreIntegrationTests.test_a11_quota_posture_rejects_nonfinite_and_out_of_range_values) (bad=-1)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_r17_b05_core_integration.py", line 106, in test_a11_quota_posture_rejects_nonfinite_and_out_of_range_values
+    self.assertEqual(posture, {
+AssertionError: {'mode': 'UNKNOWN', 'thin_hub_recommended': None, 'advisor_circuit_open': None} != {'mode': 'NORMAL', 'thin_hub_recommended': False, 'advisor_circuit_open': False}
+- {'advisor_circuit_open': None, 'mode': 'UNKNOWN', 'thin_hub_recommended': None}
+?                          ^^^            ---  ^^                           ^^^
+
++ {'advisor_circuit_open': False, 'mode': 'NORMAL', 'thin_hub_recommended': False}
+?                          ^^^^              ^^^^                           ^^^^
+
+
+======================================================================
+FAIL: test_a11_quota_posture_rejects_nonfinite_and_out_of_range_values (tests.test_r17_b05_core_integration.B05CoreIntegrationTests.test_a11_quota_posture_rejects_nonfinite_and_out_of_range_values) (bad=-0.1)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_r17_b05_core_integration.py", line 106, in test_a11_quota_posture_rejects_nonfinite_and_out_of_range_values
+    self.assertEqual(posture, {
+AssertionError: {'mode': 'UNKNOWN', 'thin_hub_recommended': None, 'advisor_circuit_open': None} != {'mode': 'NORMAL', 'thin_hub_recommended': False, 'advisor_circuit_open': False}
+- {'advisor_circuit_open': None, 'mode': 'UNKNOWN', 'thin_hub_recommended': None}
+?                          ^^^            ---  ^^                           ^^^
+
++ {'advisor_circuit_open': False, 'mode': 'NORMAL', 'thin_hub_recommended': False}
+?                          ^^^^              ^^^^                           ^^^^
+
+
+======================================================================
+FAIL: test_a11_quota_posture_rejects_nonfinite_and_out_of_range_values (tests.test_r17_b05_core_integration.B05CoreIntegrationTests.test_a11_quota_posture_rejects_nonfinite_and_out_of_range_values) (bad=100.1)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_r17_b05_core_integration.py", line 106, in test_a11_quota_posture_rejects_nonfinite_and_out_of_range_values
+    self.assertEqual(posture, {
+AssertionError: {'mode': 'UNKNOWN', 'thin_hub_recommended': None, 'advisor_circuit_open': None} != {'mode': 'NORMAL', 'thin_hub_recommended': False, 'advisor_circuit_open': False}
+- {'advisor_circuit_open': None, 'mode': 'UNKNOWN', 'thin_hub_recommended': None}
+?                          ^^^            ---  ^^                           ^^^
+
++ {'advisor_circuit_open': False, 'mode': 'NORMAL', 'thin_hub_recommended': False}
+?                          ^^^^              ^^^^                           ^^^^
+
+
+======================================================================
+FAIL: test_only_allowed_paths_added (tests.test_r17_b10_leader_orchestration_doc.DocOnlyDiffGuard.test_only_allowed_paths_added)
+If git is available, verify no protected file is modified in HEAD..worktree.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_r17_b10_leader_orchestration_doc.py", line 215, in test_only_allowed_paths_added
+    self.assertEqual(illegal, [], f"protected files modified: {illegal}")
+AssertionError: Lists differ: ['.github/workflows/pages.yml', '.gitignor[50614 chars]css'] != []
+
+First list contains 1182 additional elements.
+First extra element 0:
+'.github/workflows/pages.yml'
+
+Diff is 54212 characters long. Set self.maxDiff to None to see it. : protected files modified: ['.github/workflows/pages.yml', '.gitignore', 'AGENTS.md', 'CONTRIBUTING.md', 'R17-A10-R5.md', 'R17-D03.md', 'README.en.md', 'README.md', 'START_HERE.md', 'THIRD_PARTY_NOTICES.md', 'VERSION.json', 'adapters/antigravity/configs/antigravity.json', 'adapters/antigravity/configs/model_routing.json', 'adapters/antigravity/configs/personal_local_antigravity.json', 'adapters/antigravity/configs/project_plugin/mcp_config.json', 'adapters/antigravity/configs/project_plugin/plugin.json', 'adapters/antigravity/configs/project_plugin/plugins.json.example', 'adapters/antigravity/configs/skills/agenthub-bug-repro/SKILL.md', 'adapters/antigravity/configs/skills/agenthub-code-review-repair/SKILL.md', 'adapters/antigravity/configs/skills/agenthub-cross-review/SKILL.md', 'adapters/antigravity/configs/skills/agenthub-embedded-ai/SKILL.md', 'adapters/antigravity/configs/skills/agenthub-embedded-testing/SKILL.md', 'adapters/antigravity/configs/skills/agenthub-implement/SKILL.md', 'adapters/antigravity/configs/skills/agenthub-python-dev/SKILL.md', 'adapters/antigravity/configs/skills/agenthub-review/SKILL.md', 'adapters/antigravity/configs/skills/agenthub-test/SKILL.md', 'adapters/antigravity/docs/CAPABILITY_REPORT.md', 'adapters/antigravity/docs/INTEGRATION_GUIDE.md', 'adapters/antigravity/docs/OPERATING_GUIDE_ZH.md', 'adapters/antigravity/mcp_verify_workspace/agenthub_mcp_bridge.py', 'adapters/antigravity/mcp_verify_workspace/mcp_server.py', 'adapters/antigravity/mcp_verify_workspace/sandbox/hello.txt', 'adapters/antigravity/src/antigravity_worker/__init__.py', 'adapters/antigravity/src/antigravity_worker/adapter.py', 'adapters/antigravity/src/antigravity_worker/bootstrap.py', 'adapters/antigravity/src/antigravity_worker/broker_integration.py', 'adapters/antigravity/src/antigravity_worker/commands.py', 'adapters/antigravity/src/antigravity_worker/discovery.py', 'adapters/antigravity/src/antigravity_worker/models.py', 'adapters/antigravity/src/antigravity_worker/parsers.py', 'adapters/antigravity/src/antigravity_worker/routing.py', 'adapters/antigravity/src/antigravity_worker/workflows.py', 'adapters/antigravity/templates/01_embedded_software_testing/SKILL.md', 'adapters/antigravity/templates/01_embedded_software_testing/swarm_brief.md', 'adapters/antigravity/templates/01_embedded_software_testing/template.json', 'adapters/antigravity/templates/01_embedded_software_testing/workflow.json', 'adapters/antigravity/templates/01_embedded_software_testing/workflow.py', 'adapters/antigravity/templates/02_python_general_dev/SKILL.md', 'adapters/antigravity/templates/02_python_general_dev/template.json', 'adapters/antigravity/templates/02_python_general_dev/workflow.json', 'adapters/antigravity/templates/02_python_general_dev/workflow.py', 'adapters/antigravity/templates/03_bug_repro_regression/SKILL.md', 'adapters/antigravity/templates/03_bug_repro_regression/template.json', 'adapters/antigravity/templates/03_bug_repro_regression/workflow.json', 'adapters/antigravity/templates/03_bug_repro_regression/workflow.py', 'adapters/antigravity/templates/04_code_review_repair/SKILL.md', 'adapters/antigravity/templates/04_code_review_repair/swarm_brief.md', 'adapters/antigravity/templates/04_code_review_repair/template.json', 'adapters/antigravity/templates/04_code_review_repair/workflow.json', 'adapters/antigravity/templates/04_code_review_repair/workflow.py', 'adapters/antigravity/templates/05_embedded_ai_projects/SKILL.md', 'adapters/antigravity/templates/05_embedded_ai_projects/swarm_brief.md', 'adapters/antigravity/templates/05_embedded_ai_projects/template.json', 'adapters/antigravity/templates/05_embedded_ai_projects/workflow.json', 'adapters/antigravity/templates/05_embedded_ai_projects/workflow.py', 'adapters/antigravity/tests/_test_support.py', 'adapters/antigravity/tests/run_tests.py', 'adapters/antigravity/tests/test_adapter_lifecycle.py', 'adapters/antigravity/tests/test_commands_and_parsers.py', 'adapters/antigravity/tests/test_models_and_routing.py', 'adapters/antigravity/tests/test_templates_and_mcp.py', 'adapters/antigravity/workflows/antigravity_dual_model.workflow.json', 'adapters/antigravity/workflows/bug_repro_regression.workflow.json', 'adapters/antigravity/workflows/bug_repro_regression_workflow.py', 'adapters/antigravity/workflows/code_review_repair.workflow.json', 'adapters/antigravity/workflows/code_review_repair_workflow.py', 'adapters/antigravity/workflows/embedded_ai_projects.workflow.json', 'adapters/antigravity/workflows/embedded_ai_projects_workflow.py', 'adapters/antigravity/workflows/embedded_testing.workflow.json', 'adapters/antigravity/workflows/embedded_testing_workflow.py', 'adapters/antigravity/workflows/implement.workflow.json', 'adapters/antigravity/workflows/implement_workflow.py', 'adapters/antigravity/workflows/python_general_dev.workflow.json', 'adapters/antigravity/workflows/python_general_dev_workflow.py', 'adapters/antigravity/workflows/review.workflow.json', 'adapters/antigravity/workflows/review_workflow.py', 'adapters/antigravity/workflows/test.workflow.json', 'adapters/antigravity/workflows/test_workflow.py', 'adapters/client_integration/README.md', 'adapters/client_integration/configs/clients.json', 'adapters/client_integration/configs/personal_local.json', 'adapters/client_integration/configs/workbuddy-cn-http.service.json', 'adapters/client_integration/configs/workbuddy-cn.service.json', 'adapters/client_integration/configs/workbuddy-intl.service.json', 'adapters/client_integration/examples/blind_arithmetic_run.py', 'adapters/client_integration/examples/cancel_status_demo.py', 'adapters/client_integration/examples/parallel_dual_run.py', 'adapters/client_integration/examples/single_realmodel_run.py', 'adapters/client_integration/src/client_integration/__init__.py', 'adapters/client_integration/src/client_integration/bootstrap.py', 'adapters/client_integration/src/client_integration/broker_bridge.py', 'adapters/client_integration/src/client_integration/personal_local.py', 'adapters/client_integration/src/client_integration/pipeline.py', 'adapters/client_integration/tasks/diagnose_bridge.py', 'adapters/client_integration/tests/_test_support.py', 'adapters/client_integration/tests/run_tests.py', 'adapters/client_integration/tests/test_broker_bridge_validation.py', 'adapters/client_integration/tests/test_cancel_reconcile_regression.py', 'adapters/client_integration/tests/test_client_integration.py', 'adapters/client_integration/tests/test_hash_unpack.py', 'adapters/client_integration/tests/test_parsers.py', 'adapters/client_integration/tests/test_personal_local.py', 'adapters/client_integration/tests/test_pipeline.py', 'adapters/client_integration/tests/test_verified_evidence.py', 'adapters/client_integration/tests/test_workbuddy_headless.py', 'adapters/client_integration/vendor/task27_src/integration/__init__.py', 'adapters/client_integration/vendor/task27_src/integration/rc1_adapter.py', 'adapters/client_integration/vendor/task27_src/launch_broker/__init__.py', 'adapters/client_integration/vendor/task27_src/launch_broker/authority.py', 'adapters/client_integration/vendor/task27_src/launch_broker/backends/__init__.py', 'adapters/client_integration/vendor/task27_src/launch_broker/backends/base.py', 'adapters/client_integration/vendor/task27_src/launch_broker/backends/posix.py', 'adapters/client_integration/vendor/task27_src/launch_broker/backends/winapi.py', 'adapters/client_integration/vendor/task27_src/launch_broker/backends/windows_account.py', 'adapters/client_integration/vendor/task27_src/launch_broker/backends/windows_job.py', 'adapters/client_integration/vendor/task27_src/launch_broker/backends/windows_restricted.py', 'adapters/client_integration/vendor/task27_src/launch_broker/binding.py', 'adapters/client_integration/vendor/task27_src/launch_broker/canonical.py', 'adapters/client_integration/vendor/task27_src/launch_broker/client.py', 'adapters/client_integration/vendor/task27_src/launch_broker/crypto.py', 'adapters/client_integration/vendor/task27_src/launch_broker/errors.py', 'adapters/client_integration/vendor/task27_src/launch_broker/facts.py', 'adapters/client_integration/vendor/task27_src/launch_broker/host.py', 'adapters/client_integration/vendor/task27_src/launch_broker/host_service.py', 'adapters/client_integration/vendor/task27_src/launch_broker/isolation.py', 'adapters/client_integration/vendor/task27_src/launch_broker/protocol.py', 'adapters/client_integration/vendor/task27_src/launch_broker/reviewer.py', 'adapters/client_integration/vendor/task27_src/launch_broker/store.py', 'adapters/client_integration/vendor/task27_src/launch_broker/version.py', 'adapters/client_integration/vendor/task27_src/launch_broker/workenv.py', 'adapters/client_integration/vendor/task27_src/worker/__init__.py', 'adapters/client_integration/vendor/task27_src/worker/synthetic_worker.py', 'agenthub-mcp.cmd', 'agenthub_data_root.py', 'agenthub_orchestration/dispatch.py', 'agenthub_workers/adapters/workbuddy_cn_canary.py', 'antigravity/tests/TEST_RESULTS.json', 'audit/r17_b07/REPORT.md', 'audit/r17_b07/repro_a10_r3.py', 'audit/r17_b07/repro_b01_b03_refund_divergence.py', 'audit/r17_b07/repro_b01_epoch_none.py', 'audit/r17_b07/repro_b03_quarantine_pending.py', 'audit/r17_b07/repro_b03_start_blocked_stuck.py', 'audit/r17_b07/repro_l01_history_collision.py', 'audit/r17_b07/tests/test_a10_audit.py', 'audit/r17_b07/tests/test_b01_audit.py', 'audit/r17_b07/tests/test_b03_audit.py', 'audit/r17_c01/AUDIT.md', 'audit/r17_c01/repro_c01_new_executor_blocked.py', 'audit/r17_c04/REPORT.md', 'audit/r17_c04/claim_worker.py', 'audit/r17_c04/crash_child.py', 'audit/r17_c04/repro_a10_r3.py', 'audit/r17_c04/tests/test_a10_audit.py', 'audit/r17_c04/tests/test_c04_security.py', 'audit/r17_d02/REPORT.md', 'audit/r17_d02/experiments.py', 'audit/r17_d02/harness.py', 'audit/r17_d02/repro_f3_start_refusal.py', 'audit/r17_d02/repro_f4_refund_divergence.py', 'audit/r17_d02/test_quota_consistency.py', 'audit/r17_d02/transaction_state.md', 'audit/r17_d03/HANDOFF_D01.md', 'audit/r17_d03/TEST_EVIDENCE.md', 'audit/r17_d04/AUDIT.md', 'audit/r17_d04/blockers.json', 'audit/r17_d04/live_transcript.txt', 'audit/r17_d04/repro_live.py', 'config/config.example.json', 'config/fixtures/l05/desktop_fixture.svg', 'config/fixtures/l05/l05_fixture.json', 'config/fixtures/l05/l05_fixture_base.json', 'config/n04/payloads/A_quick_fix/src_pricing.py', 'config/n04/payloads/A_quick_fix/tests_test_pricing.py', 'config/n04/payloads/B_parallel_dev/INTEGRATION.md', 'config/n04/payloads/B_parallel_dev/interface_contract.md', 'config/n04/payloads/B_parallel_dev/src_exports.py', 'config/n04/payloads/B_parallel_dev/src_init.py', 'config/n04/payloads/B_parallel_dev/src_reporting.py', 'config/n04/payloads/B_parallel_dev/tests_test_exports.py', 'config/n04/payloads/B_parallel_dev/tests_test_reporting.py', 'config/n04/payloads/C_software_testing/requirement_analysis.json', 'config/n04/payloads/C_software_testing/test_cases.json', 'config/n04/payloads/R_repair_probe/src_pricing.py', 'config/n04/payloads/R_repair_probe/tests_test_pricing.py', 'config/n04/task_tools/defect_evidence.py', 'config/n04/task_tools/freeze_source.py', 'config/n04/task_tools/pack_release.py', 'config/n04/task_tools/privacy_scan.py', 'config/n04/task_tools/release_draft.py', 'config/n04/task_tools/run_tests_record.py', 'config/n04/task_tools/test_report.py', 'config/n04/task_tools/validate_protocol.py', 'config/n04/workflows/A_quick_fix.json', 'config/n04/workflows/B_parallel_dev.json', 'config/n04/workflows/C_software_testing.json', 'config/n04/workflows/D_release.json', 'config/n04/workflows/R_repair_probe.json', 'config/panel/n03_panel_config.template.json', 'config/report_templates/BENCHMARK_REPORT_TEMPLATE.md', 'config/report_templates/benchmark_report_schema.json', 'config/report_templates/s09_goal.template.json', 'config/report_templates/s09_module_task.template.md', 'config/report_templates/s09_task_book.template.md', 'config/templates/README.md', 'config/templates/agenthub_mcp.mcp_config.json', 'config/templates/claude_mcp_j01.json', 'config/templates/project.agents.mcp_config.json', 'config/templates/project.codex.config.toml', 'config/templates/project.mcp.json', 'config/templates/project.mcp.v0.3.0.json', 'docs/AGENTHUB_CAPABILITIES.md', 'docs/D06_SHOWCASE_LAYOUT_MIGRATION.md', 'docs/MCP_GUIDE.md', 'docs/MODULE_MAP.md', 'docs/R17_B03_R2_RUNTIME.md', 'docs/R17_B06_EXECUTION_SUPERVISOR.md', 'docs/R17_B08_DOUBAO_WORKER_READINESS.md', 'docs/R17_C03_TRUSTED_EVIDENCE.md', 'docs/R17_D04_RUNTIME_SUPERVISOR.md', 'docs/archive/AF04_ONBOARDING.md', 'docs/archive/CLIENT_CONNECTIONS_v030.md', 'docs/archive/CODEX_ACCEPTANCE_AND_TEST_REPORT.md', 'docs/archive/CODEX_ACCEPTANCE_RESULTS.json', 'docs/archive/DEFECT_CLOSURE_MATRIX.md', 'docs/archive/FINAL_ACCEPTANCE_REPORT_v0.4.2.md', 'docs/archive/HANDOVER.md', 'docs/archive/PRODUCT_REQUIREMENTS.md', 'docs/archive/QUICKSTART.md', 'docs/archive/S09_DESIGN.md', 'docs/archive/S09_INTEGRATION.md', 'docs/archive/S09_OPERATIONS.md', 'docs/archive/TASK45_LEADER_GUIDE.md', 'docs/archive/V042_FIXTURE_FIX_AND_PROVIDER_AUDIT.md', 'docs/archive/V042_INTEGRATION_REPORT.md', 'docs/assets/agenthub-architecture.png', 'docs/host_lifecycle_evidence/RESULT.json', 'docs/leader/AGENTS.md', 'docs/leader/CODEX.md', 'docs/leader/SKILL.md', 'docs/leader/STARTUP.md', 'docs/leader/contracts/CONTROLLER_CONTRACT.md', 'docs/leader/contracts/controller_mcp_contract.json', 'docs/leader/prompts/EXAMPLE_PROMPTS.md', 'docs/leader/workflows/WORKFLOWS.md', 'docs/leader/workflows/modes.json', 'docs/licenses/VENDORED_PROVENANCE.json', 'docs/licenses/playwright-core-LICENSE', 'docs/licenses/playwright-core-NOTICE', 'docs/releases/GITHUB_RELEASE_CHECKLIST.md', 'docs/releases/RELEASE_NOTES_v0.4.0-preview.md', 'docs/releases/RELEASE_NOTES_v0.4.1-preview.md', 'docs/releases/RELEASE_NOTES_v0.4.2-preview.md', 'docs/website/.gitignore', 'docs/website/README.md', 'docs/website/assets/css/site.css', 'docs/website/assets/data/status.js', 'docs/website/assets/img/.gitignore', 'docs/website/assets/img/favicon.svg', 'docs/website/assets/js/i18n.js', 'docs/website/assets/js/site.js', 'docs/website/index.html', 'docs/website/preview.ps1', 'docs/website/scripts/showcase_sync.py', 'docs/website/scripts/verify_pages_build.py', 'docs/website/status.json', 'engine/_orphan_recovery.py', 'engine/execution_supervisor.py', 'scripts/bin/agenthub-admin.cmd', 'scripts/bin/agenthub.cmd', 'scripts/bin/diagnose.cmd', 'scripts/bin/doctor.cmd', 'scripts/bin/install-browser.cmd', 'scripts/bin/mcp_ping.cmd', 'scripts/bin/provider-setup.cmd', 'scripts/bin/run_demo.cmd', 'scripts/bin/run_tests.cmd', 'scripts/bin/runtime_doctor.cmd', 'scripts/bin/runtime_switch.cmd', 'scripts/bin/status.cmd', 'scripts/bin/stop.cmd', 'scripts/bin/uninstall.cmd', 'scripts/bin/wizard.cmd', 'scripts/build_release.py', 'scripts/build_version_manifest.py', 'scripts/l05_ctl.py', 'scripts/migrate_showcase_layout.py', 'scripts/panel_ctl.py', 'scripts/release_guard.py', 'scripts/v030_bootstrap.py', 'sitecustomize.py', 'src/aa04_manual_collab/__init__.py', 'src/aa04_manual_collab/__main__.py', 'src/aa04_manual_collab/adapter.py', 'src/aa04_manual_collab/baseline.py', 'src/aa04_manual_collab/benchmark.py', 'src/aa04_manual_collab/checks.py', 'src/aa04_manual_collab/cli.py', 'src/aa04_manual_collab/demo.py', 'src/aa04_manual_collab/manifest.py', 'src/aa04_manual_collab/pack.py', 'src/aa04_manual_collab/prompt.py', 'src/aa04_manual_collab/results.py', 'src/aa04_manual_collab/reuse.py', 'src/aa04_manual_collab/snapshot.py', 'src/aa04_manual_collab/store.py', 'src/aa04_manual_collab/suggest.py', 'src/aa04_manual_collab/util.py', 'src/agenthub_codex/__init__.py', 'src/agenthub_codex/adapter.py', 'src/agenthub_codex/appserver.py', 'src/agenthub_codex/argv.py', 'src/agenthub_codex/artifacts.py', 'src/agenthub_codex/auth.py', 'src/agenthub_codex/backend.py', 'src/agenthub_codex/cli.py', 'src/agenthub_codex/context.py', 'src/agenthub_codex/errors.py', 'src/agenthub_codex/recursion.py', 'src/agenthub_codex/result.py', 'src/agenthub_codex/runner.py', 'src/agenthub_codex/sessions.py', 'src/agenthub_codex/supervisor.py', 'src/agenthub_codex/usage.py', 'src/agenthub_collab_ui/__init__.py', 'src/agenthub_collab_ui/__main__.py', 'src/agenthub_collab_ui/actions.py', 'src/agenthub_collab_ui/api.py', 'src/agenthub_collab_ui/board.py', 'src/agenthub_collab_ui/cli.py', 'src/agenthub_collab_ui/evidence.py', 'src/agenthub_collab_ui/gates.py', 'src/agenthub_collab_ui/paths.py', 'src/agenthub_collab_ui/source.py', 'src/agenthub_context/README.md', 'src/agenthub_context/__init__.py', 'src/agenthub_context/__main__.py', 'src/agenthub_context/ai_summary.py', 'src/agenthub_context/claims.py', 'src/agenthub_context/cli.py', 'src/agenthub_context/config.py', 'src/agenthub_context/conflicts.py', 'src/agenthub_context/packer.py', 'src/agenthub_context/panel.py', 'src/agenthub_context/redact.py', 'src/agenthub_context/retrieval.py', 'src/agenthub_context/sources.py', 'src/agenthub_context/store.py', 'src/agenthub_context/summarizer.py', 'src/agenthub_context/taskbook.py', 'src/agenthub_context/util.py', 'src/agenthub_context/versions.py', 'src/agenthub_cost/__init__.py', 'src/agenthub_cost/benchmark.py', 'src/agenthub_cost/buckets.py', 'src/agenthub_cost/cli.py', 'src/agenthub_cost/context.py', 'src/agenthub_cost/integration.py', 'src/agenthub_cost/labels.py', 'src/agenthub_cost/limits.py', 'src/agenthub_cost/meter.py', 'src/agenthub_cost/panel.py', 'src/agenthub_cost/policy.py', 'src/agenthub_cost/roles.py', 'src/agenthub_cost/session.py', 'src/agenthub_devops/__init__.py', 'src/agenthub_devops/cli.py', 'src/agenthub_devops/compat.py', 'src/agenthub_devops/conflicts.py', 'src/agenthub_devops/gate.py', 'src/agenthub_devops/interfaces.py', 'src/agenthub_devops/isolation.py', 'src/agenthub_devops/lifecycle.py', 'src/agenthub_devops/merge.py', 'src/agenthub_devops/patches.py', 'src/agenthub_devops/preflight.py', 'src/agenthub_devops/repair.py', 'src/agenthub_devops/report.py', 'src/agenthub_devops/schema.py', 'src/agenthub_devops/split.py', 'src/agenthub_devops/ui.py', 'src/agenthub_devops/util.py', 'src/agenthub_ext/__init__.py', 'src/agenthub_ext/acp.py', 'src/agenthub_ext/cli.py', 'src/agenthub_ext/computer_use/__init__.py', 'src/agenthub_ext/computer_use/driver.py', 'src/agenthub_ext/computer_use/lock.py', 'src/agenthub_ext/computer_use/probe.py', 'src/agenthub_ext/computer_use/probe_window.ps1', 'src/agenthub_ext/computer_use/probe_window.py', 'src/agenthub_ext/computer_use/router.py', 'src/agenthub_ext/config.py', 'src/agenthub_ext/discovery.py', 'src/agenthub_ext/paths.py', 'src/agenthub_ext/perf.py', 'src/agenthub_ext/registry.py', 'src/agenthub_ext/runner.py', 'src/agenthub_host/__init__.py', 'src/agenthub_host/__main__.py', 'src/agenthub_host/broker.py', 'src/agenthub_host/canaries.py', 'src/agenthub_host/dispatch.py', 'src/agenthub_host/keys.py', 'src/agenthub_host/protocol.py', 'src/agenthub_host/security_policy.py', 'src/agenthub_host/service.py', 'src/agenthub_host/state.py', 'src/agenthub_host/windows.py', 'src/agenthub_install/first_run.py', 'src/agenthub_install/venv_build.py', 'src/agenthub_integration/__init__.py', 'src/agenthub_integration/data_root.py', 'src/agenthub_integration/devops_bridge.py', 'src/agenthub_integration/identity.py', 'src/agenthub_integration/model.py', 'src/agenthub_integration/panel_modules.py', 'src/agenthub_integration/project_bridge.py', 'src/agenthub_integration/writeback.py', 'src/agenthub_model_router/__init__.py', 'src/agenthub_model_router/budget.py', 'src/agenthub_model_router/catalog.py', 'src/agenthub_model_router/cli.py', 'src/agenthub_model_router/gate.py', 'src/agenthub_model_router/identity.py', 'src/agenthub_model_router/intake.py', 'src/agenthub_model_router/integration.py', 'src/agenthub_model_router/launch.py', 'src/agenthub_model_router/panel.py', 'src/agenthub_model_router/policy.py', 'src/agenthub_model_router/preview.py', 'src/agenthub_model_router/resource_binding.py', 'src/agenthub_model_router/resources.py', 'src/agenthub_model_router/stats.py', 'src/agenthub_n03/__init__.py', 'src/agenthub_n03/__main__.py', 'src/agenthub_n03/acceptance.py', 'src/agenthub_n03/cli.py', 'src/agenthub_n03/credentials.py', 'src/agenthub_n03/diagnostics.py', 'src/agenthub_n03/discovery.py', 'src/agenthub_n03/inventory.py', 'src/agenthub_n03/mcp.py', 'src/agenthub_n03/mcp_verify.py', 'src/agenthub_n03/models.py', 'src/agenthub_n03/panel_api.py', 'src/agenthub_n03/policy.py', 'src/agenthub_n03/util.py', 'src/agenthub_onboarding/__init__.py', 'src/agenthub_onboarding/__main__.py', 'src/agenthub_onboarding/cli.py', 'src/agenthub_onboarding/contracts.py', 'src/agenthub_onboarding/cprobe.py', 'src/agenthub_onboarding/declarations.py', 'src/agenthub_onboarding/diagnostics.py', 'src/agenthub_onboarding/install_flow.py', 'src/agenthub_onboarding/paths_probe.py', 'src/agenthub_onboarding/port_owner.py', 'src/agenthub_onboarding/preflight.py', 'src/agenthub_onboarding/proc.py', 'src/agenthub_onboarding/status_card.py', 'src/agenthub_onboarding/support.py', 'src/agenthub_onboarding/wizard_flow.py', 'src/agenthub_orchestration/__init__.py', 'src/agenthub_orchestration/compat.py', 'src/agenthub_orchestration/contracts.py', 'src/agenthub_orchestration/control_plane.py', 'src/agenthub_orchestration/dispatch.py', 'src/agenthub_orchestration/evidence.py', 'src/agenthub_orchestration/jobs.py', 'src/agenthub_orchestration/lifecycle.py', 'src/agenthub_orchestration/local.py', 'src/agenthub_orchestration/mcp_runtime.py', 'src/agenthub_orchestration/resources.py', 'src/agenthub_orchestration/runtime.py', 'src/agenthub_project_identity/__init__.py', 'src/agenthub_project_identity/__main__.py', 'src/agenthub_project_identity/cli.py', 'src/agenthub_project_identity/errors.py', 'src/agenthub_project_identity/migration.py', 'src/agenthub_project_identity/paths.py', 'src/agenthub_project_identity/registry.py', 'src/agenthub_project_identity/resolver.py', 'src/agenthub_projects/__init__.py', 'src/agenthub_projects/__main__.py', 'src/agenthub_projects/api.py', 'src/agenthub_projects/cli.py', 'src/agenthub_projects/detect.py', 'src/agenthub_projects/grants.py', 'src/agenthub_projects/identity.py', 'src/agenthub_projects/k07.py', 'src/agenthub_projects/registry.py', 'src/agenthub_projects/scanner.py', 'src/agenthub_projects/service.py', 'src/agenthub_projects/templates.py', 'src/agenthub_projects/timeline.py', 'src/agenthub_projects/tools/k07_probe.mjs', 'src/agenthub_projects/ui/projects.css', 'src/agenthub_projects/ui/projects.html', 'src/agenthub_projects/ui/projects.js', 'src/agenthub_projects/ui_server.py', 'src/agenthub_projects/util.py', 'src/agenthub_roots.py', 'src/agenthub_runtime/__init__.py', 'src/agenthub_runtime/__main__.py', 'src/agenthub_runtime/bindings.py', 'src/agenthub_runtime/cli.py', 'src/agenthub_runtime/doctor.py', 'src/agenthub_runtime/handshake.py', 'src/agenthub_runtime/install_guard.py', 'src/agenthub_runtime/profile.py', 'src/agenthub_runtime/storage.py', 'src/agenthub_runtime/switch.py', 'src/agenthub_runtime/version.py', 'src/agenthub_task_center/__init__.py', 'src/agenthub_task_center/__main__.py', 'src/agenthub_task_center/actions.py', 'src/agenthub_task_center/artifact_contract.py', 'src/agenthub_task_center/artifact_state.py', 'src/agenthub_task_center/cli.py', 'src/agenthub_task_center/config.py', 'src/agenthub_task_center/drafts.py', 'src/agenthub_task_center/handoff.py', 'src/agenthub_task_center/lifecycle.py', 'src/agenthub_task_center/model.py', 'src/agenthub_task_center/n02_history.py', 'src/agenthub_task_center/n02_ledger.py', 'src/agenthub_task_center/n04_tasks.py', 'src/agenthub_task_center/panel.py', 'src/agenthub_task_center/panel_api.py', 'src/agenthub_task_center/paths.py', 'src/agenthub_task_center/read_only_guard.py', 'src/agenthub_task_center/reports.py', 'src/agenthub_task_center/templates.py', 'src/agenthub_task_center/unified_query.py', 'src/agenthub_ux/__init__.py', 'src/agenthub_ux/__main__.py', 'src/agenthub_ux/cli.py', 'src/agenthub_ux/clients.py', 'src/agenthub_ux/cost.py', 'src/agenthub_ux/doctor.py', 'src/agenthub_ux/identity.py', 'src/agenthub_ux/lifecycle.py', 'src/agenthub_ux/panel_api.py', 'src/agenthub_ux/paths.py', 'src/agenthub_ux/projects.py', 'src/agenthub_ux/remote.py', 'src/agenthub_ux/report.py', 'src/agenthub_ux/update.py', 'src/agenthub_ux/views.py', 'src/agenthub_ux/vm.py', 'src/agenthub_ux/workflows.py', 'src/agenthub_workers/__init__.py', 'src/agenthub_workers/adapters/__init__.py', 'src/agenthub_workers/adapters/_artifact_sync.py', 'src/agenthub_workers/adapters/codex.py', 'src/agenthub_workers/adapters/doubao.py', 'src/agenthub_workers/adapters/manual.py', 'src/agenthub_workers/adapters/opencode.py', 'src/agenthub_workers/adapters/workbuddy.py', 'src/agenthub_workers/adapters/workbuddy_cn_canary.py', 'src/agenthub_workers/adapters/workbuddy_cn_readiness.py', 'src/agenthub_workers/adapters/workbuddy_dual_channel.py', 'src/agenthub_workers/adapters/workbuddy_evidence.py', 'src/agenthub_workers/adapters/workbuddy_headless.py', 'src/agenthub_workers/adapters/workbuddy_http.py', 'src/agenthub_workers/adapters/workbuddy_usage.py', 'src/agenthub_workers/agenthub_mcp.py', 'src/agenthub_workers/agy_quota.py', 'src/agenthub_workers/base.py', 'src/agenthub_workers/broker_port.py', 'src/agenthub_workers/budget.py', 'src/agenthub_workers/canary_gate.py', 'src/agenthub_workers/commands.py', 'src/agenthub_workers/contract.py', 'src/agenthub_workers/cost_boundary.py', 'src/agenthub_workers/dag.py', 'src/agenthub_workers/fs_security.py', 'src/agenthub_workers/git_context.py', 'src/agenthub_workers/host_trust.py', 'src/agenthub_workers/ids.py', 'src/agenthub_workers/key_provider.py', 'src/agenthub_workers/manifest.py', 'src/agenthub_workers/matrix.py', 'src/agenthub_workers/model_routing.py', 'src/agenthub_workers/owner_lease.py', 'src/agenthub_workers/parallel_dispatch.py', 'src/agenthub_workers/parsers.py', 'src/agenthub_workers/provider_cli.py', 'src/agenthub_workers/provider_config.py', 'src/agenthub_workers/provider_verification.py', 'src/agenthub_workers/security_tier.py', 'src/agenthub_workers/state.py', 'src/agenthub_workers/status.py', 'src/agenthub_workers/stdio.py', 'src/agenthub_workers/storage.py', 'src/agenthub_workers/trust_policy.py', 'src/app/l05/__init__.py', 'src/app/l05/l05_actions.py', 'src/app/l05/l05_approval.py', 'src/app/l05/l05_authz.py', 'src/app/l05/l05_core.py', 'src/app/l05/l05_fixture.py', 'src/app/l05/l05_paths.py', 'src/app/l05/l05_probe.py', 'src/app/l05/l05_security.py', 'src/app/l05/l05_v030.py', 'src/app/l05/l05_views.py', 'src/app/server/l05_server.py', 'src/engine/AgentHub.ps1', 'src/engine/BASELINE_SHA256.txt', 'src/engine/QUICKSTART.md', 'src/engine/README.md', 'src/engine/_fixture_broker.py', 'src/engine/_fixture_job.py', 'src/engine/_orphan_recovery.py', 'src/engine/a5_sqlite_stress_rounds.json', 'src/engine/acceptance_auth.py', 'src/engine/acceptance_provenance.py', 'src/engine/adapters/__init__.py', 'src/engine/adapters/base.py', 'src/engine/adapters/cli_output.py', 'src/engine/adapters/client_integration.py', 'src/engine/adapters/doubao_cli.py', 'src/engine/adapters/opencode_cli.py', 'src/engine/adapters/opencode_plan.py', 'src/engine/adapters/unified.py', 'src/engine/adapters/workbuddy_gui.py', 'src/engine/adapters/workbuddy_manual.py', 'src/engine/agent_profile.py', 'src/engine/agenthub.py', 'src/engine/agenthub_interfaces.py', 'src/engine/artifact_protocol.py', 'src/engine/artifact_tasks.py', 'src/engine/artifact_worker.py', 'src/engine/benchmarks/fixtures/synthetic_profile.json', 'src/engine/config.py', 'src/engine/configs/clients.example.json', 'src/engine/configs/doubao_cli.json', 'src/engine/configs/doubao_cli_plan_EXAMPLE.json', 'src/engine/configs/models.example.json', 'src/engine/configs/project.example.json', 'src/engine/configs/routes.example.json', 'src/engine/dispatch_authority.py', 'src/engine/dispatcher.py', 'src/engine/docs/AH_NEXT_12_ARCHITECTURE.md', 'src/engine/docs/AH_NEXT_14_INTEGRATION.md', 'src/engine/docs/AH_NEXT_14_WORKBUDDY_ISOLATION_TELEMETRY.md', 'src/engine/docs/P1_E_AGENT_PERFORMANCE_PROFILE.md', 'src/engine/durable/__init__.py', 'src/engine/durable/adapter.py', 'src/engine/durable/challenge_store.py', 'src/engine/durable/common.py', 'src/engine/durable/database.py', 'src/engine/durable/errors.py', 'src/engine/durable/outbox.py', 'src/engine/durable/receipt_store.py', 'src/engine/execution_supervisor.py', 'src/engine/gate_config.py', 'src/engine/host_authority_ed25519.py', 'src/engine/host_authority_integration.py', 'src/engine/host_broker_wiring.py', 'src/engine/isolation.py', 'src/engine/launch_port.py', 'src/engine/launch_protocol.py', 'src/engine/leader.py', 'src/engine/ledger.py', 'src/engine/local_handlers.py', 'src/engine/local_project_handler.py', 'src/engine/modes.py', 'src/engine/observation_integration.py', 'src/engine/os_identity/__init__.py', 'src/engine/os_identity/authority.py', 'src/engine/os_identity/errors.py', 'src/engine/os_identity/fs_identity.py', 'src/engine/os_identity/measure_linux.py', 'src/engine/os_identity/measure_windows.py', 'src/engine/os_identity/pins.py', 'src/engine/os_identity/protocol.py', 'src/engine/os_identity/qualification.py', 'src/engine/os_identity/verifier.py', 'src/engine/plan_handlers.py', 'src/engine/plan_model.py', 'src/engine/plan_runner.py', 'src/engine/plan_scheduler.py', 'src/engine/plan_store.py', 'src/engine/plans/P-DEMO-01/PLAN.json', 'src/engine/plans/P-DEMO-01/PLAN.md', 'src/engine/plans/P-DEMO-01/inputs/requirement.md', 'src/engine/policy.py', 'src/engine/probes/a5_redteam_probe.py', 'src/engine/profiles/initial_profile.json', 'src/engine/requirements-a3_1.txt', 'src/engine/review_authority.py', 'src/engine/review_credential.py', 'src/engine/review_policy.py', 'src/engine/reviewer_evidence.py', 'src/engine/reviewer_service.py', 'src/engine/router.py', 'src/engine/schemas/agent-performance-profile-1.0.0.schema.json', 'src/engine/scope.py', 'src/engine/secure_launch.py', 'src/engine/sqlite_init.py', 'src/engine/state/allowances/EXAMPLE_PLAN_ALLOWANCE.json', 'src/engine/supervision.py', 'src/engine/synthetic_benchmark.py', 'src/engine/task_protocol.py', 'src/engine/tools/Prepare-IsolationExperiment.ps1', 'src/engine/tools/Test-OSIsolation.ps1', 'src/engine/tools/collect_telemetry.py', 'src/engine/tools/preflight_artifact.py', 'src/engine/tools/profile_report.py', 'src/engine/tools/record_agent_measurement.py', 'src/engine/tools/run_project_pilot.py', 'src/engine/tools/synthetic_review_pilot.py', 'src/engine/tools/workbuddy_handoff.py', 'src/engine/trust_boundary.py', 'src/engine/trusted_acceptance.py', 'src/engine/trusted_reviewer.py', 'src/integration/l04_collab/l04_collab/__init__.py', 'src/integration/l04_collab/l04_collab/adapters/__init__.py', 'src/integration/l04_collab/l04_collab/budget.py', 'src/integration/l04_collab/l04_collab/cli.py', 'src/integration/l04_collab/l04_collab/context.py', 'src/integration/l04_collab/l04_collab/errors.py', 'src/integration/l04_collab/l04_collab/h02.py', 'src/integration/l04_collab/l04_collab/k08base/__init__.py', 'src/integration/l04_collab/l04_collab/k08base/fixtures.py', 'src/integration/l04_collab/l04_collab/k08base/handoff.py', 'src/integration/l04_collab/l04_collab/k08base/ownership.py', 'src/integration/l04_collab/l04_collab/ledger.py', 'src/integration/l04_collab/l04_collab/orchestrator.py', 'src/integration/l04_collab/l04_collab/paths.py', 'src/integration/l04_collab/l04_collab/planning.py', 'src/integration/l04_collab/l04_collab/registry.py', 'src/integration/l04_collab/l04_collab/review_identity.py', 'src/integration/l04_collab/l04_collab/routing.py', 'src/integration/l04_collab/l04_collab/state.py', 'src/integration/l04_collab/l04_collab/transports.py', 'src/integration/l04_collab/l04_collab/vendor/__init__.py', 'src/integration/l04_collab/l04_collab/vendor/k09_efficiency/__init__.py', 'src/integration/l04_collab/l04_collab/vendor/k09_efficiency/bridge.py', 'src/integration/l04_collab/l04_collab/vendor/k09_efficiency/efficiency.py', 'src/integration/l04_collab/l04_collab/vendor/k09_efficiency/labels.py', 'src/integration/l04_collab/l04_collab/vendor/k09_efficiency/prices.py', 'src/integration/l04_collab/l04_collab/vendor/k09_efficiency/strategy.py', 'src/k01/__init__.py', 'src/k01/adapter.py', 'src/k01/argv.py', 'src/k01/bootstrap.py', 'src/k01/broker.py', 'src/k01/cli.py', 'src/k01/config.py', 'src/k01/delivery.py', 'src/k01/discovery.py', 'src/k01/leaf_guard.py', 'src/k01/policy.py', 'src/k01/stream.py', 'src/l01/__init__.py', 'src/l01/acceptance_verify.py', 'src/l01/adapters.py', 'src/l01/authority.py', 'src/l01/bootstrap.py', 'src/l01/bridge.py', 'src/l01/capabilities.py', 'src/l01/delivery.py', 'src/l01/events.py', 'src/l01/fixtures/__init__.py', 'src/l01/fixtures/l04_fake_worker.py', 'src/l01/history.py', 'src/l01/host_broker.py', 'src/l01/mainline.py', 'src/l01/provider_discovery.py', 'src/l01/registry.py', 'src/l01/runtime_probe.py', 'src/l01/sessions.py', 'src/modules/s05_browser_workspace/agenthub_browser_workspace/__init__.py', 'src/modules/s05_browser_workspace/agenthub_browser_workspace/__main__.py', 'src/modules/s05_browser_workspace/agenthub_browser_workspace/acceptance.py', 'src/modules/s05_browser_workspace/agenthub_browser_workspace/archive.py', 'src/modules/s05_browser_workspace/agenthub_browser_workspace/bridge.py', 'src/modules/s05_browser_workspace/agenthub_browser_workspace/cli.py', 'src/modules/s05_browser_workspace/agenthub_browser_workspace/client.py', 'src/modules/s05_browser_workspace/agenthub_browser_workspace/config.py', 'src/modules/s05_browser_workspace/agenthub_browser_workspace/demo.py', 'src/modules/s05_browser_workspace/agenthub_browser_workspace/errors.py', 'src/modules/s05_browser_workspace/agenthub_browser_workspace/manager.py', 'src/modules/s05_browser_workspace/agenthub_browser_workspace/monitors.py', 'src/modules/s05_browser_workspace/agenthub_browser_workspace/node/browser_bridge.mjs', 'src/modules/s05_browser_workspace/agenthub_browser_workspace/node/ui_window.mjs', 'src/modules/s05_browser_workspace/agenthub_browser_workspace/policy.py', 'src/modules/s05_browser_workspace/agenthub_browser_workspace/profiles.py', 'src/modules/s05_browser_workspace/agenthub_browser_workspace/service.py', 'src/modules/s05_browser_workspace/agenthub_browser_workspace/site.py', 'src/modules/s05_browser_workspace/agenthub_browser_workspace/store.py', 'src/modules/s05_browser_workspace/agenthub_browser_workspace/util.py', 'src/modules/s05_browser_workspace/agenthub_browser_workspace/window.py', 'src/modules/s05_browser_workspace/config/s05.json', 'src/modules/s05_browser_workspace/docs/ARCHITECTURE.md', 'src/modules/s05_browser_workspace/docs/OPERATIONS.md', 'src/modules/s05_browser_workspace/docs/SECURITY_BOUNDARIES.md', 'src/modules/s05_browser_workspace/fixtures/site/public/assets/site.css', 'src/modules/s05_browser_workspace/fixtures/site/public/assets/site.js', 'src/modules/s05_browser_workspace/fixtures/site/public/counter.html', 'src/modules/s05_browser_workspace/fixtures/site/public/download.html', 'src/modules/s05_browser_workspace/fixtures/site/public/external.html', 'src/modules/s05_browser_workspace/fixtures/site/public/form.html', 'src/modules/s05_browser_workspace/fixtures/site/public/index.html', 'src/modules/s05_browser_workspace/fixtures/site/public/storage.html', 'src/modules/s05_browser_workspace/fixtures/site/public/tab2.html', 'src/modules/s05_browser_workspace/fixtures/site/public/tabs.html', 'src/modules/s05_browser_workspace/fixtures/site/public/upload.html', 'src/modules/s05_browser_workspace/fixtures/site/server.mjs', 'src/modules/s05_browser_workspace/scripts/acceptance.cmd', 'src/modules/s05_browser_workspace/scripts/capture_ui.mjs', 'src/modules/s05_browser_workspace/scripts/demo.cmd', 'src/modules/s05_browser_workspace/scripts/make_patch.py', 'src/modules/s05_browser_workspace/scripts/stop.cmd', 'src/modules/s05_browser_workspace/scripts/tests.cmd', 'src/modules/s05_browser_workspace/scripts/window.cmd', 'src/modules/s05_browser_workspace/scripts/window_smoke.py', 'src/modules/s05_browser_workspace/start.cmd', 'src/modules/s05_browser_workspace/ui/app.js', 'src/modules/s05_browser_workspace/ui/index.html', 'src/modules/s05_browser_workspace/ui/style.css', 'src/modules/s08_desktop_workspace/RESULT.json', 'src/modules/s08_desktop_workspace/agenthub_desktop_workspace/__init__.py', 'src/modules/s08_desktop_workspace/agenthub_desktop_workspace/acceptance.py', 'src/modules/s08_desktop_workspace/agenthub_desktop_workspace/capabilities.py', 'src/modules/s08_desktop_workspace/agenthub_desktop_workspace/cli.py', 'src/modules/s08_desktop_workspace/agenthub_desktop_workspace/controller.py', 'src/modules/s08_desktop_workspace/agenthub_desktop_workspace/errors.py', 'src/modules/s08_desktop_workspace/agenthub_desktop_workspace/files.py', 'src/modules/s08_desktop_workspace/agenthub_desktop_workspace/layout.py', 'src/modules/s08_desktop_workspace/agenthub_desktop_workspace/paths.py', 'src/modules/s08_desktop_workspace/agenthub_desktop_workspace/server.py', 'src/modules/s08_desktop_workspace/agenthub_desktop_workspace/simguest.py', 'src/modules/s08_desktop_workspace/agenthub_desktop_workspace/state.py', 'src/modules/s08_desktop_workspace/agenthub_desktop_workspace/throttle.py', 'src/modules/s08_desktop_workspace/agenthub_desktop_workspace/ui/app.js', 'src/modules/s08_desktop_workspace/agenthub_desktop_workspace/ui/browser.html', 'src/modules/s08_desktop_workspace/agenthub_desktop_workspace/ui/browser.js', 'src/modules/s08_desktop_workspace/agenthub_desktop_workspace/ui/index.html', 'src/modules/s08_desktop_workspace/agenthub_desktop_workspace/ui/style.css', 'src/modules/s08_desktop_workspace/agenthub_desktop_workspace/whitelist.py', 'src/modules/s08_desktop_workspace/config/desktop_workspace.json', 'src/modules/s08_desktop_workspace/docs/README.md', 'src/modules/s08_desktop_workspace/support/sitecustomize.py', 'src/n02/config.py', 'src/n02/controller.py', 'src/n02/store.py', 'src/n041_bridge/__init__.py', 'src/n041_bridge/adapter.py', 'src/n041_bridge/contract.py', 'src/n041_bridge/export.py', 'src/n041_bridge/guard.py', 'src/n041_bridge/index.py', 'src/n041_bridge/repair.py', 'src/n041_bridge/runtime_patch.py', 'src/n041_bridge/staging.py', 'src/n04_workflows/__init__.py', 'src/n04_workflows/aggregate.py', 'src/n04_workflows/batch.py', 'src/n04_workflows/catalog.py', 'src/n04_workflows/cli.py', 'src/n04_workflows/handoff.py', 'src/n04_workflows/hashing.py', 'src/n04_workflows/ownership.py', 'src/n04_workflows/payloads.py', 'src/n04_workflows/policy.py', 'src/n04_workflows/release.py', 'src/n04_workflows/repair.py', 'src/n04_workflows/result.py', 'src/n04_workflows/runner.py', 'src/n04_workflows/runtime.py', 'src/n04_workflows/store.py', 'src/n04_workflows/verification.py', 'src/n04_workflows/workspace.py', 'src/personal/__init__.py', 'src/personal/agents/local_ops.py', 'src/personal/agents/local_worker.py', 'src/personal/authority.py', 'src/personal/authorization.py', 'src/personal/cli.py', 'src/personal/clients/CAPABILITY_MATRIX.json', 'src/personal/clients/CAPABILITY_MATRIX.md', 'src/personal/clients/README.md', 'src/personal/clients/client_gate.py', 'src/personal/clients/registry.py', 'src/personal/controller/__init__.py', 'src/personal/controller/cli.py', 'src/personal/controller/client_adapters.py', 'src/personal/controller/collaboration.py', 'src/personal/controller/controller.py', 'src/personal/controller/execution.py', 'src/personal/controller/handoff_contract.py', 'src/personal/controller/jobs.py', 'src/personal/controller/mcp_metadata.py', 'src/personal/controller/mcp_server.py', 'src/personal/controller/scheduler.py', 'src/personal/controller/session_index.py', 'src/personal/controller/task45_tools.py', 'src/personal/core.py', 'src/personal/mcp/README.md', 'src/personal/mcp/TOOL_MATRIX.json', 'src/personal/mcp/TOOL_MATRIX.md', 'src/personal/mcp/gateway.py', 'src/personal/mcp/sandbox/sample.txt', 'src/personal/mcp/test_gateway.py', 'src/personal/panel/README.md', 'src/personal/panel/app.js', 'src/personal/panel/client_catalog.py', 'src/personal/panel/index.html', 'src/personal/panel/server.py', 'src/personal/panel/skin.css', 'src/personal/panel/style.css', 'src/personal/panel/task_store.py', 'src/personal/panel/test_panel.py', 'src/personal/panel/test_panel_v12.py', 'src/personal/panel/v14.css', 'src/personal/quota.py', 'src/personal/routing.py', 'src/personal/runtime.py', 'src/personal/state_lock.py', 'src/personal/telemetry.py', 'src/personal/templates.py', 'src/personal/v14/__init__.py', 'src/personal/v14/adaptive.py', 'src/personal/v14/conversation.py', 'src/personal/v14/dashboard.py', 'src/personal/v14/memory.py', 'src/personal/v14/modes.py', 'src/personal/v14/planner.py', 'src/personal/v14/projects.py', 'src/personal/v14/sessions.py', 'src/personal/v14/tools.py', 'src/personal/workbench.py', 'src/personal/workers/README.md', 'src/personal/workers/__init__.py', 'src/personal/workers/bridge.py', 'src/personal/workers/broker.py', 'src/personal/workers/codex_bridge.py', 'src/personal/workers/tests_smoke.py', 'src/personal/workers/worker.py', 'src/testing_studio/agenthub_testing/__init__.py', 'src/testing_studio/agenthub_testing/adapters.py', 'src/testing_studio/agenthub_testing/blackbox.py', 'src/testing_studio/agenthub_testing/cli.py', 'src/testing_studio/agenthub_testing/codec.py', 'src/testing_studio/agenthub_testing/defects.py', 'src/testing_studio/agenthub_testing/design.py', 'src/testing_studio/agenthub_testing/execute.py', 'src/testing_studio/agenthub_testing/ports.py', 'src/testing_studio/agenthub_testing/report.py', 'src/testing_studio/agenthub_testing/spec.py', 'src/testing_studio/agenthub_testing/ui_api.py', 'src/testing_studio/agenthub_testing/ui_server.py', 'src/testing_studio/agenthub_testing/util.py', 'src/testing_studio/agenthub_testing/verify.py', 'src/testing_studio/specs/cases_v1.json', 'src/testing_studio/specs/snap1_protocol.json', 'src/testing_studio/targets/__init__.py', 'src/testing_studio/targets/c_probe/probe.c', 'src/testing_studio/targets/devices.py', 'src/testing_studio/targets/targets.json', 'src/token_saver/CHANGELOG.md', 'src/token_saver/README.md', 'src/token_saver/SKILL.md', 'src/token_saver/agenthub_backend.py', 'src/token_saver/artifact_contract.py', 'src/token_saver/auth_bridge.py', 'src/token_saver/budget_bridge.py', 'src/token_saver/config.json', 'src/token_saver/session_cost.py', 'src/token_saver/sha256_sync.py', 'src/token_saver/tests/test_agenthub_backend.py', 'src/token_saver/tests/test_rc11_command_safety.py', 'src/token_saver/tests/test_rc12_contracts.py', 'src/token_saver/tests/test_sha256_sync.py', 'src/token_saver/tests/test_token_saver.py', 'src/token_saver/token-saver.py', 'src/upstream/adaptive_execution/IMPLEMENTATION.md', 'src/upstream/adaptive_execution/README.md', 'src/upstream/adaptive_execution/STATE_MAPPING.md', 'src/upstream/adaptive_execution/adaptive/__init__.py', 'src/upstream/adaptive_execution/adaptive/broker.py', 'src/upstream/adaptive_execution/adaptive/classify.py', 'src/upstream/adaptive_execution/adaptive/cli.py', 'src/upstream/adaptive_execution/adaptive/executors.py', 'src/upstream/adaptive_execution/adaptive/integrity.py', 'src/upstream/adaptive_execution/adaptive/orchestrator.py', 'src/upstream/adaptive_execution/adaptive/paths.py', 'src/upstream/adaptive_execution/adaptive/policy.py', 'src/upstream/adaptive_execution/adaptive/prompt.py', 'src/upstream/adaptive_execution/adaptive/restore.py', 'src/upstream/adaptive_execution/adaptive/scheduling.py', 'src/upstream/adaptive_execution/adaptive/state.py', 'src/upstream/adaptive_execution/v14_adaptive.py', 'src/upstream/memory/MERGE.md', 'src/upstream/memory/README.md', 'src/upstream/memory/__init__.py', 'src/upstream/memory/adapters.py', 'src/upstream/memory/api.py', 'src/upstream/memory/classify.py', 'src/upstream/memory/cli.py', 'src/upstream/memory/config.py', 'src/upstream/memory/context.py', 'src/upstream/memory/edit.py', 'src/upstream/memory/fsindex.py', 'src/upstream/memory/handoff.py', 'src/upstream/memory/integration.py', 'src/upstream/memory/model.py', 'src/upstream/memory/redact.py', 'src/upstream/memory/registry.py', 'src/upstream/memory/search.py', 'src/upstream/memory/store.py', 'src/upstream/memory/summarize.py', 'src/upstream/memory/tokens.py', 'src/upstream/memory/updater.py', 'src/upstream/memory/util.py', 'src/upstream/memory/v14_memory.py', 'src/upstream/planner/MERGE_GUIDE.md', 'src/upstream/planner/README.md', 'src/upstream/planner/agenthub_planner/__init__.py', 'src/upstream/planner/agenthub_planner/ai_planner.py', 'src/upstream/planner/agenthub_planner/analyzer.py', 'src/upstream/planner/agenthub_planner/baseline.py', 'src/upstream/planner/agenthub_planner/cli.py', 'src/upstream/planner/agenthub_planner/dag_bridge.py', 'src/upstream/planner/agenthub_planner/incremental.py', 'src/upstream/planner/agenthub_planner/panel_api.py', 'src/upstream/planner/agenthub_planner/scanner.py', 'src/upstream/planner/agenthub_planner/schema.py', 'src/upstream/planner/agenthub_planner/validator.py', 'src/upstream/planner/v14_plan.py', 'src/upstream/task27/docs/DESIGN.md', 'src/upstream/task27/docs/ISOLATION_LIMITS.md', 'src/upstream/task27/docs/TASK25_PATCH.md', 'src/upstream/task28/ADAPTER_CAPABILITY_MATRIX.json', 'src/upstream/task28/ADAPTER_CAPABILITY_MATRIX.md', 'src/upstream/task28/REAL_INTEGRATION_PREREQUISITES.md', 'src/upstream/task28/TASK27_LAUNCH_BROKER_BINDING.md', 'src/upstream/task28/tools/build_matrix.py', 'src/upstream/task28/tools/make_manifest.py', 'src/upstream/task28/tools/run_all.py', 'src/upstream/task28/tools/run_demo.py', 'src/workspace/agenthub_cu/__init__.py', 'src/workspace/agenthub_cu/__main__.py', 'src/workspace/agenthub_cu/audit.py', 'src/workspace/agenthub_cu/backends/__init__.py', 'src/workspace/agenthub_cu/backends/base.py', 'src/workspace/agenthub_cu/backends/base_notes.md', 'src/workspace/agenthub_cu/backends/client_native.py', 'src/workspace/agenthub_cu/backends/fixture.py', 'src/workspace/agenthub_cu/backends/fixture_notes.md', 'src/workspace/agenthub_cu/backends/guest.py', 'src/workspace/agenthub_cu/backends/guest_notes.md', 'src/workspace/agenthub_cu/backends/win32.py', 'src/workspace/agenthub_cu/backends/win32_notes.md', 'src/workspace/agenthub_cu/cli.py', 'src/workspace/agenthub_cu/contracts.py', 'src/workspace/agenthub_cu/errors.py', 'src/workspace/agenthub_cu/lock.py', 'src/workspace/agenthub_cu/mcp_server.py', 'src/workspace/agenthub_cu/models.py', 'src/workspace/agenthub_cu/policy.py', 'src/workspace/agenthub_cu/ratelimit.py', 'src/workspace/agenthub_cu/session.py', 'src/workspace/agenthub_ws/__init__.py', 'src/workspace/agenthub_ws/authz.py', 'src/workspace/agenthub_ws/backends/__init__.py', 'src/workspace/agenthub_ws/backends/base.py', 'src/workspace/agenthub_ws/backends/process.py', 'src/workspace/agenthub_ws/backends/sim.py', 'src/workspace/agenthub_ws/backends/vmrun.py', 'src/workspace/agenthub_ws/cli.py', 'src/workspace/agenthub_ws/client.py', 'src/workspace/agenthub_ws/controller.py', 'src/workspace/agenthub_ws/demo.py', 'src/workspace/agenthub_ws/guest_agent/__init__.py', 'src/workspace/agenthub_ws/guest_agent/agent.py', 'src/workspace/agenthub_ws/guest_agent/canvas.py', 'src/workspace/agenthub_ws/guest_agent/input_exec.py', 'src/workspace/agenthub_ws/panel.py', 'src/workspace/agenthub_ws/protocol.py', 'src/workspace/config/cu_policy.json', 'src/workspace/config/k04_registry.json', 'src/workspace/config/l02.json', 'src/workspace/l02_bridge/__init__.py', 'src/workspace/l02_bridge/acceptance.py', 'src/workspace/l02_bridge/authz.py', 'src/workspace/l02_bridge/cli.py', 'src/workspace/l02_bridge/gateway.py', 'src/workspace/l02_bridge/guest_backend.py', 'src/workspace/l02_bridge/guest_extension.py', 'src/workspace/l02_bridge/guest_windesk.py', 'src/workspace/l02_bridge/panel.py', 'src/workspace/l02_bridge/paths.py', 'src/workspace/l02_bridge/probe.py', 'src/workspace/l02_bridge/profiles.py', 'src/workspace/l02_bridge/s08_entry.py', 'src/workspace/l02_bridge/sysprobe.py', 'src/workspace/l02_bridge/tls_channel.py', 'src/workspace/panel/app.js', 'src/workspace/panel/index.html', 'src/workspace/panel/style.css', 'start.cmd', 'tests/A12_ACCEPTANCE_MATRIX.md', 'tests/A12_PENDING_TESTS.md', 'tests/__init__.py', 'tests/a12/__init__.py', 'tests/a12/contracts.py', 'tests/a12/fakes.py', 'tests/a12/harness.py', 'tests/a12/runner.py', 'tests/b02_owner.py', 'tests/b02_stdio_host.py', 'tests/d04_supervisor_probe.py', 'tests/f05_release_gate/scenarios/security_policy.py', 'tests/offline/run_offline.py', 'tests/test_a12_cross_layer_acceptance.py', 'tests/test_ae04_execution_history.py', 'tests/test_ae05_n03_mcp_clients.py', 'tests/test_b03_r2_rpc.py', 'tests/test_b03_r2_runtime.py', 'tests/test_b06_supervisor.py', 'tests/test_c01_recovery_quarantine.py', 'tests/test_c3_fixes.py', 'tests/test_closure_context_testing_devops_security.py', 'tests/test_closure_onboarding_readonly.py', 'tests/test_controller_task45.py', 'tests/test_d04_runtime_supervisor.py', 'tests/test_d06_showcase_layout.py', 'tests/test_final_packaging.py', 'tests/test_first_run_af05_initialization.py', 'tests/test_h01_authority_regressions.py', 'tests/test_j02_core_fixes.py', 'tests/test_l01_history_identity.py', 'tests/test_model_resources_and_pin_safety.py', 'tests/test_n01_runtime.py', 'tests/test_parallel_dispatch.py', 'tests/test_production_windows.py', 'tests/test_provider_setup_launcher.py', 'tests/test_r17_b01_runtime.py', 'tests/test_r17_b02_stdio.py', 'tests/test_r17_b08_doubao_readiness.py', 'tests/test_r17_c03_trusted_evidence.py', 'tests/test_r17_d03_workbuddy_final.py', 'tests/test_r17_workbuddy_cn_descriptor.py', 'tests/test_r17_workbuddy_dual_channel.py', 'tests/test_v051_agy_primary_cli.py', 'tests/test_v051_owner_lease_and_run.py', 'tests/test_v052_agenthub_mcp.py', 'tests/test_v052_dogfood_p0_fixes.py', 'tests/test_v052_git_diff_context.py', 'tests/test_v052_trust_tiers.py', 'tests/test_v053_mcp_ergonomics.py', 'tests/test_v05_execution_tiers.py', 'tests/test_v05_real_provider_runtime.py', 'tests/test_v060_cost_router.py', 'tests/test_v061_quota_edge_cases.py', 'tests/test_v141_entrypoints.py', 'tests/test_v141_integration.py', 'tests/test_v142_rc12_auth_budget.py', 'tests/test_v14_core.py', 'tools/engineering_ops/quota_state.py', 'tools/g02_benchmark/reporter.py', 'tools/g02_benchmark/scenarios.py', 'tools/g02_benchmark/scenarios/benchmark_scenarios.json', 'ui/devops/app.js', 'ui/devops/index.html', 'ui/devops/styles.css']
+
+======================================================================
+FAIL: test_ah_dispatch_task_tier1_and_tier2_blocks (tests.test_v053_mcp_ergonomics.V053McpErgonomicsTests.test_ah_dispatch_task_tier1_and_tier2_blocks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_v053_mcp_ergonomics.py", line 195, in test_ah_dispatch_task_tier1_and_tier2_blocks
+    self.assertTrue(dry["ok"])
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_auto_three_tier_model_selection_mcp_and_cli (tests.test_v060_cost_router.V060CostRouterTests.test_auto_three_tier_model_selection_mcp_and_cli)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_v060_cost_router.py", line 106, in test_auto_three_tier_model_selection_mcp_and_cli
+    self.assertTrue(dry_lw["ok"], dry_lw)
+AssertionError: False is not true : {'schema': 'agenthub.mcp.dispatch-task/1', 'ok': False, 'status': 'BLOCKED', 'task_kind': 'add_tests', 'reason_code': 'APPROVAL_EPOCH_REQUIRED', 'orchestration': {'schema': 'agenthub.agent-result/1', 'version': '1.0.0', 'layer': 'LIGHTWEIGHT_INVOKE', 'operation': 'prepare', 'status': 'BLOCKED', 'reason_code': 'APPROVAL_EPOCH_REQUIRED', 'reason_detail': 'non-TEST_ONLY LIGHTWEIGHT_INVOKE prepare/start requires non-empty authority.approval_epoch', 'identity': {'leader_task_id': 'mcp-6a84c3e6ca9df5b3e8a4500e', 'plan_id': 'agenthub_mcp_dispatch', 'step_id': 'mcp_dispatch_add_tests', 'run_id': 'mcp-6a84c3e6ca9df5b3e8a4500e', 'attempt_id': 'att-6a84c3e6ca9df5b3e8a4500e', 'task_id': 'mcp-6a84c3e6ca9df5b3e8a4500e', 'client_id': 'antigravity-cli'}, 'adapter_id': 'agenthub-orchestration-router', 'client_version': None, 'model_id': None, 'session_id': None, 'replay_allowed': False, 'reconcile_required': False, 'next_attempt_required': False, 'usage': {'state': 'UNKNOWN', 'input_tokens': None, 'output_tokens': None, 'total_tokens': None, 'cost_usd': None, 'currency': None, 'evidence_ref': None}, 'verification': {'execution_verified': False, 'auto_executable': False, 'production_eligible': False, 'evidence_tier': 'SYNTHETIC'}, 'budget': {}, 'evidence': [], 'data': {'errors': ['non-TEST_ONLY LIGHTWEIGHT_INVOKE prepare/start requires non-empty authority.approval_epoch']}, 'test_only': True, 'ext': {}}, 'model_router': {'decision': 'BYPASS', 'code': 'MODEL_ROUTER_NOT_OPTED_IN', 'active': False, 'applied': False, 'cost_tier': 'lightweight', 'task_kind': 'document', 'risk': 'low', 'selected_provider': 'antigravity-cli', 'selected_model': 'gemini-4-neon-medium', 'selection_source': 'cost_tier_default', 'thin_hub_recommended': False, 'quota_mode': 'NORMAL', 'quota_known': True, 'quota_override': False, 'reasons': []}, 'model_requests': 0}
+
+======================================================================
+FAIL: test_precheck_command_short_circuit_and_failure_injection (tests.test_v060_cost_router.V060CostRouterTests.test_precheck_command_short_circuit_and_failure_injection)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_v060_cost_router.py", line 568, in test_precheck_command_short_circuit_and_failure_injection
+    self.assertEqual(res_fail["status"], "RESULT_READY")
+AssertionError: 'BLOCKED' != 'RESULT_READY'
+- BLOCKED
++ RESULT_READY
+
+
+----------------------------------------------------------------------
+Ran 1116 tests in 400.501s
+
+FAILED (failures=23, errors=17, skipped=10)
+PASS personal/面板单元测试 — Ran 1 test
+OK
+PASS Antigravity 适配器单元测试 — Ran 1 test
+OK
+PASS 单元测试未在候选树写入运行证据 — generated:
+PASS 单元测试未残留临时项目 — stray:
+AgentHub portability scan
+  root        : C:\Users\Song\AppData\Local\Temp\ah_port_uaxrzj92
+  mode        : tree
+  python      : 3.12.10
+  files       : 1
+  findings    : 1 (blocking 1 / acknowledged 0 / excluded 0)
+    INTERNAL_PROJECT_ROOT  1
+  [BLOCKING INTERNAL_PROJECT_ROOT] app.py:1 -> D:\AgentHub
+  report      : C:\Users\Song\AppData\Local\Temp\ah_port_uaxrzj92\r.json
+{
+  "status": "SUCCEEDED"
+}
+EXIT=1

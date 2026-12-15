@@ -1,0 +1,36 @@
+{
+  "id": "R05",
+  "title": "A02 binding discovery/ambiguity/carbon",
+  "tier": "SYNTHETIC",
+  "duration_s": 0.24,
+  "status": "PASS",
+  "detail": "resource discovery selects exactly one binding and refuses ambiguity/carbon",
+  "checks": [
+    {
+      "name": "exact_selection",
+      "ok": true,
+      "detail": "svc-1"
+    },
+    {
+      "name": "missing_refused",
+      "ok": true,
+      "detail": "RESOURCE_NOT_FOUND"
+    },
+    {
+      "name": "ambiguous_refused",
+      "ok": true,
+      "detail": "RESOURCE_AMBIGUOUS"
+    },
+    {
+      "name": "carbon_refused",
+      "ok": true,
+      "detail": "CARBON_AUTO_ROUTE_FORBIDDEN"
+    }
+  ],
+  "data": {
+    "exact": "svc-1",
+    "missing": "RESOURCE_NOT_FOUND",
+    "ambiguous": "RESOURCE_AMBIGUOUS",
+    "carbon": "CARBON_AUTO_ROUTE_FORBIDDEN"
+  }
+}

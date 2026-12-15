@@ -1,0 +1,50 @@
+{
+  "id": "R03",
+  "title": "Local-first executes with zero worker launches",
+  "tier": "REAL_LOCAL",
+  "duration_s": 2.0,
+  "status": "PASS",
+  "detail": "local-first path launches no worker",
+  "checks": [
+    {
+      "name": "ok",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "zero_model_requests",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "no_worker_launch",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "data": {
+    "result": {
+      "schema": "agenthub.mcp.local-check/1",
+      "ok": true,
+      "status": "PASSED",
+      "exit_code": 0,
+      "command": [
+        "C:\\Users\\Song\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests"
+      ],
+      "project": "D:\\AgentHub\\dev\\_d07_runtime\\r03-192159-67304\\project",
+      "cwd": "D:\\AgentHub\\dev\\_d07_runtime\\r03-192159-67304\\project",
+      "failed_cases": [],
+      "summary": ".\n----------------------------------------------------------------------\nRan 1 test in 0.000s\nOK",
+      "truncated": true,
+      "raw_output_chars": 97,
+      "duration_ms": 187,
+      "model_requests": 0
+    },
+    "launch_counter": ""
+  }
+}

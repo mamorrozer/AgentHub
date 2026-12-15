@@ -1,0 +1,131 @@
+{
+  "id": "D01",
+  "title": "Dispatch success with verified artifact",
+  "tier": "SYNTHETIC",
+  "duration_s": 2.11,
+  "status": "FAIL",
+  "detail": "real MCP -> trust root -> L01 -> broker -> synthetic worker -> verified artifact",
+  "checks": [
+    {
+      "name": "status",
+      "ok": false,
+      "detail": "BLOCKED"
+    },
+    {
+      "name": "auth_source",
+      "ok": false,
+      "detail": null
+    },
+    {
+      "name": "artifact_reported",
+      "ok": false,
+      "detail": []
+    },
+    {
+      "name": "artifact_on_disk",
+      "ok": false,
+      "detail": "D:\\AgentHub\\dev\\_d07_runtime\\d01-192201-67304\\project\\outputs\\out.txt"
+    },
+    {
+      "name": "artifact_hash",
+      "ok": false,
+      "detail": {
+        "reported": null,
+        "actual": null
+      }
+    },
+    {
+      "name": "model_identity",
+      "ok": false,
+      "detail": {
+        "reported": null,
+        "match": null
+      }
+    },
+    {
+      "name": "single_launch",
+      "ok": false,
+      "detail": 0
+    },
+    {
+      "name": "daily_debit",
+      "ok": false,
+      "detail": null
+    }
+  ],
+  "data": {
+    "result": {
+      "schema": "agenthub.mcp.dispatch-task/1",
+      "ok": false,
+      "status": "BLOCKED",
+      "task_kind": "coding",
+      "reason_code": "RESOURCE_NOT_READY",
+      "orchestration": {
+        "schema": "agenthub.agent-result/1",
+        "version": "1.0.0",
+        "layer": "LIGHTWEIGHT_INVOKE",
+        "operation": "prepare",
+        "status": "BLOCKED",
+        "reason_code": "RESOURCE_NOT_READY",
+        "reason_detail": null,
+        "identity": {
+          "leader_task_id": "mcp-421e2e1f3d7e6f67a8e82aa9",
+          "plan_id": "agenthub_mcp_dispatch",
+          "step_id": "mcp_dispatch_coding",
+          "run_id": "mcp-421e2e1f3d7e6f67a8e82aa9",
+          "attempt_id": "att-421e2e1f3d7e6f67a8e82aa9",
+          "task_id": "mcp-421e2e1f3d7e6f67a8e82aa9",
+          "client_id": "antigravity-cli"
+        },
+        "adapter_id": "mcp-host",
+        "client_version": null,
+        "model_id": "gemini-4-neon-high",
+        "session_id": null,
+        "replay_allowed": false,
+        "reconcile_required": false,
+        "next_attempt_required": false,
+        "usage": {
+          "state": "UNKNOWN",
+          "input_tokens": null,
+          "output_tokens": null,
+          "total_tokens": null,
+          "cost_usd": null,
+          "currency": null,
+          "evidence_ref": null
+        },
+        "verification": {
+          "execution_verified": false,
+          "auto_executable": false,
+          "production_eligible": false,
+          "evidence_tier": "NONE"
+        },
+        "budget": {},
+        "evidence": [],
+        "data": {
+          "binding_code": "RESOURCE_NOT_READY"
+        },
+        "test_only": false,
+        "ext": {}
+      },
+      "model_router": {
+        "decision": "BYPASS",
+        "code": "MODEL_ROUTER_NOT_OPTED_IN",
+        "active": false,
+        "applied": false,
+        "cost_tier": "balanced_coding",
+        "task_kind": "build",
+        "risk": "low",
+        "selected_provider": "antigravity-cli",
+        "selected_model": "gemini-4-neon-high",
+        "selection_source": "explicit",
+        "thin_hub_recommended": false,
+        "quota_mode": "NORMAL",
+        "quota_known": false,
+        "quota_override": false,
+        "reasons": []
+      },
+      "model_requests": 0
+    },
+    "launch_counter": []
+  }
+}

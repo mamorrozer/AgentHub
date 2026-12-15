@@ -1,0 +1,100 @@
+{
+  "id": "D02",
+  "title": "Receipt without declared artifact",
+  "tier": "SYNTHETIC",
+  "duration_s": 2.12,
+  "status": "PASS",
+  "detail": "a receipt without the declared artifact is never accepted",
+  "checks": [
+    {
+      "name": "not_success",
+      "ok": true,
+      "detail": "BLOCKED"
+    },
+    {
+      "name": "no_verified_artifact",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "no_artifact_on_disk",
+      "ok": true,
+      "detail": "no artifact file"
+    }
+  ],
+  "data": {
+    "result": {
+      "schema": "agenthub.mcp.dispatch-task/1",
+      "ok": false,
+      "status": "BLOCKED",
+      "task_kind": "coding",
+      "reason_code": "RESOURCE_NOT_READY",
+      "orchestration": {
+        "schema": "agenthub.agent-result/1",
+        "version": "1.0.0",
+        "layer": "LIGHTWEIGHT_INVOKE",
+        "operation": "prepare",
+        "status": "BLOCKED",
+        "reason_code": "RESOURCE_NOT_READY",
+        "reason_detail": null,
+        "identity": {
+          "leader_task_id": "mcp-94a4472e0eedc7c67f92d71a",
+          "plan_id": "agenthub_mcp_dispatch",
+          "step_id": "mcp_dispatch_coding",
+          "run_id": "mcp-94a4472e0eedc7c67f92d71a",
+          "attempt_id": "att-94a4472e0eedc7c67f92d71a",
+          "task_id": "mcp-94a4472e0eedc7c67f92d71a",
+          "client_id": "antigravity-cli"
+        },
+        "adapter_id": "mcp-host",
+        "client_version": null,
+        "model_id": "gemini-4-neon-high",
+        "session_id": null,
+        "replay_allowed": false,
+        "reconcile_required": false,
+        "next_attempt_required": false,
+        "usage": {
+          "state": "UNKNOWN",
+          "input_tokens": null,
+          "output_tokens": null,
+          "total_tokens": null,
+          "cost_usd": null,
+          "currency": null,
+          "evidence_ref": null
+        },
+        "verification": {
+          "execution_verified": false,
+          "auto_executable": false,
+          "production_eligible": false,
+          "evidence_tier": "NONE"
+        },
+        "budget": {},
+        "evidence": [],
+        "data": {
+          "binding_code": "RESOURCE_NOT_READY"
+        },
+        "test_only": false,
+        "ext": {}
+      },
+      "model_router": {
+        "decision": "BYPASS",
+        "code": "MODEL_ROUTER_NOT_OPTED_IN",
+        "active": false,
+        "applied": false,
+        "cost_tier": "balanced_coding",
+        "task_kind": "build",
+        "risk": "low",
+        "selected_provider": "antigravity-cli",
+        "selected_model": "gemini-4-neon-high",
+        "selection_source": "explicit",
+        "thin_hub_recommended": false,
+        "quota_mode": "NORMAL",
+        "quota_known": false,
+        "quota_override": false,
+        "reasons": []
+      },
+      "model_requests": 0
+    }
+  },
+  "finding": null
+}

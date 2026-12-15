@@ -1,0 +1,21 @@
+...............................................................................................F.......F................................
+======================================================================
+FAIL: test_ah_run_local_check_pass_fail_slim_and_security_blocks (tests.test_v053_mcp_ergonomics.V053McpErgonomicsTests.test_ah_run_local_check_pass_fail_slim_and_security_blocks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_v053_mcp_ergonomics.py", line 102, in test_ah_run_local_check_pass_fail_slim_and_security_blocks
+    self.assertTrue(passed["ok"])
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_precheck_command_short_circuit_and_failure_injection (tests.test_v060_cost_router.V060CostRouterTests.test_precheck_command_short_circuit_and_failure_injection)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_v060_cost_router.py", line 517, in test_precheck_command_short_circuit_and_failure_injection
+    self.assertTrue(sc_disp["ok"])
+AssertionError: False is not true
+
+----------------------------------------------------------------------
+Ran 136 tests in 113.178s
+
+FAILED (failures=2)

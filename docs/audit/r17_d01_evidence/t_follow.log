@@ -1,0 +1,20 @@
+...........
+----------------------------------------------------------------------
+Ran 11 tests in 0.245s
+
+OK
+card
+
+
+将写入：
+  配置   : C:\Users\Song\AppData\Local\Temp\r17-f06-cmrzy887\app\config.json
+  数据根 : C:\Users\Song\AppData\Local\Temp\r17-f06-cmrzy887\data  [ASCII]
+  端口   : 8765
+  客户端 : local   模式 : offline   工作区 : demo/workspace
+
+[OK] config.json 已写入：C:\Users\Song\AppData\Local\Temp\r17-f06-cmrzy887\app\config.json
+     agents=local  mode=OFFLINE_BY_DEFAULT  在线=False
+     数据根回执：{}
+
+[NEXT] start.cmd  →  启动后显示版本、实例、数据根与诊断入口
+[声明] AE03 协作入口=DECLARED  AF05 迁移=DECLARED

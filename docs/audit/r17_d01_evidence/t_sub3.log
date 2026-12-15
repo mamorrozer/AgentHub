@@ -1,0 +1,62 @@
+.......
+----------------------------------------------------------------------
+Ran 7 tests in 33.181s
+
+OK
+[v0.4.0] 程序根：D:\AgentHub\dev\r17-d01-integration-rc
+[v0.4.0] 数据根：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_ry99xhng\data
+[v0.4.0] N02 配置：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_ry99xhng\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_ry99xhng\data
+IDENT  D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_ry99xhng\data\integration\identity.json
+S10-RC 0
+[v0.4.0] 程序根：D:\AgentHub\dev\r17-d01-integration-rc
+[v0.4.0] 数据根：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_zwmwectn\data
+[v0.4.0] N02 配置：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_zwmwectn\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_zwmwectn\data
+IDENT  D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_zwmwectn\data\integration\identity.json
+S10-RC 0
+{"ok": true, "root": "D:\\AgentHub\\dev\\_ah_safe_test_tmp\\ah_closure_ctd_zwmwectn\\data\\devops", "layout": ["goals", "drafts", "task_briefs", "dev_workspaces", "patches", "checks", "merge", "release", "state", "preflight", "reports", "ui/data", "evidence", "repair"]}
+[v0.4.0] 程序根：D:\AgentHub\dev\r17-d01-integration-rc
+[v0.4.0] 数据根：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_i1igpuvz\data
+[v0.4.0] N02 配置：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_i1igpuvz\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_i1igpuvz\data
+IDENT  D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_i1igpuvz\data\integration\identity.json
+S10-RC 0
+[v0.4.0] 程序根：D:\AgentHub\dev\r17-d01-integration-rc
+[v0.4.0] 数据根：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_uxkay7ux\data
+[v0.4.0] N02 配置：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_uxkay7ux\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_uxkay7ux\data
+IDENT  D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_uxkay7ux\data\integration\identity.json
+S10-RC 0
+[v0.4.0] 程序根：D:\AgentHub\dev\r17-d01-integration-rc
+[v0.4.0] 数据根：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_egnpqbvy\data
+[v0.4.0] N02 配置：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_egnpqbvy\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_egnpqbvy\data
+IDENT  D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_egnpqbvy\data\integration\identity.json
+S10-RC 0
+[v0.4.0] 程序根：D:\AgentHub\dev\r17-d01-integration-rc
+[v0.4.0] 数据根：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_ba8w5y2o\data
+[v0.4.0] N02 配置：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_ba8w5y2o\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_ba8w5y2o\data
+IDENT  D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_ba8w5y2o\data\integration\identity.json
+S10-RC 0
+[v0.4.0] 程序根：D:\AgentHub\dev\r17-d01-integration-rc
+[v0.4.0] 数据根：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_tuso8nsm\data
+[v0.4.0] N02 配置：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_tuso8nsm\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_tuso8nsm\data
+IDENT  D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_tuso8nsm\data\integration\identity.json
+S10-RC 0

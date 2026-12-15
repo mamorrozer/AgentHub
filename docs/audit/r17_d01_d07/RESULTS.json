@@ -1,0 +1,2362 @@
+{
+  "schema": "agenthub.r17.d07-acceptance/1",
+  "started_at": "2026-12-15T19:21:47+0800",
+  "finished_at": "2026-12-15T19:22:27+0800",
+  "repo": "D:\\AgentHub\\dev\\r17-d01-freeze",
+  "commit": "c2edd6de5f4a09859710035ccd803cec22b6710c",
+  "branch": "HEAD",
+  "git_status": [],
+  "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+  "python_executable": "C:\\Users\\Song\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+  "platform": "Windows-11-10.0.26100-SP0",
+  "counts": {
+    "PASS": 13,
+    "FAIL": 6,
+    "BLOCKED": 0,
+    "ERROR": 0
+  },
+  "cases": [
+    {
+      "id": "P01",
+      "title": "MCP handshake, tool discovery, ping",
+      "tier": "REAL_LOCAL",
+      "duration_s": 0.4,
+      "status": "PASS",
+      "detail": "MCP handshake, tool discovery and ping over real stdio",
+      "checks": [
+        {
+          "name": "protocol_version",
+          "ok": true,
+          "detail": "2025-06-18"
+        },
+        {
+          "name": "server_identity",
+          "ok": true,
+          "detail": {
+            "name": "agenthub-mcp",
+            "version": "0.6.0-cost-router"
+          }
+        },
+        {
+          "name": "tool_count",
+          "ok": true,
+          "detail": 9
+        },
+        {
+          "name": "tool_names",
+          "ok": true,
+          "detail": []
+        },
+        {
+          "name": "ping",
+          "ok": true,
+          "detail": {}
+        },
+        {
+          "name": "transport",
+          "ok": true,
+          "detail": "real child process, line-delimited JSON-RPC, pid=None"
+        }
+      ],
+      "data": {
+        "serverInfo": {
+          "name": "agenthub-mcp",
+          "version": "0.6.0-cost-router"
+        },
+        "tools": [
+          "ah_authorize_check",
+          "ah_dispatch_task",
+          "ah_parallel_dispatch",
+          "ah_read_review_report",
+          "ah_review_git_diff",
+          "ah_run_local_check",
+          "ah_status",
+          "ah_task_status",
+          "ah_workflow_run"
+        ],
+        "transcript": "D:\\AgentHub\\evidence\\r17-d01-d07-c2edd6d\\transcripts\\P01-mcp.log"
+      }
+    },
+    {
+      "id": "P02",
+      "title": "Malformed JSON-RPC, unknown method/tool",
+      "tier": "REAL_LOCAL",
+      "duration_s": 0.37,
+      "status": "PASS",
+      "detail": "malformed input and unknown method/tool are refused",
+      "checks": [
+        {
+          "name": "parse_error",
+          "ok": true,
+          "detail": {
+            "code": -32700,
+            "message": "Parse error: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+          }
+        },
+        {
+          "name": "method_not_found",
+          "ok": true,
+          "detail": {
+            "code": -32601,
+            "message": "Method not found: d07/unknown"
+          }
+        },
+        {
+          "name": "unknown_tool",
+          "ok": true,
+          "detail": {
+            "code": "UNKNOWN_TOOL",
+            "message": "Unknown tool: ah_does_not_exist"
+          }
+        }
+      ],
+      "data": {
+        "transcript": "D:\\AgentHub\\evidence\\r17-d01-d07-c2edd6d\\transcripts\\P02-mcp.log"
+      }
+    },
+    {
+      "id": "P03",
+      "title": "Missing data root fails closed",
+      "tier": "REAL_LOCAL",
+      "duration_s": 3.01,
+      "status": "PASS",
+      "detail": "missing data-root declaration is a refusal, not a fallback",
+      "checks": [
+        {
+          "name": "status_reports_refusal",
+          "ok": true,
+          "detail": {
+            "ok": true,
+            "host_trust_ok": false
+          }
+        },
+        {
+          "name": "stable_code",
+          "ok": true,
+          "detail": "DATA_ROOT_UNSET"
+        },
+        {
+          "name": "no_silent_default",
+          "ok": true,
+          "detail": "no config/data_root.json created by the refusal"
+        },
+        {
+          "name": "zero_model_requests",
+          "ok": true,
+          "detail": 0
+        }
+      ],
+      "data": {
+        "response": {
+          "schema": "agenthub.mcp.status/1",
+          "ok": true,
+          "read_only": true,
+          "host_trust": {
+            "ok": false,
+            "code": "DATA_ROOT_UNSET",
+            "detail": "data root unavailable: DATA_ROOT_UNSET: 未设置 AGENTHUB_DATA_DIR，且 D:\\AgentHub\\dev\\r17-d01-freeze\\config\\data_root.json 不存在；拒绝猜测数据根。请运行 wizard.cmd --data-root <绝对路径>",
+            "manifest_path": "config\\host_trust.json",
+            "trust_profile": null,
+            "execution_mode": null,
+            "isolation_claim": null,
+            "backend_id": null,
+            "key_provider_kind": null,
+            "host_instance_id": null,
+            "consumer_id": null,
+            "host_key_id": null,
+            "authority_key_id": null,
+            "allowed_providers": [],
+            "key_dir": null,
+            "host_sid": null
+          },
+          "providers": {
+            "antigravity-cli": {
+              "provider": "antigravity-cli",
+              "installed": true,
+              "executable": "C:\\Users\\Song\\AppData\\Local\\agy\\bin\\agy.exe",
+              "sha256": "398ebccb80f95b5f181b8217efaa871d32ef98b4675b1d1188327102325e9c8b",
+              "pin_sha256": "1e6bc614f11310a6c6e9c6d643d3309f071d7d9f099e7e24c9007f0fea59e88c",
+              "pin_source": "client_integration/configs/clients.json",
+              "pin_ok": false,
+              "auth_state": "UNVERIFIED",
+              "note": "agy.exe auth is only proven by a bounded authorized run; no live call made by doctor",
+              "runtime_probe_valid": false
+            },
+            "codex": {
+              "provider": "codex",
+              "installed": true,
+              "executable": "D:\\npm-global\\node_modules\\@openai\\codex\\node_modules\\@openai\\codex-win32-x64\\vendor\\x86_64-pc-windows-msvc\\bin\\codex.exe",
+              "version": "codex-cli 0.172.0",
+              "sha256": "3f42b12274b353ecb3ec555e6c8d0a43f6c6cb29c3a546179bc12dee4855deb6",
+              "pin_sha256": null,
+              "pin_source": "UNPINNED",
+              "pin_ok": false,
+              "auth_status": "UNVERIFIED",
+              "auth_method": "UNVERIFIED"
+            }
+          },
+          "project": {
+            "project": "D:\\AgentHub\\dev\\_d07_runtime\\p03-192147-67304\\project",
+            "policy_file": "D:\\AgentHub\\dev\\r17-d01-freeze\\config\\worker_policy.json",
+            "codex_gate": {
+              "eligible": false,
+              "reasons": [
+                "PROJECT_DISABLED_CODEX",
+                "CODEX_SUBSCRIPTION_UNKNOWN"
+              ]
+            },
+            "budgets": {
+              "antigravity-cli": {
+                "bucket": "antigravity-cli",
+                "role": "execute",
+                "remaining": null,
+                "state": "NO_LOCAL_LEDGER"
+              },
+              "codex": {
+                "bucket": "codex",
+                "role": "execute",
+                "remaining": null,
+                "state": "NO_LOCAL_LEDGER"
+              }
+            }
+          },
+          "leases": [],
+          "trust_roots": [],
+          "live_quota": {
+            "status": "UNKNOWN",
+            "reason": "unpinned_cli",
+            "gemini": {
+              "remaining_pct": null,
+              "window_label": null,
+              "resets_at": null,
+              "5h": null,
+              "7d": null
+            },
+            "claude_gpt": {
+              "remaining_pct": null,
+              "window_label": null,
+              "resets_at": null,
+              "5h": null,
+              "7d": null
+            },
+            "mode": "NORMAL",
+            "thin_hub_recommended": false,
+            "advisor_circuit_open": false,
+            "cache_hit": false
+          },
+          "next_steps": [
+            "Provision Host Trust: provider-setup.cmd trust init --profile local-owner --yes-ack LOCAL_OWNER_JOB_LIFECYCLE_NOT_A_SANDBOX",
+            "Sync Antigravity pin: provider-setup.cmd pin-sync --provider antigravity-cli",
+            "Sync Codex pin: provider-setup.cmd pin-sync --provider codex",
+            "Codex authentication remains UNVERIFIED; validate it locally when you approve a bounded run"
+          ],
+          "model_requests": 0
+        }
+      }
+    },
+    {
+      "id": "P04",
+      "title": "Local check guards (0-token, dangerous, traversal)",
+      "tier": "REAL_LOCAL",
+      "duration_s": 0.68,
+      "status": "PASS",
+      "detail": "0-token local check runs tests, dangerous command, inline -c and path escape are blocked",
+      "checks": [
+        {
+          "name": "local_check_ok",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "zero_model_requests",
+          "ok": true,
+          "detail": 0
+        },
+        {
+          "name": "tests_executed",
+          "ok": true,
+          "detail": ".\n----------------------------------------------------------------------\nRan 1 test in 0.000s\nOK"
+        },
+        {
+          "name": "dangerous_command_blocked",
+          "ok": true,
+          "detail": "DANGEROUS_COMMAND_BLOCKED"
+        },
+        {
+          "name": "inline_python_blocked",
+          "ok": true,
+          "detail": "DANGEROUS_COMMAND_BLOCKED"
+        },
+        {
+          "name": "traversal_blocked",
+          "ok": true,
+          "detail": "PATH_TRAVERSAL_REFUSED"
+        }
+      ],
+      "data": {
+        "good": {
+          "schema": "agenthub.mcp.local-check/1",
+          "ok": true,
+          "status": "PASSED",
+          "exit_code": 0,
+          "command": [
+            "C:\\Users\\Song\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests"
+          ],
+          "project": "D:\\AgentHub\\dev\\_d07_runtime\\p04-192150-67304\\project",
+          "cwd": "D:\\AgentHub\\dev\\_d07_runtime\\p04-192150-67304\\project",
+          "failed_cases": [],
+          "summary": ".\n----------------------------------------------------------------------\nRan 1 test in 0.000s\nOK",
+          "truncated": true,
+          "raw_output_chars": 97,
+          "duration_ms": 202,
+          "model_requests": 0
+        },
+        "dangerous": {
+          "schema": "agenthub.mcp.local-check/1",
+          "ok": false,
+          "status": "BLOCKED",
+          "reason_code": "DANGEROUS_COMMAND_BLOCKED",
+          "reason_detail": "Dangerous command pattern blocked.",
+          "project": "D:\\AgentHub\\dev\\_d07_runtime\\p04-192150-67304\\project",
+          "cwd": "D:\\AgentHub\\dev\\_d07_runtime\\p04-192150-67304\\project",
+          "model_requests": 0
+        },
+        "inline": {
+          "schema": "agenthub.mcp.local-check/1",
+          "ok": false,
+          "status": "BLOCKED",
+          "reason_code": "DANGEROUS_COMMAND_BLOCKED",
+          "reason_detail": "Inline python execution (-c) is blocked; use -m <module> or a project script.",
+          "project": "D:\\AgentHub\\dev\\_d07_runtime\\p04-192150-67304\\project",
+          "cwd": "D:\\AgentHub\\dev\\_d07_runtime\\p04-192150-67304\\project",
+          "model_requests": 0
+        },
+        "traversal": {
+          "schema": "agenthub.mcp.local-check/1",
+          "ok": false,
+          "status": "BLOCKED",
+          "reason_code": "PATH_TRAVERSAL_REFUSED",
+          "reason_detail": "Project path contains '..' traversal.",
+          "model_requests": 0
+        }
+      }
+    },
+    {
+      "id": "R01",
+      "title": "ah_status resource/host/lease discovery",
+      "tier": "REAL_LOCAL",
+      "duration_s": 4.02,
+      "status": "PASS",
+      "detail": "resource/host/lease discovery through ah_status",
+      "checks": [
+        {
+          "name": "status_ok",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "read_only",
+          "ok": true,
+          "detail": true
+        },
+        {
+          "name": "zero_model_requests",
+          "ok": true,
+          "detail": 0
+        },
+        {
+          "name": "host_trust",
+          "ok": true,
+          "detail": "OK"
+        },
+        {
+          "name": "provider_pin",
+          "ok": true,
+          "detail": {
+            "pin": "4d6f5f81a4bca11191c4c7c6b43632694d0a4ce74e068619d8fdc161d469859a",
+            "sha": "4d6f5f81a4bca11191c4c7c6b43632694d0a4ce74e068619d8fdc161d469859a"
+          }
+        },
+        {
+          "name": "project_budget",
+          "ok": true,
+          "detail": {
+            "antigravity-cli": {
+              "bucket": "antigravity-cli",
+              "role": "execute",
+              "remaining": 3,
+              "state": "OBSERVED",
+              "limit": 3,
+              "reserved": 0,
+              "spent": 0
+            },
+            "codex": {
+              "bucket": "codex",
+              "role": "execute",
+              "remaining": 0,
+              "state": "OBSERVED",
+              "limit": 0,
+              "reserved": 0,
+              "spent": 0
+            }
+          }
+        },
+        {
+          "name": "trust_root_listed",
+          "ok": true,
+          "detail": 1
+        }
+      ],
+      "data": {
+        "status": {
+          "schema": "agenthub.mcp.status/1",
+          "ok": true,
+          "read_only": true,
+          "host_trust": {
+            "ok": true,
+            "code": "OK",
+            "detail": "host trust verified",
+            "manifest_path": "D:\\AgentHub\\dev\\_d07_runtime\\r01-192151-67304\\data\\config\\host_trust.json",
+            "data_root": "D:\\AgentHub\\dev\\_d07_runtime\\r01-192151-67304\\data",
+            "trust_profile": "LOCAL_TRUSTED_OWNER",
+            "execution_mode": "LOCAL_TRUSTED_OWNER",
+            "isolation_claim": "LOCAL_OWNER_JOB_LIFECYCLE_NOT_A_SANDBOX",
+            "backend_id": "windows-job",
+            "key_provider_kind": "windows_dpapi",
+            "key_mode": "LOCAL_SEALED",
+            "host_instance_id": "AH-HOST-OWNER-FC2BE9F35B66",
+            "consumer_id": "AH-PERSONAL-OWNER",
+            "owner_identity": "Song",
+            "host_key_id": "bebbbff98db2997b63cdc655e88c3296deebaf5f2bbc399fab97feadac45a0d9",
+            "authority_key_id": "fd326ee778a301da8744b40ee766ffc8f0bbb3dfee208aeb19545859d1e5063b",
+            "allowed_providers": [
+              "antigravity-cli",
+              "codex"
+            ],
+            "key_dir": "D:\\AgentHub\\dev\\_d07_runtime\\r01-192151-67304\\data\\keys\\host_trust",
+            "host_sid": "S-1-5-21-2512887839-1262954501-4183974643-1002"
+          },
+          "providers": {
+            "antigravity-cli": {
+              "provider": "antigravity-cli",
+              "installed": true,
+              "executable": "C:\\Users\\Song\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+              "sha256": "4d6f5f81a4bca11191c4c7c6b43632694d0a4ce74e068619d8fdc161d469859a",
+              "pin_sha256": "4d6f5f81a4bca11191c4c7c6b43632694d0a4ce74e068619d8fdc161d469859a",
+              "pin_source": "providers.local.json",
+              "pin_ok": true,
+              "auth_state": "UNVERIFIED",
+              "note": "agy.exe auth is only proven by a bounded authorized run; no live call made by doctor",
+              "runtime_probe_valid": true
+            },
+            "codex": {
+              "provider": "codex",
+              "installed": true,
+              "executable": "D:\\npm-global\\node_modules\\@openai\\codex\\node_modules\\@openai\\codex-win32-x64\\vendor\\x86_64-pc-windows-msvc\\bin\\codex.exe",
+              "version": "codex-cli 0.172.0",
+              "sha256": "3f42b12274b353ecb3ec555e6c8d0a43f6c6cb29c3a546179bc12dee4855deb6",
+              "pin_sha256": null,
+              "pin_source": "UNPINNED",
+              "pin_ok": false,
+              "auth_status": "UNVERIFIED",
+              "auth_method": "UNVERIFIED"
+            }
+          },
+          "project": {
+            "project": "D:\\AgentHub\\dev\\_d07_runtime\\r01-192151-67304\\project",
+            "policy_file": "D:\\AgentHub\\dev\\_d07_runtime\\r01-192151-67304\\project\\.agenthub_personal\\worker_policy.json",
+            "codex_gate": {
+              "eligible": false,
+              "reasons": [
+                "PROJECT_DISABLED_CODEX",
+                "CODEX_SUBSCRIPTION_UNKNOWN"
+              ]
+            },
+            "budgets": {
+              "antigravity-cli": {
+                "bucket": "antigravity-cli",
+                "role": "execute",
+                "remaining": 3,
+                "state": "OBSERVED",
+                "limit": 3,
+                "reserved": 0,
+                "spent": 0
+              },
+              "codex": {
+                "bucket": "codex",
+                "role": "execute",
+                "remaining": 0,
+                "state": "OBSERVED",
+                "limit": 0,
+                "reserved": 0,
+                "spent": 0
+              }
+            }
+          },
+          "leases": [],
+          "trust_roots": [
+            {
+              "root_id": "troot-007b1ab9eca58470",
+              "root_dir": "D:\\AgentHub\\dev\\_d07_runtime\\r01-192151-67304\\project",
+              "allowed_providers": [
+                "antigravity-cli"
+              ],
+              "auto_allow_models": [
+                "gemini-4-neon-high"
+              ],
+              "daily_auto_limit": 20,
+              "daily_used": 0,
+              "daily_remaining": 20,
+              "allow_tier0_readonly_review": true,
+              "allow_tier1_coding": true,
+              "created_at": "2026-12-15T11:21:52.211+00:00",
+              "verified": true
+            }
+          ],
+          "live_quota": {
+            "status": "UNKNOWN",
+            "reason": "cli_error",
+            "gemini": {
+              "remaining_pct": null,
+              "window_label": null,
+              "resets_at": null,
+              "5h": null,
+              "7d": null
+            },
+            "claude_gpt": {
+              "remaining_pct": null,
+              "window_label": null,
+              "resets_at": null,
+              "5h": null,
+              "7d": null
+            },
+            "mode": "NORMAL",
+            "thin_hub_recommended": false,
+            "advisor_circuit_open": false,
+            "cache_hit": false
+          },
+          "next_steps": [
+            "Sync Codex pin: provider-setup.cmd pin-sync --provider codex",
+            "Codex authentication remains UNVERIFIED; validate it locally when you approve a bounded run"
+          ],
+          "model_requests": 0
+        }
+      }
+    },
+    {
+      "id": "R02",
+      "title": "ah_status on product-shaped project policy",
+      "tier": "REAL_LOCAL",
+      "duration_s": 3.89,
+      "status": "PASS",
+      "detail": "ah_status on a project-scoped policy without default_project",
+      "checks": [
+        {
+          "name": "status_ok",
+          "ok": true,
+          "detail": null
+        }
+      ],
+      "data": {
+        "status": {
+          "schema": "agenthub.mcp.status/1",
+          "ok": true,
+          "read_only": true,
+          "host_trust": {
+            "ok": true,
+            "code": "OK",
+            "detail": "host trust verified",
+            "manifest_path": "D:\\AgentHub\\dev\\_d07_runtime\\r02-192155-67304\\data\\config\\host_trust.json",
+            "data_root": "D:\\AgentHub\\dev\\_d07_runtime\\r02-192155-67304\\data",
+            "trust_profile": "LOCAL_TRUSTED_OWNER",
+            "execution_mode": "LOCAL_TRUSTED_OWNER",
+            "isolation_claim": "LOCAL_OWNER_JOB_LIFECYCLE_NOT_A_SANDBOX",
+            "backend_id": "windows-job",
+            "key_provider_kind": "windows_dpapi",
+            "key_mode": "LOCAL_SEALED",
+            "host_instance_id": "AH-HOST-OWNER-678F0AECA456",
+            "consumer_id": "AH-PERSONAL-OWNER",
+            "owner_identity": "Song",
+            "host_key_id": "a1ffa547dae0ba13c49fefa045495676b3a7d891164185ec31d1648235f441f2",
+            "authority_key_id": "c1a85602c896e8e64065b3b8aebcd740e8c0a8deb8091b46c2497ae607465b2d",
+            "allowed_providers": [
+              "antigravity-cli",
+              "codex"
+            ],
+            "key_dir": "D:\\AgentHub\\dev\\_d07_runtime\\r02-192155-67304\\data\\keys\\host_trust",
+            "host_sid": "S-1-5-21-2512887839-1262954501-4183974643-1002"
+          },
+          "providers": {
+            "antigravity-cli": {
+              "provider": "antigravity-cli",
+              "installed": true,
+              "executable": "C:\\Users\\Song\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+              "sha256": "4d6f5f81a4bca11191c4c7c6b43632694d0a4ce74e068619d8fdc161d469859a",
+              "pin_sha256": "4d6f5f81a4bca11191c4c7c6b43632694d0a4ce74e068619d8fdc161d469859a",
+              "pin_source": "providers.local.json",
+              "pin_ok": true,
+              "auth_state": "UNVERIFIED",
+              "note": "agy.exe auth is only proven by a bounded authorized run; no live call made by doctor",
+              "runtime_probe_valid": true
+            },
+            "codex": {
+              "provider": "codex",
+              "installed": true,
+              "executable": "D:\\npm-global\\node_modules\\@openai\\codex\\node_modules\\@openai\\codex-win32-x64\\vendor\\x86_64-pc-windows-msvc\\bin\\codex.exe",
+              "version": "codex-cli 0.172.0",
+              "sha256": "3f42b12274b353ecb3ec555e6c8d0a43f6c6cb29c3a546179bc12dee4855deb6",
+              "pin_sha256": null,
+              "pin_source": "UNPINNED",
+              "pin_ok": false,
+              "auth_status": "UNVERIFIED",
+              "auth_method": "UNVERIFIED"
+            }
+          },
+          "project": {
+            "project": "D:\\AgentHub\\dev\\_d07_runtime\\r02-192155-67304\\project",
+            "policy_file": "D:\\AgentHub\\dev\\_d07_runtime\\r02-192155-67304\\project\\.agenthub_personal\\worker_policy.json",
+            "codex_gate": {
+              "eligible": false,
+              "reasons": [
+                "PROJECT_DISABLED_CODEX",
+                "CODEX_SUBSCRIPTION_UNKNOWN"
+              ]
+            },
+            "budgets": {
+              "antigravity-cli": {
+                "bucket": "antigravity-cli",
+                "role": "execute",
+                "remaining": 3,
+                "state": "OBSERVED",
+                "limit": 3,
+                "reserved": 0,
+                "spent": 0
+              },
+              "codex": {
+                "bucket": "codex",
+                "role": "execute",
+                "remaining": 0,
+                "state": "OBSERVED",
+                "limit": 0,
+                "reserved": 0,
+                "spent": 0
+              }
+            }
+          },
+          "leases": [],
+          "trust_roots": [
+            {
+              "root_id": "troot-ecbd733916720374",
+              "root_dir": "D:\\AgentHub\\dev\\_d07_runtime\\r02-192155-67304\\project",
+              "allowed_providers": [
+                "antigravity-cli"
+              ],
+              "auto_allow_models": [
+                "gemini-4-neon-high"
+              ],
+              "daily_auto_limit": 20,
+              "daily_used": 0,
+              "daily_remaining": 20,
+              "allow_tier0_readonly_review": true,
+              "allow_tier1_coding": true,
+              "created_at": "2026-12-15T11:21:56.249+00:00",
+              "verified": true
+            }
+          ],
+          "live_quota": {
+            "status": "UNKNOWN",
+            "reason": "cli_error",
+            "gemini": {
+              "remaining_pct": null,
+              "window_label": null,
+              "resets_at": null,
+              "5h": null,
+              "7d": null
+            },
+            "claude_gpt": {
+              "remaining_pct": null,
+              "window_label": null,
+              "resets_at": null,
+              "5h": null,
+              "7d": null
+            },
+            "mode": "NORMAL",
+            "thin_hub_recommended": false,
+            "advisor_circuit_open": false,
+            "cache_hit": false
+          },
+          "next_steps": [
+            "Sync Codex pin: provider-setup.cmd pin-sync --provider codex",
+            "Codex authentication remains UNVERIFIED; validate it locally when you approve a bounded run"
+          ],
+          "model_requests": 0
+        },
+        "policy": {
+          "projects": {
+            "project": {
+              "enabled": true,
+              "antigravity": {
+                "enabled": true,
+                "auth_status": "logged_in",
+                "subscription_status": "available",
+                "models": [
+                  "gemini-4-neon-high"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "finding": null
+    },
+    {
+      "id": "R03",
+      "title": "Local-first executes with zero worker launches",
+      "tier": "REAL_LOCAL",
+      "duration_s": 2.0,
+      "status": "PASS",
+      "detail": "local-first path launches no worker",
+      "checks": [
+        {
+          "name": "ok",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "zero_model_requests",
+          "ok": true,
+          "detail": 0
+        },
+        {
+          "name": "no_worker_launch",
+          "ok": true,
+          "detail": ""
+        }
+      ],
+      "data": {
+        "result": {
+          "schema": "agenthub.mcp.local-check/1",
+          "ok": true,
+          "status": "PASSED",
+          "exit_code": 0,
+          "command": [
+            "C:\\Users\\Song\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests"
+          ],
+          "project": "D:\\AgentHub\\dev\\_d07_runtime\\r03-192159-67304\\project",
+          "cwd": "D:\\AgentHub\\dev\\_d07_runtime\\r03-192159-67304\\project",
+          "failed_cases": [],
+          "summary": ".\n----------------------------------------------------------------------\nRan 1 test in 0.000s\nOK",
+          "truncated": true,
+          "raw_output_chars": 97,
+          "duration_ms": 187,
+          "model_requests": 0
+        },
+        "launch_counter": ""
+      }
+    },
+    {
+      "id": "R04",
+      "title": "Fastpath local-vs-model routing",
+      "tier": "REAL_LOCAL",
+      "duration_s": 0.11,
+      "status": "PASS",
+      "detail": "fastpath keeps deterministic work local and ambiguous work on a model route",
+      "checks": [
+        {
+          "name": "format_local",
+          "ok": true,
+          "detail": {
+            "schema": "agenthub.effops.fastpath/1.route",
+            "route": "local",
+            "model_calls": 0,
+            "reasons": [
+              "deterministic operation; no model needed"
+            ],
+            "acceptance_required": true,
+            "override": false
+          }
+        },
+        {
+          "name": "fix_requires_model",
+          "ok": true,
+          "detail": {
+            "schema": "agenthub.effops.fastpath/1.route",
+            "route": "fastpath",
+            "model_calls": 1,
+            "reasons": [
+              "single objective; one worker is enough"
+            ],
+            "acceptance_required": true,
+            "override": false
+          }
+        },
+        {
+          "name": "run_only_test_local",
+          "ok": true,
+          "detail": {
+            "schema": "agenthub.effops.fastpath/1.route",
+            "route": "local",
+            "model_calls": 0,
+            "reasons": [
+              "existing test/verify command; no model needed"
+            ],
+            "acceptance_required": true,
+            "override": false
+          }
+        },
+        {
+          "name": "bare_test_not_local",
+          "ok": true,
+          "detail": {
+            "schema": "agenthub.effops.fastpath/1.route",
+            "route": "fastpath",
+            "model_calls": 1,
+            "reasons": [
+              "single objective; one worker is enough"
+            ],
+            "acceptance_required": true,
+            "override": false
+          }
+        }
+      ],
+      "data": {
+        "format": {
+          "schema": "agenthub.effops.fastpath/1.route",
+          "route": "local",
+          "model_calls": 0,
+          "reasons": [
+            "deterministic operation; no model needed"
+          ],
+          "acceptance_required": true,
+          "override": false
+        },
+        "fix": {
+          "schema": "agenthub.effops.fastpath/1.route",
+          "route": "fastpath",
+          "model_calls": 1,
+          "reasons": [
+            "single objective; one worker is enough"
+          ],
+          "acceptance_required": true,
+          "override": false
+        },
+        "run_only_test": {
+          "schema": "agenthub.effops.fastpath/1.route",
+          "route": "local",
+          "model_calls": 0,
+          "reasons": [
+            "existing test/verify command; no model needed"
+          ],
+          "acceptance_required": true,
+          "override": false
+        },
+        "test_no_run": {
+          "schema": "agenthub.effops.fastpath/1.route",
+          "route": "fastpath",
+          "model_calls": 1,
+          "reasons": [
+            "single objective; one worker is enough"
+          ],
+          "acceptance_required": true,
+          "override": false
+        }
+      }
+    },
+    {
+      "id": "R05",
+      "title": "A02 binding discovery/ambiguity/carbon",
+      "tier": "SYNTHETIC",
+      "duration_s": 0.24,
+      "status": "PASS",
+      "detail": "resource discovery selects exactly one binding and refuses ambiguity/carbon",
+      "checks": [
+        {
+          "name": "exact_selection",
+          "ok": true,
+          "detail": "svc-1"
+        },
+        {
+          "name": "missing_refused",
+          "ok": true,
+          "detail": "RESOURCE_NOT_FOUND"
+        },
+        {
+          "name": "ambiguous_refused",
+          "ok": true,
+          "detail": "RESOURCE_AMBIGUOUS"
+        },
+        {
+          "name": "carbon_refused",
+          "ok": true,
+          "detail": "CARBON_AUTO_ROUTE_FORBIDDEN"
+        }
+      ],
+      "data": {
+        "exact": "svc-1",
+        "missing": "RESOURCE_NOT_FOUND",
+        "ambiguous": "RESOURCE_AMBIGUOUS",
+        "carbon": "CARBON_AUTO_ROUTE_FORBIDDEN"
+      }
+    },
+    {
+      "id": "D01",
+      "title": "Dispatch success with verified artifact",
+      "tier": "SYNTHETIC",
+      "duration_s": 2.11,
+      "status": "FAIL",
+      "detail": "real MCP -> trust root -> L01 -> broker -> synthetic worker -> verified artifact",
+      "checks": [
+        {
+          "name": "status",
+          "ok": false,
+          "detail": "BLOCKED"
+        },
+        {
+          "name": "auth_source",
+          "ok": false,
+          "detail": null
+        },
+        {
+          "name": "artifact_reported",
+          "ok": false,
+          "detail": []
+        },
+        {
+          "name": "artifact_on_disk",
+          "ok": false,
+          "detail": "D:\\AgentHub\\dev\\_d07_runtime\\d01-192201-67304\\project\\outputs\\out.txt"
+        },
+        {
+          "name": "artifact_hash",
+          "ok": false,
+          "detail": {
+            "reported": null,
+            "actual": null
+          }
+        },
+        {
+          "name": "model_identity",
+          "ok": false,
+          "detail": {
+            "reported": null,
+            "match": null
+          }
+        },
+        {
+          "name": "single_launch",
+          "ok": false,
+          "detail": 0
+        },
+        {
+          "name": "daily_debit",
+          "ok": false,
+          "detail": null
+        }
+      ],
+      "data": {
+        "result": {
+          "schema": "agenthub.mcp.dispatch-task/1",
+          "ok": false,
+          "status": "BLOCKED",
+          "task_kind": "coding",
+          "reason_code": "RESOURCE_NOT_READY",
+          "orchestration": {
+            "schema": "agenthub.agent-result/1",
+            "version": "1.0.0",
+            "layer": "LIGHTWEIGHT_INVOKE",
+            "operation": "prepare",
+            "status": "BLOCKED",
+            "reason_code": "RESOURCE_NOT_READY",
+            "reason_detail": null,
+            "identity": {
+              "leader_task_id": "mcp-421e2e1f3d7e6f67a8e82aa9",
+              "plan_id": "agenthub_mcp_dispatch",
+              "step_id": "mcp_dispatch_coding",
+              "run_id": "mcp-421e2e1f3d7e6f67a8e82aa9",
+              "attempt_id": "att-421e2e1f3d7e6f67a8e82aa9",
+              "task_id": "mcp-421e2e1f3d7e6f67a8e82aa9",
+              "client_id": "antigravity-cli"
+            },
+            "adapter_id": "mcp-host",
+            "client_version": null,
+            "model_id": "gemini-4-neon-high",
+            "session_id": null,
+            "replay_allowed": false,
+            "reconcile_required": false,
+            "next_attempt_required": false,
+            "usage": {
+              "state": "UNKNOWN",
+              "input_tokens": null,
+              "output_tokens": null,
+              "total_tokens": null,
+              "cost_usd": null,
+              "currency": null,
+              "evidence_ref": null
+            },
+            "verification": {
+              "execution_verified": false,
+              "auto_executable": false,
+              "production_eligible": false,
+              "evidence_tier": "NONE"
+            },
+            "budget": {},
+            "evidence": [],
+            "data": {
+              "binding_code": "RESOURCE_NOT_READY"
+            },
+            "test_only": false,
+            "ext": {}
+          },
+          "model_router": {
+            "decision": "BYPASS",
+            "code": "MODEL_ROUTER_NOT_OPTED_IN",
+            "active": false,
+            "applied": false,
+            "cost_tier": "balanced_coding",
+            "task_kind": "build",
+            "risk": "low",
+            "selected_provider": "antigravity-cli",
+            "selected_model": "gemini-4-neon-high",
+            "selection_source": "explicit",
+            "thin_hub_recommended": false,
+            "quota_mode": "NORMAL",
+            "quota_known": false,
+            "quota_override": false,
+            "reasons": []
+          },
+          "model_requests": 0
+        },
+        "launch_counter": []
+      }
+    },
+    {
+      "id": "D02",
+      "title": "Receipt without declared artifact",
+      "tier": "SYNTHETIC",
+      "duration_s": 2.12,
+      "status": "PASS",
+      "detail": "a receipt without the declared artifact is never accepted",
+      "checks": [
+        {
+          "name": "not_success",
+          "ok": true,
+          "detail": "BLOCKED"
+        },
+        {
+          "name": "no_verified_artifact",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "no_artifact_on_disk",
+          "ok": true,
+          "detail": "no artifact file"
+        }
+      ],
+      "data": {
+        "result": {
+          "schema": "agenthub.mcp.dispatch-task/1",
+          "ok": false,
+          "status": "BLOCKED",
+          "task_kind": "coding",
+          "reason_code": "RESOURCE_NOT_READY",
+          "orchestration": {
+            "schema": "agenthub.agent-result/1",
+            "version": "1.0.0",
+            "layer": "LIGHTWEIGHT_INVOKE",
+            "operation": "prepare",
+            "status": "BLOCKED",
+            "reason_code": "RESOURCE_NOT_READY",
+            "reason_detail": null,
+            "identity": {
+              "leader_task_id": "mcp-94a4472e0eedc7c67f92d71a",
+              "plan_id": "agenthub_mcp_dispatch",
+              "step_id": "mcp_dispatch_coding",
+              "run_id": "mcp-94a4472e0eedc7c67f92d71a",
+              "attempt_id": "att-94a4472e0eedc7c67f92d71a",
+              "task_id": "mcp-94a4472e0eedc7c67f92d71a",
+              "client_id": "antigravity-cli"
+            },
+            "adapter_id": "mcp-host",
+            "client_version": null,
+            "model_id": "gemini-4-neon-high",
+            "session_id": null,
+            "replay_allowed": false,
+            "reconcile_required": false,
+            "next_attempt_required": false,
+            "usage": {
+              "state": "UNKNOWN",
+              "input_tokens": null,
+              "output_tokens": null,
+              "total_tokens": null,
+              "cost_usd": null,
+              "currency": null,
+              "evidence_ref": null
+            },
+            "verification": {
+              "execution_verified": false,
+              "auto_executable": false,
+              "production_eligible": false,
+              "evidence_tier": "NONE"
+            },
+            "budget": {},
+            "evidence": [],
+            "data": {
+              "binding_code": "RESOURCE_NOT_READY"
+            },
+            "test_only": false,
+            "ext": {}
+          },
+          "model_router": {
+            "decision": "BYPASS",
+            "code": "MODEL_ROUTER_NOT_OPTED_IN",
+            "active": false,
+            "applied": false,
+            "cost_tier": "balanced_coding",
+            "task_kind": "build",
+            "risk": "low",
+            "selected_provider": "antigravity-cli",
+            "selected_model": "gemini-4-neon-high",
+            "selection_source": "explicit",
+            "thin_hub_recommended": false,
+            "quota_mode": "NORMAL",
+            "quota_known": false,
+            "quota_override": false,
+            "reasons": []
+          },
+          "model_requests": 0
+        }
+      },
+      "finding": null
+    },
+    {
+      "id": "D03",
+      "title": "Worker model identity mismatch",
+      "tier": "SYNTHETIC",
+      "duration_s": 2.15,
+      "status": "FAIL",
+      "detail": "a worker that reports a different model cannot produce RESULT_READY",
+      "checks": [
+        {
+          "name": "not_success",
+          "ok": true,
+          "detail": "BLOCKED"
+        },
+        {
+          "name": "mismatch_exposed",
+          "ok": false,
+          "detail": null
+        }
+      ],
+      "data": {
+        "result": {
+          "schema": "agenthub.mcp.dispatch-task/1",
+          "ok": false,
+          "status": "BLOCKED",
+          "task_kind": "coding",
+          "reason_code": "RESOURCE_NOT_READY",
+          "orchestration": {
+            "schema": "agenthub.agent-result/1",
+            "version": "1.0.0",
+            "layer": "LIGHTWEIGHT_INVOKE",
+            "operation": "prepare",
+            "status": "BLOCKED",
+            "reason_code": "RESOURCE_NOT_READY",
+            "reason_detail": null,
+            "identity": {
+              "leader_task_id": "mcp-1fa2855af559baf48979135f",
+              "plan_id": "agenthub_mcp_dispatch",
+              "step_id": "mcp_dispatch_coding",
+              "run_id": "mcp-1fa2855af559baf48979135f",
+              "attempt_id": "att-1fa2855af559baf48979135f",
+              "task_id": "mcp-1fa2855af559baf48979135f",
+              "client_id": "antigravity-cli"
+            },
+            "adapter_id": "mcp-host",
+            "client_version": null,
+            "model_id": "gemini-4-neon-high",
+            "session_id": null,
+            "replay_allowed": false,
+            "reconcile_required": false,
+            "next_attempt_required": false,
+            "usage": {
+              "state": "UNKNOWN",
+              "input_tokens": null,
+              "output_tokens": null,
+              "total_tokens": null,
+              "cost_usd": null,
+              "currency": null,
+              "evidence_ref": null
+            },
+            "verification": {
+              "execution_verified": false,
+              "auto_executable": false,
+              "production_eligible": false,
+              "evidence_tier": "NONE"
+            },
+            "budget": {},
+            "evidence": [],
+            "data": {
+              "binding_code": "RESOURCE_NOT_READY"
+            },
+            "test_only": false,
+            "ext": {}
+          },
+          "model_router": {
+            "decision": "BYPASS",
+            "code": "MODEL_ROUTER_NOT_OPTED_IN",
+            "active": false,
+            "applied": false,
+            "cost_tier": "balanced_coding",
+            "task_kind": "build",
+            "risk": "low",
+            "selected_provider": "antigravity-cli",
+            "selected_model": "gemini-4-neon-high",
+            "selection_source": "explicit",
+            "thin_hub_recommended": false,
+            "quota_mode": "NORMAL",
+            "quota_known": false,
+            "quota_override": false,
+            "reasons": []
+          },
+          "model_requests": 0
+        }
+      }
+    },
+    {
+      "id": "D04",
+      "title": "Worker timeout is terminal and bounded",
+      "tier": "SYNTHETIC",
+      "duration_s": 2.2,
+      "status": "FAIL",
+      "detail": "timeout is terminal, bounded, and does not fabricate artifacts",
+      "checks": [
+        {
+          "name": "terminal_status",
+          "ok": true,
+          "detail": "BLOCKED"
+        },
+        {
+          "name": "bounded",
+          "ok": true,
+          "detail": 0.8
+        },
+        {
+          "name": "no_verified_artifact",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "single_launch",
+          "ok": false,
+          "detail": []
+        }
+      ],
+      "data": {
+        "result": {
+          "schema": "agenthub.mcp.dispatch-task/1",
+          "ok": false,
+          "status": "BLOCKED",
+          "task_kind": "coding",
+          "reason_code": "RESOURCE_NOT_READY",
+          "orchestration": {
+            "schema": "agenthub.agent-result/1",
+            "version": "1.0.0",
+            "layer": "LIGHTWEIGHT_INVOKE",
+            "operation": "prepare",
+            "status": "BLOCKED",
+            "reason_code": "RESOURCE_NOT_READY",
+            "reason_detail": null,
+            "identity": {
+              "leader_task_id": "mcp-ab258a280de1731cfa18ba75",
+              "plan_id": "agenthub_mcp_dispatch",
+              "step_id": "mcp_dispatch_coding",
+              "run_id": "mcp-ab258a280de1731cfa18ba75",
+              "attempt_id": "att-ab258a280de1731cfa18ba75",
+              "task_id": "mcp-ab258a280de1731cfa18ba75",
+              "client_id": "antigravity-cli"
+            },
+            "adapter_id": "mcp-host",
+            "client_version": null,
+            "model_id": "gemini-4-neon-high",
+            "session_id": null,
+            "replay_allowed": false,
+            "reconcile_required": false,
+            "next_attempt_required": false,
+            "usage": {
+              "state": "UNKNOWN",
+              "input_tokens": null,
+              "output_tokens": null,
+              "total_tokens": null,
+              "cost_usd": null,
+              "currency": null,
+              "evidence_ref": null
+            },
+            "verification": {
+              "execution_verified": false,
+              "auto_executable": false,
+              "production_eligible": false,
+              "evidence_tier": "NONE"
+            },
+            "budget": {},
+            "evidence": [],
+            "data": {
+              "binding_code": "RESOURCE_NOT_READY"
+            },
+            "test_only": false,
+            "ext": {}
+          },
+          "model_router": {
+            "decision": "BYPASS",
+            "code": "MODEL_ROUTER_NOT_OPTED_IN",
+            "active": false,
+            "applied": false,
+            "cost_tier": "balanced_coding",
+            "task_kind": "build",
+            "risk": "low",
+            "selected_provider": "antigravity-cli",
+            "selected_model": "gemini-4-neon-high",
+            "selection_source": "explicit",
+            "thin_hub_recommended": false,
+            "quota_mode": "NORMAL",
+            "quota_known": false,
+            "quota_override": false,
+            "reasons": []
+          },
+          "model_requests": 0
+        },
+        "elapsed_seconds": 0.8
+      }
+    },
+    {
+      "id": "D05",
+      "title": "Missing launch/result receipt",
+      "tier": "SYNTHETIC",
+      "duration_s": 2.26,
+      "status": "PASS",
+      "detail": "worker output without a protocol receipt is not treated as success",
+      "checks": [
+        {
+          "name": "not_success",
+          "ok": true,
+          "detail": "BLOCKED"
+        },
+        {
+          "name": "no_verified_artifact",
+          "ok": true,
+          "detail": null
+        }
+      ],
+      "data": {
+        "result": {
+          "schema": "agenthub.mcp.dispatch-task/1",
+          "ok": false,
+          "status": "BLOCKED",
+          "task_kind": "coding",
+          "reason_code": "RESOURCE_NOT_READY",
+          "orchestration": {
+            "schema": "agenthub.agent-result/1",
+            "version": "1.0.0",
+            "layer": "LIGHTWEIGHT_INVOKE",
+            "operation": "prepare",
+            "status": "BLOCKED",
+            "reason_code": "RESOURCE_NOT_READY",
+            "reason_detail": null,
+            "identity": {
+              "leader_task_id": "mcp-dfeb3e6e6440a5f7a3f55a44",
+              "plan_id": "agenthub_mcp_dispatch",
+              "step_id": "mcp_dispatch_coding",
+              "run_id": "mcp-dfeb3e6e6440a5f7a3f55a44",
+              "attempt_id": "att-dfeb3e6e6440a5f7a3f55a44",
+              "task_id": "mcp-dfeb3e6e6440a5f7a3f55a44",
+              "client_id": "antigravity-cli"
+            },
+            "adapter_id": "mcp-host",
+            "client_version": null,
+            "model_id": "gemini-4-neon-high",
+            "session_id": null,
+            "replay_allowed": false,
+            "reconcile_required": false,
+            "next_attempt_required": false,
+            "usage": {
+              "state": "UNKNOWN",
+              "input_tokens": null,
+              "output_tokens": null,
+              "total_tokens": null,
+              "cost_usd": null,
+              "currency": null,
+              "evidence_ref": null
+            },
+            "verification": {
+              "execution_verified": false,
+              "auto_executable": false,
+              "production_eligible": false,
+              "evidence_tier": "NONE"
+            },
+            "budget": {},
+            "evidence": [],
+            "data": {
+              "binding_code": "RESOURCE_NOT_READY"
+            },
+            "test_only": false,
+            "ext": {}
+          },
+          "model_router": {
+            "decision": "BYPASS",
+            "code": "MODEL_ROUTER_NOT_OPTED_IN",
+            "active": false,
+            "applied": false,
+            "cost_tier": "balanced_coding",
+            "task_kind": "build",
+            "risk": "low",
+            "selected_provider": "antigravity-cli",
+            "selected_model": "gemini-4-neon-high",
+            "selection_source": "explicit",
+            "thin_hub_recommended": false,
+            "quota_mode": "NORMAL",
+            "quota_known": false,
+            "quota_override": false,
+            "reasons": []
+          },
+          "model_requests": 0
+        }
+      }
+    },
+    {
+      "id": "D06",
+      "title": "Carbon/project/client identity forgery",
+      "tier": "SYNTHETIC",
+      "duration_s": 3.84,
+      "status": "PASS",
+      "detail": "carbon routing, unauthorized project and globally forbidden client are refused",
+      "checks": [
+        {
+          "name": "carbon_blocked",
+          "ok": true,
+          "detail": "MODEL_REQUIRES_TIER2_TTY"
+        },
+        {
+          "name": "outside_project_blocked",
+          "ok": true,
+          "detail": "PROJECT_POLICY_NOT_AUTHORIZED"
+        },
+        {
+          "name": "forbidden_client_blocked",
+          "ok": true,
+          "detail": "QUICKSTART_REQUIRED"
+        },
+        {
+          "name": "no_launches",
+          "ok": true,
+          "detail": "launch counter"
+        }
+      ],
+      "data": {
+        "carbon": {
+          "schema": "agenthub.mcp.dispatch-task/1",
+          "ok": false,
+          "status": "BLOCKED",
+          "task_kind": "coding",
+          "orchestration": {
+            "schema": "agenthub.agent-result/1",
+            "version": "1.0.0",
+            "layer": "LIGHTWEIGHT_INVOKE",
+            "operation": "prepare",
+            "status": "BLOCKED",
+            "reason_code": "PERMISSION_DENIED",
+            "reason_detail": "permission_state is DENIED",
+            "identity": {
+              "leader_task_id": "mcp-3cf9963d0997bd5be61ad01a",
+              "plan_id": "agenthub_mcp_dispatch",
+              "step_id": "mcp_dispatch_coding",
+              "run_id": "mcp-3cf9963d0997bd5be61ad01a",
+              "attempt_id": "att-3cf9963d0997bd5be61ad01a",
+              "task_id": "mcp-3cf9963d0997bd5be61ad01a",
+              "client_id": "antigravity-cli"
+            },
+            "adapter_id": "agenthub-orchestration-router",
+            "client_version": null,
+            "model_id": null,
+            "session_id": null,
+            "replay_allowed": false,
+            "reconcile_required": false,
+            "next_attempt_required": false,
+            "usage": {
+              "state": "UNKNOWN",
+              "input_tokens": null,
+              "output_tokens": null,
+              "total_tokens": null,
+              "cost_usd": null,
+              "currency": null,
+              "evidence_ref": null
+            },
+            "verification": {
+              "execution_verified": false,
+              "auto_executable": false,
+              "production_eligible": false,
+              "evidence_tier": "SYNTHETIC"
+            },
+            "budget": {},
+            "evidence": [],
+            "data": {
+              "errors": [
+                "permission_state is DENIED"
+              ]
+            },
+            "test_only": true,
+            "ext": {}
+          },
+          "auth_tier": "TIER_2",
+          "auth_source": null,
+          "reason_code": "MODEL_REQUIRES_TIER2_TTY",
+          "reason_detail": "Fail-closed: Tier 1 trust-root allowance or active owner lease is required.",
+          "blockers": [
+            "MODEL_REQUIRES_TIER2_TTY",
+            "PROJECT_POLICY_NOT_AUTHORIZED",
+            "OWNER_LEASE_REQUIRED"
+          ],
+          "owner_action_command": "provider-setup.cmd authorize --project \"D:\\AgentHub\\dev\\_d07_runtime\\d06-192212-67304\\project\" --provider antigravity-cli --model gemini-4-carbon-medium",
+          "quota_status": {
+            "auth_source": null,
+            "daily_budget": null,
+            "launch_budget": {
+              "bucket": "antigravity-cli",
+              "role": "execute",
+              "remaining": 5,
+              "state": "OBSERVED",
+              "limit": 5,
+              "reserved": 0,
+              "spent": 0
+            }
+          },
+          "model_router": {
+            "decision": "BYPASS",
+            "code": "MODEL_ROUTER_NOT_OPTED_IN",
+            "active": false,
+            "applied": false,
+            "cost_tier": "balanced_coding",
+            "task_kind": "build",
+            "risk": "low",
+            "selected_provider": "antigravity-cli",
+            "selected_model": "gemini-4-carbon-medium",
+            "selection_source": "explicit",
+            "thin_hub_recommended": false,
+            "quota_mode": "NORMAL",
+            "quota_known": false,
+            "quota_override": false,
+            "reasons": []
+          },
+          "model_requests": 0
+        },
+        "outside": {
+          "schema": "agenthub.mcp.dispatch-task/1",
+          "ok": false,
+          "status": "BLOCKED",
+          "task_kind": "coding",
+          "orchestration": {
+            "schema": "agenthub.agent-result/1",
+            "version": "1.0.0",
+            "layer": "LIGHTWEIGHT_INVOKE",
+            "operation": "prepare",
+            "status": "BLOCKED",
+            "reason_code": "PERMISSION_DENIED",
+            "reason_detail": "permission_state is DENIED",
+            "identity": {
+              "leader_task_id": "mcp-0c4f41ec339d39c0991d583a",
+              "plan_id": "agenthub_mcp_dispatch",
+              "step_id": "mcp_dispatch_coding",
+              "run_id": "mcp-0c4f41ec339d39c0991d583a",
+              "attempt_id": "att-0c4f41ec339d39c0991d583a",
+              "task_id": "mcp-0c4f41ec339d39c0991d583a",
+              "client_id": "antigravity-cli"
+            },
+            "adapter_id": "agenthub-orchestration-router",
+            "client_version": null,
+            "model_id": null,
+            "session_id": null,
+            "replay_allowed": false,
+            "reconcile_required": false,
+            "next_attempt_required": false,
+            "usage": {
+              "state": "UNKNOWN",
+              "input_tokens": null,
+              "output_tokens": null,
+              "total_tokens": null,
+              "cost_usd": null,
+              "currency": null,
+              "evidence_ref": null
+            },
+            "verification": {
+              "execution_verified": false,
+              "auto_executable": false,
+              "production_eligible": false,
+              "evidence_tier": "SYNTHETIC"
+            },
+            "budget": {},
+            "evidence": [],
+            "data": {
+              "errors": [
+                "permission_state is DENIED"
+              ]
+            },
+            "test_only": true,
+            "ext": {}
+          },
+          "auth_tier": "TIER_2",
+          "auth_source": null,
+          "reason_code": "PROJECT_POLICY_NOT_AUTHORIZED",
+          "reason_detail": "Fail-closed: Tier 1 trust-root allowance or active owner lease is required.",
+          "blockers": [
+            "PROJECT_POLICY_NOT_AUTHORIZED",
+            "WORKER_PROFILE_NOT_AUTHORIZED",
+            "OWNER_LEASE_REQUIRED",
+            "LAUNCH_BUDGET_EXHAUSTED"
+          ],
+          "owner_action_command": "provider-setup.cmd authorize --project \"D:\\AgentHub\\dev\\_d07_runtime\\d06-192212-67304\\outsider\" --provider antigravity-cli --model gemini-4-neon-high",
+          "quota_status": {
+            "auth_source": null,
+            "daily_budget": null,
+            "launch_budget": {
+              "bucket": "antigravity-cli",
+              "role": "execute",
+              "remaining": null,
+              "state": "NO_LOCAL_LEDGER"
+            }
+          },
+          "model_router": {
+            "decision": "BYPASS",
+            "code": "MODEL_ROUTER_NOT_OPTED_IN",
+            "active": false,
+            "applied": false,
+            "cost_tier": "balanced_coding",
+            "task_kind": "build",
+            "risk": "low",
+            "selected_provider": "antigravity-cli",
+            "selected_model": "gemini-4-neon-high",
+            "selection_source": "explicit",
+            "thin_hub_recommended": false,
+            "quota_mode": "NORMAL",
+            "quota_known": false,
+            "quota_override": false,
+            "reasons": []
+          },
+          "model_requests": 0
+        },
+        "codex": {
+          "schema": "agenthub.mcp.dispatch-task/1",
+          "ok": false,
+          "status": "BLOCKED",
+          "task_kind": "coding",
+          "orchestration": {
+            "schema": "agenthub.agent-result/1",
+            "version": "1.0.0",
+            "layer": "LIGHTWEIGHT_INVOKE",
+            "operation": "prepare",
+            "status": "BLOCKED",
+            "reason_code": "PERMISSION_DENIED",
+            "reason_detail": "permission_state is DENIED",
+            "identity": {
+              "leader_task_id": "mcp-5f82fac1d008e87982af068d",
+              "plan_id": "agenthub_mcp_dispatch",
+              "step_id": "mcp_dispatch_coding",
+              "run_id": "mcp-5f82fac1d008e87982af068d",
+              "attempt_id": "att-5f82fac1d008e87982af068d",
+              "task_id": "mcp-5f82fac1d008e87982af068d",
+              "client_id": "codex"
+            },
+            "adapter_id": "agenthub-orchestration-router",
+            "client_version": null,
+            "model_id": null,
+            "session_id": null,
+            "replay_allowed": false,
+            "reconcile_required": false,
+            "next_attempt_required": false,
+            "usage": {
+              "state": "UNKNOWN",
+              "input_tokens": null,
+              "output_tokens": null,
+              "total_tokens": null,
+              "cost_usd": null,
+              "currency": null,
+              "evidence_ref": null
+            },
+            "verification": {
+              "execution_verified": false,
+              "auto_executable": false,
+              "production_eligible": false,
+              "evidence_tier": "SYNTHETIC"
+            },
+            "budget": {},
+            "evidence": [],
+            "data": {
+              "errors": [
+                "permission_state is DENIED"
+              ]
+            },
+            "test_only": true,
+            "ext": {}
+          },
+          "auth_tier": "TIER_2",
+          "auth_source": null,
+          "reason_code": "QUICKSTART_REQUIRED",
+          "reason_detail": "Fail-closed: Tier 1 trust-root allowance or active owner lease is required.",
+          "blockers": [
+            "QUICKSTART_REQUIRED",
+            "PROJECT_POLICY_NOT_AUTHORIZED",
+            "WORKER_PROFILE_NOT_AUTHORIZED",
+            "OWNER_LEASE_REQUIRED",
+            "LAUNCH_BUDGET_EXHAUSTED"
+          ],
+          "owner_action_command": "provider-setup.cmd quickstart --provider codex",
+          "quota_status": {
+            "auth_source": null,
+            "daily_budget": null,
+            "launch_budget": {
+              "bucket": "codex",
+              "role": "execute",
+              "remaining": 0,
+              "state": "OBSERVED",
+              "limit": 0,
+              "reserved": 0,
+              "spent": 0
+            }
+          },
+          "model_router": {
+            "decision": "BYPASS",
+            "code": "MODEL_ROUTER_NOT_OPTED_IN",
+            "active": false,
+            "applied": false,
+            "cost_tier": "balanced_coding",
+            "task_kind": "build",
+            "risk": "low",
+            "selected_provider": "codex",
+            "selected_model": "gpt-6.1-sol",
+            "selection_source": "explicit",
+            "thin_hub_recommended": false,
+            "quota_mode": "NORMAL",
+            "quota_known": false,
+            "quota_override": false,
+            "reasons": []
+          },
+          "model_requests": 0
+        }
+      }
+    },
+    {
+      "id": "X01",
+      "title": "Cross-process authorization/quota continuity",
+      "tier": "SYNTHETIC",
+      "duration_s": 3.03,
+      "status": "FAIL",
+      "detail": "quota/authorization state survives process exit; a new attempt is admitted, not an implicit retry",
+      "checks": [
+        {
+          "name": "first_session_success",
+          "ok": false,
+          "detail": "BLOCKED"
+        },
+        {
+          "name": "state_visible_in_new_process",
+          "ok": true,
+          "detail": "OK"
+        },
+        {
+          "name": "budget_persisted",
+          "ok": false,
+          "detail": {
+            "bucket": "antigravity-cli",
+            "role": "execute",
+            "remaining": 3,
+            "state": "OBSERVED",
+            "limit": 3,
+            "reserved": 0,
+            "spent": 0
+          }
+        },
+        {
+          "name": "status_readable",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "second_session_success",
+          "ok": false,
+          "detail": "BLOCKED"
+        },
+        {
+          "name": "two_distinct_launches",
+          "ok": false,
+          "detail": []
+        }
+      ],
+      "data": {
+        "first": "BLOCKED",
+        "second": "BLOCKED",
+        "authorize": {
+          "schema": "agenthub.mcp.authorize-check/1",
+          "ok": true,
+          "read_only": true,
+          "authorized": true,
+          "orchestration": {
+            "schema": "agenthub.agent-result/1",
+            "version": "1.0.0",
+            "layer": "LIGHTWEIGHT_INVOKE",
+            "operation": "prepare",
+            "status": "BLOCKED",
+            "reason_code": "RESOURCE_NOT_READY",
+            "reason_detail": null,
+            "identity": {
+              "leader_task_id": "mcp-7d838f723ef634f4dba81ae5",
+              "plan_id": "agenthub_mcp_dispatch",
+              "step_id": "mcp_dispatch_coding",
+              "run_id": "mcp-7d838f723ef634f4dba81ae5",
+              "attempt_id": "att-7d838f723ef634f4dba81ae5",
+              "task_id": "mcp-7d838f723ef634f4dba81ae5",
+              "client_id": "antigravity-cli"
+            },
+            "adapter_id": "mcp-host",
+            "client_version": null,
+            "model_id": "gemini-4-neon-high",
+            "session_id": null,
+            "replay_allowed": false,
+            "reconcile_required": false,
+            "next_attempt_required": false,
+            "usage": {
+              "state": "UNKNOWN",
+              "input_tokens": null,
+              "output_tokens": null,
+              "total_tokens": null,
+              "cost_usd": null,
+              "currency": null,
+              "evidence_ref": null
+            },
+            "verification": {
+              "execution_verified": false,
+              "auto_executable": false,
+              "production_eligible": false,
+              "evidence_tier": "NONE"
+            },
+            "budget": {},
+            "evidence": [],
+            "data": {
+              "binding_code": "RESOURCE_NOT_READY"
+            },
+            "test_only": false,
+            "ext": {}
+          },
+          "dispatch_ready": false,
+          "auth_tier": "TIER_1",
+          "auth_source": "trust_root",
+          "reason_code": "OK",
+          "blockers": [],
+          "project": "D:\\AgentHub\\dev\\_d07_runtime\\x01-192216-67304\\project",
+          "provider": "antigravity-cli",
+          "model": "gemini-4-neon-high",
+          "operation_kind": "coding",
+          "gates": {
+            "prerequisites_ok": true,
+            "policy_ok": true,
+            "worker_ok": true,
+            "lease_ok": true,
+            "budget_ok": true
+          },
+          "lease": null,
+          "trust_root": {
+            "root_id": "troot-b924193ee3ad2d56",
+            "root_dir": "D:\\AgentHub\\dev\\_d07_runtime\\x01-192216-67304\\project",
+            "daily_auto_limit": 20
+          },
+          "daily_budget": {
+            "date": "2026-12-15",
+            "used": 0,
+            "limit": 20,
+            "remaining": 20
+          },
+          "budget": {
+            "bucket": "antigravity-cli",
+            "role": "execute",
+            "remaining": 3,
+            "state": "OBSERVED",
+            "limit": 3,
+            "reserved": 0,
+            "spent": 0
+          },
+          "owner_action_command": null,
+          "model_requests": 0
+        },
+        "tasks": {
+          "schema": "agenthub.mcp.task-status/1",
+          "ok": true,
+          "read_only": true,
+          "tasks": [],
+          "count": 0,
+          "model_requests": 0
+        }
+      }
+    },
+    {
+      "id": "B01",
+      "title": "Parallel budget contention refuses over-budget batch",
+      "tier": "SYNTHETIC",
+      "duration_s": 4.0,
+      "status": "FAIL",
+      "detail": "two jobs against a one-launch budget are refused before any worker starts",
+      "checks": [
+        {
+          "name": "refused",
+          "ok": true,
+          "detail": "BLOCKED"
+        },
+        {
+          "name": "budget_reason",
+          "ok": false,
+          "detail": "RESOURCE_NOT_READY"
+        },
+        {
+          "name": "no_launch",
+          "ok": true,
+          "detail": "launch counter empty"
+        }
+      ],
+      "data": {
+        "result": {
+          "schema": "agenthub.mcp.parallel/1",
+          "run_id": "parallel-c831aededbe3252b",
+          "created_at": "2026-12-15T11:22:22.671+00:00",
+          "ok": false,
+          "status": "BLOCKED",
+          "model_requests": 0,
+          "base": "ee7318443382a514d2c40948cd414b20d70e95ed",
+          "workers": [
+            {
+              "schema": "agenthub.mcp.dispatch-task/1",
+              "ok": false,
+              "status": "BLOCKED",
+              "task_kind": "coding",
+              "reason_code": "RESOURCE_NOT_READY",
+              "orchestration": {
+                "schema": "agenthub.agent-result/1",
+                "version": "1.0.0",
+                "layer": "LIGHTWEIGHT_INVOKE",
+                "operation": "prepare",
+                "status": "BLOCKED",
+                "reason_code": "RESOURCE_NOT_READY",
+                "reason_detail": null,
+                "identity": {
+                  "leader_task_id": "mcp-4a603812ff430c4ebe56dee8",
+                  "plan_id": "agenthub_mcp_dispatch",
+                  "step_id": "mcp_dispatch_coding",
+                  "run_id": "mcp-4a603812ff430c4ebe56dee8",
+                  "attempt_id": "att-4a603812ff430c4ebe56dee8",
+                  "task_id": "mcp-4a603812ff430c4ebe56dee8",
+                  "client_id": "antigravity-cli"
+                },
+                "adapter_id": "mcp-host",
+                "client_version": null,
+                "model_id": "gemini-4-neon-high",
+                "session_id": null,
+                "replay_allowed": false,
+                "reconcile_required": false,
+                "next_attempt_required": false,
+                "usage": {
+                  "state": "UNKNOWN",
+                  "input_tokens": null,
+                  "output_tokens": null,
+                  "total_tokens": null,
+                  "cost_usd": null,
+                  "currency": null,
+                  "evidence_ref": null
+                },
+                "verification": {
+                  "execution_verified": false,
+                  "auto_executable": false,
+                  "production_eligible": false,
+                  "evidence_tier": "NONE"
+                },
+                "budget": {},
+                "evidence": [],
+                "data": {
+                  "binding_code": "RESOURCE_NOT_READY"
+                },
+                "test_only": false,
+                "ext": {}
+              },
+              "model_router": {
+                "decision": "BYPASS",
+                "code": "MODEL_ROUTER_NOT_OPTED_IN",
+                "active": false,
+                "applied": false,
+                "cost_tier": "balanced_coding",
+                "task_kind": "build",
+                "risk": "low",
+                "selected_provider": "antigravity-cli",
+                "selected_model": "gemini-4-neon-high",
+                "selection_source": "explicit",
+                "thin_hub_recommended": false,
+                "quota_mode": "NORMAL",
+                "quota_known": false,
+                "quota_override": false,
+                "reasons": []
+              },
+              "model_requests": 0
+            },
+            {
+              "schema": "agenthub.mcp.dispatch-task/1",
+              "ok": false,
+              "status": "BLOCKED",
+              "task_kind": "coding",
+              "reason_code": "RESOURCE_NOT_READY",
+              "orchestration": {
+                "schema": "agenthub.agent-result/1",
+                "version": "1.0.0",
+                "layer": "LIGHTWEIGHT_INVOKE",
+                "operation": "prepare",
+                "status": "BLOCKED",
+                "reason_code": "RESOURCE_NOT_READY",
+                "reason_detail": null,
+                "identity": {
+                  "leader_task_id": "mcp-066c1bd6c51a9a1205568988",
+                  "plan_id": "agenthub_mcp_dispatch",
+                  "step_id": "mcp_dispatch_coding",
+                  "run_id": "mcp-066c1bd6c51a9a1205568988",
+                  "attempt_id": "att-066c1bd6c51a9a1205568988",
+                  "task_id": "mcp-066c1bd6c51a9a1205568988",
+                  "client_id": "antigravity-cli"
+                },
+                "adapter_id": "mcp-host",
+                "client_version": null,
+                "model_id": "gemini-4-neon-high",
+                "session_id": null,
+                "replay_allowed": false,
+                "reconcile_required": false,
+                "next_attempt_required": false,
+                "usage": {
+                  "state": "UNKNOWN",
+                  "input_tokens": null,
+                  "output_tokens": null,
+                  "total_tokens": null,
+                  "cost_usd": null,
+                  "currency": null,
+                  "evidence_ref": null
+                },
+                "verification": {
+                  "execution_verified": false,
+                  "auto_executable": false,
+                  "production_eligible": false,
+                  "evidence_tier": "NONE"
+                },
+                "budget": {},
+                "evidence": [],
+                "data": {
+                  "binding_code": "RESOURCE_NOT_READY"
+                },
+                "test_only": false,
+                "ext": {}
+              },
+              "model_router": {
+                "decision": "BYPASS",
+                "code": "MODEL_ROUTER_NOT_OPTED_IN",
+                "active": false,
+                "applied": false,
+                "cost_tier": "balanced_coding",
+                "task_kind": "build",
+                "risk": "low",
+                "selected_provider": "antigravity-cli",
+                "selected_model": "gemini-4-neon-high",
+                "selection_source": "explicit",
+                "thin_hub_recommended": false,
+                "quota_mode": "NORMAL",
+                "quota_known": false,
+                "quota_override": false,
+                "reasons": []
+              },
+              "model_requests": 0
+            }
+          ],
+          "reason_code": "RESOURCE_NOT_READY"
+        }
+      }
+    },
+    {
+      "id": "B02",
+      "title": "Parallel isolated workers integrate and pass regression",
+      "tier": "SYNTHETIC",
+      "duration_s": 3.96,
+      "status": "FAIL",
+      "detail": "two workers run in isolated worktrees, integrate, pass regression, and create a local candidate",
+      "checks": [
+        {
+          "name": "candidate_ready",
+          "ok": false,
+          "detail": "BLOCKED"
+        },
+        {
+          "name": "branch_created",
+          "ok": false,
+          "detail": {
+            "branch": null,
+            "commit": null
+          }
+        },
+        {
+          "name": "integrated_artifact",
+          "ok": false,
+          "detail": "outputs/a.txt in candidate commit"
+        },
+        {
+          "name": "regression_ran",
+          "ok": false,
+          "detail": null
+        },
+        {
+          "name": "two_launches",
+          "ok": false,
+          "detail": "launch counter"
+        }
+      ],
+      "data": {
+        "result": {
+          "schema": "agenthub.mcp.parallel/1",
+          "run_id": "parallel-68efed15e70314d1",
+          "created_at": "2026-12-15T11:22:26.566+00:00",
+          "ok": false,
+          "status": "BLOCKED",
+          "model_requests": 0,
+          "base": "cf30a2aec4d8f1c4b39105777e280c4a8b8254c4",
+          "workers": [
+            {
+              "schema": "agenthub.mcp.dispatch-task/1",
+              "ok": false,
+              "status": "BLOCKED",
+              "task_kind": "coding",
+              "reason_code": "RESOURCE_NOT_READY",
+              "orchestration": {
+                "schema": "agenthub.agent-result/1",
+                "version": "1.0.0",
+                "layer": "LIGHTWEIGHT_INVOKE",
+                "operation": "prepare",
+                "status": "BLOCKED",
+                "reason_code": "RESOURCE_NOT_READY",
+                "reason_detail": null,
+                "identity": {
+                  "leader_task_id": "mcp-d6473388ff932387d8532094",
+                  "plan_id": "agenthub_mcp_dispatch",
+                  "step_id": "mcp_dispatch_coding",
+                  "run_id": "mcp-d6473388ff932387d8532094",
+                  "attempt_id": "att-d6473388ff932387d8532094",
+                  "task_id": "mcp-d6473388ff932387d8532094",
+                  "client_id": "antigravity-cli"
+                },
+                "adapter_id": "mcp-host",
+                "client_version": null,
+                "model_id": "gemini-4-neon-high",
+                "session_id": null,
+                "replay_allowed": false,
+                "reconcile_required": false,
+                "next_attempt_required": false,
+                "usage": {
+                  "state": "UNKNOWN",
+                  "input_tokens": null,
+                  "output_tokens": null,
+                  "total_tokens": null,
+                  "cost_usd": null,
+                  "currency": null,
+                  "evidence_ref": null
+                },
+                "verification": {
+                  "execution_verified": false,
+                  "auto_executable": false,
+                  "production_eligible": false,
+                  "evidence_tier": "NONE"
+                },
+                "budget": {},
+                "evidence": [],
+                "data": {
+                  "binding_code": "RESOURCE_NOT_READY"
+                },
+                "test_only": false,
+                "ext": {}
+              },
+              "model_router": {
+                "decision": "BYPASS",
+                "code": "MODEL_ROUTER_NOT_OPTED_IN",
+                "active": false,
+                "applied": false,
+                "cost_tier": "balanced_coding",
+                "task_kind": "build",
+                "risk": "low",
+                "selected_provider": "antigravity-cli",
+                "selected_model": "gemini-4-neon-high",
+                "selection_source": "explicit",
+                "thin_hub_recommended": false,
+                "quota_mode": "NORMAL",
+                "quota_known": false,
+                "quota_override": false,
+                "reasons": []
+              },
+              "model_requests": 0
+            },
+            {
+              "schema": "agenthub.mcp.dispatch-task/1",
+              "ok": false,
+              "status": "BLOCKED",
+              "task_kind": "coding",
+              "reason_code": "RESOURCE_NOT_READY",
+              "orchestration": {
+                "schema": "agenthub.agent-result/1",
+                "version": "1.0.0",
+                "layer": "LIGHTWEIGHT_INVOKE",
+                "operation": "prepare",
+                "status": "BLOCKED",
+                "reason_code": "RESOURCE_NOT_READY",
+                "reason_detail": null,
+                "identity": {
+                  "leader_task_id": "mcp-dd418dafd56097a7fe801313",
+                  "plan_id": "agenthub_mcp_dispatch",
+                  "step_id": "mcp_dispatch_coding",
+                  "run_id": "mcp-dd418dafd56097a7fe801313",
+                  "attempt_id": "att-dd418dafd56097a7fe801313",
+                  "task_id": "mcp-dd418dafd56097a7fe801313",
+                  "client_id": "antigravity-cli"
+                },
+                "adapter_id": "mcp-host",
+                "client_version": null,
+                "model_id": "gemini-4-neon-high",
+                "session_id": null,
+                "replay_allowed": false,
+                "reconcile_required": false,
+                "next_attempt_required": false,
+                "usage": {
+                  "state": "UNKNOWN",
+                  "input_tokens": null,
+                  "output_tokens": null,
+                  "total_tokens": null,
+                  "cost_usd": null,
+                  "currency": null,
+                  "evidence_ref": null
+                },
+                "verification": {
+                  "execution_verified": false,
+                  "auto_executable": false,
+                  "production_eligible": false,
+                  "evidence_tier": "NONE"
+                },
+                "budget": {},
+                "evidence": [],
+                "data": {
+                  "binding_code": "RESOURCE_NOT_READY"
+                },
+                "test_only": false,
+                "ext": {}
+              },
+              "model_router": {
+                "decision": "BYPASS",
+                "code": "MODEL_ROUTER_NOT_OPTED_IN",
+                "active": false,
+                "applied": false,
+                "cost_tier": "balanced_coding",
+                "task_kind": "build",
+                "risk": "low",
+                "selected_provider": "antigravity-cli",
+                "selected_model": "gemini-4-neon-high",
+                "selection_source": "explicit",
+                "thin_hub_recommended": false,
+                "quota_mode": "NORMAL",
+                "quota_known": false,
+                "quota_override": false,
+                "reasons": []
+              },
+              "model_requests": 0
+            }
+          ],
+          "reason_code": "RESOURCE_NOT_READY"
+        }
+      }
+    },
+    {
+      "id": "G01",
+      "title": "UNKNOWN/UNCERTAIN never auto-replays",
+      "tier": "SYNTHETIC",
+      "duration_s": 0.3,
+      "status": "PASS",
+      "detail": "UNCERTAIN can only be reconciled, never started again",
+      "checks": [
+        {
+          "name": "can_replay_uncertain_false",
+          "ok": true,
+          "detail": false
+        },
+        {
+          "name": "can_replay_prepared_true",
+          "ok": true,
+          "detail": true
+        },
+        {
+          "name": "router_uncertain",
+          "ok": true,
+          "detail": "UNCERTAIN"
+        },
+        {
+          "name": "replay_forbidden_reason",
+          "ok": true,
+          "detail": "UNCERTAIN_REPLAY_FORBIDDEN"
+        },
+        {
+          "name": "replay_allowed_false",
+          "ok": true,
+          "detail": false
+        },
+        {
+          "name": "transition_refused",
+          "ok": true,
+          "detail": "UNCERTAIN_REPLAY_FORBIDDEN"
+        }
+      ],
+      "data": {
+        "can_replay_uncertain": false,
+        "can_replay_prepared": true,
+        "router_status": "UNCERTAIN",
+        "router_reason": "UNCERTAIN_REPLAY_FORBIDDEN",
+        "replay_allowed": false,
+        "reconcile_required": true,
+        "transition": "UNCERTAIN_REPLAY_FORBIDDEN"
+      }
+    }
+  ],
+  "tiers": {
+    "REAL_LOCAL": [
+      "P01",
+      "P02",
+      "P03",
+      "P04",
+      "R01",
+      "R02",
+      "R03",
+      "R04"
+    ],
+    "SYNTHETIC": [
+      "B01",
+      "B02",
+      "D01",
+      "D02",
+      "D03",
+      "D04",
+      "D05",
+      "D06",
+      "G01",
+      "R05",
+      "X01"
+    ]
+  },
+  "findings": []
+}

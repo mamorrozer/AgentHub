@@ -1,0 +1,43 @@
+[P01] MCP handshake, tool discovery, ping ... PASS (0.4s) MCP handshake, tool discovery and ping over real stdio
+[P02] Malformed JSON-RPC, unknown method/tool ... PASS (0.37s) malformed input and unknown method/tool are refused
+[P03] Missing data root fails closed ... PASS (3.01s) missing data-root declaration is a refusal, not a fallback
+[P04] Local check guards (0-token, dangerous, traversal) ... PASS (0.68s) 0-token local check runs tests, dangerous command, inline -c and path escape are blocked
+[R01] ah_status resource/host/lease discovery ... PASS (4.02s) resource/host/lease discovery through ah_status
+[R02] ah_status on product-shaped project policy ... PASS (3.89s) ah_status on a project-scoped policy without default_project
+[R03] Local-first executes with zero worker launches ... PASS (2.0s) local-first path launches no worker
+[R04] Fastpath local-vs-model routing ... PASS (0.11s) fastpath keeps deterministic work local and ambiguous work on a model route
+[R05] A02 binding discovery/ambiguity/carbon ... PASS (0.24s) resource discovery selects exactly one binding and refuses ambiguity/carbon
+[D01] Dispatch success with verified artifact ... FAIL (2.11s) real MCP -> trust root -> L01 -> broker -> synthetic worker -> verified artifact
+    ! status: BLOCKED
+    ! auth_source: None
+    ! artifact_reported: []
+    ! artifact_on_disk: D:\AgentHub\dev\_d07_runtime\d01-192201-67304\project\outputs\out.txt
+    ! artifact_hash: {'reported': None, 'actual': None}
+    ! model_identity: {'reported': None, 'match': None}
+    ! single_launch: 0
+    ! daily_debit: None
+[D02] Receipt without declared artifact ... PASS (2.12s) a receipt without the declared artifact is never accepted
+[D03] Worker model identity mismatch ... FAIL (2.15s) a worker that reports a different model cannot produce RESULT_READY
+    ! mismatch_exposed: None
+[D04] Worker timeout is terminal and bounded ... FAIL (2.2s) timeout is terminal, bounded, and does not fabricate artifacts
+    ! single_launch: []
+[D05] Missing launch/result receipt ... PASS (2.26s) worker output without a protocol receipt is not treated as success
+[D06] Carbon/project/client identity forgery ... PASS (3.84s) carbon routing, unauthorized project and globally forbidden client are refused
+[X01] Cross-process authorization/quota continuity ... FAIL (3.03s) quota/authorization state survives process exit; a new attempt is admitted, not an implicit retry
+    ! first_session_success: BLOCKED
+    ! budget_persisted: {'bucket': 'antigravity-cli', 'role': 'execute', 'remaining': 3, 'state': 'OBSERVED', 'limit': 3, 'reserved': 0, 'spent': 0}
+    ! second_session_success: BLOCKED
+    ! two_distinct_launches: []
+[B01] Parallel budget contention refuses over-budget batch ... FAIL (4.0s) two jobs against a one-launch budget are refused before any worker starts
+    ! budget_reason: RESOURCE_NOT_READY
+[B02] Parallel isolated workers integrate and pass regression ... FAIL (3.96s) two workers run in isolated worktrees, integrate, pass regression, and create a local candidate
+    ! candidate_ready: BLOCKED
+    ! branch_created: {'branch': None, 'commit': None}
+    ! integrated_artifact: outputs/a.txt in candidate commit
+    ! regression_ran: None
+    ! two_launches: launch counter
+[G01] UNKNOWN/UNCERTAIN never auto-replays ... PASS (0.3s) UNCERTAIN can only be reconciled, never started again
+
+counts: {'PASS': 13, 'FAIL': 6, 'BLOCKED': 0, 'ERROR': 0}
+evidence: D:\AgentHub\evidence\r17-d01-d07-c2edd6d
+rc=0

@@ -1,0 +1,222 @@
+{
+  "schema": "agenthub.onboarding.doctor/1",
+  "layer": "0.4.2-af04",
+  "environment": "PASS",
+  "checks": [
+    {
+      "name": "venv",
+      "status": "PASS",
+      "detail": "D:\\AgentHub\\temp\\d01\\headless\\app\\.venv\\Scripts\\python.exe"
+    },
+    {
+      "name": "venv_provenance",
+      "status": "PASS",
+      "detail": "OFFICIAL"
+    },
+    {
+      "name": "dependencies",
+      "status": "PASS",
+      "detail": "VENV_AUTHORITATIVE",
+      "issues": []
+    },
+    {
+      "name": "first_run_config",
+      "status": "PASS",
+      "detail": "OFFLINE_BY_DEFAULT"
+    },
+    {
+      "name": "credential_leaks",
+      "status": "PASS",
+      "detail": "未发现随包凭据",
+      "files": []
+    },
+    {
+      "name": "shipped_doctor",
+      "status": "PASS",
+      "detail": {
+        "required": "pass",
+        "optional_missing": []
+      }
+    }
+  ],
+  "explained": [
+    {
+      "id": "venv",
+      "status": "PASS",
+      "code": "OK",
+      "owner": "-",
+      "reason": "D:\\AgentHub\\temp\\d01\\headless\\app\\.venv\\Scripts\\python.exe",
+      "fix": "",
+      "action": "none"
+    },
+    {
+      "id": "venv_provenance",
+      "status": "PASS",
+      "code": "OK",
+      "owner": "-",
+      "reason": "OFFICIAL",
+      "fix": "",
+      "action": "none"
+    },
+    {
+      "id": "dependencies",
+      "status": "PASS",
+      "code": "OK",
+      "owner": "-",
+      "reason": "VENV_AUTHORITATIVE",
+      "fix": "",
+      "action": "none"
+    },
+    {
+      "id": "first_run_config",
+      "status": "PASS",
+      "code": "OK",
+      "owner": "-",
+      "reason": "OFFLINE_BY_DEFAULT",
+      "fix": "",
+      "action": "none"
+    },
+    {
+      "id": "credential_leaks",
+      "status": "PASS",
+      "code": "OK",
+      "owner": "-",
+      "reason": "未发现随包凭据",
+      "fix": "",
+      "action": "none"
+    },
+    {
+      "id": "shipped_doctor",
+      "status": "PASS",
+      "code": "OK",
+      "owner": "-",
+      "reason": "{'required': 'pass', 'optional_missing': []}",
+      "fix": "",
+      "action": "none"
+    }
+  ],
+  "clients": [
+    {
+      "client": "local",
+      "label": "Local 本地确定性执行",
+      "status": "AVAILABLE",
+      "reason": "Local 确定性执行无需账号与网络，是默认演示路径。",
+      "fix": "",
+      "evidence": "(PATH / install-dir probe)"
+    },
+    {
+      "client": "codex",
+      "label": "Codex CLI",
+      "status": "AVAILABLE",
+      "reason": "已找到 Codex CLI，登录状态未验证。",
+      "fix": "请在本地终端确认登录状态，按项目单独授权。",
+      "evidence": "D:\\npm-global\\codex.CMD"
+    },
+    {
+      "client": "antigravity",
+      "label": "Antigravity (agy)",
+      "status": "AVAILABLE",
+      "reason": "已找到 agy.exe，CLI 登录状态未验证。",
+      "fix": "把 config/quota_policy.json 的 antigravity.execute 从 0 调高前，请确认你自己的订阅与额度。",
+      "evidence": "C:\\Users\\Song\\AppData\\Local\\agy\\bin\\agy.exe"
+    },
+    {
+      "client": "doubao",
+      "label": "豆包客户端",
+      "status": "NOT_CONFIRMED",
+      "reason": "未能自动确认豆包客户端安装位置。",
+      "fix": "如果你要用豆包客户端，请先安装并自行登录，再用 set AGENTHUB_DOUBAO_EXE=<路径> 指定；否则保持默认 Local 离线演示。",
+      "evidence": "(PATH / install-dir probe)"
+    }
+  ],
+  "console": {
+    "schema": "agenthub.onboarding.status/1",
+    "version": {
+      "version": "0.6.1-preview-candidate",
+      "channel": "preview",
+      "build_id": "v061-r17-d01-integration-rc",
+      "built_at": "2026-12-15T10:53:39Z",
+      "baseline": "723eb9e",
+      "identity_state": "STRONG",
+      "manifest": "D:\\AgentHub\\temp\\d01\\headless\\app\\VERSION.json"
+    },
+    "install": {
+      "root": "D:\\AgentHub\\temp\\d01\\headless\\app",
+      "profile": {
+        "path": "D:\\AgentHub\\temp\\d01\\headless\\app",
+        "label": "ASCII",
+        "has_non_ascii": false,
+        "has_space": false,
+        "length": 33,
+        "segments": 6
+      }
+    },
+    "python": {
+      "running": "3.12.10",
+      "venv": {
+        "python": "D:\\AgentHub\\temp\\d01\\headless\\app\\.venv\\Scripts\\python.exe",
+        "present": true,
+        "marker": "D:\\AgentHub\\temp\\d01\\headless\\app\\.venv\\.agenthub-venv.json",
+        "wheels": 3
+      }
+    },
+    "data_root": {
+      "resolved": true,
+      "path": "D:\\AgentHub\\temp\\d01\\headless\\data",
+      "source": "declared",
+      "exists": true,
+      "inside_app": false,
+      "writable": true,
+      "profile": {
+        "path": "D:\\AgentHub\\temp\\d01\\headless\\data",
+        "label": "ASCII",
+        "has_non_ascii": false,
+        "has_space": false,
+        "length": 34,
+        "segments": 6
+      },
+      "config": "D:\\AgentHub\\temp\\d01\\headless\\app\\config\\data_root.json"
+    },
+    "instance": {
+      "state": "STOPPED",
+      "port": 8765,
+      "port_source": "D:\\AgentHub\\temp\\d01\\headless\\app\\config\\panel_port.json",
+      "owner": "ADJACENT_INSTANCE",
+      "owner_detail": "端口被另一个 AgentHub 安装（相邻实例）占用：D:\\AgentHub\\personal-v051-r8\\install\\AgentHub_v0.5.1-preview-candidate",
+      "pid": null,
+      "instance_id": "",
+      "started_at": "",
+      "health": false,
+      "url": "http://127.0.0.1:8765",
+      "pid_record": "D:\\AgentHub\\temp\\d01\\headless\\data\\l05_ctl\\l05.pid.json",
+      "log": "D:\\AgentHub\\temp\\d01\\headless\\data\\l05_ctl\\l05.log"
+    },
+    "collab": {
+      "schema": "agenthub.collab-entry/1",
+      "provider": "AE03",
+      "installed": true,
+      "state": "AUTH_REQUIRED",
+      "enabled": true,
+      "entry_url": "http://127.0.0.1:8765/api/collab/overview",
+      "entry_point": "panel",
+      "version": "0.4.2-af04",
+      "path": "D:\\AgentHub\\temp\\d01\\headless\\data\\config\\collab_entry.json",
+      "detail": "协作入口已响应，需要身份验证（HTTP 401）。",
+      "checked_at": "2026-12-15T19:01:30"
+    },
+    "migration": {
+      "schema": "agenthub.migration/1",
+      "provider": "AF05",
+      "installed": true,
+      "supported": true,
+      "strategy": "snapshot+journal+byte-verify",
+      "entry": "tools/af05_migration (python -m ahmig)",
+      "state": "DECLARED",
+      "detail": "AF05 迁移可用：tools/af05_migration (python -m ahmig)",
+      "path": "D:\\AgentHub\\temp\\d01\\headless\\data\\config\\migration.json"
+    },
+    "generated_at": "2026-12-15T19:01:30"
+  },
+  "python": "D:\\AgentHub\\temp\\d01\\headless\\app\\.venv\\Scripts\\python.exe",
+  "root": "D:\\AgentHub\\temp\\d01\\headless\\app"
+}

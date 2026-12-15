@@ -1,0 +1,49 @@
+{
+  "id": "G01",
+  "title": "UNKNOWN/UNCERTAIN never auto-replays",
+  "tier": "SYNTHETIC",
+  "duration_s": 0.3,
+  "status": "PASS",
+  "detail": "UNCERTAIN can only be reconciled, never started again",
+  "checks": [
+    {
+      "name": "can_replay_uncertain_false",
+      "ok": true,
+      "detail": false
+    },
+    {
+      "name": "can_replay_prepared_true",
+      "ok": true,
+      "detail": true
+    },
+    {
+      "name": "router_uncertain",
+      "ok": true,
+      "detail": "UNCERTAIN"
+    },
+    {
+      "name": "replay_forbidden_reason",
+      "ok": true,
+      "detail": "UNCERTAIN_REPLAY_FORBIDDEN"
+    },
+    {
+      "name": "replay_allowed_false",
+      "ok": true,
+      "detail": false
+    },
+    {
+      "name": "transition_refused",
+      "ok": true,
+      "detail": "UNCERTAIN_REPLAY_FORBIDDEN"
+    }
+  ],
+  "data": {
+    "can_replay_uncertain": false,
+    "can_replay_prepared": true,
+    "router_status": "UNCERTAIN",
+    "router_reason": "UNCERTAIN_REPLAY_FORBIDDEN",
+    "replay_allowed": false,
+    "reconcile_required": true,
+    "transition": "UNCERTAIN_REPLAY_FORBIDDEN"
+  }
+}

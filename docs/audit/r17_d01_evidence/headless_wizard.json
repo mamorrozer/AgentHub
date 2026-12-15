@@ -1,0 +1,140 @@
++--------------------------------------------------------------
+| AgentHub 0.6.1-preview-candidate  首次使用检查
+| build v061-r17-d01-integration-rc   channel preview   layer 0.4.2-af04
++--------------------------------------------------------------
+  安装位置        D:\AgentHub\temp\d01\headless\app  [ASCII]
+  Python          3.12.10    [VERIFIED]
+  支持矩阵        3.12 已实测 / 3.13 未验证（本包不宣称）
+  数据根          未选择 → 建议 C:\Users\Song\AppData\Local\AgentHub\data\0.6.1-preview-candidate
+  数据根路径      ASCII
+  端口            8765  (来源 default)  ADJACENT_INSTANCE
+  备选端口        8766
+  磁盘可用        58.1 GB
+  随包 wheels     3 个（离线安装）
+  依赖状态        venv 已存在
+  协作入口 AE03   未发现 AE03 协作入口声明（config/collab_entry.json）；安装/协作主界面不受影响。
+  迁移合同 AF05   未发现 AF05 迁移合同（config/migration.json）；本版本不会迁移任何用户数据。
++--------------------------------------------------------------
+  客户端可用性（原因，不是数量）:
+    Local 本地确定性执行  AVAILABLE         Local 确定性执行无需账号与网络，是默认演示路径。
+    Codex CLI             AVAILABLE         已找到 Codex CLI，登录状态未验证。
+    Antigravity (agy)     AVAILABLE         已找到 agy.exe，CLI 登录状态未验证。
+    豆包客户端            NOT_CONFIRMED     未能自动确认豆包客户端安装位置。
+                           → 如果你要用豆包客户端，请先安装并自行登录，再用 set AGENTHUB_DOUBAO_EXE=<路径> 指定；否则保持默认 Local 离线演示。
++--------------------------------------------------------------
+  结论：可以继续（OK_VERIFIED）
+
+
+将写入：
+  配置   : D:\AgentHub\temp\d01\headless\app\config.json
+  数据根 : D:\AgentHub\temp\d01\headless\data  [ASCII]
+  端口   : 8765
+  客户端 : local   模式 : offline   工作区 : demo/workspace
+
+[OK] config.json 已写入：D:\AgentHub\temp\d01\headless\app\config.json
+     agents=local  mode=PERSONAL_LOCAL  在线=False
+     Local 本地确定性执行: AVAILABLE  Local 确定性执行无需账号与网络，是默认演示路径。
+     数据根回执：{"schema": "agenthub.data-root-selection/1", "ok": true, "config": "D:\\AgentHub\\temp\\d01\\headless\\app\\config\\data_root.json", "data_root": "D:\\AgentHub\\temp\\d01\\headless\\data", "existing_preserved": false, "meta_written": true, "doc": {"schema": "agenthub.data-root/1", "product": "AgentH
+
+[NEXT] start.cmd  →  启动后显示版本、实例、数据根与诊断入口
+[声明] AE03 协作入口=AUTH_REQUIRED  AF05 迁移=DECLARED
+{
+  "ok": true,
+  "config": "D:\\AgentHub\\temp\\d01\\headless\\app\\config.json",
+  "receipt": {
+    "schema": "agenthub.first-run/1",
+    "preferred_client": "local",
+    "mode_requested": "offline",
+    "online_enabled": false,
+    "effective_mode": "PERSONAL_LOCAL",
+    "agents": [
+      "local"
+    ],
+    "workspace_root": "demo/workspace",
+    "client_status": "AVAILABLE",
+    "client_detail": "Local 确定性执行无需账号与网络，是默认演示路径。",
+    "client_hint": "",
+    "degraded_to_local": false,
+    "warnings": [],
+    "data_root": {
+      "schema": "agenthub.data-root-selection/1",
+      "ok": true,
+      "config": "D:\\AgentHub\\temp\\d01\\headless\\app\\config\\data_root.json",
+      "data_root": "D:\\AgentHub\\temp\\d01\\headless\\data",
+      "existing_preserved": false,
+      "meta_written": true,
+      "doc": {
+        "schema": "agenthub.data-root/1",
+        "product": "AgentHub",
+        "version": "0.6.1-preview-candidate",
+        "build_id": "v061-r17-d01-integration-rc",
+        "data_root": "D:\\AgentHub\\temp\\d01\\headless\\data",
+        "selected_by": "installer",
+        "selection": "explicit",
+        "migrated": false
+      },
+      "initialization": {
+        "ok": true,
+        "status": "INITIALIZED",
+        "snapshot": {
+          "snapshot_dir": "D:\\AgentHub\\temp\\d01\\headless\\data\\.ahmig\\snapshots\\snap-20261215T110118Z-68ae9c8a-09ce",
+          "manifest_path": "D:\\AgentHub\\temp\\d01\\headless\\data\\.ahmig\\snapshots\\snap-20261215T110118Z-68ae9c8a-09ce\\SNAPSHOT_MANIFEST.json",
+          "manifest_sha256": "6d8b1c1612eb641603de94f794412be8b7940d084267737e759163d8c4c1ac4f",
+          "tree_digest": "54dff488272d51a0a99f8983d0f829db6da6f74b761a87f2f0ed5cfbc788e419",
+          "file_count": 1,
+          "total_bytes": 149,
+          "method": "mirror"
+        },
+        "authorization_gate": {
+          "checked": 0,
+          "denied": 0,
+          "codes": []
+        }
+      }
+    },
+    "credentials_written": false,
+    "created": "D:\\AgentHub\\temp\\d01\\headless\\app\\config.json"
+  },
+  "data_root": "D:\\AgentHub\\temp\\d01\\headless\\data",
+  "port": 8765,
+  "client": "local",
+  "mode": "offline",
+  "migration_request": null,
+  "declarations": {
+    "collab": {
+      "path": "D:\\AgentHub\\temp\\d01\\headless\\data\\config\\collab_entry.json",
+      "written": true,
+      "schema": "agenthub.collab-entry/1"
+    },
+    "migration": {
+      "path": "D:\\AgentHub\\temp\\d01\\headless\\data\\config\\migration.json",
+      "written": true,
+      "schema": "agenthub.migration/1"
+    }
+  },
+  "data_root_profile": {
+    "path": "D:\\AgentHub\\temp\\d01\\headless\\data",
+    "label": "ASCII",
+    "has_non_ascii": false,
+    "has_space": false,
+    "length": 34,
+    "segments": 6
+  },
+  "card_summary": {
+    "install": {
+      "root": "D:\\AgentHub\\temp\\d01\\headless\\app",
+      "profile": {
+        "path": "D:\\AgentHub\\temp\\d01\\headless\\app",
+        "label": "ASCII",
+        "has_non_ascii": false,
+        "has_space": false,
+        "length": 33,
+        "segments": 6
+      },
+      "inside_lab": false
+    },
+    "python": "3.12.10",
+    "collab": "AUTH_REQUIRED",
+    "migration": "DECLARED"
+  }
+}

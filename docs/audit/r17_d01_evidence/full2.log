@@ -1,0 +1,566 @@
+.............sssss..................................................................................................................................................FFFF...........Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\b03_mcp_probe.py", line 39, in <module>
+    probe(os.environ["AGENTHUB_TEST_DATA_ROOT"], sys.argv[1])
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\b03_mcp_probe.py", line 13, in probe
+    from agenthub_workers import agenthub_mcp as mcp
+ModuleNotFoundError: No module named 'agenthub_workers'
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\b03_mcp_probe.py", line 39, in <module>
+    probe(os.environ["AGENTHUB_TEST_DATA_ROOT"], sys.argv[1])
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\b03_mcp_probe.py", line 13, in probe
+    from agenthub_workers import agenthub_mcp as mcp
+ModuleNotFoundError: No module named 'agenthub_workers'
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\b03_mcp_probe.py", line 35, in <module>
+    result[label] = subprocess.check_output(
+                    ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\subprocess.py", line 466, in check_output
+    return run(*popenargs, stdout=PIPE, timeout=timeout, check=True,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['C:\\Users\\Song\\AppData\\Local\\Programs\\Python\\Python312\\python.exe', '-B', 'D:\\AgentHub\\dev\\r17-d01-integration-rc\\tests\\b03_mcp_probe.py', 'read']' returned non-zero exit status 1.
+E.........................[safe-delete][SAFE_DELETE_BULK_CONFIRM_REQUIRED] {"count":103,"threshold":50,"scope":"turn","targets":["D:\\AgentHub\\dev\\_ah_safe_test_tmp\\ah_closure_ctd_h200_p08"],"targetCount":1}
+E[safe-delete][SAFE_DELETE_BULK_CONFIRM_REQUIRED] {"count":84,"threshold":50,"scope":"turn","targets":["D:\\AgentHub\\dev\\_ah_safe_test_tmp\\ah_closure_ctd_80afaewg"],"targetCount":1}
+E[safe-delete][SAFE_DELETE_BULK_CONFIRM_REQUIRED] {"count":94,"threshold":50,"scope":"turn","targets":["D:\\AgentHub\\dev\\_ah_safe_test_tmp\\ah_closure_ctd_qk00donh"],"targetCount":1}
+E..[safe-delete][SAFE_DELETE_BULK_CONFIRM_REQUIRED] {"count":497,"threshold":50,"scope":"turn","targets":["D:\\AgentHub\\dev\\_ah_safe_test_tmp\\ah_closure_proj_1luctodz"],"targetCount":1}
+E[safe-delete][SAFE_DELETE_BULK_CONFIRM_REQUIRED] {"count":85,"threshold":50,"scope":"turn","targets":["D:\\AgentHub\\dev\\_ah_safe_test_tmp\\ah_closure_proj_40y102e8"],"targetCount":1}
+E[safe-delete][SAFE_DELETE_BULK_CONFIRM_REQUIRED] {"count":98,"threshold":50,"scope":"turn","targets":["D:\\AgentHub\\dev\\_ah_safe_test_tmp\\ah_closure_proj_x6buytf2"],"targetCount":1}
+E[safe-delete][SAFE_DELETE_BULK_CONFIRM_REQUIRED] {"count":118,"threshold":50,"scope":"turn","targets":["D:\\AgentHub\\dev\\_ah_safe_test_tmp\\ah_closure_proj_w8zah98v"],"targetCount":1}
+E.F........................[AgentHub runtime] component=panel status=OK version=0.6.1-preview-candidate build=v061-r17-d01-integration-rc root=D:\AgentHub\dev\r17-d01-integration-rc python=C:\Users\Song\AppData\Local\Programs\Python\Python312\python.exe
+.............[v0.4.0] 程序根：D:\AgentHub\dev\r17-d01-integration-rc
+[v0.4.0] 数据根：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_h200_p08\data
+[v0.4.0] N02 配置：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_h200_p08\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_h200_p08\data
+IDENT  D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_h200_p08\data\integration\identity.json
+S10-RC 0
+[v0.4.0] 程序根：D:\AgentHub\dev\r17-d01-integration-rc
+[v0.4.0] 数据根：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_80afaewg\data
+[v0.4.0] N02 配置：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_80afaewg\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_80afaewg\data
+IDENT  D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_80afaewg\data\integration\identity.json
+S10-RC 0
+{"ok": true, "root": "D:\\AgentHub\\dev\\_ah_safe_test_tmp\\ah_closure_ctd_80afaewg\\data\\devops", "layout": ["goals", "drafts", "task_briefs", "dev_workspaces", "patches", "checks", "merge", "release", "state", "preflight", "reports", "ui/data", "evidence", "repair"]}
+[v0.4.0] 程序根：D:\AgentHub\dev\r17-d01-integration-rc
+[v0.4.0] 数据根：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_qk00donh\data
+[v0.4.0] N02 配置：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_qk00donh\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_qk00donh\data
+IDENT  D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_ctd_qk00donh\data\integration\identity.json
+S10-RC 0
+[v0.4.0] 程序根：D:\AgentHub\dev\r17-d01-integration-rc
+[v0.4.0] 数据根：C:\Users\Song\AppData\Local\Temp\ah_closure_ro_o06jwddd\data
+[v0.4.0] N02 配置：C:\Users\Song\AppData\Local\Temp\ah_closure_ro_o06jwddd\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   C:\Users\Song\AppData\Local\Temp\ah_closure_ro_o06jwddd\data
+IDENT  C:\Users\Song\AppData\Local\Temp\ah_closure_ro_o06jwddd\data\integration\identity.json
+S10-RC 0
+[v0.4.0] 程序根：D:\AgentHub\dev\r17-d01-integration-rc
+[v0.4.0] 数据根：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_1luctodz\data
+[v0.4.0] N02 配置：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_1luctodz\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_1luctodz\data
+IDENT  D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_1luctodz\data\integration\identity.json
+S10-RC 0
+[v0.4.0] 程序根：D:\AgentHub\dev\r17-d01-integration-rc
+[v0.4.0] 数据根：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_40y102e8\data
+[v0.4.0] N02 配置：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_40y102e8\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_40y102e8\data
+IDENT  D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_40y102e8\data\integration\identity.json
+S10-RC 0
+[v0.4.0] 程序根：D:\AgentHub\dev\r17-d01-integration-rc
+[v0.4.0] 数据根：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_x6buytf2\data
+[v0.4.0] N02 配置：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_x6buytf2\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_x6buytf2\data
+IDENT  D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_x6buytf2\data\integration\identity.json
+S10-RC 0
+[v0.4.0] 程序根：D:\AgentHub\dev\r17-d01-integration-rc
+[v0.4.0] 数据根：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_w8zah98v\data
+[v0.4.0] N02 配置：D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_w8zah98v\data\config\n02.json
+[v0.4.0] 工程工作流：A_quick_fix.json, B_parallel_dev.json, C_software_testing.json, D_release.json, R_repair_probe.json
+DEMO   registered
+DATA   D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_w8zah98v\data
+IDENT  D:\AgentHub\dev\_ah_safe_test_tmp\ah_closure_proj_w8zah98v\data\integration\identity.json
+S10-RC 0
+{
+  "ok": false,
+  "code": "CLI_ERROR",
+  "error": "S03 approval requires a real local TTY"
+}
+== AgentHub 安装（AF04 受控安装，5 步）==
+  版本   : test  build test
+  安装位置: C:\Users\Song\AppData\Local\Temp\tmpvtde0yii  [test]
+  日志   : C:\Users\Song\AppData\Local\Temp\tmpvtde0yii\.af04_state\logs
+[1/5] 解释器与支持矩阵 ...
+      OK C:\Users\Song\AppData\Local\Programs\Python\Python312\python.exe  Python 3.12.10  [None]
+[2/5] 创建独立 .venv ... SKIP（断点续装：已存在）
+[3/5] 记录 venv 来源 ...
+      OK (0.0s)
+
+[STOP] E_WHEELS_MISSING
+[HINT] 修复后：install.cmd --resume（断点续装，不重复已完成步骤）
+[HINT] 需要支持时：diagnose.cmd --copy（脱敏、可复制）
+....................................................................................................................[registry] antigravity: AGY_CLI_SHA_MISMATCH: AGY_CLI_SHA_MISMATCH: agy.exe 的 SHA-256 与固定值不一致，fail-closed
+.......................................................................................................................F.........................................................F...........................F..................................................................................................................................................................................................................................sss.........................................................Exception in thread Thread-870 (_readerthread):
+Traceback (most recent call last):
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1075, in _bootstrap_inner
+    self.run()
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1012, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\subprocess.py", line 1599, in _readerthread
+    buffer.append(fh.read())
+                  ^^^^^^^^^
+  File "<frozen codecs>", line 322, in decode
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0xb4 in position 138: invalid start byte
+.........Waiting for interactive local approval for SYNTHETIC
+Session paused; task, ledger and authorization epochs preserved.
+.Waiting for interactive local approval for SYNTHETIC
+Session paused; task, ledger and authorization epochs preserved.
+...Waiting for interactive local approval for SYNTHETIC
+Session paused; task, ledger and authorization epochs preserved.
+Waiting for interactive local approval for SYNTHETIC
+Session paused; task, ledger and authorization epochs preserved.
+.....Waiting for interactive local approval for SYNTHETIC
+Session paused; task, ledger and authorization epochs preserved.
+Waiting for interactive local approval for SYNTHETIC
+Session paused; task, ledger and authorization epochs preserved.
+Waiting for interactive local approval for SYNTHETIC
+Session paused; task, ledger and authorization epochs preserved.
+Waiting for interactive local approval for SYNTHETIC
+Session paused; task, ledger and authorization epochs preserved.
+..................................................{
+  "ok": false,
+  "error": "PermissionError",
+  "detail": "TTY_REQUIRED: trust init must be run from an interactive local terminal"
+}
+{
+  "ok": true,
+  "code": "OK",
+  "detail": "host trust verified",
+  "manifest_path": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmp6z6zj4k2\\data_root\\config\\host_trust.json",
+  "data_root": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmp6z6zj4k2\\data_root",
+  "trust_profile": "LOCAL_TRUSTED_OWNER",
+  "execution_mode": "LOCAL_TRUSTED_OWNER",
+  "isolation_claim": "LOCAL_OWNER_JOB_LIFECYCLE_NOT_A_SANDBOX",
+  "backend_id": "windows-job",
+  "key_provider_kind": "windows_dpapi",
+  "key_mode": "LOCAL_SEALED",
+  "host_instance_id": "AH-HOST-OWNER-E19F9FAF5E82",
+  "consumer_id": "AH-PERSONAL-OWNER",
+  "owner_identity": "Song",
+  "host_key_id": "85777bed20215526bf28cab7b1c44c33cb104987f880edbb01fd07866c38bbc2",
+  "authority_key_id": "b780860ab6105118d5f151d88235c0a85736eea392791d514e6542b9bb658890",
+  "allowed_providers": [
+    "antigravity-cli",
+    "codex"
+  ],
+  "key_dir": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmp6z6zj4k2\\data_root\\keys\\host_trust",
+  "host_sid": "S-1-5-21-2512887839-1262954501-4183974643-1002"
+}
+{
+  "schema": "agenthub.provider-doctor/1",
+  "checked_at": "2026-12-15T11:08:50.542+00:00",
+  "read_only": true,
+  "host_trust": {
+    "ok": true,
+    "code": "OK",
+    "detail": "host trust verified",
+    "manifest_path": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmp6z6zj4k2\\data_root\\config\\host_trust.json",
+    "data_root": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmp6z6zj4k2\\data_root",
+    "trust_profile": "LOCAL_TRUSTED_OWNER",
+    "execution_mode": "LOCAL_TRUSTED_OWNER",
+    "isolation_claim": "LOCAL_OWNER_JOB_LIFECYCLE_NOT_A_SANDBOX",
+    "backend_id": "windows-job",
+    "key_provider_kind": "windows_dpapi",
+    "key_mode": "LOCAL_SEALED",
+    "host_instance_id": "AH-HOST-OWNER-E19F9FAF5E82",
+    "consumer_id": "AH-PERSONAL-OWNER",
+    "owner_identity": "Song",
+    "host_key_id": "85777bed20215526bf28cab7b1c44c33cb104987f880edbb01fd07866c38bbc2",
+    "authority_key_id": "b780860ab6105118d5f151d88235c0a85736eea392791d514e6542b9bb658890",
+    "allowed_providers": [
+      "antigravity-cli",
+      "codex"
+    ],
+    "key_dir": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmp6z6zj4k2\\data_root\\keys\\host_trust",
+    "host_sid": "S-1-5-21-2512887839-1262954501-4183974643-1002"
+  },
+  "backends": {
+    "windows-job": {
+      "backend_id": "windows-job",
+      "supported": true,
+      "code": "JOB_LIFECYCLE_AVAILABLE",
+      "detail": "Job Object created with active-process and kill-on-close limits",
+      "platform": "windows",
+      "lifecycle_control": "JOB_OBJECT",
+      "is_sandbox": false,
+      "real_principal_available": false,
+      "measured_sid": "S-1-5-21-2512887839-1262954501-4183974643-1002",
+      "measured_integrity": "MEDIUM",
+      "restricted_sid_count": 0
+    },
+    "windows-restricted-token": {
+      "backend_id": "windows-restricted-token",
+      "supported": true,
+      "code": "RESTRICTED_TOKEN_AVAILABLE",
+      "detail": "restricted token created; low-integrity set=True",
+      "platform": "windows",
+      "lifecycle_control": "JOB_OBJECT+RESTRICTED_TOKEN",
+      "is_sandbox": false,
+      "real_principal_available": false,
+      "measured_sid": "S-1-5-21-2512887839-1262954501-4183974643-1002",
+      "measured_integrity": "LOW",
+      "restricted_sid_count": 0
+    }
+  },
+  "providers": {
+    "antigravity-cli": {
+      "provider": "antigravity-cli",
+      "installed": true,
+      "executable": "C:\\Users\\Song\\AppData\\Local\\agy\\bin\\agy.exe",
+      "sha256": "398ebccb80f95b5f181b8217efaa871d32ef98b4675b1d1188327102325e9c8b",
+      "pin_sha256": "1e6bc614f11310a6c6e9c6d643d3309f071d7d9f099e7e24c9007f0fea59e88c",
+      "pin_source": "client_integration/configs/clients.json",
+      "pin_ok": false,
+      "auth_state": "UNVERIFIED",
+      "note": "agy.exe auth is only proven by a bounded authorized run; no live call made by doctor",
+      "runtime_probe_valid": false
+    },
+    "codex": {
+      "provider": "codex",
+      "installed": true,
+      "executable": "D:\\npm-global\\node_modules\\@openai\\codex\\node_modules\\@openai\\codex-win32-x64\\vendor\\x86_64-pc-windows-msvc\\bin\\codex.exe",
+      "version": "codex-cli 0.172.0",
+      "sha256": "3f42b12274b353ecb3ec555e6c8d0a43f6c6cb29c3a546179bc12dee4855deb6",
+      "pin_sha256": null,
+      "pin_source": "UNPINNED",
+      "pin_ok": false,
+      "auth_status": "UNVERIFIED",
+      "auth_method": "UNVERIFIED"
+    }
+  },
+  "trust_roots": [],
+  "project": {
+    "project": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmp6z6zj4k2\\project",
+    "policy_file": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmp6z6zj4k2\\project\\.agenthub_personal\\worker_policy.json",
+    "codex_gate": {
+      "eligible": true,
+      "reasons": []
+    },
+    "budgets": {
+      "antigravity-cli": {
+        "bucket": "antigravity-cli",
+        "role": "execute",
+        "remaining": null,
+        "state": "NO_LOCAL_LEDGER"
+      },
+      "codex": {
+        "bucket": "codex",
+        "role": "execute",
+        "remaining": null,
+        "state": "NO_LOCAL_LEDGER"
+      }
+    }
+  },
+  "local_overrides_path": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmp6z6zj4k2\\data_root\\config\\providers.local.json",
+  "next_steps": [
+    "Sync Antigravity pin: provider-setup.cmd pin-sync --provider antigravity-cli",
+    "Sync Codex pin: provider-setup.cmd pin-sync --provider codex",
+    "Codex authentication remains UNVERIFIED; validate it locally when you approve a bounded run"
+  ]
+}
+{
+  "schema": "agenthub.provider-verify-plan/1",
+  "provider": "codex",
+  "execution_tier": "LOCAL_TRUSTED_OWNER",
+  "model": "gpt-6.1-sol",
+  "work_dir": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmp6z6zj4k2\\verify_sample",
+  "worker_profile_path": "C:\\Users\\Song\\AppData\\Local\\Temp\\tmp6z6zj4k2\\verify_sample\\.agenthub_personal\\workers\\codex.json",
+  "worker_profile_created_disabled": true,
+  "input_sha256": "b414e3e8a1cc84d091471727544c353f60db59fc2bea10ee562ece77410915be",
+  "expected_output": "outputs/verify_note.txt",
+  "max_launches": 1,
+  "retry": "FORBIDDEN",
+  "budget_approval": "PENDING_SEPARATE_OWNER_APPROVAL",
+  "tty_confirmation": "REQUIRED_FOR_EACH_PROVIDER_ATTEMPT",
+  "production_isolation": "NOT_CLAIMED",
+  "live_call_made": false,
+  "runbook": [
+    "1. Inspect readiness without a model call: provider-setup.cmd doctor --project \"C:\\Users\\Song\\AppData\\Local\\Temp\\tmp6z6zj4k2\\verify_sample\" --json",
+    "2. Pin only this local executable and SHA-256: provider-setup.cmd pin-sync --provider codex",
+    "2a. Inspect all blockers with provider-setup.cmd verify-check --provider codex --model gpt-6.1-sol --work \"C:\\Users\\Song\\AppData\\Local\\Temp\\tmp6z6zj4k2\\verify_sample\" --json. No model is launched.",
+    "2b. After owner review, record the separate runtime version probe for codex. Configure the exact local worker_policy.json project entry, authentication and subscription. Do not infer authorization or quota from discovery.",
+    "3. Review LOCAL_TRUSTED_OWNER: DPAPI-protected local keys, owner TTY, one-launch budget, authorized project, and Job Object lifecycle; this is NOT a security sandbox or production isolation.",
+    "4. If Host Trust is not provisioned, the owner provisions LOCAL_TRUSTED_OWNER from a local TTY and acknowledges the displayed NOT_A_SANDBOX claim.",
+    "5. Separately approve exactly one execute launch for codex on this project. The approval is an external project budget grant; verify-run does not create or increase it. Only after approval, set budget_approval to OWNER_APPROVED_SEPARATELY in verify_plan.json.",
+    "6. After approval only, review and explicitly enable \"C:\\Users\\Song\\AppData\\Local\\Temp\\tmp6z6zj4k2\\verify_sample\\.agenthub_personal\\workers\\codex.json\" with enabled=true, real_mode=true, and real_preflight_approved=true; keep execution_tier=LOCAL_TRUSTED_OWNER.",
+    "7. From a local TTY, run verify-run once. Personally type the displayed attempt challenge. Any failure after launch begins is terminal; retry is forbidden."
+  ]
+}
+............................................................................................................................................s....s..........................................[registry] codex: CLIENT_DISABLED: CLIENT_FORBIDDEN_FOR_ORIGIN（可选客户端默认关闭；在 panel/client_enable.json 显式启用后才参与调度）
+............................................................
+======================================================================
+ERROR: test_restart_and_lost_terminal_write (tests.test_b06_mcp.LegacyWorkflowTests.test_restart_and_lost_terminal_write)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_b06_mcp.py", line 15, in test_restart_and_lost_terminal_write
+    result = subprocess.check_output([sys.executable, "-B", script], timeout=60)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\subprocess.py", line 466, in check_output
+    return run(*popenargs, stdout=PIPE, timeout=timeout, check=True,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\Python\Python312\Lib\subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['C:\\Users\\Song\\AppData\\Local\\Programs\\Python\\Python312\\python.exe', '-B', WindowsPath('D:/AgentHub/dev/r17-d01-integration-rc/tests/b03_mcp_probe.py')]' returned non-zero exit status 1.
+
+======================================================================
+ERROR: test_s06_context_resolves_project_id_and_stores_in_data_root (tests.test_closure_context_testing_devops_security.ClosureContextTestingDevopsSecurityTests.test_s06_context_resolves_project_id_and_stores_in_data_root)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_closure_context_testing_devops_security.py", line 82, in _cleanup
+    shutil.rmtree(self.tmp, ignore_errors=True)
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1529, in _safe_shutil_rmtree
+    trashed = _try_trash(abs_path, recursive=True, original_path=path)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1167, in _try_trash
+    _check_bulk_delete_guard(abs_path)
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1035, in _check_bulk_delete_guard
+    _exit_bulk_guard_control(result["message"])
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1014, in _exit_bulk_guard_control
+    raise SystemExit(1)
+SystemExit: 1
+
+======================================================================
+ERROR: test_s07_post_route_mounted_and_s09_snapshot_in_data_root (tests.test_closure_context_testing_devops_security.ClosureContextTestingDevopsSecurityTests.test_s07_post_route_mounted_and_s09_snapshot_in_data_root)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_closure_context_testing_devops_security.py", line 82, in _cleanup
+    shutil.rmtree(self.tmp, ignore_errors=True)
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1529, in _safe_shutil_rmtree
+    trashed = _try_trash(abs_path, recursive=True, original_path=path)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1167, in _try_trash
+    _check_bulk_delete_guard(abs_path)
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1035, in _check_bulk_delete_guard
+    _exit_bulk_guard_control(result["message"])
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1014, in _exit_bulk_guard_control
+    raise SystemExit(1)
+SystemExit: 1
+
+======================================================================
+ERROR: test_security_hardening_and_ui_truthfulness (tests.test_closure_context_testing_devops_security.ClosureContextTestingDevopsSecurityTests.test_security_hardening_and_ui_truthfulness)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_closure_context_testing_devops_security.py", line 82, in _cleanup
+    shutil.rmtree(self.tmp, ignore_errors=True)
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1529, in _safe_shutil_rmtree
+    trashed = _try_trash(abs_path, recursive=True, original_path=path)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1167, in _try_trash
+    _check_bulk_delete_guard(abs_path)
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1035, in _check_bulk_delete_guard
+    _exit_bulk_guard_control(result["message"])
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1014, in _exit_bulk_guard_control
+    raise SystemExit(1)
+SystemExit: 1
+
+======================================================================
+ERROR: test_200_file_model_performance (tests.test_closure_projection_grants_writeback.ClosureProjectionGrantsWritebackTests.test_200_file_model_performance)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_closure_projection_grants_writeback.py", line 86, in _cleanup
+    shutil.rmtree(self.tmp, ignore_errors=True)
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1529, in _safe_shutil_rmtree
+    trashed = _try_trash(abs_path, recursive=True, original_path=path)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1167, in _try_trash
+    _check_bulk_delete_guard(abs_path)
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1035, in _check_bulk_delete_guard
+    _exit_bulk_guard_control(result["message"])
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1014, in _exit_bulk_guard_control
+    raise SystemExit(1)
+SystemExit: 1
+
+======================================================================
+ERROR: test_auto_draft_inputs_follow_workflow_contract (tests.test_closure_projection_grants_writeback.ClosureProjectionGrantsWritebackTests.test_auto_draft_inputs_follow_workflow_contract)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_closure_projection_grants_writeback.py", line 86, in _cleanup
+    shutil.rmtree(self.tmp, ignore_errors=True)
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1529, in _safe_shutil_rmtree
+    trashed = _try_trash(abs_path, recursive=True, original_path=path)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1167, in _try_trash
+    _check_bulk_delete_guard(abs_path)
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1035, in _check_bulk_delete_guard
+    _exit_bulk_guard_control(result["message"])
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1014, in _exit_bulk_guard_control
+    raise SystemExit(1)
+SystemExit: 1
+
+======================================================================
+ERROR: test_ordinary_import_workflow_flags_default_false (tests.test_closure_projection_grants_writeback.ClosureProjectionGrantsWritebackTests.test_ordinary_import_workflow_flags_default_false)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_closure_projection_grants_writeback.py", line 86, in _cleanup
+    shutil.rmtree(self.tmp, ignore_errors=True)
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1529, in _safe_shutil_rmtree
+    trashed = _try_trash(abs_path, recursive=True, original_path=path)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1167, in _try_trash
+    _check_bulk_delete_guard(abs_path)
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1035, in _check_bulk_delete_guard
+    _exit_bulk_guard_control(result["message"])
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1014, in _exit_bulk_guard_control
+    raise SystemExit(1)
+SystemExit: 1
+
+======================================================================
+ERROR: test_safe_projection_zero_write_get_drafts_grants_and_writeback (tests.test_closure_projection_grants_writeback.ClosureProjectionGrantsWritebackTests.test_safe_projection_zero_write_get_drafts_grants_and_writeback)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_closure_projection_grants_writeback.py", line 86, in _cleanup
+    shutil.rmtree(self.tmp, ignore_errors=True)
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1529, in _safe_shutil_rmtree
+    trashed = _try_trash(abs_path, recursive=True, original_path=path)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1167, in _try_trash
+    _check_bulk_delete_guard(abs_path)
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1035, in _check_bulk_delete_guard
+    _exit_bulk_guard_control(result["message"])
+  File "C:\Users\Song\AppData\Local\Programs\WorkBuddy\versions\5.13.1\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py", line 1014, in _exit_bulk_guard_control
+    raise SystemExit(1)
+SystemExit: 1
+
+======================================================================
+FAIL: test_cancel_bound_to_host_identity (tests.test_b03_r2_rpc.ControllerJobRPC.test_cancel_bound_to_host_identity)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_b03_r2_rpc.py", line 83, in test_cancel_bound_to_host_identity
+    submitted = self.rpc("submit")
+                ^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_b03_r2_rpc.py", line 42, in rpc
+    self.assertEqual(proc.returncode, 0, proc.stderr)
+AssertionError: 1 != 0 : C:\Users\Song\AppData\Local\Programs\Python\Python312\python.exe: Error while finding module specification for 'personal.controller.mcp_server' (ModuleNotFoundError: No module named 'personal')
+
+
+======================================================================
+FAIL: test_reopen_collect_verify_and_detect_tampering (tests.test_b03_r2_rpc.ControllerJobRPC.test_reopen_collect_verify_and_detect_tampering)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_b03_r2_rpc.py", line 61, in test_reopen_collect_verify_and_detect_tampering
+    submitted = self.rpc("submit")
+                ^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_b03_r2_rpc.py", line 42, in rpc
+    self.assertEqual(proc.returncode, 0, proc.stderr)
+AssertionError: 1 != 0 : C:\Users\Song\AppData\Local\Programs\Python\Python312\python.exe: Error while finding module specification for 'personal.controller.mcp_server' (ModuleNotFoundError: No module named 'personal')
+
+
+======================================================================
+FAIL: test_unapproved_and_readonly_cannot_launch (tests.test_b03_r2_rpc.ControllerJobRPC.test_unapproved_and_readonly_cannot_launch)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_b03_r2_rpc.py", line 96, in test_unapproved_and_readonly_cannot_launch
+    self.assertFalse(self.rpc("submit")["ok"])
+                     ^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_b03_r2_rpc.py", line 42, in rpc
+    self.assertEqual(proc.returncode, 0, proc.stderr)
+AssertionError: 1 != 0 : C:\Users\Song\AppData\Local\Programs\Python\Python312\python.exe: Error while finding module specification for 'personal.controller.mcp_server' (ModuleNotFoundError: No module named 'personal')
+
+
+======================================================================
+FAIL: test_uncertain_reconciliation_over_stdio (tests.test_b03_r2_rpc.ControllerJobRPC.test_uncertain_reconciliation_over_stdio)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_b03_r2_rpc.py", line 113, in test_uncertain_reconciliation_over_stdio
+    result = self.rpc("reconcile")
+             ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_b03_r2_rpc.py", line 42, in rpc
+    self.assertEqual(proc.returncode, 0, proc.stderr)
+AssertionError: 1 != 0 : C:\Users\Song\AppData\Local\Programs\Python\Python312\python.exe: Error while finding module specification for 'personal.controller.mcp_server' (ModuleNotFoundError: No module named 'personal')
+
+
+======================================================================
+FAIL: test_controller_end_to_end_local_cli_and_mcp (tests.test_controller_task45.Task45ControllerTests.test_controller_end_to_end_local_cli_and_mcp)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_controller_task45.py", line 245, in test_controller_end_to_end_local_cli_and_mcp
+    self.assertEqual(cli_proc.returncode, 0, cli_proc.stderr)
+AssertionError: 1 != 0 : C:\Users\Song\AppData\Local\Programs\Python\Python312\python.exe: Error while finding module specification for 'personal.controller.cli' (ModuleNotFoundError: No module named 'personal')
+
+
+======================================================================
+FAIL: test_doctor_cli_exits_blocked (tests.test_production_broker.ProductionBrokerTests.test_doctor_cli_exits_blocked)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_production_broker.py", line 77, in test_doctor_cli_exits_blocked
+    self.assertEqual(run.returncode,2,run.stderr)
+AssertionError: 1 != 2 : C:\Users\Song\AppData\Local\Programs\Python\Python312\python.exe: No module named agenthub_host
+
+
+======================================================================
+FAIL: test_process_crash_after_durable_consume_preserves_replay (tests.test_production_protocol.ProductionStateTests.test_process_crash_after_durable_consume_preserves_replay)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_production_protocol.py", line 194, in test_process_crash_after_durable_consume_preserves_replay
+    self.assertEqual(child.returncode,19,child.stderr)
+AssertionError: 1 != 19 : b'Traceback (most recent call last):\r\n  File "<string>", line 1, in <module>\r\nModuleNotFoundError: No module named \'agenthub_host\'\r\n'
+
+======================================================================
+FAIL: test_console_is_not_a_service_and_never_opens_config_or_keys (tests.test_production_service.NativeConsoleRefusalTests.test_console_is_not_a_service_and_never_opens_config_or_keys)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\AgentHub\dev\r17-d01-integration-rc\tests\test_production_service.py", line 275, in test_console_is_not_a_service_and_never_opens_config_or_keys
+    self.assertEqual(result.returncode, 2, result.stderr)
+AssertionError: 1 != 2 : C:\Users\Song\AppData\Local\Programs\Python\Python312\python.exe: Error while finding module specification for 'agenthub_host.service' (ModuleNotFoundError: No module named 'agenthub_host')
+
+
+----------------------------------------------------------------------
+Ran 1177 tests in 380.096s
+
+FAILED (failures=8, errors=8, skipped=10)
+PASS personal/面板单元测试 — Ran 1 test
+OK
+PASS Antigravity 适配器单元测试 — Ran 1 test
+OK
+PASS 单元测试未在候选树写入运行证据 — generated:
+PASS 单元测试未残留临时项目 — stray:
+AgentHub portability scan
+  root        : C:\Users\Song\AppData\Local\Temp\ah_port_r4mne9ub
+  mode        : tree
+  python      : 3.12.10
+  files       : 1
+  findings    : 1 (blocking 1 / acknowledged 0 / excluded 0)
+    INTERNAL_PROJECT_ROOT  1
+  [BLOCKING INTERNAL_PROJECT_ROOT] app.py:1 -> D:\AgentHub
+  report      : C:\Users\Song\AppData\Local\Temp\ah_port_r4mne9ub\r.json
+card
+
+
+将写入：
+  配置   : C:\Users\Song\AppData\Local\Temp\r17-f06-ljif86fk\app\config.json
+  数据根 : C:\Users\Song\AppData\Local\Temp\r17-f06-ljif86fk\data  [ASCII]
+  端口   : 8765
+  客户端 : local   模式 : offline   工作区 : demo/workspace
+
+[OK] config.json 已写入：C:\Users\Song\AppData\Local\Temp\r17-f06-ljif86fk\app\config.json
+     agents=local  mode=OFFLINE_BY_DEFAULT  在线=False
+     数据根回执：{}
+
+[NEXT] start.cmd  →  启动后显示版本、实例、数据根与诊断入口
+[声明] AE03 协作入口=DECLARED  AF05 迁移=DECLARED
+{
+  "status": "SUCCEEDED"
+}
+rc=1

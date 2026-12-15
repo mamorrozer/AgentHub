@@ -1,0 +1,196 @@
+{
+  "id": "B02",
+  "title": "Parallel isolated workers integrate and pass regression",
+  "tier": "SYNTHETIC",
+  "duration_s": 3.96,
+  "status": "FAIL",
+  "detail": "two workers run in isolated worktrees, integrate, pass regression, and create a local candidate",
+  "checks": [
+    {
+      "name": "candidate_ready",
+      "ok": false,
+      "detail": "BLOCKED"
+    },
+    {
+      "name": "branch_created",
+      "ok": false,
+      "detail": {
+        "branch": null,
+        "commit": null
+      }
+    },
+    {
+      "name": "integrated_artifact",
+      "ok": false,
+      "detail": "outputs/a.txt in candidate commit"
+    },
+    {
+      "name": "regression_ran",
+      "ok": false,
+      "detail": null
+    },
+    {
+      "name": "two_launches",
+      "ok": false,
+      "detail": "launch counter"
+    }
+  ],
+  "data": {
+    "result": {
+      "schema": "agenthub.mcp.parallel/1",
+      "run_id": "parallel-68efed15e70314d1",
+      "created_at": "2026-12-15T11:22:26.566+00:00",
+      "ok": false,
+      "status": "BLOCKED",
+      "model_requests": 0,
+      "base": "cf30a2aec4d8f1c4b39105777e280c4a8b8254c4",
+      "workers": [
+        {
+          "schema": "agenthub.mcp.dispatch-task/1",
+          "ok": false,
+          "status": "BLOCKED",
+          "task_kind": "coding",
+          "reason_code": "RESOURCE_NOT_READY",
+          "orchestration": {
+            "schema": "agenthub.agent-result/1",
+            "version": "1.0.0",
+            "layer": "LIGHTWEIGHT_INVOKE",
+            "operation": "prepare",
+            "status": "BLOCKED",
+            "reason_code": "RESOURCE_NOT_READY",
+            "reason_detail": null,
+            "identity": {
+              "leader_task_id": "mcp-d6473388ff932387d8532094",
+              "plan_id": "agenthub_mcp_dispatch",
+              "step_id": "mcp_dispatch_coding",
+              "run_id": "mcp-d6473388ff932387d8532094",
+              "attempt_id": "att-d6473388ff932387d8532094",
+              "task_id": "mcp-d6473388ff932387d8532094",
+              "client_id": "antigravity-cli"
+            },
+            "adapter_id": "mcp-host",
+            "client_version": null,
+            "model_id": "gemini-4-neon-high",
+            "session_id": null,
+            "replay_allowed": false,
+            "reconcile_required": false,
+            "next_attempt_required": false,
+            "usage": {
+              "state": "UNKNOWN",
+              "input_tokens": null,
+              "output_tokens": null,
+              "total_tokens": null,
+              "cost_usd": null,
+              "currency": null,
+              "evidence_ref": null
+            },
+            "verification": {
+              "execution_verified": false,
+              "auto_executable": false,
+              "production_eligible": false,
+              "evidence_tier": "NONE"
+            },
+            "budget": {},
+            "evidence": [],
+            "data": {
+              "binding_code": "RESOURCE_NOT_READY"
+            },
+            "test_only": false,
+            "ext": {}
+          },
+          "model_router": {
+            "decision": "BYPASS",
+            "code": "MODEL_ROUTER_NOT_OPTED_IN",
+            "active": false,
+            "applied": false,
+            "cost_tier": "balanced_coding",
+            "task_kind": "build",
+            "risk": "low",
+            "selected_provider": "antigravity-cli",
+            "selected_model": "gemini-4-neon-high",
+            "selection_source": "explicit",
+            "thin_hub_recommended": false,
+            "quota_mode": "NORMAL",
+            "quota_known": false,
+            "quota_override": false,
+            "reasons": []
+          },
+          "model_requests": 0
+        },
+        {
+          "schema": "agenthub.mcp.dispatch-task/1",
+          "ok": false,
+          "status": "BLOCKED",
+          "task_kind": "coding",
+          "reason_code": "RESOURCE_NOT_READY",
+          "orchestration": {
+            "schema": "agenthub.agent-result/1",
+            "version": "1.0.0",
+            "layer": "LIGHTWEIGHT_INVOKE",
+            "operation": "prepare",
+            "status": "BLOCKED",
+            "reason_code": "RESOURCE_NOT_READY",
+            "reason_detail": null,
+            "identity": {
+              "leader_task_id": "mcp-dd418dafd56097a7fe801313",
+              "plan_id": "agenthub_mcp_dispatch",
+              "step_id": "mcp_dispatch_coding",
+              "run_id": "mcp-dd418dafd56097a7fe801313",
+              "attempt_id": "att-dd418dafd56097a7fe801313",
+              "task_id": "mcp-dd418dafd56097a7fe801313",
+              "client_id": "antigravity-cli"
+            },
+            "adapter_id": "mcp-host",
+            "client_version": null,
+            "model_id": "gemini-4-neon-high",
+            "session_id": null,
+            "replay_allowed": false,
+            "reconcile_required": false,
+            "next_attempt_required": false,
+            "usage": {
+              "state": "UNKNOWN",
+              "input_tokens": null,
+              "output_tokens": null,
+              "total_tokens": null,
+              "cost_usd": null,
+              "currency": null,
+              "evidence_ref": null
+            },
+            "verification": {
+              "execution_verified": false,
+              "auto_executable": false,
+              "production_eligible": false,
+              "evidence_tier": "NONE"
+            },
+            "budget": {},
+            "evidence": [],
+            "data": {
+              "binding_code": "RESOURCE_NOT_READY"
+            },
+            "test_only": false,
+            "ext": {}
+          },
+          "model_router": {
+            "decision": "BYPASS",
+            "code": "MODEL_ROUTER_NOT_OPTED_IN",
+            "active": false,
+            "applied": false,
+            "cost_tier": "balanced_coding",
+            "task_kind": "build",
+            "risk": "low",
+            "selected_provider": "antigravity-cli",
+            "selected_model": "gemini-4-neon-high",
+            "selection_source": "explicit",
+            "thin_hub_recommended": false,
+            "quota_mode": "NORMAL",
+            "quota_known": false,
+            "quota_override": false,
+            "reasons": []
+          },
+          "model_requests": 0
+        }
+      ],
+      "reason_code": "RESOURCE_NOT_READY"
+    }
+  }
+}

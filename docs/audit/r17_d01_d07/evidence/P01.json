@@ -1,0 +1,61 @@
+{
+  "id": "P01",
+  "title": "MCP handshake, tool discovery, ping",
+  "tier": "REAL_LOCAL",
+  "duration_s": 0.4,
+  "status": "PASS",
+  "detail": "MCP handshake, tool discovery and ping over real stdio",
+  "checks": [
+    {
+      "name": "protocol_version",
+      "ok": true,
+      "detail": "2025-06-18"
+    },
+    {
+      "name": "server_identity",
+      "ok": true,
+      "detail": {
+        "name": "agenthub-mcp",
+        "version": "0.6.0-cost-router"
+      }
+    },
+    {
+      "name": "tool_count",
+      "ok": true,
+      "detail": 9
+    },
+    {
+      "name": "tool_names",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "ping",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "transport",
+      "ok": true,
+      "detail": "real child process, line-delimited JSON-RPC, pid=None"
+    }
+  ],
+  "data": {
+    "serverInfo": {
+      "name": "agenthub-mcp",
+      "version": "0.6.0-cost-router"
+    },
+    "tools": [
+      "ah_authorize_check",
+      "ah_dispatch_task",
+      "ah_parallel_dispatch",
+      "ah_read_review_report",
+      "ah_review_git_diff",
+      "ah_run_local_check",
+      "ah_status",
+      "ah_task_status",
+      "ah_workflow_run"
+    ],
+    "transcript": "D:\\AgentHub\\evidence\\r17-d01-d07-c2edd6d\\transcripts\\P01-mcp.log"
+  }
+}
