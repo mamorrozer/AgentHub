@@ -148,6 +148,8 @@ class V053McpErgonomicsTests(unittest.TestCase):
                 self.assertEqual(res["model_requests"], 0)
 
     def test_ah_dispatch_task_tier1_and_tier2_blocks(self):
+        from tests.b02_owner import bind_owner, receipt_fields
+        self.enterContext(bind_owner())
         from l01 import bridge, runtime_probe
 
         with tempfile.TemporaryDirectory() as td:
@@ -206,6 +208,7 @@ class V053McpErgonomicsTests(unittest.TestCase):
                     out = proj / "src" / "main.py"
                     out.write_text("def add(a: int, b: int) -> int:\n    return int(a) + int(b)\n", encoding="utf-8")
                     return {
+                        **receipt_fields(req),
                         "status": "RESULT_READY",
                         "reason_code": "OK",
                         "reported_model": req["model"],

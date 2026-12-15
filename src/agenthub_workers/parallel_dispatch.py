@@ -9,7 +9,7 @@ from contextlib import ExitStack
 from pathlib import Path
 
 from .manifest import MAX_ARTIFACT_BYTES, _no_link_components, _regular_file
-from .storage import atomic_write_json, sha256_file
+from .storage import atomic_write_json, sha256_file, utc_now
 
 FIELDS = ("prompt", "expected_artifacts", "inputs", "task_kind", "risk",
           "provider", "model", "effort", "timeout")
@@ -130,9 +130,11 @@ def integrate(tree, jobs, workers, results):
 
 def run(args, mcp):
     run_id = "parallel-" + secrets.token_hex(8)
-    out = dict(schema="agenthub.mcp.parallel/1", run_id=run_id,
+    out = dict(schema="agenthub.mcp.parallel/1", run_id=run_id, created_at=utc_now(),
                ok=False, status="BLOCKED", model_requests=0)
     try:
+        if type(args.get("dry_run", True)) is not bool:
+            raise ValueError("INVALID_DRY_RUN")
         root = mcp._resolve_project_dir(args.get("project"))
         trust, error = mcp.trust_policy.match_trust_root(args["project"])
         if not trust or error:
@@ -156,6 +158,8 @@ def run(args, mcp):
             if budget.get("remaining") is not None and budget["remaining"] < sum(
                     x.get("provider") == p["provider"] for x in plans):
                 raise ValueError("INSUFFICIENT_LAUNCH_BUDGET")
+        for job, prepared in zip(jobs, plans, strict=True):
+            job.update(provider=prepared["provider"], model=prepared["model"])
         if args.get("dry_run", True):
             return dict(out, ok=True, status="DRY_RUN")
 
@@ -164,7 +168,9 @@ def run(args, mcp):
             raise ValueError("DATA_ROOT_REQUIRED")
         report = data / "parallel" / (run_id + ".json")
         out.update(status="RUNNING", report=str(report))
-        atomic_write_json(report, out)
+        atomic_write_json(report, dict(out, status="UNCERTAIN", replay_allowed=False,
+                                       reconcile_required=True, model_requests=None,
+                                       reason_code="UNKNOWN_REQUIRES_RECONCILE"))
         parent = root / (".ah-" + run_id)
         with ExitStack() as stack:
             parent.mkdir()
@@ -188,12 +194,15 @@ def run(args, mcp):
                 try:
                     return mcp._handle_ah_dispatch_task(job, delivery_tree=worker)["structuredContent"]
                 except Exception as exc:
-                    return dict(ok=False, reason_code=type(exc).__name__, model_requests=None)
+                    return dict(ok=False, status="UNCERTAIN", reason_code=type(exc).__name__, model_requests=None)
 
             with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
                 results = out["workers"] = list(pool.map(dispatch, zip(jobs, workers)))
             counts = [r["model_requests"] for r in results]
             out["model_requests"] = None if None in counts else sum(counts)
+            if any(r.get("status") == "UNCERTAIN" for r in results):
+                out.update(status="UNCERTAIN", reconcile_required=True, replay_allowed=False)
+                raise ValueError("UNKNOWN_REQUIRES_RECONCILE")
             if not all(r["ok"] for r in results):
                 raise ValueError("WORKER_FAILED")
             commit = integrate(checkout("merge", base), jobs, workers, results)
@@ -216,7 +225,13 @@ def run(args, mcp):
         git(root, "branch", branch, commit)
         out.update(status="CANDIDATE_READY", ok=True, branch=branch, commit=commit)
     except Exception as exc:
-        out.update(status="FAILED" if "report" in out else "BLOCKED", reason_code=str(exc)[:500])
+        if out["status"] != "UNCERTAIN":
+            out.update(status="FAILED" if "report" in out else "BLOCKED")
+        out["reason_code"] = str(exc)[:500]
     if "report" in out:
-        atomic_write_json(Path(out["report"]), out)
+        try:
+            atomic_write_json(Path(out["report"]), out)
+        except OSError:
+            out.update(ok=False, status="UNCERTAIN", reason_code="STATE_WRITE_FAILED",
+                       reconcile_required=True, replay_allowed=False)
     return out

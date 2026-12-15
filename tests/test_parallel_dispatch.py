@@ -15,6 +15,8 @@ from tests.test_v060_cost_router import _setup_trusted_env, _provision_trust, _g
 
 class ParallelTests(unittest.TestCase):
     def setUp(self):
+        from tests.b02_owner import bind_owner
+        self.enterContext(bind_owner())
         temp = self.enterContext(tempfile.TemporaryDirectory())
         self.root = Path(temp).resolve()
         data, trusted, repo, exe, sha, discover = _setup_trusted_env(self.root)
@@ -39,11 +41,12 @@ class ParallelTests(unittest.TestCase):
         ], regression_command=["python", "-m", "unittest", "test_answer"])
 
     def worker(self, req, *, delivery_tree):
+        from tests.b02_owner import receipt_fields
         self.assertEqual(Path(req["project"]), self.repo)
         self.barrier.wait()
         name, = req["expected_artifacts"]
         if self.mode == "failure" and name == "answer.py":
-            return dict(status="BLOCKED", reason_code="DENIED")
+            return dict(**receipt_fields(req), status="BLOCKED", reason_code="DENIED")
         run = self.root / name
         (run / "outputs").mkdir(parents=True)
         value = 0 if self.mode == "red" else 42
@@ -57,7 +60,7 @@ class ParallelTests(unittest.TestCase):
         self.assertTrue(result["ok"], result)
         if self.mode == "tamper":
             (delivery_tree / name).write_text("changed")
-        return dict(status="RESULT_READY", artifacts=result["artifacts"], reported_model=req["model"])
+        return dict(**receipt_fields(req), status="RESULT_READY", artifacts=result["artifacts"], reported_model=req["model"])
 
     def call(self):
         result = mcp.call_tool("ah_parallel_dispatch", self.args)["structuredContent"]

@@ -36,6 +36,7 @@ for _p in (
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+from agenthub_orchestration.mcp_runtime import Invocation
 from agenthub_workers import fs_security, git_context, host_trust, model_routing, owner_lease, provider_cli, trust_policy  # noqa: E402
 from agenthub_workers.manifest import (  # noqa: E402
     MAX_ARTIFACT_BYTES,
@@ -84,7 +85,7 @@ _SHELL_META_RE = re.compile(r"[;&|`><\n\r\x00]|\$\(")
 _RUN_ID_RE = re.compile(r"^[A-Za-z0-9_-]{4,64}$")
 
 _ASYNC_TASKS_LOCK = threading.Lock()
-_ASYNC_TASKS: dict[str, dict[str, Any]] = {}
+_ASYNC_TASKS: dict[tuple[Path, str], dict[str, Any]] = {}
 
 TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
@@ -415,7 +416,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "name": "ah_task_status",
         "description": (
-            "Read-only status poller for asynchronous ah_workflow_run jobs (0 model tokens). "
+            "Read-only status and result retrieval for dispatch, parallel and workflow runs. "
             "Returns stage progress, completion status, and final report path."
         ),
         "inputSchema": {
@@ -423,7 +424,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             "properties": {
                 "run_id": {
                     "type": "string",
-                    "description": "Workflow run_id returned by ah_workflow_run. Omit to list recent runs.",
+                    "description": "run_id returned by ah_dispatch_task, ah_parallel_dispatch or ah_workflow_run. Omit to list recent runs.",
                 },
                 "include_stages": {"type": "boolean", "default": True},
             },
@@ -562,6 +563,7 @@ def _handle_ah_authorize_check(args: dict[str, Any]) -> dict[str, Any]:
     status = provider_cli.inspect_project_authorization(
         proj, provider, client_key, model, operation_kind=operation_kind
     )
+    decision = Invocation(provider, model, status["authorized"]).prepare()
     lease = status.get("lease") or {}
     troot = status.get("trust_root") or {}
     return _ok({
@@ -569,6 +571,8 @@ def _handle_ah_authorize_check(args: dict[str, Any]) -> dict[str, Any]:
         "ok": True,
         "read_only": True,
         "authorized": status["authorized"],
+        "orchestration": decision,
+        "dispatch_ready": decision["status"] == "PREPARED",
         "auth_tier": status.get("auth_tier"),
         "auth_source": status.get("auth_source"),
         "reason_code": status["reason_code"],
@@ -1569,7 +1573,9 @@ def _handle_ah_dispatch_task(args: dict[str, Any], *, delivery_tree: Path | None
     dep_summary_mode = str(args.get("dep_summary_mode") or git_context.DEFAULT_DEP_SUMMARY_MODE).strip().lower()
     max_files = int(args.get("max_files", git_context.DEFAULT_MAX_FILES))
     max_total_bytes = int(args.get("max_total_bytes", git_context.DEFAULT_MAX_TOTAL_BYTES))
-    dry_run = bool(args.get("dry_run", False))
+    dry_run = args.get("dry_run", False)
+    if type(dry_run) is not bool:
+        raise ValueError("INVALID_DRY_RUN")
     base_ref = args.get("base_ref")
     if base_ref is not None:
         base_ref = str(base_ref)
@@ -1608,12 +1614,13 @@ def _handle_ah_dispatch_task(args: dict[str, Any], *, delivery_tree: Path | None
         inputs=[str(x) for x in (raw_inputs or [])],
         expected_artifacts=[str(x) for x in raw_expected],
     )
-    if not auth["authorized"]:
+    if auth["authorized"] is not True:
         return _ok({
             "schema": "agenthub.mcp.dispatch-task/1",
             "ok": False,
             "status": "BLOCKED",
             "task_kind": task_kind,
+            "orchestration": Invocation(provider, model, False).prepare(),
             "auth_tier": auth.get("auth_tier"),
             "auth_source": auth.get("auth_source"),
             "reason_code": auth["reason_code"],
@@ -1715,11 +1722,22 @@ def _handle_ah_dispatch_task(args: dict[str, Any], *, delivery_tree: Path | None
     else:
         input_relpaths = explicit_inputs
 
+    dispatch_prompt = _build_dispatch_prompt(prompt, task_kind, expected_artifacts, ctx)
+    if precheck is not None and not precheck.get("ok"):
+        dispatch_prompt = f"{dispatch_prompt}\n\n{_format_precheck_prompt_injection(precheck)}"
+    invocation = Invocation(provider, model, True, kind=task_kind, prompt=dispatch_prompt,
+                            inputs=input_relpaths, outputs=expected_artifacts, timeout=timeout)
+    decision = invocation.prepare()
+    if decision["status"] != "PREPARED":
+        return _ok(dict(schema="agenthub.mcp.dispatch-task/1", ok=False, status="BLOCKED",
+                        task_kind=task_kind, reason_code=decision["reason_code"],
+                        orchestration=decision, model_router=route["model_router"], model_requests=0))
     if dry_run:
         return _ok({
             "schema": "agenthub.mcp.dispatch-task/1",
             "ok": True,
             "status": "DRY_RUN",
+            "orchestration": decision,
             "task_kind": task_kind,
             "auth_tier": auth.get("auth_tier"),
             "auth_source": auth.get("auth_source"),
@@ -1738,30 +1756,35 @@ def _handle_ah_dispatch_task(args: dict[str, Any], *, delivery_tree: Path | None
             "model_requests": 0,
         })
 
-    dispatch_prompt = _build_dispatch_prompt(prompt, task_kind, expected_artifacts, ctx)
-    if precheck is not None and not precheck.get("ok"):
-        dispatch_prompt = f"{dispatch_prompt}\n\n{_format_precheck_prompt_injection(precheck)}"
-    run_res = provider_cli._execute_single_run(
-        project=proj,
-        provider=provider,
-        client_key=client_key,
-        model=model,
-        effort=effort,
-        prompt_text=dispatch_prompt,
-        input_relpaths=input_relpaths,
-        expected_artifacts=expected_artifacts,
-        timeout=timeout,
-        step_id=f"mcp_dispatch_{task_kind}",
-        plan_id="agenthub_mcp_dispatch",
-        **({"delivery_tree": delivery_tree} if delivery_tree else {}),
-        operation_kind="coding",
-    )
+    # Publish an unresolved marker before crossing the launch boundary.
+    # A crash or failed final write must never imply permission to retry.
+    sdir = _workflow_state_dir()
+    record = dict(run_id=invocation.run_id, project=str(proj), created_at=utc_now(),
+                  status="UNCERTAIN", reason_code="UNKNOWN_REQUIRES_RECONCILE")
+    try:
+        if sdir is None:
+            raise OSError("missing data root")
+        sdir.mkdir(parents=True, exist_ok=True)
+        path = sdir / (invocation.run_id + ".json")
+        atomic_write_json(path, record)
+    except OSError:
+        return _ok(dict(schema="agenthub.mcp.dispatch-task/1", ok=False, status="BLOCKED",
+                        reason_code="STATE_UNAVAILABLE", model_requests=0))
+    try:
+        run_res = invocation.execute(proj, effort, delivery_tree)
+        change_summary = _collect_change_summary(proj, expected_artifacts, run_res)
+        quota_status = _post_run_quota_status(proj, provider, auth, run_res)
+    except Exception:
+        return _ok(dict(record, schema="agenthub.mcp.dispatch-task/1", ok=False,
+                        model_requests=None, reconcile_required=True, replay_allowed=False))
     ok = run_res.get("status") == "RESULT_READY"
-    change_summary = _collect_change_summary(proj, expected_artifacts, run_res)
     out_payload: dict[str, Any] = {
         "schema": "agenthub.mcp.dispatch-task/1",
         "ok": ok,
         "status": run_res.get("status"),
+        "orchestration": run_res["orchestration"],
+        "reconcile_required": run_res["orchestration"]["reconcile_required"],
+        "replay_allowed": run_res["orchestration"]["replay_allowed"],
         "task_kind": task_kind,
         "auth_tier": auth.get("auth_tier"),
         "auth_source": auth.get("auth_source"),
@@ -1779,13 +1802,22 @@ def _handle_ah_dispatch_task(args: dict[str, Any], *, delivery_tree: Path | None
         "artifact_paths": change_summary["artifact_paths"],
         "artifacts": run_res.get("artifacts"),
         "change_summary": change_summary,
-        "quota_status": _post_run_quota_status(proj, provider, auth, run_res),
+        "quota_status": quota_status,
         "git_context": ctx,
         "model_router": route["model_router"],
-        "model_requests": run_res.get("model_requests", 1),
+        "model_requests": run_res["model_requests"],
     }
     if precheck is not None:
         out_payload["precheck"] = precheck
+    record.update(status=out_payload["status"], result=out_payload, finished_at=utc_now(),
+                  reason_code=out_payload["reason_code"])
+    try:
+        atomic_write_json(path, record)
+    except (OSError, TypeError, ValueError):
+        return _ok(dict(schema=out_payload["schema"], ok=False, run_id=invocation.run_id,
+                        status="UNCERTAIN", reason_code="STATE_WRITE_FAILED",
+                        reconcile_required=True, replay_allowed=False,
+                        model_requests=out_payload["model_requests"]))
     return _ok(out_payload)
 
 
@@ -1796,27 +1828,36 @@ def _workflow_state_dir(data_root: Path | None = None) -> Path | None:
     return dr / "state" / "mcp_workflows"
 
 
+def _uncertain(record, reason="UNKNOWN_REQUIRES_RECONCILE"):
+    return dict(record, status="UNCERTAIN", reason_code=reason,
+                replay_allowed=False, reconcile_required=True)
+
+
 def _persist_workflow_state(record: dict[str, Any], data_root: Path | None) -> bool:
+    from tools.reliability.proc_lifecycle import creation_time
+
     run_id = str(record.get("run_id") or "")
     sdir = _workflow_state_dir(data_root)
-    saved = False
+    saved = dict(record, host_pid=os.getpid(), host_created=creation_time(os.getpid()))
+    persisted = False
     if sdir is not None and _RUN_ID_RE.fullmatch(run_id):
         try:
             sdir.mkdir(parents=True, exist_ok=True)
-            atomic_write_json(sdir / f"{run_id}.json", record)
-            saved = True
-        except Exception:
-            saved = False
+            atomic_write_json(sdir / f"{run_id}.json", saved)
+            persisted = True
+        except (OSError, ValueError, TypeError):
+            persisted = False
+    if not persisted:
+        saved = dict(record, status="UNCERTAIN", reason_code="WORKFLOW_STATE_WRITE_FAILED")
     with _ASYNC_TASKS_LOCK:
-        _ASYNC_TASKS[run_id] = (dict(record) if saved else
-                                dict(record, status="UNCERTAIN", reason_code="WORKFLOW_STATE_WRITE_FAILED"))
-    return saved
+        _ASYNC_TASKS[(sdir, run_id)] = saved
+    return persisted
 
 
 def _historical_workflow(record: dict[str, Any]) -> dict[str, Any]:
     # JSON alone proves neither a live owner nor process exit. Never resubmit.
     if record.get("status") in ("QUEUED", "RUNNING"):
-        return dict(record, status="UNCERTAIN", reason_code="WORKFLOW_OWNER_UNVERIFIED")
+        return _uncertain(record, "WORKFLOW_OWNER_UNVERIFIED")
     return record
 
 
@@ -2121,7 +2162,8 @@ def _handle_ah_workflow_run(args: dict[str, Any]) -> dict[str, Any]:
         "finished_at": None,
     }
     if not _persist_workflow_state(initial_state, captured_data_root):
-        raise OSError("WORKFLOW_STATE_WRITE_FAILED: workflow not started")
+        return _ok(dict(schema="agenthub.mcp.workflow-run/1", status="BLOCKED", ok=False,
+                        reason_code="STATE_UNAVAILABLE", model_requests=0))
 
     def _run_bg() -> None:
         state = dict(initial_state)
@@ -2188,16 +2230,36 @@ def _handle_ah_workflow_run(args: dict[str, Any]) -> dict[str, Any]:
 
 
 def _load_workflow_record(run_id: str) -> dict[str, Any] | None:
+    from tools.reliability.proc_lifecycle import creation_time, pid_alive
+
+    sdir = _workflow_state_dir()
+    if sdir is None:
+        return None
     with _ASYNC_TASKS_LOCK:
-        mem = _ASYNC_TASKS.get(run_id)
+        mem = _ASYNC_TASKS.get((sdir, run_id))
         if mem is not None:
             return dict(mem)
-    sdir = _workflow_state_dir()
-    if sdir is not None:
-        disk = read_json(sdir / f"{run_id}.json", default=None)
-        if isinstance(disk, dict) and disk.get("run_id") == run_id:
-            return _historical_workflow(disk)
-    return None
+    parallel = run_id.startswith("parallel-")
+    directory = sdir.parent.parent / "parallel" if parallel else sdir
+    try:
+        disk = read_json(directory / f"{run_id}.json", default=None)
+    except (OSError, ValueError):
+        return _uncertain(dict(run_id=run_id), "STATE_UNREADABLE")
+    if not isinstance(disk, dict) or disk.get("run_id") != run_id:
+        return None
+    if disk.get("status") in ("QUEUED", "RUNNING"):
+        pid = disk.get("host_pid")
+        if (type(pid) is not int or not 0 < pid < 2**31 or not pid_alive(pid)
+                or creation_time(pid) != disk.get("host_created")):
+            return _uncertain(disk, "WORKFLOW_OWNER_UNVERIFIED")
+    if parallel:
+        return dict(disk, result=disk)
+    if run_id.startswith("mcp-") and disk.get("status") != "UNCERTAIN":
+        payload = disk.get("result")
+        if (not isinstance(payload, dict) or payload.get("run_id") != run_id
+                or payload.get("status") != disk.get("status")):
+            return _uncertain(dict(run_id=run_id), "STATE_INCONSISTENT")
+    return disk
 
 
 def _handle_ah_task_status(args: dict[str, Any]) -> dict[str, Any]:
@@ -2206,15 +2268,15 @@ def _handle_ah_task_status(args: dict[str, Any]) -> dict[str, Any]:
 
     if raw_run_id is None or not str(raw_run_id).strip():
         records: dict[str, dict[str, Any]] = {}
-        with _ASYNC_TASKS_LOCK:
-            for k, v in _ASYNC_TASKS.items():
-                records[k] = dict(v)
         sdir = _workflow_state_dir()
-        if sdir is not None and sdir.is_dir():
-            for fp in sdir.glob("wf-*.json"):
-                d = read_json(fp, default=None)
-                if isinstance(d, dict) and d.get("run_id") and d["run_id"] not in records:
-                    records[str(d["run_id"])] = _historical_workflow(d)
+        if sdir is not None:
+            for directory, pattern in ((sdir, "wf-*.json"), (sdir, "mcp-*.json"),
+                                       (sdir.parent.parent / "parallel", "parallel-*.json")):
+                for fp in directory.glob(pattern):
+                    if _RUN_ID_RE.fullmatch(fp.stem):
+                        record = _load_workflow_record(fp.stem)
+                        if record:
+                            records[fp.stem] = record
         ordered = sorted(records.values(), key=lambda x: str(x.get("created_at") or ""), reverse=True)[:20]
         tasks = [
             {
@@ -2290,6 +2352,8 @@ def _handle_ah_task_status(args: dict[str, Any]) -> dict[str, Any]:
         "finished_at": rec.get("finished_at"),
         "model_requests": 0,
     }
+    if "result" in rec:
+        out["result"] = rec["result"]
     if rec.get("status") == "UNCERTAIN":
         out.update(replay_allowed=False, reconcile_required=True)
     if include_stages:
