@@ -2,6 +2,8 @@
 
 在 Windows 上，提交者只写 Engine 计划并取回句柄。独立的前台进程持有执行权。原型仅允许固定的 TEST_ONLY 合成工作，不能传命令、模型、文件路径或生产身份。没有注册服务、修改安装或替换公开的 Worker 执行入口。
 
+> D04 已把放行点和启动证据换成可替换端口，并把真实 Host Broker 接到同一套监管器与账本上，见 `docs/R17_D04_RUNTIME_SUPERVISOR.md`。本文描述的夹具语义仍是默认端口，其测试与结论不变。
+
 ## 复跑
 
 在源码根目录使用 Windows CPython 3.12。系统 Python 3.8.10 的 SQLite 缺少 json_extract，服务现在会在初始化之前拒绝。以下操作只用新的临时目录。

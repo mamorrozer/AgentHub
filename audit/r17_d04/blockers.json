@@ -1,0 +1,38 @@
+{
+  "status": "BLOCKED",
+  "mode": "production",
+  "blockers": [
+    "AUTHORITY_CATALOGUE_NOT_PINNED",
+    "AUTHORITY_GRANT_CHANNEL_NOT_DEPLOYED",
+    "CANARY_PROOF_NOT_PINNED",
+    "CANARY_QUALIFICATION_NOT_EXECUTED",
+    "DEPLOYMENT_NOT_PINNED",
+    "DISPATCH_CHANNEL_NOT_DEPLOYED",
+    "EXECUTABLE_PINS_NOT_PINNED",
+    "EXECUTOR_TOKEN_PROVIDER_NOT_DEPLOYED",
+    "HOST_CATALOGUE_NOT_PINNED",
+    "HOST_KEY_NOT_PROVISIONED",
+    "JOURNAL_NOT_PINNED",
+    "SECURITY_POLICY_NOT_PINNED",
+    "SERVICE_IDENTITY_NOT_INSTALLED",
+    "VERIFICATION_SCOPE_NOT_PINNED"
+  ],
+  "note": "no fallback to the local profile exists",
+  "local_profile": {
+    "schema": "agenthub.supervisor-port-profile/1",
+    "mode": "local-test",
+    "profile": "LOCAL_JOB_ONLY",
+    "qualification_id": "local-job-profile",
+    "evidence_tier": "LOCAL_PROCESS_ONLY",
+    "support_real_mode": false,
+    "isolation_backend": "LOCAL_JOB_ONLY",
+    "appcontainer": false,
+    "dedicated_principal": false,
+    "filesystem_boundary": "NOT_VERIFIED",
+    "network_boundary": "NOT_VERIFIED",
+    "journal": "C:\\Users\\Song\\AppData\\Local\\Temp\\9a9ad529-676f-4a55-82bc-b0a135fda36d\\broker\\journal.sqlite3",
+    "provider_requests": 0,
+    "model_requests": 0,
+    "test_only": true
+  }
+}

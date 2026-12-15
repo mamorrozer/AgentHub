@@ -101,6 +101,9 @@ REQUIRED_FILES = {
     "src/engine/_orphan_recovery.py",
     "src/engine/execution_supervisor.py",
     "src/engine/_fixture_job.py",
+    "src/engine/launch_port.py",
+    "src/engine/host_broker_wiring.py",
+    "src/engine/_fixture_broker.py",
     "ui/index.html", "ui/app.js", "ui/core.js", "ui/views.js",
 }
 

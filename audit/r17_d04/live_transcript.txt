@@ -1,0 +1,32 @@
+﻿root: C:\Users\Song\AppData\Local\Temp\d04-live-yq0yhtok
+profile: C:\Users\Song\AppData\Local\Temp\d04-live-yq0yhtok\port.json
+
+[1] submit a tree-mode plan, then start an independent supervisor
+  submit rc=0 {"plan_id": "b06-live", "status": "PENDING", "epoch": 0, "expires": 0.0, "attempt_id": null, "run_id": null, "phase": null, "cancel_requested": false, "used": 0, "reserved": 0, "root_process": "UNKNOWN", "gate": null, "terminal": null, "prepared": null, "refused": null, "confirmation": null, "launch_id": null, "outcome_fact_sha256": null, "uncertain": false, "host": null, "test_only": true, "model_requests": 0}
+  status: {"status": "RUNNING", "phase": "CONFIRMED", "used": 1, "root_process": "ALIVE", "launch_id": "prod-ecddf9712a154c648b4845f8d04c5912"}
+  gate: {"attempt_id": "f048ff0a28334192a434783680f006a0", "creation_ticks": "134418009601731083", "epoch": 1, "launch_id": "prod-ecddf9712a154c648b4845f8d04c5912", "pid": 70248, "port": "host-broker", "run_id": "ccb1b5a30457405287b044d05293efb4", "tier": "LOCAL_PROCESS_ONLY"}
+  PASS signed launch fact verified
+  PASS root process observed alive
+
+[2] cancel through the ledger; the Job must be emptied
+  terminal: {"attempt_id": "f048ff0a28334192a434783680f006a0", "exit_code": null, "fact_verified": true, "launch_id": "prod-ecddf9712a154c648b4845f8d04c5912", "outcome_fact_sha256": "ac5f4ce2865dedbe9ed4fd085e97fe0e92da557d49ad10ce433294557e225794", "port": "host-broker", "reason_code": null, "run_id": "ccb1b5a30457405287b044d05293efb4", "status": "CANCELLED", "tier": "LOCAL_PROCESS_ONLY", "tree_empty": true, "uncertain": false}
+  host: {"launch_id": "prod-ecddf9712a154c648b4845f8d04c5912", "state": "CANCELLED", "service_instance": "4ea5dc50a01e46a789466e5a187917f7", "fact_sha256": "ac5f4ce2865dedbe9ed4fd085e97fe0e92da557d49ad10ce433294557e225794", "facts": ["launch_fact", "outcome_fact", "resume_permit"], "foreign_instance": true}
+  PASS cancel proven by an empty tree
+  PASS budget charged exactly once
+  PASS host journal agrees
+  PASS outcome fact recorded
+
+[3] supervisor is killed mid-run; the tree dies with it
+  gate: {"attempt_id": "37bd93476266468d978b6bb5021661fd", "creation_ticks": "134418009635449289", "epoch": 1, "launch_id": "prod-02f8c6d88f0245cdabf48d80ae04e272", "pid": 41920, "port": "host-broker", "run_id": "45860796bb3340bca76e000d1118b430", "tier": "LOCAL_PROCESS_ONLY"}
+  PASS kill-on-close job emptied the tree
+
+[4] a restarted supervisor may not adopt the dead launch
+  status: {"status": "UNCERTAIN", "used": 1, "reserved": 0, "epoch": 2, "cancel_requested": true, "uncertain": true}
+  host: {"launch_id": "prod-02f8c6d88f0245cdabf48d80ae04e272", "state": "RUNNING", "service_instance": "4ea5dc50a01e46a789466e5a187917f7", "fact_sha256": "224324684886cc2a405bc3a787a73a3d86a7efd02f8bc680b8b312b8fb907105", "facts": ["launch_fact", "resume_permit"], "foreign_instance": true}
+  evidence: {"proposed_started": true, "host_state": "RUNNING", "launch_fact_verified": true}
+  PASS no replay of the dead generation
+  PASS cancel intent survived the crash
+  PASS host fact kept, outcome absent
+  PASS settlement proposal needs a human
+
+11/11 checks passed

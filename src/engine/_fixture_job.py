@@ -33,7 +33,9 @@ def observe(identity):
     if not handle:
         return "GONE" if ctypes.get_last_error() == 87 else "UNKNOWN"
     try:
-        if api.measure_process(handle)["creation_ticks"] != identity["creation_ticks"]:
+        # Identity may arrive from the local gate (int) or from a signed host
+        # observation (decimal text); compare the same textual form.
+        if str(api.measure_process(handle)["creation_ticks"]) != str(identity["creation_ticks"]):
             return "PID_REUSED"
         return "EXITED" if api.wait_process(handle, 0) else "ALIVE"
     except OSError:
