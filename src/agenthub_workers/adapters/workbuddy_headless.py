@@ -236,9 +236,15 @@ def parse_workbuddy_stream(stdout_text, *, expected_model=None, schema=None):
         return _error("INVALID_EVENT", "WorkBuddy emitted no assistant text",
                       event_count=len(events), event_types=event_types,
                       session_id=session_id)
-    if expected_model and expected_model not in {"auto", "", "UNKNOWN"} and model and model != expected_model:
-        return _error("MODEL_MISMATCH", "WorkBuddy model differs from the configured model",
-                      event_count=len(events), event_types=event_types)
+    if expected_model and expected_model not in {"auto", "", "UNKNOWN"}:
+        if not model:
+            return _error("MODEL_UNVERIFIED",
+                          "WorkBuddy did not report the model that produced the result",
+                          event_count=len(events), event_types=event_types,
+                          session_id=session_id)
+        if model != expected_model:
+            return _error("MODEL_MISMATCH", "WorkBuddy model differs from the configured model",
+                          event_count=len(events), event_types=event_types)
 
     document = None
     if isinstance(schema, dict):
@@ -257,12 +263,13 @@ def parse_workbuddy_stream(stdout_text, *, expected_model=None, schema=None):
     return {
         "ok": True, "reason_code": "OK", "detail": None,
         "session_id": str(session_id),
-        "model_id": str(model or "auto"),
+        "model_id": str(model or "UNKNOWN"),
         "text": text,
         "usage": result.get("usage") if isinstance(result.get("usage"), dict) else None,
         "client_report": {
             "protocol": "workbuddy-stream-json",
             "subtype": result.get("subtype"),
+            "model_id": str(model or "UNKNOWN"),
             "num_turns": result.get("num_turns"),
             "duration_ms": result.get("duration_ms"),
             "duration_api_ms": result.get("duration_api_ms"),

@@ -225,7 +225,7 @@ class TrustRootThreeTierTests(unittest.TestCase):
                     budget={"unit": "launches", "max_launches": 1},
                     execution_tier="LOCAL_TRUSTED_OWNER",
                 )
-                port = HostLaunchBrokerPort(_DummyBroker())
+                port = HostLaunchBrokerPort(_DummyBroker(), data_root=data_root)
                 with patch.object(sys.stdin, "isatty", return_value=False):
                     admitted = port._admit(req_t1)
                     self.assertTrue(admitted["report"]["ready"])
@@ -377,7 +377,7 @@ class TrustRootThreeTierTests(unittest.TestCase):
                     budget={"unit": "launches", "max_launches": 1},
                     execution_tier="LOCAL_TRUSTED_OWNER",
                 )
-                port = HostLaunchBrokerPort(_DummyBroker())
+                port = HostLaunchBrokerPort(_DummyBroker(), data_root=data_root)
                 with patch.object(sys.stdin, "isatty", return_value=False):
                     admitted = port._admit(req)
                     self.assertTrue(admitted["report"]["ready"])

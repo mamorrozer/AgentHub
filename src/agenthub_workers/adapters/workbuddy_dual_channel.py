@@ -18,6 +18,7 @@ Both routes remain ``enabled=False``, ``real_mode=False``, and
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from agenthub_model_router import catalog as catalog_mod
@@ -25,6 +26,11 @@ from agenthub_model_router import resource_binding as rb
 from agenthub_orchestration.compat import from_worker_result_v1
 from agenthub_orchestration.contracts import unknown_usage
 
+from ..cost_boundary import (
+    CHANNEL_AGENT_RUNTIME_CLI,
+    CHANNEL_MODEL_ONLY_HTTP,
+    resolve_cost_boundary,
+)
 from ..storage import utc_now
 
 DUAL_CHANNEL_SCHEMA = "agenthub.workbuddy.dual-channel/1"
@@ -230,37 +236,69 @@ def build_next_real_acceptance_plan(
     http_endpoint: str = "http://127.0.0.1:8790",
     http_model: str = "hy4flash",
     cli_model: str = "hy4flash",
-    http_server_side_cap_verified: bool = False,
-    cli_server_side_cap_verified: bool = False,
-    owner_accepted_unbounded_risk: bool = False,
-    approval_ref: str | None = None,
+    data_root: Path | str | None = None,
+    http_approval_id: str | None = None,
+    cli_approval_id: str | None = None,
+    http_claim: dict[str, Any] | None = None,
+    cli_claim: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build the fail-closed next real acceptance plan for both WorkBuddy routes.
 
-    Explicitly reports ``BLOCKED`` with ``COST_BOUNDARY_UNKNOWN`` whenever a
-    verifiable server-side cost cap cannot be established (and no explicit owner
-    risk waiver with ``approval_ref`` is present). Never executes any request.
+    The plan reports ``BLOCKED`` with ``COST_BOUNDARY_UNKNOWN`` unless the
+    explicit data root holds a signed authority approval for *that* channel.
+    Route-scoped approvals mean a Model-only approval never unblocks the Agent
+    Runtime route and vice versa.  Never executes any request.
     """
-    waived = bool(owner_accepted_unbounded_risk and str(approval_ref or "").strip())
+    http_decision = resolve_cost_boundary(
+        data_root=data_root,
+        channel=CHANNEL_MODEL_ONLY_HTTP,
+        claim=http_claim if http_claim is not None else (
+            {"approval_id": http_approval_id} if http_approval_id else None
+        ),
+        client_id=MODEL_ONLY_CLIENT_ID,
+        model=http_model,
+    )
+    cli_decision = resolve_cost_boundary(
+        data_root=data_root,
+        channel=CHANNEL_AGENT_RUNTIME_CLI,
+        claim=cli_claim if cli_claim is not None else (
+            {"approval_id": cli_approval_id} if cli_approval_id else None
+        ),
+        client_id=AGENT_RUNTIME_CLIENT_ID,
+        model=cli_model,
+    )
 
-    http_blockers: list[str] = []
-    if not http_server_side_cap_verified and not waived:
-        http_blockers.append("COST_BOUNDARY_UNKNOWN")
-    if not str(approval_ref or "").strip():
-        http_blockers.append("OWNER_EXPLICIT_APPROVAL_REQUIRED")
+    def _blockers(decision: dict[str, Any]) -> list[str]:
+        if decision.get("ok") is True:
+            return []
+        out = ["COST_BOUNDARY_UNKNOWN"]
+        code = str(decision.get("code") or "COST_BOUNDARY_UNKNOWN")
+        if code != "COST_BOUNDARY_UNKNOWN":
+            out.append(code)
+        return out
 
-    cli_blockers: list[str] = []
-    if not cli_server_side_cap_verified and not waived:
-        cli_blockers.append("COST_BOUNDARY_UNKNOWN")
-    if not str(approval_ref or "").strip():
-        cli_blockers.append("OWNER_EXPLICIT_APPROVAL_REQUIRED")
+    http_blockers = _blockers(http_decision)
+    cli_blockers = _blockers(cli_decision)
 
     overall_status = "READY_FOR_OWNER_EXECUTION" if (not http_blockers and not cli_blockers) else "BLOCKED"
-    overall_reason = (
-        "OK"
-        if overall_status == "READY_FOR_OWNER_EXECUTION"
-        else ("COST_BOUNDARY_UNKNOWN" if "COST_BOUNDARY_UNKNOWN" in (http_blockers + cli_blockers) else "OWNER_EXPLICIT_APPROVAL_REQUIRED")
-    )
+    overall_reason = "OK" if overall_status == "READY_FOR_OWNER_EXECUTION" else "COST_BOUNDARY_UNKNOWN"
+
+    def _summary(decision: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "verified": decision.get("ok") is True,
+            "mode": decision.get("mode", "UNKNOWN"),
+            "code": decision.get("code"),
+            "approval_id": decision.get("approval_id"),
+            "approved_by": decision.get("approved_by"),
+            "expires_at": decision.get("expires_at"),
+            "server_side_cap_verified": bool(decision.get("server_side_cap_verified")),
+            "server_side_cap": decision.get("server_side_cap"),
+            "owner_accepted_unbounded_risk": bool(decision.get("owner_accepted_unbounded_risk")),
+            "max_requests": decision.get("max_requests"),
+            "max_cost_usd": decision.get("max_cost_usd"),
+            "provider_metering": "UNKNOWN",
+            "zero_cost_assumed": False,
+        }
 
     return {
         "schema": ACCEPTANCE_PLAN_SCHEMA,
@@ -271,6 +309,7 @@ def build_next_real_acceptance_plan(
         "auto_retry_allowed": False,
         "default_enabled": False,
         "zero_cost_assumed": False,
+        "cost_boundary_source": "SIGNED_AUTHORITY_APPROVAL_UNDER_DATA_ROOT",
         "routes": {
             "model_only_http": {
                 "client_id": MODEL_ONLY_CLIENT_ID,
@@ -279,6 +318,7 @@ def build_next_real_acceptance_plan(
                 "model": http_model,
                 "status": "READY" if not http_blockers else "BLOCKED",
                 "blockers": http_blockers,
+                "cost_boundary": _summary(http_decision),
                 "constraints": {
                     "loopback_only": True,
                     "allow_redirects": False,
@@ -299,6 +339,7 @@ def build_next_real_acceptance_plan(
                 "model": cli_model,
                 "status": "READY" if not cli_blockers else "BLOCKED",
                 "blockers": cli_blockers,
+                "cost_boundary": _summary(cli_decision),
                 "constraints": {
                     "isolated_signed_sandbox": True,
                     "one_time_lease_and_budget_revocation": True,

@@ -174,7 +174,9 @@ def summarize_usage(events, result=None):
     return {
         "schema": "agenthub.workbuddy.turn-usage/1",
         "turns": len(by_turn),
-        "credits": round(total_credits, 6) if by_turn and overall != "unknown" else None,
+        # Only a fully known total is reported.  A partial sum would silently
+        # present unknown stages as zero credits.
+        "credits": round(total_credits, 6) if by_turn and overall == "known" else None,
         "credit_status": overall,
         "tokens": total_tokens,
         "by_turn": by_turn,
