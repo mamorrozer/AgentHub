@@ -22,10 +22,13 @@ from agenthub_workers.adapters.workbuddy_cn_canary import (  # noqa: E402
     CANARY_A_KIND,
     CANARY_B_KIND,
     check_canary_preflight,
+    provision_canary_sandbox,
     run_workbuddy_cn_canary,
 )
+from agenthub_workers import host_trust  # noqa: E402
 from agenthub_workers.owner_lease import canonical_provider  # noqa: E402
 from agenthub_workers.storage import sha256_file  # noqa: E402
+from client_integration.broker_bridge import Task27HostBrokerBridge  # noqa: E402
 
 
 FAKE_CANARY_CLI = '''\
@@ -207,6 +210,140 @@ class WorkBuddyCnCanaryTests(unittest.TestCase):
         self.assertFalse(rec["passed"])
         self.assertEqual(rec["status"], "REJECTED")
         self.assertEqual(rec["verification"]["reason_code"], "MODEL_MISMATCH")
+
+    def test_provision_canary_sandbox_signed_auth_and_one_time_revocation(self):
+        canary_data = self.base / "canary_data_root"
+        canary_work = self.base / "canary_work_dir"
+        prov = provision_canary_sandbox(
+            data_root=canary_data,
+            work_dir=canary_work,
+            model="hy4flash",
+            canary_kind=CANARY_A_KIND,
+        )
+        self.assertTrue(prov["host_trust"]["ok"])
+        self.assertEqual(prov["host_trust"]["allowed_providers"], ["workbuddy-cn"])
+        self.assertEqual(prov["trust_root"]["auto_allow_models"], ["hy4flash"])
+        self.assertEqual(prov["trust_root"]["daily_auto_limit"], 1)
+
+        # Preflight passes for scoped work_dir + hy4flash + explicit approval.
+        pf_ok = check_canary_preflight(
+            canary_kind=CANARY_A_KIND,
+            model="hy4flash",
+            project_root=canary_work,
+            data_root=canary_data,
+            quota_policy_path=prov["quota_policy_path"],
+            personal_local_policy_path=prov["personal_local_policy_path"],
+            owner_approved=True,
+            approval_ref="R17-A10-R3-UNIT",
+        )
+        self.assertTrue(pf_ok["ready_to_launch"], pf_ok)
+        self.assertEqual(pf_ok["blockers"], [])
+        self.assertEqual(pf_ok["cost_and_safety"]["max_launches"], 1)
+        self.assertEqual(pf_ok["cost_and_safety"]["max_turns"], 1)
+        self.assertIsNotNone(pf_ok["checks"]["authoritative_facts"]["lease_id"])
+        self.assertIsNotNone(pf_ok["checks"]["authoritative_facts"]["trust_root_id"])
+
+        # Out-of-scope model or directory must still fail closed.
+        pf_wrong_model = check_canary_preflight(
+            canary_kind=CANARY_A_KIND,
+            model="deepseek-v4.1-flash",
+            project_root=canary_work,
+            data_root=canary_data,
+            quota_policy_path=prov["quota_policy_path"],
+            personal_local_policy_path=prov["personal_local_policy_path"],
+            owner_approved=True,
+        )
+        self.assertFalse(pf_wrong_model["ready_to_launch"])
+        self.assertIn("QUOTA_POLICY_MODEL_UNDECLARED", pf_wrong_model["blockers"])
+
+        other_dir = self.base / "outside_dir"
+        other_dir.mkdir()
+        pf_wrong_dir = check_canary_preflight(
+            canary_kind=CANARY_A_KIND,
+            model="hy4flash",
+            project_root=other_dir,
+            data_root=canary_data,
+            quota_policy_path=prov["quota_policy_path"],
+            personal_local_policy_path=prov["personal_local_policy_path"],
+            owner_approved=True,
+        )
+        self.assertFalse(pf_wrong_dir["ready_to_launch"])
+        self.assertIn("OWNER_LEASE_OR_TRUST_ROOT_MISSING", pf_wrong_dir["blockers"])
+
+        # Real-mode one-time execution via Task27HostBrokerBridge with signed Host Trust.
+        trust_ctx = host_trust.verify_host_trust(canary_data, provider="workbuddy-cn")
+        real_bridge = Task27HostBrokerBridge(
+            root=canary_work / "broker",
+            state_root=canary_work / "broker_state",
+            trust_context=trust_ctx,
+        )
+        rec = run_workbuddy_cn_canary(
+            canary_kind=CANARY_A_KIND,
+            model="hy4flash",
+            broker=real_bridge,
+            state_root=canary_work / "adapter_state",
+            adapter_config={
+                "executable": sys.executable,
+                "executable_sha256": sha256_file(sys.executable),
+                "argv_prefix": [str(self.script), "canary_a_ok"],
+            },
+            project_root=canary_work,
+            data_root=canary_data,
+            quota_policy_path=prov["quota_policy_path"],
+            personal_local_policy_path=prov["personal_local_policy_path"],
+            owner_approved=True,
+            approval_ref="R17-A10-R3-UNIT",
+            dry_run=False,
+            test_only=False,
+        )
+        self.assertTrue(rec["executed"], rec)
+        self.assertTrue(rec["passed"], rec)
+        self.assertTrue(rec["one_time_revoked"])
+        self.assertEqual(rec["verification"]["num_turns"], 1)
+
+        # Second attempt in the same sandbox must be blocked on all one-time gates.
+        pf_after = check_canary_preflight(
+            canary_kind=CANARY_A_KIND,
+            model="hy4flash",
+            project_root=canary_work,
+            data_root=canary_data,
+            quota_policy_path=prov["quota_policy_path"],
+            personal_local_policy_path=prov["personal_local_policy_path"],
+            owner_approved=True,
+        )
+        self.assertFalse(pf_after["ready_to_launch"])
+        self.assertIn("DAILY_AUTO_BUDGET_EXHAUSTED", pf_after["blockers"])
+        self.assertIn("QUOTA_POLICY_EXECUTE_BUDGET_ZERO", pf_after["blockers"])
+        self.assertFalse(pf_after["checks"]["owner_lease_active"])
+
+    def test_unsigned_trust_root_is_rejected(self):
+        canary_data = self.base / "unsigned_data"
+        canary_work = self.base / "unsigned_work"
+        prov = provision_canary_sandbox(
+            data_root=canary_data,
+            work_dir=canary_work,
+            model="hy4flash",
+            canary_kind=CANARY_A_KIND,
+        )
+        # Tamper with trust_roots.json signature and revoke lease.
+        from agenthub_workers import owner_lease
+        owner_lease.revoke_lease(canary_work, data_root=canary_data)
+        tr_path = canary_data / "config" / "trust_roots.json"
+        doc = json.loads(tr_path.read_text(encoding="utf-8"))
+        doc["roots"][0]["signature_b64url"] = "tampered-invalid-signature"
+        tr_path.write_text(json.dumps(doc), encoding="utf-8")
+
+        pf = check_canary_preflight(
+            canary_kind=CANARY_A_KIND,
+            model="hy4flash",
+            project_root=canary_work,
+            data_root=canary_data,
+            quota_policy_path=prov["quota_policy_path"],
+            personal_local_policy_path=prov["personal_local_policy_path"],
+            owner_approved=True,
+        )
+        self.assertFalse(pf["ready_to_launch"])
+        self.assertIn("OWNER_LEASE_OR_TRUST_ROOT_MISSING", pf["blockers"])
 
 
 if __name__ == "__main__":

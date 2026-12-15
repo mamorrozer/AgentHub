@@ -392,6 +392,15 @@ class WorkBuddyHeadlessAdapter(ArtifactSyncMixin, CliWorkerAdapter):
         if isinstance(schema, dict):
             argv += ["--json-schema", json.dumps(schema, ensure_ascii=False,
                                                  separators=(",", ":"))]
+        if self.config.get("max_turns") is not None:
+            max_turns = int(self.config["max_turns"])
+            if max_turns < 1:
+                raise WorkBuddyHeadlessError("max_turns must be >= 1")
+            argv += ["--max-turns", str(max_turns)]
+        if self.config.get("strict_mcp_config"):
+            argv.append("--strict-mcp-config")
+        if self.config.get("no_session_persistence"):
+            argv.append("--no-session-persistence")
         if session_id:
             argv += ["-r", str(session_id)]
         model = str(self.config.get("model") or "").strip()

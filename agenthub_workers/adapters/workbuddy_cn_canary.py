@@ -18,12 +18,13 @@ from pathlib import Path
 from typing import Any
 
 from .. import host_trust, owner_lease, trust_policy
-from ..storage import atomic_write_json, utc_now
+from ..storage import atomic_write_json, sha256_file, utc_now
 from .workbuddy_cn_readiness import build_canary_plan
-from .workbuddy_headless import WorkBuddyHeadlessAdapter
+from .workbuddy_headless import WorkBuddyHeadlessAdapter, discover_workbuddy_cn_cli
 
 CANARY_PREFLIGHT_SCHEMA = "agenthub.workbuddy.cn-canary-preflight/1"
 CANARY_RECORD_SCHEMA = "agenthub.workbuddy.cn-canary-record/1"
+CANARY_PROVISION_SCHEMA = "agenthub.workbuddy.cn-canary-provision/1"
 
 CANARY_A_KIND = "canary_a_model_only"
 CANARY_B_KIND = "canary_b_agent_runtime"
@@ -115,30 +116,36 @@ def check_canary_preflight(
         elif not provider_allowed:
             blockers.append("HOST_TRUST_PROVIDER_NOT_ALLOWED")
 
-    # 4. Owner Lease / Trust Root check
+    # 4. Owner Lease / Signed Trust Root check
     cwd = Path(project_root).resolve() if project_root else Path.cwd().resolve()
     lease_ok = False
+    lease_record: dict[str, Any] | None = None
     trust_root_ok = False
+    matched_root: dict[str, Any] | None = None
+    daily_budget_info: dict[str, Any] | None = None
     if resolved_data is not None:
-        lease = owner_lease.verify_active_lease(
+        lease_record = owner_lease.verify_active_lease(
             cwd=cwd, provider="workbuddy-cn", data_root=resolved_data,
         )
-        lease_ok = lease is not None
-        tr_path = trust_policy.trust_roots_path(resolved_data)
-        tr_doc = _read_json_safe(tr_path)
-        for root in tr_doc.get("roots") or []:
-            if not isinstance(root, dict):
-                continue
-            provs = {owner_lease.canonical_provider(p) for p in (root.get("allowed_providers") or [])}
-            models = set(root.get("auto_allow_models") or [])
-            root_dir = str(root.get("root_dir") or "")
-            try:
-                in_root = bool(root_dir) and cwd.is_relative_to(Path(root_dir).resolve())
-            except OSError:
-                in_root = False
-            if in_root and "workbuddy-cn" in provs and model_id in models:
+        lease_ok = lease_record is not None
+        matched_root, escape_err = trust_policy.match_trust_root(
+            cwd, provider="workbuddy-cn", data_root=resolved_data,
+        )
+        if escape_err:
+            blockers.append(escape_err)
+        elif isinstance(matched_root, dict):
+            models = set(matched_root.get("auto_allow_models") or [])
+            if model_id in models:
                 trust_root_ok = True
-                break
+                daily_limit = int(matched_root.get("daily_auto_limit") or 1)
+                root_id = str(matched_root.get("root_id") or "")
+                daily_budget_info = trust_policy.inspect_daily_budget(
+                    root_id,
+                    daily_limit,
+                    data_root=resolved_data,
+                )
+                if int(daily_budget_info.get("remaining", 0)) < 1:
+                    blockers.append("DAILY_AUTO_BUDGET_EXHAUSTED")
     if not (lease_ok or trust_root_ok):
         blockers.append("OWNER_LEASE_OR_TRUST_ROOT_MISSING")
 
@@ -197,6 +204,16 @@ def check_canary_preflight(
             "host_trust": trust_check,
             "owner_lease_active": lease_ok,
             "trust_root_matched": trust_root_ok,
+            "daily_budget": daily_budget_info,
+            "authoritative_facts": {
+                "host_instance_id": trust_check.get("host_instance_id"),
+                "authority_key_id": trust_check.get("authority_key_id") if trust_check.get("ok") else None,
+                "lease_id": lease_record.get("lease_id") if isinstance(lease_record, dict) else None,
+                "lease_expires_at": lease_record.get("expires_at") if isinstance(lease_record, dict) else None,
+                "trust_root_id": matched_root.get("root_id") if isinstance(matched_root, dict) else None,
+                "trust_root_dir": matched_root.get("root_dir") if isinstance(matched_root, dict) else None,
+                "approval_ref": str(approval_ref) if approval_ref else None,
+            },
             "quota_policy": {
                 "path": str(qp_path),
                 "workbuddy_cn_execute_budget": exec_budget,
@@ -207,13 +224,146 @@ def check_canary_preflight(
         },
         "cost_and_safety": {
             "max_launches": 1,
+            "max_turns": 1 if canary_kind == CANARY_A_KIND else None,
+            "tools": "" if canary_kind == CANARY_A_KIND else "Read,Edit,Write",
+            "strict_mcp_config": canary_kind == CANARY_A_KIND,
+            "no_session_persistence": canary_kind == CANARY_A_KIND,
+            "auto_update": False,
             "retry": "FORBIDDEN",
             "paid_fallback": False,
             "zero_cost_assumed": False,
+            "cli_budget_cap_supported": False,
+            "budget_enforcement": "process_launch_and_turn_cap_plus_daily_quota",
             "permission_mode": "default",
             "auto_escalation": False,
         },
         "approval_request": plan,
+    }
+
+
+def provision_canary_sandbox(
+    *,
+    data_root: Path | str,
+    work_dir: Path | str,
+    model: str = "hy4flash",
+    canary_kind: str = CANARY_A_KIND,
+    lease_hours: int = 1,
+    daily_auto_limit: int = 1,
+    backend: str | None = None,
+) -> dict[str, Any]:
+    """Provision an isolated, one-time, signed Canary data root and policies.
+
+    Uses only existing official mechanisms (Host Trust + DPAPI-sealed Ed25519
+    keys, signed Owner Lease, signed Trust Root, and isolated quota/policy
+    files). Never modifies R14/R15 data roots or default public configs.
+    """
+    resolved_data = Path(data_root).resolve()
+    resolved_work = Path(work_dir).resolve()
+    resolved_data.mkdir(parents=True, exist_ok=True)
+    resolved_work.mkdir(parents=True, exist_ok=True)
+
+    import os
+    backend_name = backend or ("windows-job" if os.name == "nt" else "posix-process-group")
+    ack = host_trust.expected_acknowledgement(backend_name)
+    trust = host_trust.provision_local_owner_trust(
+        resolved_data,
+        backend=backend_name,
+        allowed_providers=("workbuddy-cn",),
+        acknowledgement=ack,
+    )
+    lease = owner_lease.grant_lease(
+        resolved_work,
+        providers=("workbuddy-cn",),
+        hours=int(lease_hours),
+        data_root=resolved_data,
+    )
+    allow_tier1 = canary_kind == CANARY_B_KIND
+    trust_root = trust_policy.add_trust_root(
+        resolved_work,
+        providers=("workbuddy-cn",),
+        auto_allow_models=(model,),
+        daily_auto_limit=int(daily_auto_limit),
+        allow_tier0_readonly_review=True,
+        allow_tier1_coding=allow_tier1,
+        data_root=resolved_data,
+    )
+    qp_path = resolved_data / "config" / "quota_policy.json"
+    atomic_write_json(qp_path, {
+        "schema": "agenthub.personal.quota/1",
+        "updated_at": utc_now()[:10],
+        "offline": False,
+        "project_allowlist": [str(resolved_work)],
+        "model_catalog": {
+            "workbuddy-cn": [model],
+        },
+        "budgets": {
+            "workbuddy-cn": {
+                "execute": 1,
+                "plan": 0,
+                "review": 0,
+            },
+        },
+        "approvals": [],
+    })
+    pl_path = resolved_data / "config" / "personal_local.json"
+    atomic_write_json(pl_path, {
+        "schema": "agenthub.personal-local-policy/1",
+        "mode": "PERSONAL_LOCAL",
+        "authorization": "Isolated one-time Canary sandbox; no existing R14/R15 data root or global config modified.",
+        "client_session": {
+            "uses_existing_login": True,
+            "reads_credentials": False,
+            "modifies_system_permissions": False,
+            "network_scope": "client's own approved model endpoint only",
+            "filesystem_scope": "isolated canary work and outputs directories only",
+        },
+        "dispatch": {
+            "requires_host_launch_broker": True,
+            "requires_verified_host_launch_fact": True,
+            "max_launches_per_attempt": 1,
+            "automatic_replay": "FORBIDDEN",
+            "uncertain_retry": "FORBIDDEN",
+        },
+        "allowed_adapters": ["workbuddy-cn"],
+        "reserved_adapters": [],
+        "manual_handoff_adapters": [],
+        "forbidden": [
+            "codex",
+            "competition_platform",
+            "credential_read",
+            "system_permission_change",
+            "cross_account_access",
+        ],
+        "isolation_claim": "PROCESS_LIFECYCLE_ONLY_NOT_A_SANDBOX",
+    })
+    return {
+        "schema": CANARY_PROVISION_SCHEMA,
+        "provisioned_at": utc_now(),
+        "canary_kind": canary_kind,
+        "data_root": str(resolved_data),
+        "work_dir": str(resolved_work),
+        "quota_policy_path": str(qp_path),
+        "personal_local_policy_path": str(pl_path),
+        "host_trust": {
+            "ok": bool(trust.get("ok")),
+            "host_instance_id": trust.get("host_instance_id"),
+            "authority_key_id": trust.get("authority_key_id"),
+            "host_key_id": trust.get("host_key_id"),
+            "allowed_providers": trust.get("allowed_providers"),
+        },
+        "owner_lease": {
+            "lease_id": lease.get("lease_id"),
+            "expires_at": lease.get("expires_at"),
+            "allowed_providers": lease.get("allowed_providers"),
+            "project_root": lease.get("project_root"),
+        },
+        "trust_root": {
+            "root_id": trust_root.get("root_id"),
+            "root_dir": trust_root.get("root_dir"),
+            "auto_allow_models": trust_root.get("auto_allow_models"),
+            "daily_auto_limit": trust_root.get("daily_auto_limit"),
+            "allow_tier1_coding": trust_root.get("allow_tier1_coding"),
+        },
     }
 
 
@@ -231,20 +381,38 @@ def _extract_acceptance_fields(summary: dict[str, Any], *, expected_model: str) 
     structured_output = False
     usage = None
     credits_info = None
+    num_turns = None
+    total_cost_usd = None
+    tools_advertised = None
+    tool_calls = None
     if isinstance(client_report, dict):
         reported_model = client_report.get("model_id")
         structured_output = bool(client_report.get("structured_output"))
         usage = client_report.get("usage")
         credits_info = client_report.get("credits")
+        num_turns = client_report.get("num_turns")
+        total_cost_usd = client_report.get("total_cost_usd")
+        tools_advertised = client_report.get("tools_advertised")
+        tool_calls = client_report.get("tool_calls")
     if not reported_model:
         reported_model = last_poll.get("model_id") or summary.get("model_id")
     model_matched = bool(reported_model and str(reported_model) == str(expected_model))
+    actual_requests = (
+        credits_info.get("turns")
+        if isinstance(credits_info, dict) and isinstance(credits_info.get("turns"), int) and credits_info.get("turns") > 0
+        else num_turns
+    )
     return {
         "task_status": final_status,
         "reason_code": reason_code,
         "reported_model": reported_model,
         "model_matched": model_matched,
         "structured_output": structured_output,
+        "num_turns": num_turns,
+        "actual_model_requests": actual_requests,
+        "total_cost_usd": total_cost_usd,
+        "tools_advertised": tools_advertised,
+        "tool_calls": tool_calls,
         "usage": usage,
         "credits": credits_info,
         "credit_status": (credits_info or {}).get("credit_status", "unknown") if isinstance(credits_info, dict) else "unknown",
@@ -348,8 +516,19 @@ def run_workbuddy_cn_canary(
     cfg["max_launches"] = 1
     cfg["retry"] = "FORBIDDEN"
     cfg["paid_fallback"] = False
+    cfg.setdefault("env_allowlist", [
+        "PATH", "SystemRoot", "WINDIR", "TEMP", "TMP",
+        "HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "COMSPEC",
+    ])
+    env_set = dict(cfg.get("env_set") or {})
+    env_set.setdefault("CODEBUDDY_DISABLE_AUTOUPDATE", "1")
+    env_set.setdefault("NO_COLOR", "1")
+    cfg["env_set"] = env_set
     if canary_kind == CANARY_A_KIND:
         cfg["tools"] = ""
+        cfg["max_turns"] = 1
+        cfg["strict_mcp_config"] = True
+        cfg["no_session_persistence"] = True
         cfg.setdefault("output_schema", CANARY_A_OUTPUT_SCHEMA)
         cfg.setdefault("timeout_seconds", 60)
     else:
@@ -363,6 +542,34 @@ def run_workbuddy_cn_canary(
         cfg["test_only"] = False
         cfg["real_mode"] = True
         cfg["real_preflight_approved"] = True
+        cfg.setdefault("execution_tier", "LOCAL_TRUSTED_OWNER")
+        if not cfg.get("executable") or not cfg.get("argv_prefix"):
+            disc = discover_workbuddy_cn_cli(
+                install_root=cfg.get("install_root"),
+                node_executable=cfg.get("executable"),
+            )
+            if not disc.get("available"):
+                raise RuntimeError("WorkBuddy CN CLI unavailable: %s" % disc.get("reason_code"))
+            cfg["executable"] = cfg.get("executable") or disc["node_executable"]
+            cfg["argv_prefix"] = cfg.get("argv_prefix") or [disc["cli_entry"]]
+            cfg.setdefault("product_identity", disc["product_identity"])
+        if not cfg.get("executable_sha256") and cfg.get("executable"):
+            cfg["executable_sha256"] = sha256_file(cfg["executable"])
+
+    daily_debit = None
+    root_id = (preflight["checks"].get("authoritative_facts") or {}).get("trust_root_id")
+    if not test_only and data_root is not None and root_id:
+        daily_limit = int((preflight["checks"].get("daily_budget") or {}).get("limit") or 1)
+        daily_debit = trust_policy.consume_daily_budget(
+            str(root_id),
+            daily_limit,
+            project=project_root or Path.cwd(),
+            provider="workbuddy-cn",
+            model=model,
+            tier=trust_policy.TIER_0 if canary_kind == CANARY_A_KIND else trust_policy.TIER_1,
+            operation_kind="execute",
+            data_root=data_root,
+        )
 
     adapter = WorkBuddyHeadlessAdapter(cfg, broker, Path(state_root))
     if canary_kind == CANARY_A_KIND:
@@ -394,7 +601,17 @@ def run_workbuddy_cn_canary(
         }]
     task["real_mode"] = not test_only
 
-    summary = run_task(adapter, task, install_agent=False, poll_attempts=5, poll_interval=0.05)
+    try:
+        summary = run_task(adapter, task, install_agent=False, poll_attempts=5, poll_interval=0.05)
+    finally:
+        if not test_only and data_root is not None:
+            owner_lease.revoke_lease(project_root or Path.cwd(), data_root=data_root)
+            if quota_policy_path and Path(quota_policy_path).is_file():
+                qp_doc = _read_json_safe(Path(quota_policy_path))
+                budgets = qp_doc.get("budgets") if isinstance(qp_doc.get("budgets"), dict) else {}
+                if isinstance(budgets.get("workbuddy-cn"), dict):
+                    budgets["workbuddy-cn"]["execute"] = 0
+                    atomic_write_json(Path(quota_policy_path), qp_doc)
     extracted = _extract_acceptance_fields(summary, expected_model=model)
     passed = (
         extracted["task_status"] == "RESULT_READY"
@@ -413,6 +630,8 @@ def run_workbuddy_cn_canary(
         "passed": passed,
         "status": extracted["task_status"],
         "verification": extracted,
+        "authoritative_facts": preflight["checks"].get("authoritative_facts"),
+        "one_time_revoked": bool(not test_only and data_root is not None),
         "run_summary": {
             "final_status": summary.get("final_status"),
             "duration_seconds": summary.get("duration_seconds"),
