@@ -2,9 +2,10 @@
   <h1>AgentHub</h1>
   <p><strong>A personal AI workbench for local development projects</strong></p>
   <p>Bring projects in, prepare task drafts, approve execution yourself, and keep context and result evidence on your machine.</p>
-  <p><code>Windows</code> · <code>Local-first</code> · <code>Preview</code></p>
+  <p><code>Windows</code> · <code>Local-first</code> · <code>Cost-aware</code> · <code>Evidence-driven</code> · <code>Preview</code></p>
   <p>
     <a href="START_HERE.md">Getting started</a> ·
+    <a href="AGENTHUB_CAPABILITIES.md">Capabilities</a> ·
     <a href="docs/INSTALL_AND_USAGE_en.md">Installation guide</a> ·
     <a href="https://github.com/mamorrozer/AgentHub/releases">Releases and past downloads</a> ·
     <a href="README.md">简体中文</a>
@@ -20,6 +21,29 @@
 | 01 · Connect a project | 02 · Prepare a task | 03 · Approve locally | 04 · Read back evidence |
 | --- | --- | --- | --- |
 | Scan a repository, choose read-only access or a managed copy, and confirm that the project is ready. | Write the goal, validate and stage the draft, then review the queue and task context. | Review the approval summary in an interactive Windows terminal and type the confirmation yourself before starting execution separately. | Read status, results, logs and artifacts from the task ledger; run a synthetic loopback example in the testing workbench. |
+
+## Capabilities and stages
+
+The three directions are enforced product constraints, not slogans:
+
+- **Local-first**: the data root is the single authority, and a missing one refuses to start instead of falling back to an old folder; the console listens on `127.0.0.1` only; approval is typed character by character in a local interactive terminal.
+- **Cost-aware**: 0-token checks run first, dispatch defaults to `dry_run`, and the expensive pool only serves review and high-risk work; quota posture is advisory, and real blocking comes from circuit breakers.
+- **Evidence-driven**: the task ledger is the sole registration authority, artifacts are verified by SHA-256, and conclusions are stated as `REAL` / `SYNTHETIC` / `NOT_RUN`.
+
+Every capability sits in exactly one of four stages: **Verified** (local evidence exists), **Implemented, unverified** (code and gates exist, the real external path has not run), **Adapter stage** (adapter ready, dependency undeployed, fail-closed by default) and **Planned** (roadmap only).
+
+| Capability | Stage |
+| --- | --- |
+| Local install, data root, version migration, backup and restore, diagnostics | Verified |
+| Eight-view console, project intake, task drafts, ledger read-back | Verified |
+| Local deterministic execution (requirements / tests / review templates) | Verified |
+| 0-token MCP tools, Controller MCP, read-only quota observation | Verified |
+| Worktree parallel dispatch, asynchronous workflow, cross-model review | Implemented, unverified |
+| Real Worker / Advisor model execution | Adapter stage |
+| Low-privilege host isolation (Production Host) | Adapter stage |
+| Automatic dispatch, async callbacks, unattended cross-session runs | Planned |
+
+The full matrix, a stage-coloured Mermaid diagram and the roadmap are in [Capabilities](AGENTHUB_CAPABILITIES.md).
 
 ## Workbench at a glance
 
@@ -114,4 +138,4 @@ flowchart LR
 - A local TTY approval authorizes one explicit task. It is not an operating-system sandbox and cannot isolate arbitrary code that can run with the same Windows account privileges. Windows VM and real-browser isolation still need separate acceptance.
 - The project uses the [MIT license](LICENSE). [Third-party notices](THIRD_PARTY_NOTICES.md) cover third-party licenses and attribution; where that file still describes this project's own license historically, `LICENSE` is authoritative.
 
-See the [known limitations](docs/KNOWN_LIMITATIONS.md) and [changelog](CHANGELOG.md) for current boundaries and version history. Development setup and verification commands are in the [contribution guide](CONTRIBUTING.md). Historical entries are kept as written; this preview rewrites none of them and claims neither a public release nor completed production certification.
+See the [known limitations](docs/KNOWN_LIMITATIONS.md) and [changelog](CHANGELOG.md) for current boundaries and version history. Development setup and verification commands are in the [contribution guide](CONTRIBUTING.md). Per-capability boundaries, stage assignment and future work are in [Capabilities](AGENTHUB_CAPABILITIES.md). Historical entries are kept as written; this preview rewrites none of them and claims neither a public release nor completed production certification.
