@@ -38,7 +38,10 @@ def checked_plan(plan, spec):
                 and item["paths"] and all(isinstance(path, str) for path in item["paths"]),
                 "invalid work assignment")
         claimed.extend(item["paths"])
-    require(sorted(claimed) == spec["outputs"], "missing, conflicting or unexpected write scope")
+    require(len(set(claimed)) == len(claimed) and set(claimed) <= set(spec["outputs"]),
+            "conflicting or unexpected write scope")
+    if spec["output_policy"] == "all":
+        require(sorted(claimed) == spec["outputs"], "incomplete write scope")
     return assignments
 
 
@@ -107,6 +110,7 @@ def execute(request, root):
     candidate = files.copy()
     for worker, assignment in assignments.items():
         candidate.update(checked_edits(dependencies[worker + "/edits.json"], assignment, files))
+    changed = sorted(path for path in candidate if files.get(path) != candidate[path])
     review = invoke(plan=plan, candidate=candidate)
     checked_review(review, spec)
     stream = BytesIO()
@@ -119,7 +123,7 @@ def execute(request, root):
     archive = stream.getvalue()
     report = dict(schema="agenthub.team-review/1", goal=spec["goal"], test_only=True,
                   inputs=request["inputs"], dependencies=request["dependencies"],
-                  roles=spec["roles"], checks=review, changed=spec["outputs"],
+                  roles=spec["roles"], checks=review, changed=changed,
                   expected_sha256=spec["expected_sha256"],
                   manifest_sha256=spec["manifest_sha256"], archive_sha256=sha256(archive).hexdigest(),
                   files={path: sha256(text.encode("utf8")).hexdigest() for path, text in candidate.items()})

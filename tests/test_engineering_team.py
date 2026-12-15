@@ -145,7 +145,8 @@ class HostTeamTests(unittest.TestCase, E05Case):
         service = self.setup_team()
         key = service.submit(self.job_spec)["job_id"]
         self.stubs["review"].write_text(REVIEW + "\n# drift")
-        self.supervisor()
+        run = self.supervisor()
+        self.assertEqual(run.returncode, 0, run.stderr)
         view = service.status(key)
         self.assertNotEqual(view["state"], "COMPLETED")
         self.assertFalse(any(unit["launch_id"] for unit in view["units"]))
@@ -155,8 +156,12 @@ class HostTeamTests(unittest.TestCase, E05Case):
         from agenthub_orchestration.async_jobs import AsyncJobError
         service = self.setup_team(**overrides)
         key = service.submit(self.job_spec)["job_id"]
-        self.supervisor()
-        self.assertEqual(service.status(key)["state"], "FAILED")
+        run = self.supervisor()
+        self.assertEqual(run.returncode, 0, run.stderr)
+        status = service.status(key)
+        self.assertEqual(status["state"], "FAILED", [(u["unit_id"], u["state"]) for u in status["units"]])
+        self.assertTrue(any((unit["orchestration"] or {}).get("ext", {}).get("team_rejection")
+                            for unit in status["units"]))
         self.assertFalse(service.verify(key)["verified"])
         with self.assertRaises(AsyncJobError):
             service.collect(key)
@@ -182,7 +187,66 @@ class HostTeamTests(unittest.TestCase, E05Case):
         key = service.submit(self.job_spec)["job_id"]
         self.team["checks"]["constants"] = expected_hash(1)
         self.config_path.write_text(json.dumps(self.config.raw))
-        self.supervisor()
+        run = self.supervisor()
+        self.assertEqual(run.returncode, 0, run.stderr)
         view = service.status(key)
         self.assertEqual(view["state"], "BLOCKED")
         self.assertFalse(any(u["launch_id"] for u in view["units"]))
+
+    def migration(self):
+        directory = Path(__file__).parent / "fixtures/engineering_team"
+        service = self.setup_team(**{
+            arg: (directory / (role + ".py")).read_text(encoding="utf8")
+            for arg, role in (("planner", "plan"), ("left", "left"),
+                              ("right", "right"), ("review", "review"))})
+        files = {"old.py": "# limit\nlimit = 42\nlabel = 'limit'\n",
+                 "quota.py": "quota = 10\n", "unrelated.py": "rate = 5\n",
+                 "a.json": '{"limit":42, "text":"limit"}\n', "b.json": '{"quota":10}\n'}
+        for name, text in files.items():
+            (self.project / "files" / name).write_bytes(text.encode())
+        self.team.update(inputs=list(files), outputs=list(files), output_policy="subset",
+                         checks={"semantics": expected_hash(True), "scope": expected_hash(True)})
+        self.config_path.write_text(json.dumps(self.config.raw))
+        return service, files
+
+    def test_same_team_replans_by_goal_across_languages(self):
+        service, original = self.migration()
+        jobs = []
+        for goal in ("将limit重命名为capacity", "rename quota to allowance"):
+            jobs.append(service.submit({"project_id": self.project_id, "goal": goal})["job_id"])
+        self.assertNotEqual(*jobs)
+        for key, old, new, module, doc in (
+                (jobs[0], "limit", "capacity", "old.py", "a.json"),
+                (jobs[1], "quota", "allowance", "quota.py", "b.json")):
+            if service.status(key)["state"] == "QUEUED":
+                run = self.supervisor()
+                self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertTrue(service.verify(key)["verified"], service.status(key)["state"])
+            items = {x["name"]: Path(x["path"]) for x in service.collect(key)["artifacts"]}
+            assignments = json.loads(items["plan/plan.json"].read_bytes())["assignments"]
+            self.assertEqual(assignments["left"]["paths"], [module])
+            self.assertEqual(assignments["right"]["paths"], [doc])
+            report = json.loads(items["review/review.json"].read_bytes())
+            self.assertEqual(report["changed"], sorted([module, doc]))
+            with ZipFile(items["review/candidate.zip"]) as z:
+                self.assertEqual(z.namelist(), sorted(original))
+                for name, text in original.items():
+                    if name == module:
+                        self.assertEqual(z.read(name).decode(), text.replace(old+" =", new+" ="))
+                    elif name == doc:
+                        expected = json.loads(text)
+                        expected[new] = expected.pop(old)
+                        self.assertEqual(json.loads(z.read(name)), expected)
+                    else:
+                        self.assertEqual(z.read(name), text.encode())
+                    self.assertEqual((self.project / "files" / name).read_bytes(), text.encode())
+
+    def test_unknown_goal_does_not_become_a_noop_success(self):
+        service, _ = self.migration()
+        key = service.submit(dict(project_id=self.project_id, goal="make a release"))["job_id"]
+        run = self.supervisor()
+        self.assertEqual(run.returncode, 0, run.stderr)
+        view = service.status(key)
+        self.assertEqual(view["state"], "FAILED")
+        self.assertEqual([u["unit_id"] for u in view["units"] if u["launch_id"]], ["plan"])
+        self.assertFalse(service.verify(key)["verified"])

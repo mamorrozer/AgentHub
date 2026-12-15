@@ -24,7 +24,7 @@ def require(valid, message):
 
 
 def enrolled(cfg, project_id):
-    return "synthetic_team" in cfg.raw["projects"][project_id]
+    return "synthetic_team" in getattr(cfg, "raw", {}).get("projects", {}).get(project_id, {})
 
 
 def names(value, limit):
@@ -49,8 +49,10 @@ class Team:
 def load(cfg, project_id, goal):
     try:
         spec = cfg.raw["projects"][project_id]["synthetic_team"]
-        require(isinstance(spec, dict) and set(spec) == {
+        require(isinstance(spec, dict) and set(spec) - {"output_policy"} == {
             "manifest", "sha256", "roles", "inputs", "outputs", "checks"}, "invalid team")
+        output_policy = spec.get("output_policy", "all")
+        require(output_policy in ("all", "subset"), "invalid output policy")
         project = cfg.project_root(project_id).resolve()
         root = Path(cfg.data_root).resolve()
         path = Path(spec["manifest"]).resolve()
@@ -87,6 +89,7 @@ def load(cfg, project_id, goal):
         engine = Path(__file__).resolve().parents[1] / "engine"
         context = dict(schema="agenthub.synthetic-team/1", goal=goal, outputs=outputs, checks=checks,
                        manifest_sha256=spec["sha256"], roles=roles, expected_sha256=pins,
+                       output_policy=output_policy,
                        worker_sha256=p.sha256_file(engine / "async_worker.py"),
                        runner_sha256=p.sha256_file(engine / "team_runner.py"))
         units = []
