@@ -1,8 +1,10 @@
-# AgentHub v0.6.1-preview · 发布候选（MIT）
+# AgentHub v0.6.1-preview · 预览候选（MIT）
 
-基于 v0.4.x–v0.6.0 集成演进，当前版本采用 MIT 协议，提供 9 工具 MCP 矩阵、成本感知自动路由、worktree 并行派单、真实 `agy_quota` 余量采集与动态熔断护栏（`ADVISOR_QUOTA_CIRCUIT_OPEN`、`THIN_HUB`/`RECOVERY`、`REWORK_CIRCUIT_BREAKER`）。
+基于 v0.4.x–v0.6.0 集成演进，当前版本采用 MIT 协议，提供 9 工具 MCP 矩阵、成本感知自动路由、worktree 并行派单，以及只读的 `agy_quota` 余量采集。
 
-包的身份以 `VERSION.json` 的 `version` / `channel` / `build_id` 为准；`MANIFEST.json` 记录同样的身份与文件清单，不另设第二处事实来源。
+额度姿态目前只是**建议**：Gemini 池剩余低于 30% / 20% 时，输出里只多出 `quota_mode` = `THIN_HUB` / `RECOVERY` 与 `thin_hub_recommended=true`，不会自动降级模型、裁剪上下文或暂停派单。真正阻断的只有 `ADVISOR_QUOTA_CIRCUIT_OPEN`（`antigravity-cli` 通道、Claude 池 < 30%，需 `force_override` 才放行）和 `REWORK_CIRCUIT_BREAKER`（异步工作流返工达 3 轮后交回人工）。
+
+包的身份以 `VERSION.json` 的 `version` / `channel` / `build_id` 为准；`MANIFEST.json` 记录同样的身份与文件清单，不另设第二处事实来源。历史版本条目见 `CHANGELOG.md`，本候选不改写，也不宣称已正式发布或通过生产级认证。
 
 ## 1. 环境
 
@@ -12,7 +14,7 @@
 ## 2. 安装
 
 ```powershell
-$ROOT = '<AGENTHUB_ROOT>\AgentHub_v0.4.2-preview'
+$ROOT = '<AGENTHUB_ROOT>\AgentHub_v0.6.1-preview-candidate'
 Set-Location $ROOT
 .\install.cmd
 ```
@@ -21,13 +23,13 @@ Set-Location $ROOT
 
 ## 3. 指定数据根（必须显式）
 
-v0.4.0 是 **fail-closed**：没有 `config/data_root.json` 且没有 `AGENTHUB_DATA_DIR` 时，`start.cmd` / `agenthub.cmd` / `agenthub-admin.cmd` 一律拒绝启动（`[REFUSED]`，exit 5），不会回退到任何历史目录、作者目录或 `%LOCALAPPDATA%`。
+数据根选择是 **fail-closed**（自 v0.4.0 沿用）：没有 `config/data_root.json` 且没有 `AGENTHUB_DATA_DIR` 时，`start.cmd` / `agenthub.cmd` / `agenthub-admin.cmd` 一律拒绝启动（`[REFUSED]`，exit 5），不会回退到任何历史目录、作者目录或 `%LOCALAPPDATA%`。
 
 ```powershell
-.\wizard.cmd --client local --mode offline --data-root '<DATA_ROOT>\v0.4.2-preview'
+.\wizard.cmd --client local --mode offline --data-root '<DATA_ROOT>\v0.6.1-preview'
 ```
 
-向导把选择写进 `config\data_root.json`（含产品、版本、build_id），并在数据根建立 `config/n02.json` 等运行配置。`install.cmd` 结束时会提示一个建议路径，那只是提示，不会被自动采用。
+向导把选择写进 `config\data_root.json`（含产品、版本、build_id），并在数据根建立 `config/n02.json` 等运行配置。`install.cmd` 结束时会提示一个建议路径，那只是提示，不会被自动采用。`wizard.cmd` 不接受 `--yes` / `--port`；换根用 `--force-data-root`，`--force` 只覆盖旧配置、不搬迁数据。
 
 数据根必须与程序根分开；数据根缺失、版本身份冲突、路径不一致时，所有入口都拒绝而不是猜测。
 
@@ -67,23 +69,25 @@ v0.4.0 是 **fail-closed**：没有 `config/data_root.json` 且没有 `AGENTHUB_
 
 设置页显示真实 build ID（以 `VERSION.json` 为准）、程序根与当前数据根。MCP、CLI、Panel 读同一个 `project_id`：S03 导入时把 S03 的 id 直接写进身份注册表，不再二次生成。
 
+MCP 客户端接入 `agenthub-mcp.cmd` 后有 9 个 `ah_*` 工具：`ah_status`、`ah_authorize_check`、`ah_run_local_check`、`ah_review_git_diff`、`ah_read_review_report`、`ah_dispatch_task`、`ah_parallel_dispatch`、`ah_workflow_run`、`ah_task_status`。各自作用与模型调用次数见同目录 `README.md` 的「MCP 工具（9 个）」一节。
+
 ## 7. 本地真实路径（无网页旁路）
 
 - 导入/切换工程：项目页 → S03 `import_preview` / `import_apply`；身份注册表采用同一个 `project_id`。
 - 任务与审批：任务页只回读与起草；网页端 `POST /api/v040/*` 一律 410，审批必须在本地任务面完成。
 - 本地执行：审批后的任务由 N02 本地执行器运行，产物写回数据根，任务页回读 `RESULT.md` 与 artifacts。
-- 在线 Worker、真实 VM、GitHub push 在本候选全部关闭；预算为 0。
+- 在线 Worker、真实 VM、GitHub push 在本候选全部关闭；预算为 0。Local 使用当前 Windows 用户权限，不提供 OS 沙箱；Worker 与 Advisor 的真实模型执行未验收。
 
 ## 8. 已知边界
 
-- 项目许可证未由所有者确定，本候选不附 LICENSE，也不宣称可公开发行。
-- 内部验收与交付报告（9 份，如 `docs/Q01_DEPLOYMENT.md`、`tools/browser/REPORT_K06.md`）**不随包**：它们留在源码树作为历史证据，构建时由 `scripts/release_guard.py` 的拒绝清单排除。包内也不含编辑器备份、编译产物与作者机客户端发现快照。
+- 项目采用 **MIT 许可证**，`LICENSE` 随仓库提供；第三方组件的许可与归属见 `THIRD_PARTY_NOTICES.md`。本候选是预览版，不宣称已正式发布或通过生产级认证。
+- 内部验收与交付报告（如 `docs/PRODUCTION_HOST_LIFECYCLE_TEST_REPORT.md`、`RESULT.json`）**不随包**：它们留在源码树作为历史证据，构建时由 `scripts/release_guard.py` 的拒绝清单排除。包内也不含编辑器备份、编译产物与作者机客户端发现快照。
 - S08 桌面为 `SIMULATED_GUEST` 合成访客；S09 开发页是只读快照，不是实时调度。
 
 ## 9. 校验
 
 ```powershell
-Get-FileHash .\AgentHub_*.zip -Algorithm SHA256
+Get-FileHash .\AgentHub_v0.6.1-preview-candidate.zip -Algorithm SHA256
 ```
 
-以交付目录的 `SHA256SUMS`、`CANDIDATE.json`、`FROZEN.json` 为准。
+将结果与同名 `.sha256` 文件中的摘要逐字比对；发行身份（`version` / `channel` / `build_id`）以包内 `VERSION.json` 为准。

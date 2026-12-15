@@ -13,7 +13,7 @@
   <p><sub>Console UI mockup showing the interface direction; it does not imply that every feature shown has passed acceptance.</sub></p>
 </div>
 
-> **v0.6.0 local preview** · [Parallel dispatch](docs/V060_PARALLEL.md) · [MIT](LICENSE). Real provider acceptance and public release are separate steps.
+> **v0.6.1-preview local preview** · [Parallel dispatch](docs/V060_PARALLEL.md) · [MIT license](LICENSE). Package identity comes from `VERSION.json` (`version` / `channel` / `build_id`); earlier records such as 0.6.0 stay in the [changelog](CHANGELOG.md). Real provider acceptance, public release and production certification are recorded separately, and this preview claims none of them as complete.
 
 ## From project to result
 
@@ -34,12 +34,12 @@ For local Preview acceptance, use the Windows ZIP together with its matching SHA
 
 ```bat
 install.cmd
-wizard.cmd --client local --mode offline --data-root "%LOCALAPPDATA%\AgentHub\preview-data" --yes
+wizard.cmd --client local --mode offline --data-root "%LOCALAPPDATA%\AgentHub\preview-data"
 doctor.cmd
 start.cmd
 ```
 
-Open the console at the local address printed by the launcher. Run `stop.cmd` when finished. Browser MCP also requires Node.js 22 and a browser, which you can install with `install-browser.cmd`. See the [installation and usage guide](docs/INSTALL_AND_USAGE_en.md) and [MCP integration guide](docs/MCP_GUIDE.md).
+`wizard.cmd` has no `--yes` / `--port` flags; use `--force-data-root` to switch to another data root, while `--force` only overwrites the old configuration and never moves data. Open the console at the local address printed by the launcher. Run `stop.cmd` when finished. Browser MCP also requires Node.js 22 and a browser, which you can install with `install-browser.cmd`. See the [installation and usage guide](docs/INSTALL_AND_USAGE_en.md); local MCP client configuration is in the [client integration guide](docs/AGENT_INTEGRATION_GUIDE.md).
 
 The first-run wizard automatically initializes only a **new, empty data root**. If the selected directory already contains data but is missing the AF05 authorization epoch, setup stops with `DATA_ROOT_MIGRATION_REQUIRED` and preserves the data. Follow the Windows [existing data root migration steps](docs/INSTALL_AND_USAGE_en.md#existing-data-root-migration): inspect the data, run preflight, and approve the snapshot plan before applying it. Do not create epoch files by hand.
 
@@ -48,30 +48,64 @@ The first-run wizard automatically initializes only a **new, empty data root**. 
 1. Import the project from **Projects** and confirm its status is **Ready**.
 2. In **Task Center**, write the goal, validate it, and save the task to the draft inbox.
 3. In a real, interactive Windows terminal, run `agenthub-admin.cmd task-scan`, then `agenthub-admin.cmd task-approve <task-id>`. Check the project, goal, permissions, expiry and approval digest shown there, then type the exact confirmation phrase yourself. A web request, piped input or test mode cannot substitute for human approval.
-4. After approval, run `agenthub-admin.cmd task-run <task-id>` separately. Read the result back with `task-result`, then check the ledger and history in Task Center.
+4. After approval, run `agenthub-admin.cmd task-run <task-id>` separately. Read the result back with `agenthub-admin.cmd task-result <task-id>`, then check the ledger and history in Task Center.
 5. Review the artifacts and report. The synthetic loopback example in the testing workbench is a separate test and does not represent a real Provider run.
+
+## MCP tools (9)
+
+`agenthub-mcp.cmd` exposes nine `ah_*` tools over stdio. They still pass the same trust-root, owner-lease and daily-budget gates and never bypass local approval:
+
+| Tool | Purpose | Model calls |
+| --- | --- | --- |
+| `ah_status` | Read-only check of Host Trust, provider pinning, active leases and project readiness, plus the `live_quota` posture | 0 |
+| `ah_authorize_check` | Read-only check that a project / provider / model satisfies every gate and budget; grants nothing and writes nothing | 0 |
+| `ah_run_local_check` | Run an allowlisted local build or test command, returning exit code and a slim failure/error summary | 0 |
+| `ah_review_git_diff` | Auto-discover the git diff and its dependencies, verify the lease, run an independent cross-model review and write a report; `dry_run` returns context only | 0 (`dry_run`/blocked) or 1 |
+| `ah_read_review_report` | Read-only access to a project review report with traversal protection, truncation and severity filtering | 0 |
+| `ah_dispatch_task` | Dispatch a bounded coding, test-authoring or targeted-fix task to a worker, optionally with a `dry_run` precheck | 0 (`dry_run`) or 1 |
+| `ah_parallel_dispatch` | Run 2–4 tasks with disjoint outputs on a clean HEAD, integrate them, run the regression, and create a local candidate branch only on success; `dry_run` by default | 0 (default) or 1 per task |
+| `ah_workflow_run` | Asynchronous multi-stage workflow (implement → local verify → independent review → optional rework) returning a `run_id` immediately | 1 or more |
+| `ah_task_status` | Read-only polling of workflow progress and the final report path | 0 |
+
+Start with `ah_status` / `ah_authorize_check` to confirm the gates and `ah_run_local_check` for a 0-cost baseline before calling any model-backed tool. See [parallel dispatch](docs/V060_PARALLEL.md) for input/output rules and failure handling.
+
+## The three execution roles
+
+| Role | Responsibility | Real acceptance boundary |
+| --- | --- | --- |
+| **Local** | Runs deterministic, template-bounded steps (requirements, tests, review) as the current Windows user after approval, without calling a model. | Deterministic local tasks and real artifact hashes have been exercised; arbitrary code generation is outside the verified scope and capability checks reject unsupported steps. |
+| **Worker** | External CLI models (Antigravity `agy.exe` / Codex CLI) do coding, test authoring and targeted fixes, dispatched through MCP tools under trust-root, owner lease and budget gates. | Disabled by default with a zero online budget. Catalog entries still carry `execution.verified=false` and `auto_executable=false`; AgentHub-side end-to-end real model execution is **NOT_RUN**. |
+| **Advisor** | The higher-cost model tier (Claude pool) used for review and high-risk work, covering independent review and rework decisions. | Called only when role/risk routes to `review_or_high_risk` (or a Claude model is named explicitly); on the `antigravity-cli` channel a Claude pool below 30% returns `ADVISOR_QUOTA_CIRCUIT_OPEN` and needs an explicit `force_override`. Real Advisor calls are equally unverified. |
+
+Quota collection itself is a real, read-only observation: `agy.exe usage --json` percentages surface through `live_quota` in `ah_status`. The posture derived from it is advisory only — see the boundaries below.
 
 ## How the components work together
 
 ```mermaid
 flowchart LR
     UI["Local browser workbench"] --> GW["Loopback HTTP gateway"]
-    MCP["MCP client"] --> Controller["Controller"]
+    MCP["MCP client"] --> Tools["agenthub-mcp · 9 ah_* tools"]
+    MCP --> Controller["Controller"]
     GW --> Catalog["Project catalog and context"]
     GW --> Ledger["Task drafts and ledger"]
     Controller --> Catalog
     Terminal["Local terminal and interactive approval"] --> Ledger
     Ledger --> Local["Authorized Local execution"]
+    Tools --> Local
+    Tools -. optional .-> Worker["Worker: external CLI models"]
+    Worker -. review/rework .-> Advisor["Advisor: high-cost review model"]
     Local --> Evidence["Results, logs and artifacts"]
+    Tools --> Evidence
     GW --> Testing["Testing and reports"]
     Testing --> Evidence
 ```
 
 ## Permissions and current boundaries
 
-- Online workers are disabled by default and the online budget is zero. Real providers and production workers are outside the local Preview's default acceptance scope.
+- Online workers are disabled by default and the online budget is zero. Real model execution by Worker and Advisor is outside the local Preview's default acceptance scope.
+- **Quota posture is advisory only**: when the Gemini pool falls below 30% / 20%, AgentHub only reports `quota_mode` = `THIN_HUB` / `RECOVERY` with `thin_hub_recommended=true`; it does not downgrade models, trim context or pause dispatch automatically. The mechanisms that actually block are `ADVISOR_QUOTA_CIRCUIT_OPEN` (on the `antigravity-cli` channel, Claude pool < 30%) and `REWORK_CIRCUIT_BREAKER` (workflow rework capped at 3 rounds, then handed back to a human).
 - Local execution uses the current Windows user's permissions. Only import projects you trust, and review the project, goal and actions at every approval.
-- A local TTY approval authorizes one explicit task. It is not an operating-system sandbox and cannot isolate arbitrary code that can run with the same Windows account privileges. Windows VM and real-browser isolation still need separate acceptance; this Preview makes no qualification claim for them.
-- See the [MIT license](LICENSE). See the [third-party notices](THIRD_PARTY_NOTICES.md) for third-party license and attribution details.
+- A local TTY approval authorizes one explicit task. It is not an operating-system sandbox and cannot isolate arbitrary code that can run with the same Windows account privileges. Windows VM and real-browser isolation still need separate acceptance.
+- The project uses the [MIT license](LICENSE). [Third-party notices](THIRD_PARTY_NOTICES.md) cover third-party licenses and attribution; where that file still describes this project's own license historically, `LICENSE` is authoritative.
 
-See the [known limitations](docs/KNOWN_LIMITATIONS.md) and [changelog](CHANGELOG.md) for current boundaries and version history. Development setup and verification commands are in the [contribution guide](CONTRIBUTING.md).
+See the [known limitations](docs/KNOWN_LIMITATIONS.md) and [changelog](CHANGELOG.md) for current boundaries and version history. Development setup and verification commands are in the [contribution guide](CONTRIBUTING.md). Historical entries are kept as written; this preview rewrites none of them and claims neither a public release nor completed production certification.
