@@ -64,7 +64,23 @@ _VERSION_RE = re.compile(r"v?(\d+)\.(\d+)(?:\.(\d+))?(?:-([A-Za-z0-9._-]+))?")
 # allowlist exact: v0.5.1 was reviewed as a host-lifecycle-only update with no
 # data-schema change. The 0.6.0 candidate adds worker-side routing, trust
 # and cache state without changing the AF05 ledger/registry layout.
+#
+# The 0.6.1 candidate (build v061-r15-785e6d8e) is registered on the same
+# evidence as 0.6.0: an installed-tree digest diff against the 0.6.0 candidate
+# shows 16 differing entries, all of them agenthub_workers code (agy_quota
+# cache, rework circuit breaker, trust-gate ordering) plus the shipped identity
+# files (VERSION.json, MANIFEST.json, SHA256SUMS, CHANGELOG, START_HERE, the
+# clean config templates).  tools/af05_migration, src/n02, engine and panel are
+# byte-identical, so the epoch-402 ledger/registry/history layout is unchanged
+# and the only new on-disk artefact is a lazily written cache/agy_usage.json
+# outside the set of files AF05 probes.  Only the identity the installer
+# actually writes is listed: normalize() strips a leading "v", so
+# "v0.6.1-preview-candidate" resolves through the same entry, while the bare
+# "0.6.1" and "0.6.1-preview" spellings were never shipped as a product
+# identity and stay unknown, keeping this a plain exact-match allowlist rather
+# than a 0.6.x wildcard.
 COMPATIBLE_PRODUCTS = {
+    "0.6.1-preview-candidate": TARGET,
     "0.6.0-preview-candidate": TARGET,
     "0.5.0-preview": TARGET,
     "0.5.0-preview-candidate": TARGET,
