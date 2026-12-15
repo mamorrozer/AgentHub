@@ -121,12 +121,14 @@ def summarize_usage(events, result=None):
         stages = turn["snapshot"] if turn["snapshot"] is not None else list(turn["stages"].values())
         credits = 0.0
         credits_known = True
+        any_credits = False
         tokens = 0
         for stage in stages:
             value = stage.get("credits")
             if value is None:
                 credits_known = False
             else:
+                any_credits = True
                 credits += value
             tokens += int((stage.get("input_tokens") or 0) + (stage.get("output_tokens") or 0))
             if stage.get("model"):
@@ -138,8 +140,10 @@ def summarize_usage(events, result=None):
                     bucket["credits"] += value
                 bucket["tokens"] += int((stage.get("input_tokens") or 0)
                                         + (stage.get("output_tokens") or 0))
-        status = turn["credit_status"] or ("known" if credits_known else
-                                           ("partial" if stages else "unknown"))
+        status = turn["credit_status"] or (
+            "known" if (credits_known and any_credits)
+            else ("partial" if any_credits else "unknown")
+        )
         if status == "known":
             known += 1
         elif status == "partial":
@@ -150,7 +154,7 @@ def summarize_usage(events, result=None):
         total_tokens += tokens
         by_turn.append({
             "request_id": request_id,
-            "credits": round(credits, 6) if credits_known else None,
+            "credits": round(credits, 6) if (credits_known and any_credits) else None,
             "credit_status": status,
             "tokens": tokens,
             "stages": len(stages),

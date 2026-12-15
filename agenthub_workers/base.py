@@ -51,7 +51,7 @@ class BaseWorkerAdapter:
 
     def __init__(self, config, broker, state_root, *, adapter_id=None, client_id=None):
         self.config = dict(config or {})
-        self.adapter_id = adapter_id or self.adapter_id
+        self.adapter_id = adapter_id or self.config.get("adapter_id") or self.adapter_id
         self.client_id = client_id or self.config.get("client_id") or self.client_id
         self.state_root = Path(state_root).resolve()
         self.state_root.mkdir(parents=True, exist_ok=True)
@@ -556,6 +556,9 @@ class BaseWorkerAdapter:
             specific_codes = {
                 "RATE_LIMITED", "QUOTA_EXHAUSTED", "UNAUTHENTICATED",
                 "ACCOUNT_ELIGIBILITY_DENIED", "MODEL_UNAVAILABLE",
+                "CLIENT_QUOTA_EXHAUSTED", "CLIENT_AUTH_REQUIRED",
+                "CLIENT_PERMISSION_REQUIRED", "CLIENT_ERROR_EVENT",
+                "MODEL_MISMATCH", "OUTPUT_SCHEMA_INVALID",
             }
             if not parsed.get("ok") and classified in specific_codes:
                 state.transition(
@@ -567,10 +570,14 @@ class BaseWorkerAdapter:
                     next_attempt_required=True,
                 )
             else:
+                report = dict(parsed.get("client_report") or {})
+                report.setdefault("exit_code", exit_code)
+                if not parsed.get("ok") and classified:
+                    report.setdefault("parsed_reason_code", classified)
                 state.transition(
                     "FAILED", "PROCESS_EXITED_NONZERO",
                     detail="client exit code %s" % exit_code,
-                    client_report={"exit_code": exit_code},
+                    client_report=report,
                     client_terminal=True, replay_allowed=False,
                     next_attempt_required=True,
                 )
