@@ -35,7 +35,7 @@ PURE_FIX_ROLES = frozenset({
 
 DEFAULT_TIER_MODELS: dict[str, dict[str, str]] = {
     "antigravity-cli": {
-        "lightweight": "gemini-4-carbon-medium",
+        "lightweight": "gemini-4-neon-medium",
         "balanced_coding": "gemini-4-hydrogen-medium",
         "review_or_high_risk": "claude-sonnet-5-5-medium",
     },

@@ -79,7 +79,7 @@ class V060CostRouterTests(unittest.TestCase):
                 _provision_trust(data_root)
                 trust_policy.add_trust_root(trusted, providers=["antigravity-cli"], daily_auto_limit=50, data_root=data_root)
 
-                # 1. MCP Lightweight -> gemini-4-carbon-medium
+                # 1. MCP Lightweight -> gemini-4-neon-medium
                 for kind in ("add_tests", "docs", "format", "log_summary"):
                     dry_lw = mcp.call_tool("ah_dispatch_task", {
                         "project": str(proj),
@@ -91,7 +91,7 @@ class V060CostRouterTests(unittest.TestCase):
                         "dry_run": True,
                     })["structuredContent"]
                     self.assertTrue(dry_lw["ok"], dry_lw)
-                    self.assertEqual(dry_lw["model"], "gemini-4-carbon-medium")
+                    self.assertEqual(dry_lw["model"], "gemini-4-neon-medium")
                     self.assertEqual(dry_lw["model_router"]["cost_tier"], "lightweight")
 
                 # 2. MCP Balanced coding -> gemini-4-hydrogen-medium
@@ -172,7 +172,7 @@ class V060CostRouterTests(unittest.TestCase):
                         test_harness=True,
                     ))
                     self.assertEqual(run_lw["status"], "RESULT_READY")
-                    self.assertEqual(run_lw["requested_model"], "gemini-4-carbon-medium")
+                    self.assertEqual(run_lw["requested_model"], "gemini-4-neon-medium")
                     self.assertEqual(run_lw["model_router"]["cost_tier"], "lightweight")
 
                     wf_auto = cli.cmd_workflow_run(SimpleNamespace(
@@ -354,7 +354,7 @@ class V060CostRouterTests(unittest.TestCase):
                 _provision_trust(data_root)
                 trust_policy.add_trust_root(trusted, providers=["antigravity-cli"], daily_auto_limit=50, data_root=data_root)
 
-                # Scenario A: 2 consecutive verify failures trigger escalation carbon -> hydrogen, which fixes syntax
+                # Scenario A: 2 consecutive verify failures trigger escalation neon -> claude (existing ladder), which fixes syntax
                 calls_a = []
 
                 def fake_exec_a(req):
@@ -403,12 +403,12 @@ class V060CostRouterTests(unittest.TestCase):
                 self.assertEqual(wf_a["status"], "SUCCEEDED", wf_a)
                 self.assertTrue(wf_a["escalation"]["triggered"])
                 self.assertTrue(wf_a["escalation"]["executed"])
-                self.assertEqual(wf_a["escalation"]["from_model"], "gemini-4-carbon-medium")
-                self.assertEqual(wf_a["escalation"]["to_model"], "gemini-4-hydrogen-medium")
+                self.assertEqual(wf_a["escalation"]["from_model"], "gemini-4-neon-medium")
+                self.assertEqual(wf_a["escalation"]["to_model"], "claude-sonnet-5-5-medium")
                 self.assertEqual(calls_a, [
-                    ("implement", "gemini-4-carbon-medium"),
-                    ("repair", "gemini-4-carbon-medium"),
-                    ("repair_escalated", "gemini-4-hydrogen-medium"),
+                    ("implement", "gemini-4-neon-medium"),
+                    ("repair", "gemini-4-neon-medium"),
+                    ("repair_escalated", "claude-sonnet-5-5-medium"),
                 ])
 
                 # Scenario B: Escalation to Tier 2 heavy model (claude-sonnet-5-5-medium -> gemini-4-hydrogen-high) is BLOCKED
