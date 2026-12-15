@@ -173,8 +173,16 @@ class RuntimeTests(unittest.TestCase):
         self.task["authority"]["execution_tier"] = "LOCAL_TRUSTED_OWNER"
         # R17-C03：真实 owner 路径必须绑定非空审批纪元（F8 双 None 绕过已封堵）。
         self.task["authority"]["approval_epoch"] = "epoch-owner-preflight"
+        # R17-E04：真实 owner 路径必须携带服务端 Authority Snapshot；本用例
+        # 只验证 preflight/daily 的调用顺序，快照验签由 E04 专项用例覆盖。
+        snapshot = {
+            "schema": "agenthub.authority-snapshot/1",
+            "permission_state": "VERIFIED",
+            "approval_epoch": self.task["authority"]["approval_epoch"],
+        }
         self.grant = HostAttempt(self.task, self.grant.service_id,
-                                 self.task["authority"]["approval_epoch"])
+                                 self.task["authority"]["approval_epoch"],
+                                 authority_snapshot=snapshot)
         clients = fixtures._verified_clients()
         clients["clients"]["codex"].update(real_mode=True, real_preflight_approved=True,
                                           real_status="VERIFIED_REAL_REQUEST")
@@ -191,6 +199,8 @@ class RuntimeTests(unittest.TestCase):
                           side_effect=[{"authorized": False}, {"authorized": True}]) as preflight, \
                 patch.object(trust_policy, "daily_admission",
                              side_effect=trust_policy.DailyAdmissionDenied("LIMIT")) as daily, \
+                patch("agenthub_orchestration.runtime.verify_authority_snapshot",
+                      return_value=snapshot), \
                 patch.object(self.bridge, "execute_step") as send:
             self.assertEqual(self.run_one()["status"], "BLOCKED")
             daily.assert_not_called()

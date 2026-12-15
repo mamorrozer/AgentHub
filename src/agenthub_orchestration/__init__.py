@@ -19,6 +19,23 @@ from .evidence import (
     verify_execution_attestation,
     verification_from_attestation,
 )
+from .authority import (
+    AUTHORITY_SNAPSHOT_REQUIRED,
+    AuthoritySnapshotError,
+    SNAPSHOT_SCHEMA,
+    authority_block,
+    build_authority_snapshot,
+    contract_authority,
+    mint_approval_epoch,
+    parse_approval_epoch,
+    verify_authority_snapshot,
+)
+from .usage import (
+    ACCOUNTING_SCHEMA,
+    build_usage_accounting,
+    process_launch_count,
+    provider_request_count,
+)
 from .contracts import (
     CALLER_ROLES,
     CONTRACT_VERSION,
@@ -76,6 +93,19 @@ __all__ = [
     "issue_execution_attestation",
     "verify_execution_attestation",
     "verification_from_attestation",
+    "ACCOUNTING_SCHEMA",
+    "AUTHORITY_SNAPSHOT_REQUIRED",
+    "AuthoritySnapshotError",
+    "SNAPSHOT_SCHEMA",
+    "authority_block",
+    "build_authority_snapshot",
+    "build_usage_accounting",
+    "contract_authority",
+    "mint_approval_epoch",
+    "parse_approval_epoch",
+    "process_launch_count",
+    "provider_request_count",
+    "verify_authority_snapshot",
     "ExtRegistryAdapter",
     "LaunchBrokerPort",
     "MODEL_SELECTION_MODES",

@@ -36,6 +36,7 @@ for _p in (
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+from agenthub_orchestration.authority import authority_block
 from agenthub_orchestration.mcp_runtime import Invocation
 from agenthub_workers import fs_security, git_context, host_trust, model_routing, owner_lease, provider_cli, trust_policy  # noqa: E402
 from agenthub_workers.manifest import (  # noqa: E402
@@ -563,7 +564,8 @@ def _handle_ah_authorize_check(args: dict[str, Any]) -> dict[str, Any]:
     status = provider_cli.inspect_project_authorization(
         proj, provider, client_key, model, operation_kind=operation_kind
     )
-    decision = Invocation(provider, model, status["authorized"]).prepare()
+    invocation = Invocation(proj, provider, model, status)
+    decision = invocation.prepare()
     lease = status.get("lease") or {}
     troot = status.get("trust_root") or {}
     return _ok({
@@ -581,6 +583,8 @@ def _handle_ah_authorize_check(args: dict[str, Any]) -> dict[str, Any]:
         "provider": provider,
         "model": model,
         "operation_kind": operation_kind,
+        "authority_snapshot": (authority_block(invocation.snapshot)
+                              if invocation.snapshot else None),
         "gates": {
             "prerequisites_ok": status["prerequisites_ok"],
             "policy_ok": status["policy_ok"],
@@ -801,6 +805,10 @@ def _handle_ah_review_git_diff(args: dict[str, Any]) -> dict[str, Any]:
             review_artifact=review_artifact,
             reported_model=str(run_res.get("reported_model") or model),
         )
+    from agenthub_orchestration.usage import build_usage_accounting, process_launch_count, provider_request_count
+    accounting = run_res.get("usage_accounting") or build_usage_accounting(
+        receipt=run_res, test_only=False, adapter_kind=client_key,
+        settlement=run_res.get("quota_settlement"))
     return _ok({
         "schema": "agenthub.mcp.review-git-diff/1",
         "ok": ok,
@@ -827,7 +835,9 @@ def _handle_ah_review_git_diff(args: dict[str, Any]) -> dict[str, Any]:
         "budget_after": run_res.get("budget_after"),
         "git_context": ctx,
         "model_router": route["model_router"],
-        "model_requests": run_res.get("model_requests", 1),
+        "model_requests": provider_request_count(accounting),
+        "process_launches": process_launch_count(accounting),
+        "usage_accounting": accounting,
     })
 
 
@@ -1620,7 +1630,7 @@ def _handle_ah_dispatch_task(args: dict[str, Any], *, delivery_tree: Path | None
             "ok": False,
             "status": "BLOCKED",
             "task_kind": task_kind,
-            "orchestration": Invocation(provider, model, False).prepare(),
+            "orchestration": Invocation(proj, provider, model, auth).prepare(),
             "auth_tier": auth.get("auth_tier"),
             "auth_source": auth.get("auth_source"),
             "reason_code": auth["reason_code"],
@@ -1725,13 +1735,16 @@ def _handle_ah_dispatch_task(args: dict[str, Any], *, delivery_tree: Path | None
     dispatch_prompt = _build_dispatch_prompt(prompt, task_kind, expected_artifacts, ctx)
     if precheck is not None and not precheck.get("ok"):
         dispatch_prompt = f"{dispatch_prompt}\n\n{_format_precheck_prompt_injection(precheck)}"
-    invocation = Invocation(provider, model, True, kind=task_kind, prompt=dispatch_prompt,
+    invocation = Invocation(proj, provider, model, auth, kind=task_kind, prompt=dispatch_prompt,
                             inputs=input_relpaths, outputs=expected_artifacts, timeout=timeout)
     decision = invocation.prepare()
     if decision["status"] != "PREPARED":
         return _ok(dict(schema="agenthub.mcp.dispatch-task/1", ok=False, status="BLOCKED",
                         task_kind=task_kind, reason_code=decision["reason_code"],
-                        orchestration=decision, model_router=route["model_router"], model_requests=0))
+                        orchestration=decision, model_router=route["model_router"],
+                        authority_snapshot=(authority_block(invocation.snapshot)
+                                            if invocation.snapshot else None),
+                        model_requests=0))
     if dry_run:
         return _ok({
             "schema": "agenthub.mcp.dispatch-task/1",
@@ -1752,6 +1765,8 @@ def _handle_ah_dispatch_task(args: dict[str, Any], *, delivery_tree: Path | None
                 "daily_budget": auth.get("daily_budget"),
                 "launch_budget": auth.get("budget"),
             },
+            "authority_snapshot": (authority_block(invocation.snapshot)
+                              if invocation.snapshot else None),
             "model_router": route["model_router"],
             "model_requests": 0,
         })
@@ -1806,6 +1821,9 @@ def _handle_ah_dispatch_task(args: dict[str, Any], *, delivery_tree: Path | None
         "git_context": ctx,
         "model_router": route["model_router"],
         "model_requests": run_res["model_requests"],
+        "process_launches": run_res.get("process_launches"),
+        "usage_accounting": run_res.get("usage_accounting"),
+        "authority_snapshot": run_res.get("authority_snapshot"),
     }
     if precheck is not None:
         out_payload["precheck"] = precheck
@@ -2180,7 +2198,7 @@ def _handle_ah_workflow_run(args: dict[str, Any]) -> dict[str, Any]:
                     stages_copy = dict(state.get("stages") or {})
                     stages_copy[stage] = payload["result"]
                     state["stages"] = stages_copy
-                if "model_requests" in payload:
+                if payload.get("model_requests") is not None:
                     state["workflow_model_requests"] = int(payload["model_requests"])
             _persist_workflow_state(state, captured_data_root)
 
@@ -2191,7 +2209,7 @@ def _handle_ah_workflow_run(args: dict[str, Any]) -> dict[str, Any]:
             state["current_stage"] = None
             state["failed_stage"] = res.get("failed_stage")
             state["stages"] = res.get("stages") or state.get("stages") or {}
-            state["workflow_model_requests"] = int(res.get("model_requests") or 0)
+            state["workflow_model_requests"] = res.get("model_requests")
             state["budget_after"] = res.get("budget_after")
             state["escalation"] = res.get("escalation")
             state["reason_code"] = res.get("reason_code")
@@ -2336,7 +2354,7 @@ def _handle_ah_task_status(args: dict[str, Any]) -> dict[str, Any]:
         "final_report_path": final_report_rel,
         "final_report_exists": final_report_exists,
         "expected_artifacts": rec.get("expected_artifacts") or [],
-        "workflow_model_requests": int(rec.get("workflow_model_requests") or 0),
+        "workflow_model_requests": rec.get("workflow_model_requests"),
         "budget_after": rec.get("budget_after"),
         "model_router": rec.get("model_router"),
         "precheck": rec.get("precheck"),

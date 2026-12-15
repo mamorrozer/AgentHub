@@ -60,7 +60,8 @@ class ParallelTests(unittest.TestCase):
         self.assertTrue(result["ok"], result)
         if self.mode == "tamper":
             (delivery_tree / name).write_text("changed")
-        return dict(**receipt_fields(req), status="RESULT_READY", artifacts=result["artifacts"], reported_model=req["model"])
+        return dict(**receipt_fields(req), status="RESULT_READY", artifacts=result["artifacts"],
+                    reported_model=req["model"], actual_model_requests=1)
 
     def call(self):
         result = mcp.call_tool("ah_parallel_dispatch", self.args)["structuredContent"]

@@ -53,18 +53,23 @@ from agenthub_workers.key_provider import _import_broker_crypto
 
 from .contracts import ContractValidationError
 
-ATTESTATION_SCHEMA = "agenthub.execution-evidence/1"
-SIGNING_DOMAIN = "AH-R17-EXECUTION-EVIDENCE-v1"
+ATTESTATION_SCHEMA_V1 = "agenthub.execution-evidence/1"
+ATTESTATION_SCHEMA = "agenthub.execution-evidence/2"
+ATTESTATION_SCHEMAS = (ATTESTATION_SCHEMA_V1, ATTESTATION_SCHEMA)
+SIGNING_DOMAIN_V1 = "AH-R17-EXECUTION-EVIDENCE-v1"
+SIGNING_DOMAIN = "AH-R17-EXECUTION-EVIDENCE-v2"
 SIGNATURE_FIELD = "signature"
 IDENTITY_KEYS = (
     "task_id", "plan_id", "step_id", "run_id", "attempt_id", "client_id",
 )
-BODY_KEYS = (
+BODY_KEYS_V1 = (
     "schema", "identity", "project_root", "execution_tier", "approval_epoch",
     "result_status", "artifacts_digest", "issued_at",
 )
+# v2 adds the model and the execution channel; a token that cannot name them
+# cannot back a REAL_VERIFIED result for a specific model/service.
+BODY_KEYS = BODY_KEYS_V1 + ("model_id", "service_id")
 
-# fail-closed reason codes (stable, additive to contracts.REASON_CODES)
 EVIDENCE_REQUIRED = "EVIDENCE_REQUIRED"
 EVIDENCE_SIGNATURE_INVALID = "EVIDENCE_SIGNATURE_INVALID"
 EVIDENCE_KEY_MISMATCH = "EVIDENCE_KEY_MISMATCH"
@@ -74,6 +79,8 @@ EVIDENCE_EPOCH_REQUIRED = "EVIDENCE_EPOCH_REQUIRED"
 EVIDENCE_EXPIRED = "EVIDENCE_EXPIRED"
 EVIDENCE_ARTIFACT_MISMATCH = "EVIDENCE_ARTIFACT_MISMATCH"
 EVIDENCE_SCHEME_INVALID = "EVIDENCE_SCHEME_INVALID"
+EVIDENCE_MODEL_MISMATCH = "EVIDENCE_MODEL_MISMATCH"
+EVIDENCE_CHANNEL_MISMATCH = "EVIDENCE_CHANNEL_MISMATCH"
 
 # attestation 有效期上限（秒）；防止无限期复用旧证据。
 MAX_ATTESTATION_AGE_SECONDS = 24 * 3600
@@ -98,7 +105,16 @@ def _canonical_body_bytes(body: dict[str, Any]) -> bytes:
 
 
 def _signing_bytes(body: dict[str, Any]) -> bytes:
-    return SIGNING_DOMAIN.encode("ascii") + b"\x00" + _canonical_body_bytes(body)
+    domain = SIGNING_DOMAIN_V1 if body.get("schema") == ATTESTATION_SCHEMA_V1 else SIGNING_DOMAIN
+    return domain.encode("ascii") + b"\x00" + _canonical_body_bytes(body)
+
+
+def expected_body_keys(schema: Any) -> tuple[str, ...] | None:
+    if schema == ATTESTATION_SCHEMA_V1:
+        return BODY_KEYS_V1
+    if schema == ATTESTATION_SCHEMA:
+        return BODY_KEYS
+    return None
 
 
 def _b64url_encode(raw: bytes) -> str:
@@ -251,6 +267,8 @@ def issue_execution_attestation(
     approval_epoch: str | None,
     result_status: str,
     artifacts: list[dict[str, Any]] | None = None,
+    model_id: str | None = None,
+    service_id: str | None = None,
     trust: dict[str, Any] | None = None,
     signing_key: Any | None = None,
     now: datetime | None = None,
@@ -267,6 +285,10 @@ def issue_execution_attestation(
         approval_epoch = "synthetic"
     if execution_tier != "TEST_ONLY" and (not isinstance(approval_epoch, str) or not approval_epoch.strip()):
         raise ExecutionEvidenceError(EVIDENCE_EPOCH_REQUIRED, "non-test attestation requires approval_epoch")
+    # ``model_id`` / ``service_id`` are optional at this layer but a v2 token
+    # that records them can only back a result for the same model/channel; the
+    # runtime always supplies both.  A token issued without them cannot be used
+    # to verify a model-bound result (contract rejects the downgrade).
     ts = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     body: dict[str, Any] = {
         "schema": ATTESTATION_SCHEMA,
@@ -277,6 +299,8 @@ def issue_execution_attestation(
         "result_status": result_status,
         "artifacts_digest": _artifacts_digest(artifacts),
         "issued_at": ts.isoformat().replace("+00:00", "Z"),
+        "model_id": model_id,
+        "service_id": service_id,
     }
     if signing_key is None:
         key_id, adapter, _ = _authority_signing_key()
@@ -323,6 +347,8 @@ def verify_execution_attestation(
     execution_tier: str,
     result_status: str,
     artifacts: list[dict[str, Any]] | None = None,
+    model_id: str | None = None,
+    service_id: str | None = None,
     now: datetime | None = None,
     trusted_key_ids: set[str] | None = None,
     public_key: Any | None = None,
@@ -340,7 +366,8 @@ def verify_execution_attestation(
     if not isinstance(sig, str) or not sig:
         raise ExecutionEvidenceError(EVIDENCE_SIGNATURE_INVALID, "signature missing")
     body = {k: v for k, v in attestation.items() if k not in (SIGNATURE_FIELD, "authority_key_id")}
-    if body.get("schema") != ATTESTATION_SCHEMA or tuple(sorted(body)) != tuple(sorted(BODY_KEYS)):
+    keys = expected_body_keys(body.get("schema"))
+    if keys is None or tuple(sorted(body)) != tuple(sorted(keys)):
         raise ExecutionEvidenceError(EVIDENCE_SCHEME_INVALID, "attestation schema or fields invalid")
 
     # 身份与项目绑定：任何一处不等同即拒绝。
@@ -367,6 +394,13 @@ def verify_execution_attestation(
         raise ExecutionEvidenceError(EVIDENCE_SCHEME_INVALID, "result_status mismatch")
     if body.get("artifacts_digest") != _artifacts_digest(artifacts):
         raise ExecutionEvidenceError(EVIDENCE_ARTIFACT_MISMATCH, "artifact set changed after attestation")
+    if body.get("schema") == ATTESTATION_SCHEMA_V1 and (model_id is not None or service_id is not None):
+        raise ExecutionEvidenceError(EVIDENCE_SCHEME_INVALID,
+                                     "v1 attestation cannot bind model/channel")
+    if body.get("model_id") != model_id:
+        raise ExecutionEvidenceError(EVIDENCE_MODEL_MISMATCH, "attestation model mismatch")
+    if body.get("service_id") != service_id:
+        raise ExecutionEvidenceError(EVIDENCE_CHANNEL_MISMATCH, "attestation channel mismatch")
 
     issued = _parse_issued_at(body.get("issued_at"))
     if issued is None:
@@ -440,7 +474,8 @@ def verification_from_attestation(
     if not isinstance(sig, str) or not sig:
         raise ExecutionEvidenceError(EVIDENCE_SIGNATURE_INVALID, "signature missing")
     body = {k: v for k, v in attestation.items() if k not in (SIGNATURE_FIELD, "authority_key_id")}
-    if body.get("schema") != ATTESTATION_SCHEMA or tuple(sorted(body)) != tuple(sorted(BODY_KEYS)):
+    keys = expected_body_keys(body.get("schema"))
+    if keys is None or tuple(sorted(body)) != tuple(sorted(keys)):
         raise ExecutionEvidenceError(EVIDENCE_SCHEME_INVALID, "attestation schema or fields invalid")
     key_id = str(attestation.get("authority_key_id") or "")
     issued = _parse_issued_at(body.get("issued_at"))
@@ -491,8 +526,13 @@ def verification_from_attestation(
 
 __all__ = [
     "ATTESTATION_SCHEMA",
+    "ATTESTATION_SCHEMA_V1",
+    "ATTESTATION_SCHEMAS",
+    "BODY_KEYS",
+    "BODY_KEYS_V1",
     "IDENTITY_KEYS",
     "SIGNING_DOMAIN",
+    "SIGNING_DOMAIN_V1",
     "ExecutionEvidenceError",
     "EVIDENCE_REQUIRED",
     "EVIDENCE_SIGNATURE_INVALID",
@@ -503,6 +543,9 @@ __all__ = [
     "EVIDENCE_EXPIRED",
     "EVIDENCE_ARTIFACT_MISMATCH",
     "EVIDENCE_SCHEME_INVALID",
+    "EVIDENCE_MODEL_MISMATCH",
+    "EVIDENCE_CHANNEL_MISMATCH",
+    "expected_body_keys",
     "issue_execution_attestation",
     "verify_execution_attestation",
     "verification_from_attestation",

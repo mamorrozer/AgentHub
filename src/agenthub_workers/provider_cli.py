@@ -1119,6 +1119,10 @@ def _execute_single_run(
             stderr_tail = "\n".join(err_lines)[-2000:]
     detail = str(result.get("detail") or result.get("reason_detail") or result.get("error") or "").strip()
     after = verification.budget(project, provider)
+    from agenthub_orchestration.usage import build_usage_accounting, provider_request_count
+    accounting = build_usage_accounting(
+        receipt=result, test_only=False, adapter_kind=client_key,
+        settlement=result.get("quota_settlement"))
     return {
         "schema": "agenthub.provider-run/1",
         "status": result.get("status"),
@@ -1135,6 +1139,9 @@ def _execute_single_run(
         "artifacts": result.get("artifacts") or [],
         "budget_after": after,
         "quota_settlement": result.get("quota_settlement"),
+        "launch_started": result.get("launch_started"),
+        "usage_accounting": accounting,
+        "model_requests": provider_request_count(accounting),
         "production_eligible": False,
     }
 
@@ -1497,12 +1504,17 @@ def cmd_workflow_run(
     )
 
     stages: dict[str, Any] = {}
-    model_requests = 0
+    # A missing provider observation is UNKNOWN, never an implicit 1.
+    model_requests: int | None = 0
 
     def _record_stage(name, receipt):
         nonlocal model_requests
         stages[name] = receipt
-        model_requests += receipt.get("model_requests", 1)
+        count = receipt.get("model_requests")
+        if model_requests is None or type(count) is not int:
+            model_requests = None
+        else:
+            model_requests += count
         status = receipt.get("status")
         uncertain = status not in {"RESULT_READY", "BLOCKED", "FAILED", "REJECTED", "TIMEOUT", "CANCELLED"}
         _emit(name, "UNCERTAIN" if uncertain else ("DONE" if status == "RESULT_READY" else "FAILED"),

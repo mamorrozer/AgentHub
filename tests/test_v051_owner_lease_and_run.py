@@ -299,6 +299,7 @@ class OwnerLeaseTests(unittest.TestCase):
                     "reason_code": "OK",
                     "reported_model": req["model"],
                     "model_match": True,
+                    "actual_model_requests": 1,
                     "usage": {"total_tokens": 100},
                     "artifacts": [{"path": r, "sha256": "a" * 64, "bytes": 16} for r in req["expected_artifacts"]],
                 }

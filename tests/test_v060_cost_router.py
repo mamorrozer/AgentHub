@@ -581,7 +581,9 @@ class V060CostRouterTests(unittest.TestCase):
                         "precheck_command": "python -m unittest tests/test_pass.py",
                     })["structuredContent"]
                 self.assertEqual(res_code["status"], "RESULT_READY")
-                self.assertEqual(res_code["model_requests"], 1)
+                # R17-E04: process launch proved, provider request did not.
+                self.assertIsNone(res_code["model_requests"])
+                self.assertEqual(res_code["process_launches"], 1)
 
     def test_ah_read_review_report_severity_filter(self):
         with tempfile.TemporaryDirectory() as td:
