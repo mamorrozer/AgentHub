@@ -74,18 +74,26 @@ class WorkerExecutor:
             decision = self.router.evaluate(raw)
             if decision["status"] != "PREPARED":
                 return decision
+            epoch = task["authority"]["approval_epoch"]
+            # 权威门控：非 TEST_ONLY 执行要求两侧 epoch 均为非空字符串且相等。
+            # None == None 不再构成通过（B07 F8 根因）。
+            if not test:
+                if (not isinstance(epoch, str) or not epoch.strip()
+                        or not isinstance(grant.current_epoch, str) or not grant.current_epoch.strip()
+                        or epoch != grant.current_epoch):
+                    return result("BLOCKED", "APPROVAL_EPOCH_REQUIRED")
             if layer == "FULL_GOVERNANCE":
                 # N02 online handoffs still require their dedicated runner.
                 # Never treat a read-only Task Center row as an atomic claim.
                 if not test:
                     return result("BLOCKED", "PERMISSION_DENIED", reason_detail="online runner required")
-                if grant.current_epoch != task["authority"]["approval_epoch"]:
+                if grant.current_epoch != epoch:
                     return result("BLOCKED", "APPROVAL_EPOCH_REQUIRED")
                 center = self.router.control_plane.task_center
                 record = center.get_task(task_id) if center else None
                 if not record or record.get("state") != "APPROVED":
                     return result("BLOCKED", "PERMISSION_DENIED")
-            elif task["authority"]["approval_epoch"] != grant.current_epoch:
+            elif epoch != grant.current_epoch:
                 return result("BLOCKED", "APPROVAL_EPOCH_REQUIRED")
             if tier not in ("TEST_ONLY", "LOCAL_TRUSTED_OWNER"):
                 return result("BLOCKED", "PERMISSION_DENIED")
