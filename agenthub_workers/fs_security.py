@@ -308,9 +308,16 @@ def assert_no_links_in_chain(root, target, *, code: str = "PATH_SYMLINK") -> Non
     """
     root_path = Path(str(root))
     target_path = Path(str(target))
+    root_real = canonical(root_path)
+    target_real = canonical(target_path)
+    if target_real == root_real:
+        for path in (root_path, target_path):
+            kind = reparse_kind(path)
+            if kind is not None:
+                raise PathSafetyError(code, "%s is a %s" % (path, kind))
+        return
     if not containment(root_path, target_path.parent):
         raise PathSafetyError(code, "target escapes the project root: %s" % target_path)
-    root_real = canonical(root_path)
     cursor = target_path
     while True:
         kind = reparse_kind(cursor)

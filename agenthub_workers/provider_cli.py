@@ -1357,12 +1357,15 @@ def cmd_workflow_run(
     timeout = int(args.timeout)
     verify_timeout = int(getattr(args, "verify_timeout", 120))
     escalation_threshold = int(getattr(args, "escalation_threshold", 2))
+    max_rework_rounds = int(getattr(args, "max_rework_rounds", 3))
     if not 1 <= timeout <= 600:
         raise ValueError("timeout must be between 1 and 600 seconds")
     if not 1 <= verify_timeout <= 600:
         raise ValueError("verify_timeout must be between 1 and 600 seconds")
     if not 1 <= escalation_threshold <= 5:
         raise ValueError("escalation_threshold must be between 1 and 5")
+    if not 1 <= max_rework_rounds <= 10:
+        raise ValueError("max_rework_rounds must be between 1 and 10")
 
     raw_provider = getattr(args, "provider", "antigravity-cli")
     raw_impl_model = getattr(args, "implement_model", "gemini-4-hydrogen-medium")
@@ -1592,12 +1595,42 @@ def cmd_workflow_run(
         "threshold": escalation_threshold,
         "consecutive_failures": consecutive_verify_failures,
     }
+    rework_rounds = 0
+    rework_failures: list[dict[str, Any]] = []
+
+    def _rework_breaker_response() -> dict[str, Any]:
+        detail = (
+            f"Rework circuit breaker tripped after {rework_rounds} failed rounds "
+            f"(max_rework_rounds={max_rework_rounds}); hand back for human review."
+        )
+        out = {
+            "schema": "agenthub.provider-workflow-run/1",
+            "status": "FAILED",
+            "failed_stage": "rework_circuit_breaker",
+            "reason_code": "REWORK_CIRCUIT_BREAKER",
+            "reason_detail": detail,
+            "detail": detail,
+            "rework_rounds": rework_rounds,
+            "max_rework_rounds": max_rework_rounds,
+            "rework_failures": rework_failures,
+            "stages": stages,
+            "model_router": router_summary,
+            "escalation": escalation_info,
+            "model_requests": model_requests,
+            "production_eligible": False,
+        }
+        if git_ctx is not None:
+            out["git_context"] = git_ctx
+        return out
+
     if auto_repair and (not verify_ok or (review_artifact and review_ok)):
         repair_inputs = _dedup_relpaths(base_inputs, expected, [review_artifact] if review_artifact and review_ok else [])
         if verify_cmd and not verify_ok:
-            base_attempts = max(1, escalation_threshold - consecutive_verify_failures)
+            base_attempts = min(max_rework_rounds, max(1, escalation_threshold - consecutive_verify_failures))
             last_verify = stages.get("verify") or {}
             for attempt_idx in range(base_attempts):
+                if rework_rounds >= max_rework_rounds:
+                    return _rework_breaker_response()
                 step_name = "repair" if attempt_idx == 0 else f"repair_{attempt_idx + 1}"
                 _emit(step_name, "RUNNING", {"model": implement_model})
                 err_hint = ""
@@ -1657,8 +1690,17 @@ def cmd_workflow_run(
                 if verify_ok:
                     break
                 consecutive_verify_failures += 1
+                rework_rounds += 1
+                rework_failures.append({
+                    "round": rework_rounds,
+                    "stage": step_name,
+                    "exit_code": v_cur.get("exit_code"),
+                    "summary": str(v_cur.get("output_tail") or "")[-300:],
+                })
 
             escalation_info["consecutive_failures"] = consecutive_verify_failures
+            if not verify_ok and rework_rounds >= max_rework_rounds:
+                return _rework_breaker_response()
             if not verify_ok and consecutive_verify_failures >= escalation_threshold:
                 esc_model = model_routing.next_escalation_model(
                     provider,
@@ -1734,6 +1776,16 @@ def cmd_workflow_run(
                             stages["final_verify"] = v_esc
                             verify_ok = bool(v_esc["ok"])
                             _emit("final_verify", "DONE" if verify_ok else "FAILED", {"result": v_esc})
+                            if not verify_ok:
+                                rework_rounds += 1
+                                rework_failures.append({
+                                    "round": rework_rounds,
+                                    "stage": "repair_escalated",
+                                    "exit_code": v_esc.get("exit_code"),
+                                    "summary": str(v_esc.get("output_tail") or "")[-300:],
+                                })
+                                if rework_rounds >= max_rework_rounds:
+                                    return _rework_breaker_response()
         else:
             _emit("repair", "RUNNING", {"model": implement_model})
             repair_prompt = (
@@ -2245,6 +2297,7 @@ def main(argv: list[str] | None = None) -> int:
     p_wf.add_argument("--task-kind", default="coding")
     p_wf.add_argument("--risk", default="low", choices=["low", "medium", "high", "critical"])
     p_wf.add_argument("--escalation-threshold", type=int, default=2)
+    p_wf.add_argument("--max-rework-rounds", type=int, default=3)
     p_wf.add_argument("--effort", default=None)
     p_wf.add_argument("--grant-launches", type=int, default=10)
     p_wf.add_argument("--hours", type=int, default=8)

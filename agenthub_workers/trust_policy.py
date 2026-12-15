@@ -530,14 +530,14 @@ _active_debit = ContextVar("agenthub_daily_debit", default=None)
 
 @contextmanager
 def daily_admission(*, project, provider, model, operation_kind, inputs, expected_artifacts, attempt_id):
-    if owner_lease.verify_active_lease(cwd=project, provider=provider) is not None:
-        yield None
-        return
     decision = evaluate_tiered_authorization(
         project=project, provider=provider, model=model, operation_kind=operation_kind,
         inputs=inputs, expected_artifacts=expected_artifacts,
     )
     if not decision.get("auto_allowed") or not decision.get("trust_root"):
+        if owner_lease.verify_active_lease(cwd=project, provider=provider) is not None:
+            yield None
+            return
         raise DailyAdmissionDenied(decision["reason_code"] + ": " + decision["reason_detail"])
     root = decision["trust_root"]
     root_id = str(root["root_id"])

@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 from agenthub_workers import (
     agenthub_mcp as mcp,
+    fs_security,
     host_trust,
     owner_lease,
     provider_cli as cli,
@@ -380,6 +381,39 @@ class TrustRootThreeTierTests(unittest.TestCase):
                 with patch.object(sys.stdin, "isatty", return_value=False):
                     admitted = port._admit(req)
                     self.assertTrue(admitted["report"]["ready"])
+
+    def test_assert_no_links_in_chain_allows_root_equal_target(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td).resolve()
+            data_root = root / "data"
+            repo = root / "SingleRepo"
+            sub = repo / "src"
+            sub.mkdir(parents=True)
+
+            # root == target should succeed without checking containment(root, target.parent)
+            fs_security.assert_no_links_in_chain(repo, repo, code="TRUST_ROOT_SYMLINK_ESCAPE")
+            # strictly under root should succeed
+            fs_security.assert_no_links_in_chain(repo, sub, code="TRUST_ROOT_SYMLINK_ESCAPE")
+            # outside root should still raise
+            with self.assertRaises(fs_security.PathSafetyError) as ctx:
+                fs_security.assert_no_links_in_chain(repo, root, code="TRUST_ROOT_SYMLINK_ESCAPE")
+            self.assertEqual(ctx.exception.code, "TRUST_ROOT_SYMLINK_ESCAPE")
+
+            # Single-repo trust root evaluated on the repo root itself should be auto-allowed
+            with patch.dict(os.environ, {"AGENTHUB_DATA_ROOT_MODE": "test", "AGENTHUB_TEST_DATA_ROOT": str(data_root)}), \
+                    patch("agenthub_data_root.resolve", return_value=data_root), \
+                    patch("agenthub_workers.host_trust._resolve_data_root", return_value=data_root):
+                _provision_trust(data_root)
+                trust_policy.add_trust_root(repo, data_root=data_root)
+                ev = trust_policy.evaluate_tiered_authorization(
+                    project=repo,
+                    provider="antigravity-cli",
+                    model="claude-sonnet-5-5-medium",
+                    operation_kind="readonly_review",
+                    data_root=data_root,
+                )
+                self.assertTrue(ev["auto_allowed"])
+                self.assertEqual(ev["reason_code"], "OK")
 
 
 if __name__ == "__main__":

@@ -112,8 +112,12 @@ def resolve_provider_and_model(
     goal: str = "",
     files_touched: int = 1,
     needs_review: bool = False,
+    force_override: bool = False,
+    override_quota_gate: bool = False,
+    live_quota: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     from agenthub_model_router import integration as router_integration
+    from . import agy_quota
 
     proj = Path(project).resolve()
     role_norm = str(role or "coding").strip().lower()
@@ -207,6 +211,51 @@ def resolve_provider_and_model(
         final_provider = base_provider
         final_model = base_model
 
+    quota = live_quota if live_quota is not None else agy_quota.get_live_quota()
+    posture = agy_quota.evaluate_quota_posture(quota) if isinstance(quota, dict) else {
+        "mode": "NORMAL",
+        "thin_hub_recommended": False,
+        "advisor_circuit_open": False,
+    }
+    override_active = bool(force_override or override_quota_gate)
+    is_advisor_call = (tier == "review_or_high_risk") or ("claude" in final_model.lower())
+    if (
+        final_provider == "antigravity-cli"
+        and is_advisor_call
+        and posture.get("advisor_circuit_open")
+        and not override_active
+    ):
+        claude_pct = ((quota or {}).get("claude_gpt") or {}).get("remaining_pct")
+        detail = (
+            f"Claude/advisor quota pool ({claude_pct}%) is below "
+            f"{agy_quota.ADVISOR_CIRCUIT_THRESHOLD_PCT:.0f}% threshold; "
+            "pass force_override=true to bypass."
+        )
+        return {
+            "ok": False,
+            "blocked": True,
+            "reason_code": "ADVISOR_QUOTA_CIRCUIT_OPEN",
+            "reason_detail": detail,
+            "cost_tier": tier,
+            "thin_hub_recommended": bool(posture.get("thin_hub_recommended")),
+            "quota_mode": posture.get("mode", "NORMAL"),
+            "model_router": {
+                "decision": mr.get("decision"),
+                "code": "ADVISOR_QUOTA_CIRCUIT_OPEN",
+                "active": bool(mr.get("active")),
+                "applied": False,
+                "cost_tier": tier,
+                "task_kind": task_dict.get("kind"),
+                "risk": task_dict.get("risk"),
+                "selected_provider": final_provider,
+                "selected_model": final_model,
+                "selection_source": "quota_circuit_breaker",
+                "thin_hub_recommended": bool(posture.get("thin_hub_recommended")),
+                "quota_mode": posture.get("mode", "NORMAL"),
+                "reasons": list(mr.get("reasons") or []) + [detail],
+            },
+        }
+
     return {
         "ok": True,
         "blocked": False,
@@ -214,6 +263,8 @@ def resolve_provider_and_model(
         "client_key": client_key_for_provider(final_provider),
         "model": final_model,
         "cost_tier": tier,
+        "thin_hub_recommended": bool(posture.get("thin_hub_recommended")),
+        "quota_mode": posture.get("mode", "NORMAL"),
         "model_router": {
             "decision": mr.get("decision"),
             "code": mr.get("code"),
@@ -225,6 +276,9 @@ def resolve_provider_and_model(
             "selected_provider": final_provider,
             "selected_model": final_model,
             "selection_source": routed.get("selection_source"),
+            "thin_hub_recommended": bool(posture.get("thin_hub_recommended")),
+            "quota_mode": posture.get("mode", "NORMAL"),
+            "quota_override": override_active,
             "reasons": list(mr.get("reasons") or []),
         },
     }

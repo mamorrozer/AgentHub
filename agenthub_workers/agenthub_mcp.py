@@ -526,11 +526,14 @@ def _summarize_report(content: str) -> dict[str, Any]:
 
 
 def _handle_ah_status(args: dict[str, Any]) -> dict[str, Any]:
+    from . import agy_quota
+
     raw_proj = args.get("project")
     proj_str = str(_resolve_project_dir(raw_proj)) if raw_proj else None
     doc = provider_cli.cmd_doctor(argparse.Namespace(project=proj_str))
     leases = owner_lease.list_leases()
     trust_roots = trust_policy.list_trust_roots()
+    live_quota = agy_quota.get_live_quota()
     return _ok({
         "schema": "agenthub.mcp.status/1",
         "ok": True,
@@ -540,6 +543,7 @@ def _handle_ah_status(args: dict[str, Any]) -> dict[str, Any]:
         "project": doc.get("project"),
         "leases": leases,
         "trust_roots": trust_roots,
+        "live_quota": live_quota,
         "next_steps": doc.get("next_steps"),
         "model_requests": 0,
     })
@@ -632,6 +636,7 @@ def _handle_ah_review_git_diff(args: dict[str, Any]) -> dict[str, Any]:
         goal=focus or "",
         files_touched=len(extra_inputs or []) or 1,
         needs_review=True,
+        force_override=bool(args.get("force_override") or args.get("override_quota_gate")),
     )
     if route["blocked"]:
         return _ok({
@@ -1082,6 +1087,34 @@ def _load_project_allowed_commands(proj: Path) -> set[str]:
     return out
 
 
+def _resolve_project_venv_dir(proj: Path) -> Path | None:
+    bin_dir = proj / ".venv" / ("Scripts" if os.name == "nt" else "bin")
+    try:
+        resolved = _no_link_components(bin_dir, proj)
+    except Exception:
+        return None
+    return resolved if resolved.is_dir() else None
+
+
+def _resolve_project_venv_exe(proj: Path, exe_name: str) -> Path | None:
+    venv_dir = _resolve_project_venv_dir(proj)
+    if venv_dir is None:
+        return None
+    if os.name == "nt":
+        names = ["python.exe"] if exe_name in ("python", "python3", "py") else [f"{exe_name}.exe", exe_name]
+    else:
+        names = ["python3", "python"] if exe_name in ("python", "python3", "py") else [exe_name]
+    for name in names:
+        cand = venv_dir / name
+        try:
+            resolved = _no_link_components(cand, proj)
+        except Exception:
+            continue
+        if _regular_file(resolved):
+            return resolved
+    return None
+
+
 def _validate_local_check_command(
     raw_command: Any,
     proj: Path,
@@ -1174,7 +1207,8 @@ def _validate_local_check_command(
                         return None, "SCRIPT_NOT_FOUND", f"Script not found inside project: {sp!r}"
                 except Exception:
                     return None, "PATH_TRAVERSAL_REFUSED", f"Script escapes project root: {sp!r}"
-        resolved_exe = sys.executable
+        venv_py = _resolve_project_venv_exe(proj, exe_name)
+        resolved_exe = str(venv_py) if venv_py is not None else sys.executable
         return [resolved_exe, *args_list], None, None
 
     if exe_name == "node":
@@ -1191,7 +1225,9 @@ def _validate_local_check_command(
     elif exe_name == "cmake" and "-P" in args_list:
         return None, "DANGEROUS_COMMAND_BLOCKED", "cmake -P script mode is blocked."
 
-    return [exe_raw, *args_list], None, None
+    venv_tool = _resolve_project_venv_exe(proj, exe_name)
+    resolved_cmd_exe = str(venv_tool) if venv_tool is not None else exe_raw
+    return [resolved_cmd_exe, *args_list], None, None
 
 
 def _summarize_check_output(raw_text: str, exit_code: int, max_chars: int) -> tuple[str, list[str], bool]:
@@ -1331,12 +1367,17 @@ def _execute_local_check_core(
             "model_requests": 0,
         }
 
+    run_env = {k: v for k, v in os.environ.items() if k.upper() != "PYTHONPATH"}
+    venv_dir = _resolve_project_venv_dir(proj)
+    if venv_dir is not None:
+        cur_path = run_env.get("PATH") or ""
+        run_env["PATH"] = f"{venv_dir}{os.pathsep}{cur_path}" if cur_path else str(venv_dir)
     started = time.monotonic()
     try:
         proc = subprocess.run(
             argv,
             cwd=str(work_dir),
-            env={k: v for k, v in os.environ.items() if k.upper() != "PYTHONPATH"},
+            env=run_env,
             shell=False,
             capture_output=True,
             text=True,
@@ -1539,6 +1580,7 @@ def _handle_ah_dispatch_task(args: dict[str, Any], *, delivery_tree: Path | None
         risk=risk,
         goal=prompt,
         files_touched=len(raw_expected),
+        force_override=bool(args.get("force_override") or args.get("override_quota_gate")),
     )
     if route["blocked"]:
         return _ok({
