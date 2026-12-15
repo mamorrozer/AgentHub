@@ -34,7 +34,7 @@ from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
 
-from agenthub_workers import agy_quota
+from agenthub_workers import agy_quota, model_routing
 
 _OMIT = object()
 
@@ -991,6 +991,178 @@ class KnownDefectProposedFixTests(_TempRootMixin, unittest.TestCase):
         gem = parsed["gemini"]
         self.assertEqual(gem["remaining_pct"], 20.0)
         self.assertEqual(gem["5h"]["remaining_pct"], 20.0)
+
+
+# --------------------------------------------------------------------------- #
+# 9. R17-C05: numeric/structural edge cases and UNKNOWN posture consumers
+# --------------------------------------------------------------------------- #
+class NumericAndStructuralEdgeCaseTests(unittest.TestCase):
+    """真实反例：未知数值不得被转换成 0 或额度充足。"""
+
+    INVALID_PCTS = (
+        float("nan"), float("inf"), float("-inf"),
+        -0.1, -1, 100.1, 1e9,
+    )
+
+    def test_invalid_posture_percentages_never_mean_normal(self):
+        """NaN/Inf/负数/超范围比例在 posture 层必须视为未知，而不是 NORMAL/RECOVERY。"""
+        for pct in self.INVALID_PCTS:
+            with self.subTest(gemini_pct=repr(pct)):
+                out = agy_quota.evaluate_quota_posture({
+                    "gemini": {"remaining_pct": pct},
+                    "claude_gpt": {"remaining_pct": None},
+                })
+                self.assertEqual(out["mode"], "UNKNOWN")
+                self.assertIsNone(out["thin_hub_recommended"])
+                self.assertIsNone(out["advisor_circuit_open"])
+
+            with self.subTest(claude_pct=repr(pct)):
+                out = agy_quota.evaluate_quota_posture({
+                    "gemini": {"remaining_pct": None},
+                    "claude_gpt": {"remaining_pct": pct},
+                })
+                self.assertEqual(out["mode"], "UNKNOWN")
+                self.assertIsNone(out["thin_hub_recommended"])
+                self.assertIsNone(out["advisor_circuit_open"])
+
+    def test_negative_extreme_does_not_become_recovery(self):
+        """负数不是“耗尽额度”，而是未知值；不得假造 RECOVERY 姿态。"""
+        out = agy_quota.evaluate_quota_posture({
+            "gemini": {"remaining_pct": -5.0},
+            "claude_gpt": {"remaining_pct": -5.0},
+        })
+        self.assertEqual(out["mode"], "UNKNOWN")
+
+    def test_invalid_nested_pool_types_do_not_crash_and_stay_unknown(self):
+        # None / 空 dict 是 A11 既定的合法缺失（NORMAL），不在此列。
+        for bad in ("oops", 5, [], [0.5], True):
+            with self.subTest(bad=repr(bad)):
+                out = agy_quota.evaluate_quota_posture({
+                    "gemini": bad, "claude_gpt": bad,
+                })
+                self.assertEqual(out["mode"], "UNKNOWN")
+                self.assertIsNone(out["thin_hub_recommended"])
+                self.assertIsNone(out["advisor_circuit_open"])
+
+    def test_illegal_nested_bucket_fields_are_ignored(self):
+        payload = make_payload(
+            gemini_group(
+                make_bucket("gemini-4-5h", window=["5h"], fraction=0.5),
+                make_bucket("gemini-4-7d", "7d", {"value": 0.5}),
+            ),
+            claude_group(
+                make_bucket("claude-sonnet-5h", "5h", 0.05),
+            ),
+        )
+        out = agy_quota.parse_agy_usage(payload)
+        self.assertIsNone(out["gemini"]["5h"])
+        self.assertIsNone(out["gemini"]["7d"])
+        self.assertEqual(out["claude_gpt"]["remaining_pct"], 5.0)
+        self.assertEqual(out["status"], "partial")
+
+    def test_duplicate_window_keeps_tightest_even_when_invalid_first(self):
+        out = parse(gemini_group(
+            make_bucket("gemini-4-5h", "5h", "bad"),
+            make_bucket("gemini-4-5h", "5h", 0.20),
+        ))
+        self.assertEqual(out["gemini"]["window_label"], "5h")
+        self.assertEqual(out["gemini"]["remaining_pct"], 20.0)
+        self.assertEqual(out["gemini"]["5h"]["remaining_pct"], 20.0)
+
+    def test_duplicate_window_keeps_tightest_even_when_tighter_is_last(self):
+        out = parse(gemini_group(
+            make_bucket("gemini-4-5h", "5h", 0.80),
+            make_bucket("gemini-4-5h", "5h", 0.20),
+        ))
+        self.assertEqual(out["gemini"]["remaining_pct"], 20.0)
+        self.assertEqual(out["gemini"]["5h"]["remaining_pct"], 20.0)
+
+    def test_single_missing_window_pool_is_partial_not_unknown(self):
+        out = parse(gemini_group(
+            make_bucket("gemini-4-5h", "5h", 0.5),
+        ))
+        self.assertEqual(out["status"], "partial")
+        self.assertIsNone(out["gemini"]["7d"])
+        self.assertEqual(out["gemini"]["remaining_pct"], 50.0)
+
+
+class CorruptCacheEdgeCaseTests(_TempRootMixin, unittest.TestCase):
+    """损坏/伪造缓存不得提供假资格；未知对象必须走 refetch。"""
+
+    def _live(self):
+        with patch.object(agy_quota, "_resolve_pinned_agy", return_value=(self.fake_bin, None)):
+            with patch.object(agy_quota.subprocess, "run",
+                              return_value=completed(dual_pool_payload())) as run_mock:
+                return agy_quota.get_live_quota(data_root=self.data_root, ttl_seconds=60.0), run_mock
+
+    def _assert_refetched(self, cached_payload):
+        self.write_cache(cached_payload)
+        out, run_mock = self._live()
+        self.assertEqual(run_mock.call_count, 1)
+        self.assertFalse(out["cache_hit"])
+        self.assertEqual(out["status"], "ok")
+        self.assertEqual(out["gemini"]["remaining_pct"], 50.0)
+
+    def test_cache_with_nan_pool_is_refetched(self):
+        cached = agy_quota.parse_agy_usage(dual_pool_payload())
+        cached["gemini"]["remaining_pct"] = float("nan")
+        text = json.dumps(cached).replace("NaN", '"NaN"')  # 明确构造 JSON 可读的非法值
+        self._assert_refetched(text)
+
+    def test_cache_with_infinity_pool_is_refetched(self):
+        cached = agy_quota.parse_agy_usage(dual_pool_payload())
+        cached["claude_gpt"]["remaining_pct"] = float("inf")
+        text = json.dumps(cached).replace("Infinity", '"Infinity"')
+        self._assert_refetched(text)
+
+    def test_cache_with_invalid_nested_pool_type_is_refetched(self):
+        cached = agy_quota.parse_agy_usage(dual_pool_payload())
+        cached["gemini"]["5h"] = "healthy"
+        self._assert_refetched(cached)
+
+    def test_cache_with_invalid_posture_is_recomputed(self):
+        cached = agy_quota.parse_agy_usage(dual_pool_payload(gemini_5h=0.1))
+        cached["mode"] = "NORMAL"
+        cached["thin_hub_recommended"] = False
+        self.write_cache(cached)
+        out = agy_quota.get_live_quota(data_root=self.data_root, ttl_seconds=60.0)
+        # 现有 cached.update(posture) 必须覆盖伪造字段；测试确认这个覆盖链未断。
+        self.assertTrue(out["cache_hit"])
+        self.assertEqual(out["mode"], "RECOVERY")
+        self.assertTrue(out["thin_hub_recommended"])
+
+
+class UnknownQuotaConsumerAuditTests(unittest.TestCase):
+    """只读审计：记录 UNKNOWN+NORMAL 姿态被执行门禁误判为可执行的跨范围缺陷。
+
+    本测试不修复消费者，仅把当前缺陷行为固化为可复现证据。
+    修复归属 model_routing.py（本任务不允许修改），届时此测试需随门禁修复更新。
+    """
+
+    @unittest.expectedFailure
+    def test_audit_unknown_quota_is_currently_treated_as_executable(self):
+        """expectedFailure = 已复现、待跨范围修复；修复后 unexpected success 提示更新。"""
+        with tempfile.TemporaryDirectory() as td:
+            proj = Path(td)
+            unknown = agy_quota.parse_agy_usage({})
+            self.assertEqual(unknown["status"], "UNKNOWN")
+            # agy_quota 自身：UNKNOWN + 合法缺失 -> NORMAL（A11 既有语义）。
+            self.assertEqual(unknown["mode"], "NORMAL")
+            self.assertFalse(unknown["thin_hub_recommended"])
+            self.assertFalse(unknown["advisor_circuit_open"])
+
+            route = model_routing.resolve_provider_and_model(
+                project=proj,
+                provider="antigravity-cli",
+                model="claude-sonnet-5-5-medium",
+                role="review",
+                needs_review=True,
+                live_quota=unknown,
+            )
+            # 期望行为（跨范围缺陷，当前失败 -> expectedFailure）：
+            # 门禁必须阻断 UNKNOWN 配额的高风险路由，不能当成额度充足。
+            self.assertFalse(route["ok"], "UNKNOWN 配额不应被当成可执行资格")
+            self.assertTrue(route["blocked"], "UNKNOWN 配额应触发阻断")
 
 
 if __name__ == "__main__":
