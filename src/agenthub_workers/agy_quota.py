@@ -112,6 +112,11 @@ def _pool_remaining_pct(quota: dict[str, Any], key: str) -> float | int | None:
     return pct
 
 
+def pool_remaining_pct(quota: dict[str, Any], key: str) -> float | int | None:
+    """Public read-only view of a usable pool percentage (``None`` = unknown)."""
+    return _pool_remaining_pct(quota, key)
+
+
 def _is_valid_pool_shape(pool: Any) -> bool:
     """A present pool must be a dict; None/empty dict are legitimate absence."""
     return pool is None or isinstance(pool, dict)
@@ -359,4 +364,5 @@ __all__ = [
     "fetch_agy_usage",
     "get_live_quota",
     "parse_agy_usage",
+    "pool_remaining_pct",
 ]

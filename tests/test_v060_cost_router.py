@@ -15,6 +15,16 @@ from unittest.mock import patch
 from agenthub_workers import agenthub_mcp as mcp, host_trust, provider_cli as cli, trust_policy
 
 
+# R17-D05: advisor routes now fail closed on an unmeasured quota. These tests
+# exercise real CLI/MCP routing, so they must supply a measured pool instead of
+# depending on whatever `agy usage` happens to return on the build machine.
+_HEALTHY_QUOTA = {
+    "status": "ok",
+    "gemini": {"remaining_pct": 90.0},
+    "claude_gpt": {"remaining_pct": 90.0},
+}
+
+
 def _git(cwd: Path, *args: str) -> None:
     subprocess.run(
         ["git", "-C", str(cwd), *args],
@@ -77,7 +87,8 @@ class V060CostRouterTests(unittest.TestCase):
                     patch("agenthub_workers.host_trust._resolve_data_root", return_value=data_root), \
                     patch.object(cli, "_discover_antigravity_readonly", return_value=discover_ok), \
                     patch.object(cli, "get_provider_override", return_value={"executable": str(fake_exe), "executable_sha256": sha}), \
-                    patch.object(runtime_probe, "valid", return_value=True):
+                    patch.object(runtime_probe, "valid", return_value=True), \
+                    patch("agenthub_workers.agy_quota.get_live_quota", return_value=_HEALTHY_QUOTA):
                 _provision_trust(data_root)
                 trust_policy.add_trust_root(trusted, providers=["antigravity-cli"], daily_auto_limit=50, data_root=data_root)
 
@@ -256,7 +267,8 @@ class V060CostRouterTests(unittest.TestCase):
                     patch("agenthub_workers.host_trust._resolve_data_root", return_value=data_root), \
                     patch.object(cli, "_discover_antigravity_readonly", return_value=discover_ok), \
                     patch.object(cli, "get_provider_override", return_value={"executable": str(fake_exe), "executable_sha256": sha}), \
-                    patch.object(runtime_probe, "valid", return_value=True):
+                    patch.object(runtime_probe, "valid", return_value=True), \
+                    patch("agenthub_workers.agy_quota.get_live_quota", return_value=_HEALTHY_QUOTA):
                 _provision_trust(data_root)
                 trust_policy.add_trust_root(trusted, providers=["antigravity-cli"], data_root=data_root)
 
@@ -305,7 +317,8 @@ class V060CostRouterTests(unittest.TestCase):
                     patch("agenthub_workers.host_trust._resolve_data_root", return_value=data_root), \
                     patch.object(cli, "_discover_antigravity_readonly", return_value=discover_ok), \
                     patch.object(cli, "get_provider_override", return_value={"executable": str(fake_exe), "executable_sha256": sha}), \
-                    patch.object(runtime_probe, "valid", return_value=True):
+                    patch.object(runtime_probe, "valid", return_value=True), \
+                    patch("agenthub_workers.agy_quota.get_live_quota", return_value=_HEALTHY_QUOTA):
                 _provision_trust(data_root)
                 trust_policy.add_trust_root(trusted, providers=["antigravity-cli"], data_root=data_root)
 
@@ -352,7 +365,8 @@ class V060CostRouterTests(unittest.TestCase):
                     patch("agenthub_workers.host_trust._resolve_data_root", return_value=data_root), \
                     patch.object(cli, "_discover_antigravity_readonly", return_value=discover_ok), \
                     patch.object(cli, "get_provider_override", return_value={"executable": str(fake_exe), "executable_sha256": sha}), \
-                    patch.object(runtime_probe, "valid", return_value=True):
+                    patch.object(runtime_probe, "valid", return_value=True), \
+                    patch("agenthub_workers.agy_quota.get_live_quota", return_value=_HEALTHY_QUOTA):
                 _provision_trust(data_root)
                 trust_policy.add_trust_root(trusted, providers=["antigravity-cli"], daily_auto_limit=50, data_root=data_root)
 
@@ -486,7 +500,8 @@ class V060CostRouterTests(unittest.TestCase):
                     patch("agenthub_workers.host_trust._resolve_data_root", return_value=data_root), \
                     patch.object(cli, "_discover_antigravity_readonly", return_value=discover_ok), \
                     patch.object(cli, "get_provider_override", return_value={"executable": str(fake_exe), "executable_sha256": sha}), \
-                    patch.object(runtime_probe, "valid", return_value=True):
+                    patch.object(runtime_probe, "valid", return_value=True), \
+                    patch("agenthub_workers.agy_quota.get_live_quota", return_value=_HEALTHY_QUOTA):
                 _provision_trust(data_root)
                 trust_policy.add_trust_root(trusted, providers=["antigravity-cli"], daily_auto_limit=20, data_root=data_root)
 

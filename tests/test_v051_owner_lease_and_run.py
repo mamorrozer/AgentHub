@@ -16,6 +16,15 @@ from agenthub_workers import host_trust, owner_lease, provider_cli as cli
 from agenthub_workers.broker_port import BrokerError, HostLaunchBrokerPort, build_launch_request
 
 
+# R17-D05: the advisor route fails closed on an unmeasured quota, so workflow
+# tests pin a measured healthy pool instead of depending on ambient `agy` state.
+_HEALTHY_QUOTA = {
+    "status": "ok",
+    "gemini": {"remaining_pct": 90.0},
+    "claude_gpt": {"remaining_pct": 90.0},
+}
+
+
 class _DummyBroker:
     is_host_broker = True
     supports_real_mode = True
@@ -303,6 +312,7 @@ class OwnerLeaseTests(unittest.TestCase):
                     patch.object(runtime_probe, "valid", return_value=True), \
                     patch.object(owner_lease, "grant_lease", return_value={"lease_id": "lease-mock", "expires_at": "2099-01-01T00:00:00Z"}), \
                     patch.object(owner_lease, "verify_active_lease", return_value={"lease_id": "lease-mock", "expires_at": "2099-01-01T00:00:00Z"}), \
+                    patch("agenthub_workers.agy_quota.get_live_quota", return_value=_HEALTHY_QUOTA), \
                     patch.object(bridge, "execute_step", side_effect=fake_execute_step):
                 auth = cli.cmd_authorize(SimpleNamespace(
                     project=str(proj), provider="antigravity-cli", model="gemini-4-hydrogen-medium",

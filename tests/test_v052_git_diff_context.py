@@ -13,6 +13,15 @@ from unittest.mock import patch
 from agenthub_workers import git_context, owner_lease, provider_cli as cli
 
 
+# R17-D05: advisor routes fail closed on an unmeasured quota; pin a measured
+# healthy pool so these routing tests do not depend on the build machine.
+_HEALTHY_QUOTA = {
+    "status": "ok",
+    "gemini": {"remaining_pct": 90.0},
+    "claude_gpt": {"remaining_pct": 90.0},
+}
+
+
 def _git(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["git", "-C", str(cwd), *args],
@@ -210,6 +219,7 @@ class GitDiffContextTests(unittest.TestCase):
                     patch.object(runtime_probe, "valid", return_value=True), \
                     patch.object(owner_lease, "grant_lease", return_value={"lease_id": "lease-mock", "expires_at": "2099-01-01T00:00:00Z"}), \
                     patch.object(owner_lease, "verify_active_lease", return_value={"lease_id": "lease-mock", "expires_at": "2099-01-01T00:00:00Z"}), \
+                    patch("agenthub_workers.agy_quota.get_live_quota", return_value=_HEALTHY_QUOTA), \
                     patch.object(bridge, "execute_step", side_effect=fake_execute_step):
                 res = cli.cmd_run(SimpleNamespace(
                     project=str(proj),
