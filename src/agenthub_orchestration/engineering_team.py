@@ -66,10 +66,19 @@ def load(cfg, project_id, goal):
                 "need four dedicated services")
         inputs = names(spec["inputs"], 12)
         outputs = names(spec["outputs"], 12)
-        checks = names(spec["checks"], 32)
+        pins = spec["checks"]
+        require(isinstance(pins, dict) and all(isinstance(v, str)
+                and re.fullmatch("[a-f0-9]{64}", v) for v in pins.values()),
+                "every review check requires an expected SHA-256")
+        checks = names(list(pins), 32)
+        require(len(outputs) >= 2, "each implementation role needs a write scope")
         all_names = sorted(set(inputs + outputs))
         names(all_names, 24)
         for name in outputs:
+            reserved = {"CON", "AUX", "PRN", "NUL", *{"COM%d" % i for i in range(1, 10)},
+                        *{"LPT%d" % i for i in range(1, 10)}}
+            require(not any(part.split(".", 1)[0].upper() in reserved for part in name.split("/")),
+                    "reserved output filename")
             require(not p._sensitive(name) and not any(
                 other.casefold().startswith(name.casefold() + "/") for other in all_names),
                 "ambiguous or sensitive destination")
@@ -77,7 +86,7 @@ def load(cfg, project_id, goal):
             require(name in inputs or not target.exists(), "existing output must be an input")
         engine = Path(__file__).resolve().parents[1] / "engine"
         context = dict(schema="agenthub.synthetic-team/1", goal=goal, outputs=outputs, checks=checks,
-                       manifest_sha256=spec["sha256"], roles=roles,
+                       manifest_sha256=spec["sha256"], roles=roles, expected_sha256=pins,
                        worker_sha256=p.sha256_file(engine / "async_worker.py"),
                        runner_sha256=p.sha256_file(engine / "team_runner.py"))
         units = []
@@ -96,6 +105,8 @@ def load(cfg, project_id, goal):
         require(len({s.script_sha256 for s in profile.services}) == len(ROLES),
                 "independent role implementations required")
         return Team(profile, units)
+    except p.DraftError:
+        raise
     except (KeyError, OSError, TypeError, HostProfileError, ValueError) as exc:
         raise p.DraftError("TEAM_CONFIGURATION", "invalid or changed team configuration") from exc
 

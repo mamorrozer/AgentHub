@@ -57,6 +57,7 @@ def checked_review(review, spec):
     for name, item in review.items():
         require(isinstance(item, dict) and set(item) == {"actual", "expected"}
                 and item["expected"] not in (None, "", [], {})
+                and sha256(encode(item["expected"])).hexdigest() == spec["expected_sha256"][name]
                 and encode(item["actual"]) == encode(item["expected"]), "check failed: " + name)
 
 
@@ -119,6 +120,7 @@ def execute(request, root):
     report = dict(schema="agenthub.team-review/1", goal=spec["goal"], test_only=True,
                   inputs=request["inputs"], dependencies=request["dependencies"],
                   roles=spec["roles"], checks=review, changed=spec["outputs"],
+                  expected_sha256=spec["expected_sha256"],
                   manifest_sha256=spec["manifest_sha256"], archive_sha256=sha256(archive).hexdigest(),
                   files={path: sha256(text.encode("utf8")).hexdigest() for path, text in candidate.items()})
     return {"candidate.zip": archive, "review.json": encode(report)}
