@@ -10,6 +10,8 @@
       "region": "CN",
       "execution_form": "model_only",
       "supports_agent_file_edit": false,
+      "owner_preflight": false,
+      "authorization_mode": "host_authorization",
       "enabled": false,
       "real_mode": false,
       "real_preflight_approved": false,
@@ -37,7 +39,9 @@
       "paid_fallback": false,
       "zero_cost_assumed": false,
       "cost_boundary": {
+        "required": true,
         "status": "UNKNOWN",
+        "channel": "MODEL_ONLY_HTTP",
         "approval_id": null,
         "approved_by": null,
         "server_side_cap_verified": false,

@@ -54,6 +54,8 @@ def _verified_clients():
         "clients": {
             "doubao-cli": {
                 "adapter_kind": "doubao-cli",
+                "execution_form": "agent_runtime",
+                "supports_agent_file_edit": True,
                 "enabled": True,
                 "real_mode": True,
                 "real_preflight_approved": True,
@@ -62,6 +64,8 @@ def _verified_clients():
             },
             "codex": {
                 "adapter_kind": "codex",
+                "execution_form": "agent_runtime",
+                "supports_agent_file_edit": True,
                 "enabled": True,
                 "real_mode": False,
                 "real_preflight_approved": False,
@@ -70,6 +74,8 @@ def _verified_clients():
             },
             "antigravity-cli": {
                 "adapter_kind": "antigravity-cli",
+                "execution_form": "agent_runtime",
+                "supports_agent_file_edit": True,
                 "enabled": False,
                 "real_mode": False,
                 "real_preflight_approved": False,
@@ -476,7 +482,12 @@ class ResourceBindingTests(unittest.TestCase):
             list(by_id.keys()),
             sorted(by_id.keys()),
         )
-        self.assertEqual(len(by_id), 5)
+        self.assertEqual(len(by_id), 7)
+        # R17-E02 adds DeepSeek and Doubao declarations. They stay blocked.
+        for sid in ("deepseek-cli/deepseek-flash", "doubao-cli/seed-lite-7b"):
+            b = by_id[sid]
+            self.assertEqual(b["levels"]["discoverable"]["state"], rb.YES)
+            self.assertEqual(b["levels"]["executable"]["state"], rb.NO)
         # None of the bundled services are executable or execution_verified
         self.assertEqual(res1["counts"]["executable"][rb.YES], 0)
         self.assertEqual(res1["counts"]["execution_verified"][rb.YES], 0)

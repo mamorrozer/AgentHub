@@ -23,6 +23,12 @@
       "hy3",
       "client-default"
     ],
+    "workbuddy-cn": [
+      "client-default"
+    ],
+    "workbuddy-cn-http": [
+      "client-default"
+    ],
     "antigravity": [
       "gemini-4-hydrogen-medium",
       "gemini-4-hydrogen-high",
@@ -88,6 +94,16 @@
       "review": 0
     },
     "workbuddy-intl": {
+      "execute": 0,
+      "plan": 0,
+      "review": 0
+    },
+    "workbuddy-cn": {
+      "execute": 0,
+      "plan": 0,
+      "review": 0
+    },
+    "workbuddy-cn-http": {
       "execute": 0,
       "plan": 0,
       "review": 0

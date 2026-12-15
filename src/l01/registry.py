@@ -81,6 +81,21 @@ SPECS = {
         notes=("second instance of the WorkBuddy headless adapter, pinned to the "
                "international product identity (workbuddy.ai) and its own quota bucket"),
     ),
+    # R17-E02: the domestic Headless route is a first-class Agent Runtime.  It
+    # remains disabled/NOT_PROVEN in the bundled profile; this entry only makes
+    # the existing adapter reachable through the same L01 broker/authority chain.
+    "workbuddy-cn": ClientSpec(
+        key="workbuddy-cn", adapter_id="workbuddy-cn-headless-adapter",
+        client_id="workbuddy-cn", family="workbuddy",
+        transport="cli-stream-json",
+        adapter_module="agenthub_workers.adapters.workbuddy_headless",
+        adapter_class="WorkBuddyHeadlessAdapter",
+        capabilities={"region": "CN", "execution_form": "agent_runtime",
+                      "supports_agent_file_edit": True},
+        production_eligible=False,
+        notes=("domestic WorkBuddy CN headless route; cost boundary stays UNKNOWN "
+               "until a signed route-scoped approval exists"),
+    ),
     "opencode": ClientSpec(
         key="opencode", adapter_id="k03c-opencode-adapter", client_id="opencode",
         family="opencode", transport="cooldown",
@@ -105,6 +120,8 @@ ALIASES = {
     "workbuddy-intl": "workbuddy-intl",
     "workbuddy-ai": "workbuddy-intl",
     "workbuddy-intl-headless": "workbuddy-intl",
+    "workbuddy-cn": "workbuddy-cn",
+    "workbuddy-cn-headless": "workbuddy-cn",
     "opencode": "opencode",
     "opencode-k03": "opencode",
     "antigravity": "antigravity",
@@ -120,6 +137,10 @@ def canonical(client_id: str) -> str:
     # a different region, credential and credit pool, so match it exactly first.
     if text in {"workbuddy-intl", "workbuddy-ai", "workbuddy-intl-headless"}:
         return "workbuddy-intl"
+    # The CN headless route is also its own client: canonical() must not fold it
+    # into the legacy manual K03 "workbuddy" bucket.
+    if text in {"workbuddy-cn", "workbuddy-cn-headless"}:
+        return "workbuddy-cn"
     if text.startswith("deepseek"):
         return "deepseek"
     if text.startswith("codex"):
@@ -203,6 +224,9 @@ def create_adapter(client_id: str, config: dict, broker, state_root):
     if spec_value.client_id == "deepseek":
         return cls(config, broker, state_root, client_id=spec_value.client_id)
     if spec_value.client_id == "workbuddy-intl":
+        return cls(config, broker, state_root, client_id=spec_value.client_id,
+                   adapter_id=spec_value.adapter_id)
+    if spec_value.client_id == "workbuddy-cn":
         return cls(config, broker, state_root, client_id=spec_value.client_id,
                    adapter_id=spec_value.adapter_id)
     if spec_value.client_id == "antigravity-cli":
