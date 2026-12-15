@@ -142,6 +142,7 @@ class Task27HostBrokerBridge:
                 and trust_context.get("trust_profile") == "LOCAL_TRUSTED_OWNER"):
             from agenthub_workers.host_trust import _os_username, load_trust_keys
             self.host_key, self.authority_key = load_trust_keys(trust_context)
+            self.data_root = trust_context.get("data_root")
             self.supports_real_mode = True
             self.trust_profile = "LOCAL_TRUSTED_OWNER"
             self.execution_mode = "LOCAL_TRUSTED_OWNER"

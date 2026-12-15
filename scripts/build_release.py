@@ -87,12 +87,20 @@ REQUIRED_FILES = {
     "src/agenthub_integration/project_bridge.py",
     "src/agenthub_project_identity/__init__.py",
     "src/agenthub_project_identity/resolver.py",
-    # R17 two-layer orchestration core
+    # R17 two-layer orchestration core & B01/B03/B06 integration
     "src/agenthub_orchestration/__init__.py",
     "src/agenthub_orchestration/contracts.py",
     "src/agenthub_orchestration/lifecycle.py",
     "src/agenthub_orchestration/compat.py",
     "src/agenthub_orchestration/control_plane.py",
+    "src/agenthub_orchestration/dispatch.py",
+    "src/agenthub_orchestration/local.py",
+    "src/agenthub_orchestration/resources.py",
+    "src/agenthub_orchestration/runtime.py",
+    "src/agenthub_model_router/resource_binding.py",
+    "src/engine/_orphan_recovery.py",
+    "src/engine/execution_supervisor.py",
+    "src/engine/_fixture_job.py",
     "ui/index.html", "ui/app.js", "ui/core.js", "ui/views.js",
 }
 

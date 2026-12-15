@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import copy
 import json
+import math
 from pathlib import Path
 
 from . import catalog as catalog_mod
@@ -260,6 +261,40 @@ def _runtime_verified(record, adapter) -> bool:
     return False
 
 
+def _positive_number(value):
+    return (type(value) is int and value > 0
+            or type(value) is float and math.isfinite(value) and value > 0)
+
+
+def _dispatch_facts(service, budget, quota):
+    """Stricter facts for automatic launch; keep historical preview levels."""
+    execution = service["execution"]
+    evidence = execution.get("evidence")
+    raw = service["quota"]
+    limit = raw.get("limit")
+    balance = raw.get("remaining")
+    unlimited = type(limit) is int and limit == -1
+    measured = _positive_number(balance) and (
+        limit is None or (_positive_number(limit) and balance <= limit)
+    )
+    valid_dates = all(raw.get(k) is None or resources.parse_dt(raw[k]) is not None
+                      for k in ("expires_at", "promo_end"))
+    quota_known = service["channel_kind"] == "LOCAL" or (
+        raw.get("source") in (resources.QUOTA_FREE, resources.QUOTA_SUBSCRIPTION, resources.QUOTA_PAYG)
+        and valid_dates and (unlimited or measured)
+        and quota["state"] in ("AVAILABLE", "UNLIMITED")
+    )
+    return {
+        "available": service["availability"] == "AVAILABLE",
+        "auto_executable": execution.get("auto_executable") is True,
+        "verified": execution["verified"] is True,
+        "evidenced": isinstance(evidence, list) and bool(evidence)
+        and all(isinstance(ref, str) and ref.strip() for ref in evidence),
+        "quota_known": quota_known,
+        "budget_positive": _positive_number(budget),
+    }
+
+
 def _bind_one(service, *, index, dup_ids, channel_conflicts, model_ids,
               registry_by_client, adapters, quota_policy, explicit_only,
               explicit_only_channels, now):
@@ -393,6 +428,7 @@ def _bind_one(service, *, index, dup_ids, channel_conflicts, model_ids,
             "adapter_real_mode": (adapter or {}).get("real_mode") is True,
             "adapter_real_status": (adapter or {}).get("real_status") or UNKNOWN,
         },
+        "dispatch_facts": _dispatch_facts(service, budget, quota),
         "levels": levels,
         "reasons": all_codes,
     }

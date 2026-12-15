@@ -1049,8 +1049,7 @@ def _execute_single_run(
     delivery_tree: Path | None = None,
     operation_kind: str = "coding",
 ) -> dict[str, Any]:
-    from l01 import bridge
-    from . import trust_policy
+    from agenthub_orchestration.dispatch import execute_owner_step
 
     inputs = _resolve_project_inputs(project, input_relpaths)
     run_token = secrets.token_hex(8)
@@ -1079,42 +1078,9 @@ def _execute_single_run(
         "expected_artifacts": list(expected_artifacts),
         "timeout_seconds": timeout,
     }
-    admission = trust_policy.daily_admission(
-        project=project, provider=provider, model=model, operation_kind=operation_kind,
-        inputs=input_relpaths, expected_artifacts=expected_artifacts, attempt_id=request["attempt_id"],
-    )
-    try:
-        with admission as debit:
-            if delivery_tree is None:
-                result = bridge.execute_step(request)
-            else:
-                result = bridge.execute_step(request, delivery_tree=delivery_tree)
-    except trust_policy.DailyAdmissionDenied as exc:
-        return {
-            "schema": "agenthub.provider-run/1", "status": "BLOCKED",
-            "reason_code": str(exc).split(":")[0], "detail": str(exc),
-            "model_requests": 0, "attempt_id": request["attempt_id"], "run_id": request["run_id"],
-            "artifacts": [], "production_eligible": False,
-        }
-    res_status = str(result.get("status") or "")
-    res_reason = str(result.get("reason_code") or "").strip().upper()
-    usage = result.get("usage")
-    has_positive_tokens = isinstance(usage, dict) and any(
-        isinstance(usage.get(k), (int, float)) and usage.get(k) > 0
-        for k in ("input_tokens", "output_tokens", "total_tokens")
-    )
-    from tools.engineering_ops.quota_state import ZERO_TOKEN_NON_BILLABLE_REASONS
-    non_billable = (
-        res_status in ("BLOCKED", "REJECTED")
-        or (res_reason in ZERO_TOKEN_NON_BILLABLE_REASONS and not has_positive_tokens)
-        or (
-            res_status in ("FAILED", "UNCERTAIN")
-            and not has_positive_tokens
-            and res_reason in (ZERO_TOKEN_NON_BILLABLE_REASONS | {"START_FAILED", "TIMEOUT", "UNKNOWN_REQUIRES_RECONCILE", "NO_TERMINAL_RESULT", "POLL_FAILED"})
-        )
-    )
-    if non_billable and not has_positive_tokens and debit is not None:
-        trust_policy.refund_daily_debit(debit)
+    result = execute_owner_step(request, delivery_tree=delivery_tree)
+    if result.get("model_requests") == 0:
+        return dict(result, schema="agenthub.provider-run/1")
     stderr_tail = str(result.get("stderr_tail") or "").strip()
     if not stderr_tail:
         err_lines = [
@@ -1506,6 +1472,23 @@ def cmd_workflow_run(
     stages: dict[str, Any] = {}
     model_requests = 0
 
+    def _record_stage(name, receipt):
+        nonlocal model_requests
+        stages[name] = receipt
+        model_requests += receipt.get("model_requests", 1)
+        status = receipt.get("status")
+        uncertain = status not in {"RESULT_READY", "BLOCKED", "FAILED", "REJECTED", "TIMEOUT", "CANCELLED"}
+        _emit(name, "UNCERTAIN" if uncertain else ("DONE" if status == "RESULT_READY" else "FAILED"),
+              {"result": receipt, "model_requests": model_requests})
+        if uncertain:
+            return {
+                "schema": "agenthub.provider-workflow-run/1", "status": "UNCERTAIN",
+                "failed_stage": name, "stages": stages, "model_requests": model_requests,
+                "reason_code": receipt.get("reason_code") or "UNKNOWN_REQUIRES_RECONCILE",
+                "reconcile_required": True, "replay_allowed": False, "production_eligible": False,
+            }
+        return None
+
     if not review_only:
         _emit("implement", "RUNNING", {"model": implement_model})
         prompt_text = _resolve_prompt_text(args)
@@ -1523,13 +1506,8 @@ def cmd_workflow_run(
             plan_id="antigravity_dual_model",
             operation_kind="coding",
         )
-        stages["implement"] = impl_res
-        model_requests += 1
-        _emit(
-            "implement",
-            "DONE" if impl_res.get("status") == "RESULT_READY" else "FAILED",
-            {"result": impl_res, "model_requests": model_requests},
-        )
+        if stopped := _record_stage("implement", impl_res):
+            return stopped
         if impl_res.get("status") != "RESULT_READY":
             out = {
                 "schema": "agenthub.provider-workflow-run/1",
@@ -1581,14 +1559,9 @@ def cmd_workflow_run(
             plan_id="antigravity_dual_model",
             operation_kind="readonly_review",
         )
-        stages["independent_review"] = rev_res
-        model_requests += 1
+        if stopped := _record_stage("independent_review", rev_res):
+            return stopped
         review_ok = rev_res.get("status") == "RESULT_READY"
-        _emit(
-            "independent_review",
-            "DONE" if review_ok else "FAILED",
-            {"result": rev_res, "model_requests": model_requests},
-        )
 
     escalation_info: dict[str, Any] = {
         "triggered": False,
@@ -1654,13 +1627,8 @@ def cmd_workflow_run(
                     plan_id="antigravity_dual_model",
                     operation_kind="coding",
                 )
-                stages[step_name] = rep_res
-                model_requests += 1
-                _emit(
-                    step_name,
-                    "DONE" if rep_res.get("status") == "RESULT_READY" else "FAILED",
-                    {"result": rep_res, "model_requests": model_requests},
-                )
+                if stopped := _record_stage(step_name, rep_res):
+                    return stopped
                 if rep_res.get("status") != "RESULT_READY":
                     out = {
                         "schema": "agenthub.provider-workflow-run/1",
@@ -1753,13 +1721,8 @@ def cmd_workflow_run(
                             plan_id="antigravity_dual_model",
                             operation_kind="coding",
                         )
-                        stages["repair_escalated"] = esc_res
-                        model_requests += 1
-                        _emit(
-                            "repair_escalated",
-                            "DONE" if esc_res.get("status") == "RESULT_READY" else "FAILED",
-                            {"result": esc_res, "model_requests": model_requests},
-                        )
+                        if stopped := _record_stage("repair_escalated", esc_res):
+                            return stopped
                         escalation_info = {
                             "triggered": True,
                             "executed": True,
@@ -1806,13 +1769,8 @@ def cmd_workflow_run(
                 plan_id="antigravity_dual_model",
                 operation_kind="coding",
             )
-            stages["repair"] = rep_res
-            model_requests += 1
-            _emit(
-                "repair",
-                "DONE" if rep_res.get("status") == "RESULT_READY" else "FAILED",
-                {"result": rep_res, "model_requests": model_requests},
-            )
+            if stopped := _record_stage("repair", rep_res):
+                return stopped
             if rep_res.get("status") != "RESULT_READY":
                 out = {
                     "schema": "agenthub.provider-workflow-run/1",

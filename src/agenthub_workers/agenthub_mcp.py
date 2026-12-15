@@ -1796,17 +1796,28 @@ def _workflow_state_dir(data_root: Path | None = None) -> Path | None:
     return dr / "state" / "mcp_workflows"
 
 
-def _persist_workflow_state(record: dict[str, Any], data_root: Path | None) -> None:
+def _persist_workflow_state(record: dict[str, Any], data_root: Path | None) -> bool:
     run_id = str(record.get("run_id") or "")
-    with _ASYNC_TASKS_LOCK:
-        _ASYNC_TASKS[run_id] = dict(record)
     sdir = _workflow_state_dir(data_root)
+    saved = False
     if sdir is not None and _RUN_ID_RE.fullmatch(run_id):
         try:
             sdir.mkdir(parents=True, exist_ok=True)
             atomic_write_json(sdir / f"{run_id}.json", record)
+            saved = True
         except Exception:
-            pass
+            saved = False
+    with _ASYNC_TASKS_LOCK:
+        _ASYNC_TASKS[run_id] = (dict(record) if saved else
+                                dict(record, status="UNCERTAIN", reason_code="WORKFLOW_STATE_WRITE_FAILED"))
+    return saved
+
+
+def _historical_workflow(record: dict[str, Any]) -> dict[str, Any]:
+    # JSON alone proves neither a live owner nor process exit. Never resubmit.
+    if record.get("status") in ("QUEUED", "RUNNING"):
+        return dict(record, status="UNCERTAIN", reason_code="WORKFLOW_OWNER_UNVERIFIED")
+    return record
 
 
 def _handle_ah_workflow_run(args: dict[str, Any]) -> dict[str, Any]:
@@ -2109,7 +2120,8 @@ def _handle_ah_workflow_run(args: dict[str, Any]) -> dict[str, Any]:
         "updated_at": now,
         "finished_at": None,
     }
-    _persist_workflow_state(initial_state, captured_data_root)
+    if not _persist_workflow_state(initial_state, captured_data_root):
+        raise OSError("WORKFLOW_STATE_WRITE_FAILED: workflow not started")
 
     def _run_bg() -> None:
         state = dict(initial_state)
@@ -2184,7 +2196,7 @@ def _load_workflow_record(run_id: str) -> dict[str, Any] | None:
     if sdir is not None:
         disk = read_json(sdir / f"{run_id}.json", default=None)
         if isinstance(disk, dict) and disk.get("run_id") == run_id:
-            return disk
+            return _historical_workflow(disk)
     return None
 
 
@@ -2202,12 +2214,13 @@ def _handle_ah_task_status(args: dict[str, Any]) -> dict[str, Any]:
             for fp in sdir.glob("wf-*.json"):
                 d = read_json(fp, default=None)
                 if isinstance(d, dict) and d.get("run_id") and d["run_id"] not in records:
-                    records[str(d["run_id"])] = d
+                    records[str(d["run_id"])] = _historical_workflow(d)
         ordered = sorted(records.values(), key=lambda x: str(x.get("created_at") or ""), reverse=True)[:20]
         tasks = [
             {
                 "run_id": r.get("run_id"),
                 "status": r.get("status"),
+                "reason_code": r.get("reason_code"),
                 "project": r.get("project"),
                 "current_stage": r.get("current_stage"),
                 "completed_stages": r.get("completed_stages") or [],
@@ -2277,6 +2290,8 @@ def _handle_ah_task_status(args: dict[str, Any]) -> dict[str, Any]:
         "finished_at": rec.get("finished_at"),
         "model_requests": 0,
     }
+    if rec.get("status") == "UNCERTAIN":
+        out.update(replay_allowed=False, reconcile_required=True)
     if include_stages:
         out["stages"] = rec.get("stages") or {}
     return _ok(out)

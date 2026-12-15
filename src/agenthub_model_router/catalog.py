@@ -113,7 +113,7 @@ def normalize(service: dict, *, source="bundled") -> dict:
     item["price"] = item.get("price") if isinstance(item.get("price"), dict) else {}
     item["price"]["model"] = str(item["price"].get("model") or "UNKNOWN").upper()
     item["execution"] = item.get("execution") if isinstance(item.get("execution"), dict) else {}
-    item["execution"]["verified"] = bool(item["execution"].get("verified"))
+    item["execution"]["verified"] = item["execution"].get("verified") is True
     item["availability"] = str(item.get("availability") or "UNKNOWN").upper()
     item["provenance"] = {"source": source,
                           "grade": item.get("provenance", {}).get("grade")

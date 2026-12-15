@@ -110,6 +110,7 @@ DENY_PATHS = {
     "docs/security_qualification/RESULT.json",
     "docs/host_lifecycle_evidence/RESULT.json",
     "RESULT.json",
+    "R17-A10-R4.md",
     "tools/browser/REPORT_K06.md",
     "tools/l03/REPORT_L03.md",
     "tools/local_bridge/K07_REPORT.md",
@@ -176,6 +177,8 @@ DENY_REASONS = {
         ("internal_report", "generated host lifecycle delivery report contains local worktree paths"),
     "RESULT.json":
         ("internal_report", "generated host lifecycle delivery report contains local worktree paths"),
+    "R17-A10-R4.md":
+        ("internal_report", "R17-A10-R4 delivery report is internal process material, not product documentation"),
     "tools/browser/REPORT_K06.md":
         ("internal_report", "K06 module report is internal process material"),
     "tools/l03/REPORT_L03.md":

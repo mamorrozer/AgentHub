@@ -46,6 +46,12 @@ def attempt_key(request: dict) -> str:
                     ("task_id", "plan_id", "step_id", "run_id", "attempt_id"))
 
 
+def attempt_path(request: dict) -> Path:
+    project = Path(request["project"]).resolve()
+    digest = hashlib.sha256(attempt_key(request).encode("utf-8")).hexdigest()
+    return _gate_root(project) / (digest[:32] + ".json")
+
+
 def request_fingerprint(request: dict) -> str:
     return _sha({
         "project": str(Path(str(request.get("project") or "")).resolve()),
@@ -103,8 +109,7 @@ class AuthorityGate:
         self.test_only = bool(test_only)
         self.key = attempt_key(self.request)
         self.fingerprint = request_fingerprint(self.request)
-        self.path = _gate_root(self.project) / ("%s.json" % hashlib.sha256(
-            self.key.encode("utf-8")).hexdigest()[:32])
+        self.path = attempt_path(self.request)
         self.decision = None
 
     def _load(self) -> dict:
@@ -235,21 +240,11 @@ class AuthorityGate:
             self._save_outcome(status, result)
             return {"settled": True, "action": "release_zero_token", "result": result}
         if status == "UNCERTAIN":
-            if not launched:
-                result = quota.abort(qdec, reason="START_REFUSED")
-                if not result.get("ok"):
-                    result = quota.reconcile_uncertain(
-                        self.project,
-                        client=self.client,
-                        reservation_id=qdec.get("reservation_id") or -1,
-                        outcome="released",
-                        evidence=evidence or "start refused before launch",
-                    )
-                self._save_outcome(status, result)
-                return {"settled": True, "action": "release", "result": result}
+            # LAUNCHING and STARTED both admit UNCERTAIN. Neither permits
+            # inference of non-start from a transport failure.
             result = quota.uncertain(qdec)
             self._save_outcome(status, result)
-            return {"settled": True, "action": "uncertain", "result": result}
+            return {"settled": False, "action": "uncertain", "result": result}
         if not launched:
             result = quota.abort(qdec, reason=status or "NOT_STARTED")
             self._save_outcome(status, result)

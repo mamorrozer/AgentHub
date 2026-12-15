@@ -51,7 +51,7 @@ class BaseWorkerAdapter:
 
     def __init__(self, config, broker, state_root, *, adapter_id=None, client_id=None):
         self.config = dict(config or {})
-        self.adapter_id = adapter_id or self.adapter_id
+        self.adapter_id = adapter_id or self.config.get("adapter_id") or self.adapter_id
         self.client_id = client_id or self.config.get("client_id") or self.client_id
         self.state_root = Path(state_root).resolve()
         self.state_root.mkdir(parents=True, exist_ok=True)
@@ -133,6 +133,8 @@ class BaseWorkerAdapter:
             evidence=self._evidence(document),
             data={
                 "client_report": document.get("client_report"),
+                **({"process_observation": document["process_observation"]}
+                   if "process_observation" in document else {}),
                 "artifacts": document.get("artifacts"),
                 "replay_allowed": document.get("replay_allowed", False),
                 "next_attempt_required": document.get("next_attempt_required", False),
@@ -520,10 +522,8 @@ class BaseWorkerAdapter:
                 "poll", document, status="RUNNING", reason_code="OK",
                 data={"broker_state": broker_state, "elapsed_seconds": response.get("elapsed_seconds")},
             )
-        if broker_state in {"TIMEOUT", "TIMED_OUT"} or response.get("timeout") is True:
-            state.transition("TIMEOUT", "TIMEOUT", detail=response.get("detail"),
-                             replay_allowed=False, next_attempt_required=True)
-            state.event("TIMEOUT_OBSERVED", {"broker_state": broker_state})
+        exited, deadline = self._observe_exit(state, document, response)
+        if deadline:
             return self._envelope_for_state("poll", state)
         if broker_state in {"CANCELLED", "CANCELED"}:
             state.transition("CANCELLED", "CANCELLED", replay_allowed=False,
@@ -535,12 +535,37 @@ class BaseWorkerAdapter:
                              detail=response.get("detail"), replay_allowed=False,
                              next_attempt_required=True)
             return self._envelope_for_state("poll", state)
-        if broker_state in {"EXITED", "COMPLETED", "SUCCEEDED", "FAILED", "FINISHED"}:
+        if exited:
             return self._ingest_terminal(state, response)
         state.transition("UNCERTAIN", "UNKNOWN_REQUIRES_RECONCILE",
                          detail="broker poll returned state %s" % (broker_state or "UNKNOWN"),
                          replay_allowed=False, next_attempt_required=True)
         return self._envelope_for_state("poll", state)
+
+    def _observe_exit(self, state, document, response):
+        broker_state = _status_of(response)
+        exited = broker_state in {"EXITED", "COMPLETED", "SUCCEEDED", "FAILED", "FINISHED"}
+        deadline = (broker_state in {"TIMEOUT", "TIMED_OUT"}
+                    or response.get("timeout") is True
+                    or (exited and response.get("timed_out") is True))
+        if exited or deadline:
+            observation = {
+                "exit_code": response.get("exit_code"),
+                "timed_out": True if deadline else (
+                    False if response.get("timed_out") is False else None),
+            }
+            for name, path in (("stdout", self._stdout_path(document, response)),
+                               ("stderr", self._stderr_path(document, response))):
+                try:
+                    observation[name + "_bytes"] = path.stat().st_size if path else None
+                except OSError:
+                    observation[name + "_bytes"] = None
+            state.update(process_observation=observation)
+        if deadline:
+            state.transition("TIMEOUT", "TIMEOUT", detail=response.get("detail"),
+                             replay_allowed=False, next_attempt_required=True)
+            state.event("TIMEOUT_OBSERVED", {"broker_state": broker_state})
+        return exited, deadline
 
     def _ingest_terminal(self, state, response):
         document = state.get()
@@ -556,6 +581,9 @@ class BaseWorkerAdapter:
             specific_codes = {
                 "RATE_LIMITED", "QUOTA_EXHAUSTED", "UNAUTHENTICATED",
                 "ACCOUNT_ELIGIBILITY_DENIED", "MODEL_UNAVAILABLE",
+                "CLIENT_QUOTA_EXHAUSTED", "CLIENT_AUTH_REQUIRED",
+                "CLIENT_PERMISSION_REQUIRED", "CLIENT_ERROR_EVENT",
+                "MODEL_MISMATCH", "OUTPUT_SCHEMA_INVALID",
             }
             if not parsed.get("ok") and classified in specific_codes:
                 state.transition(
@@ -567,10 +595,14 @@ class BaseWorkerAdapter:
                     next_attempt_required=True,
                 )
             else:
+                report = dict(parsed.get("client_report") or {})
+                report.setdefault("exit_code", exit_code)
+                if not parsed.get("ok") and classified:
+                    report.setdefault("parsed_reason_code", classified)
                 state.transition(
                     "FAILED", "PROCESS_EXITED_NONZERO",
                     detail="client exit code %s" % exit_code,
-                    client_report={"exit_code": exit_code},
+                    client_report=report,
                     client_terminal=True, replay_allowed=False,
                     next_attempt_required=True,
                 )
@@ -764,8 +796,10 @@ class BaseWorkerAdapter:
                                             reason_code=document["reason_code"],
                                             data={"idempotent": False,
                                                   "evidence_sha256": evidence_sha})
-        if broker_state in {"EXITED", "COMPLETED", "SUCCEEDED", "FAILED", "FINISHED"}:
-            self._ingest_terminal(state, response)
+        exited, deadline = self._observe_exit(state, document, response)
+        if exited or deadline:
+            if not deadline:
+                self._ingest_terminal(state, response)
             return self._envelope_for_state("reconcile", state,
                                             data={"evidence_sha256": evidence_sha})
         if broker_state in {"NOT_STARTED", "PROCESS_NOT_STARTED"} or response.get("started") is False:

@@ -64,6 +64,14 @@ class FinalPackagingTests(unittest.TestCase):
             "src/agenthub_orchestration/lifecycle.py",
             "src/agenthub_orchestration/compat.py",
             "src/agenthub_orchestration/control_plane.py",
+            "src/agenthub_orchestration/dispatch.py",
+            "src/agenthub_orchestration/local.py",
+            "src/agenthub_orchestration/resources.py",
+            "src/agenthub_orchestration/runtime.py",
+            "src/agenthub_model_router/resource_binding.py",
+            "src/engine/_orphan_recovery.py",
+            "src/engine/execution_supervisor.py",
+            "src/engine/_fixture_job.py",
         }
         self.assertTrue(expected.issubset(build_release.REQUIRED_FILES))
         self.assertNotIn("agenthub_orchestration", build_release.ignored(ROOT / "src", ["agenthub_orchestration"], ROOT))
