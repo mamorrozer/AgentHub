@@ -36,6 +36,10 @@ import json, pathlib, sys
 mode = sys.argv[1]
 work = pathlib.Path.cwd()
 if mode == "canary_a_ok":
+    import os
+    assert os.environ.get("NO_COLOR") == os.environ.get("CODEBUDDY_DISABLE_AUTOUPDATE") == "1"
+    if os.name == "nt":
+        assert all(os.environ.get(k) for k in ("USERPROFILE", "APPDATA", "LOCALAPPDATA"))
     payload = {"answer": 42, "model_note": "hy4flash-canary-a"}
     events = [
         {"type": "system", "subtype": "init", "session_id": "wb-ca-1", "model": "hy4flash", "tools": []},
@@ -270,6 +274,15 @@ class WorkBuddyCnCanaryTests(unittest.TestCase):
         self.assertFalse(pf_wrong_dir["ready_to_launch"])
         self.assertIn("OWNER_LEASE_OR_TRUST_ROOT_MISSING", pf_wrong_dir["blockers"])
 
+        outside = self.base / "outside-policy.json"
+        outside.write_bytes(Path(prov["quota_policy_path"]).read_bytes())
+        shared = check_canary_preflight(
+            canary_kind=CANARY_A_KIND, model="hy4flash", project_root=canary_work,
+            data_root=canary_data, quota_policy_path=outside,
+            personal_local_policy_path=prov["personal_local_policy_path"], owner_approved=True,
+        )
+        self.assertIn("CANARY_SCOPED_EXECUTE_POLICY_REQUIRED", shared["blockers"])
+
         # Real-mode one-time execution via Task27HostBrokerBridge with signed Host Trust.
         trust_ctx = host_trust.verify_host_trust(canary_data, provider="workbuddy-cn")
         real_bridge = Task27HostBrokerBridge(
@@ -300,6 +313,8 @@ class WorkBuddyCnCanaryTests(unittest.TestCase):
         self.assertTrue(rec["passed"], rec)
         self.assertTrue(rec["one_time_revoked"])
         self.assertEqual(rec["verification"]["num_turns"], 1)
+        self.assertIsNone(rec["verification"]["actual_model_requests"])
+        self.assertEqual(rec["verification"]["process_observation"]["exit_code"], 0)
 
         # Second attempt in the same sandbox must be blocked on all one-time gates.
         pf_after = check_canary_preflight(

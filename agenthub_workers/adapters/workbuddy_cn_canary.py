@@ -163,6 +163,10 @@ def check_canary_preflight(
     catalog = qp_doc.get("model_catalog") if isinstance(qp_doc.get("model_catalog"), dict) else {}
     cn_models = list(catalog.get("workbuddy-cn") or [])
     model_in_catalog = model_id in cn_models
+    # A shared/default policy cannot be consumed and revoked as a one-time grant.
+    if (not data_root or not quota_policy_path or wb_cn_budget is None
+            or not qp_path.resolve().is_relative_to(Path(data_root).resolve())):
+        blockers.append("CANARY_SCOPED_EXECUTE_POLICY_REQUIRED")
     if exec_budget < 1:
         blockers.append("QUOTA_POLICY_EXECUTE_BUDGET_ZERO")
     if not model_in_catalog:
@@ -370,7 +374,7 @@ def provision_canary_sandbox(
 def _extract_acceptance_fields(summary: dict[str, Any], *, expected_model: str) -> dict[str, Any]:
     collect = summary.get("collect_artifacts") or {}
     polls = summary.get("polls") or []
-    last_poll = polls[-1] if polls else {}
+    last_poll = summary.get("reconcile") or (polls[-1] if polls else {})
     final_status = str(summary.get("final_status") or "UNKNOWN")
     reason_code = str(last_poll.get("reason_code") or collect.get("reason_code") or "UNKNOWN")
     client_report = (
@@ -397,11 +401,8 @@ def _extract_acceptance_fields(summary: dict[str, Any], *, expected_model: str) 
     if not reported_model:
         reported_model = last_poll.get("model_id") or summary.get("model_id")
     model_matched = bool(reported_model and str(reported_model) == str(expected_model))
-    actual_requests = (
-        credits_info.get("turns")
-        if isinstance(credits_info, dict) and isinstance(credits_info.get("turns"), int) and credits_info.get("turns") > 0
-        else num_turns
-    )
+    # Neither a CLI turn nor a credit accounting turn counts transport requests.
+    observation = (collect.get("data") or {}).get("process_observation")
     return {
         "task_status": final_status,
         "reason_code": reason_code,
@@ -409,7 +410,9 @@ def _extract_acceptance_fields(summary: dict[str, Any], *, expected_model: str) 
         "model_matched": model_matched,
         "structured_output": structured_output,
         "num_turns": num_turns,
-        "actual_model_requests": actual_requests,
+        "actual_model_requests": None,
+        "process_observation": observation,
+        "parsed_reason_code": (client_report or {}).get("parsed_reason_code"),
         "total_cost_usd": total_cost_usd,
         "tools_advertised": tools_advertised,
         "tool_calls": tool_calls,
@@ -520,10 +523,10 @@ def run_workbuddy_cn_canary(
         "PATH", "SystemRoot", "WINDIR", "TEMP", "TMP",
         "HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "COMSPEC",
     ])
-    env_set = dict(cfg.get("env_set") or {})
-    env_set.setdefault("CODEBUDDY_DISABLE_AUTOUPDATE", "1")
-    env_set.setdefault("NO_COLOR", "1")
-    cfg["env_set"] = env_set
+    env_extra = dict(cfg.get("env_extra") or {})
+    env_extra.setdefault("CODEBUDDY_DISABLE_AUTOUPDATE", "1")
+    env_extra.setdefault("NO_COLOR", "1")
+    cfg["env_extra"] = env_extra
     if canary_kind == CANARY_A_KIND:
         cfg["tools"] = ""
         cfg["max_turns"] = 1
@@ -601,20 +604,27 @@ def run_workbuddy_cn_canary(
         }]
     task["real_mode"] = not test_only
 
+    revoked = False
     try:
         summary = run_task(adapter, task, install_agent=False, poll_attempts=5, poll_interval=0.05)
     finally:
         if not test_only and data_root is not None:
-            owner_lease.revoke_lease(project_root or Path.cwd(), data_root=data_root)
-            if quota_policy_path and Path(quota_policy_path).is_file():
-                qp_doc = _read_json_safe(Path(quota_policy_path))
-                budgets = qp_doc.get("budgets") if isinstance(qp_doc.get("budgets"), dict) else {}
-                if isinstance(budgets.get("workbuddy-cn"), dict):
+            try:
+                lease = owner_lease.revoke_lease(project_root or Path.cwd(), data_root=data_root)
+            finally:
+                # Close the execute gate even if lease removal fails. Never reset daily usage.
+                policy = Path(quota_policy_path) if quota_policy_path else None
+                qp_doc = _read_json_safe(policy)
+                budgets = qp_doc.get("budgets")
+                if isinstance(budgets, dict) and isinstance(budgets.get("workbuddy-cn"), dict):
                     budgets["workbuddy-cn"]["execute"] = 0
-                    atomic_write_json(Path(quota_policy_path), qp_doc)
+                    atomic_write_json(policy, qp_doc)
+                    revoked = _read_json_safe(policy) == qp_doc
+            revoked = bool(revoked and lease.get("ok") and lease.get("revoked", 0) > 0)
     extracted = _extract_acceptance_fields(summary, expected_model=model)
     passed = (
-        extracted["task_status"] == "RESULT_READY"
+        (test_only or revoked)
+        and extracted["task_status"] == "RESULT_READY"
         and (summary.get("collect_artifacts") or {}).get("status") == "RESULT_READY"
     )
     record = {
@@ -631,7 +641,7 @@ def run_workbuddy_cn_canary(
         "status": extracted["task_status"],
         "verification": extracted,
         "authoritative_facts": preflight["checks"].get("authoritative_facts"),
-        "one_time_revoked": bool(not test_only and data_root is not None),
+        "one_time_revoked": revoked,
         "run_summary": {
             "final_status": summary.get("final_status"),
             "duration_seconds": summary.get("duration_seconds"),

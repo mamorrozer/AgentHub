@@ -183,6 +183,12 @@ elif mode == "permission_denied":
     for ev in events:
         print(json.dumps(ev, separators=(",", ":")))
     sys.exit(1)
+elif mode == "explicit124":
+    sys.exit(124)
+elif mode in ("flushed", "buffered"):
+    print(json.dumps({"type":"system","subtype":"init"}), flush=mode=="flushed")
+    print("synthetic diagnostic", file=sys.stderr, flush=True)
+    time.sleep(30)
 elif mode == "sleep":
     time.sleep(30)
 ''' % ARTIFACT_SCHEMA
@@ -407,7 +413,7 @@ class TestWorkBuddyProductIdentityAndLifecycle(unittest.TestCase):
             with self.assertRaises(WorkBuddyHeadlessError):
                 adapter.build_argv(task, self.base, None)
 
-    def _run_fake_cli(self, mode, *, model="deepseek-v4.1-flash", execution_mode="agent_runtime",
+    def _run_fake_cli(self, mode, *, timeout=15, model="deepseek-v4.1-flash", execution_mode="agent_runtime",
                       expected_artifacts=None):
         config = {
             "client_id": "workbuddy-cn",
@@ -421,7 +427,7 @@ class TestWorkBuddyProductIdentityAndLifecycle(unittest.TestCase):
             "argv_prefix": [str(self.script), mode],
             "model": model,
             "execution_mode": execution_mode,
-            "timeout_seconds": 15,
+            "timeout_seconds": timeout,
             "max_launches": 1,
         }
         adapter = WorkBuddyHeadlessAdapter(config, self.bridge, self.base / ("state-" + mode))
@@ -431,6 +437,41 @@ class TestWorkBuddyProductIdentityAndLifecycle(unittest.TestCase):
         if expected_artifacts is not None:
             task["expected_artifacts"] = expected_artifacts
         return adapter, task, run_task(adapter, task, install_agent=False, poll_attempts=5, poll_interval=0.05)
+
+    def test_broker_timeout_with_flushed_stream(self):
+        self._check_deadline("flushed", True)
+
+    def test_broker_timeout_with_buffered_stream(self):
+        self._check_deadline("buffered", False)
+
+    def _check_deadline(self, mode, visible):
+        adapter, task, summary = self._run_fake_cli(mode, timeout=1)
+        poll = summary["polls"][-1]
+        self.assertEqual(poll["status"], "TIMEOUT")
+        self.assertFalse(summary["collect_artifacts"]["data"]["replay_allowed"])
+        diag = summary["collect_artifacts"]["data"]["process_observation"]
+        self.assertIs(diag["timed_out"], True)
+        self.assertEqual(diag["exit_code"], 124)
+        self.assertEqual(diag["stdout_bytes"] > 0, visible)
+        self.assertGreater(diag["stderr_bytes"], 0)
+        self.assertNotIn("synthetic diagnostic", str(diag))
+
+    def test_timeout_reconciled_without_relaunch(self):
+        observe = self.bridge.poll
+        with mock.patch.object(self.bridge, "poll", return_value={"state": "UNKNOWN"}), \
+                mock.patch.object(self.bridge, "reconcile", side_effect=observe), \
+                mock.patch.object(self.bridge, "start", wraps=self.bridge.start) as start:
+            _, _, summary = self._run_fake_cli("flushed", timeout=1)
+        start.assert_called_once()
+        self.assertEqual(summary["polls"][-1]["status"], "UNCERTAIN")
+        self.assertEqual(summary["final_status"], "TIMEOUT")
+        self.assertFalse(summary["reconcile"]["data"]["replay_allowed"])
+
+    def test_voluntary_exit_124_is_not_timeout(self):
+        _, _, summary = self._run_fake_cli("explicit124")
+        poll = summary["polls"][-1]
+        self.assertEqual(poll["reason_code"], "PROCESS_EXITED_NONZERO")
+        self.assertIs(summary["collect_artifacts"]["data"]["process_observation"]["timed_out"], False)
 
     def test_pipeline_result_ready_agent_runtime_and_model_only(self):
         _, _, summary = self._run_fake_cli("ok", execution_mode="agent_runtime")
