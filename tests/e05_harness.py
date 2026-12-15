@@ -35,6 +35,8 @@ class E05Case:
         from n02 import config, store
 
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.dict(os.environ))
+        os.environ.pop("AGENTHUB_DATA_DIR", None)
         migrate_root(self.root)
         self.project = self.root / "project"
         (self.project / "files").mkdir(parents=True)
@@ -42,8 +44,6 @@ class E05Case:
             "schema": "agenthub.n02.project/1", "project_id": self.project_id}))
         (self.project / "files/input.txt").write_text("hello async\n")
         (self.project / "files/second.txt").write_text("second input\n")
-        self.enterContext(patch.dict(os.environ))
-        os.environ.pop("AGENTHUB_DATA_DIR", None)
         os.environ["AGENTHUB_DATA_ROOT_MODE"] = "test"
         os.environ["AGENTHUB_ASYNC_EXECUTION"] = "synthetic"
         os.environ["AGENTHUB_JOB_MODE"] = "queued"
