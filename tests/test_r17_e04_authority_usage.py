@@ -220,6 +220,16 @@ class AuthoritySnapshotTrustRootTests(unittest.TestCase):
                 _verify(missing, project)
             self.assertEqual(caught.exception.reason_code, "APPROVAL_EPOCH_REQUIRED")
 
+    def test_epoch_from_another_host_process_is_refused(self):
+        with TrustSandbox() as box:
+            project = box.project("alpha")
+            box.trust_root(box.workspace)
+            snapshot = _build(project)
+            with patch.object(authority_mod, "_EPOCH_KEY", b"independent-test-process"):
+                with self.assertRaises(AuthoritySnapshotError) as caught:
+                    _verify(snapshot, project)
+                self.assertEqual(caught.exception.reason_code, "AUTHORITY_SNAPSHOT_INVALID")
+
     def test_expired_snapshot_is_stale(self):
         with TrustSandbox() as box:
             project = box.project("alpha")
@@ -383,6 +393,14 @@ class UsageAccountingTests(unittest.TestCase):
         self.assertEqual(accounting["counters"]["process_launches"]["state"], "UNKNOWN")
         self.assertIsNone(accounting["counters"]["process_launches"]["value"])
         self.assertIsNone(process_launch_count(accounting))
+
+    def test_ambiguous_launch_dominates_boolean(self):
+        for outcome in ("UNKNOWN", "STARTED_UNVERIFIED"):
+            for launched in (True, False):
+                usage = build_usage_accounting(receipt={"launch_started": launched,
+                                                        "start_outcome": outcome})
+                self.assertIsNone(process_launch_count(usage))
+                self.assertIsNone(provider_request_count(usage))
 
     def test_provider_observation_counts_requests(self):
         accounting = build_usage_accounting(

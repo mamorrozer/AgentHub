@@ -2831,6 +2831,11 @@ def call_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     args = arguments if isinstance(arguments, dict) else {}
     try:
         with contextlib.redirect_stdout(sys.stderr):
+            if (name in ("ah_authorize_check", "ah_dispatch_task", "ah_parallel_dispatch",
+                          "ah_workflow_run") and
+                    {"verified", "approval_epoch", "authority_snapshot", "authority",
+                     "permission_state", "quota_state", "identity_state"} & args.keys()):
+                return _fail("INPUT_INVALID", "authority fields are host-only")
             if name.startswith("ah_job_"):
                 return _handle_ah_job(name, args)
             if name == "ah_status":

@@ -30,6 +30,8 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
+import secrets
 import json
 import os
 import re
@@ -309,10 +311,19 @@ def _epoch_payload(
     }
 
 
+# Lightweight attempts are host-process scoped. A restarted host must rebuild
+# the snapshot from its live grant. Durable N02 jobs keep their own N02 epoch.
+_EPOCH_KEY = secrets.token_bytes(32)
+
+
+def _epoch_mac(body):
+    return hmac.new(_EPOCH_KEY, _canonical(body), hashlib.sha256).hexdigest()[:32]
+
+
 def mint_approval_epoch(payload: dict[str, Any]) -> str:
     """Encode a grant-bound epoch.  Deterministic for identical bindings."""
     body = {k: v for k, v in payload.items() if k != "digest"}
-    digest = _digest(body)[:32]
+    digest = _epoch_mac(body)
     body["digest"] = digest
     return EPOCH_PREFIX + _b64url(_canonical(body)) + "." + digest
 
@@ -330,7 +341,7 @@ def parse_approval_epoch(epoch: Any) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise AuthoritySnapshotError(AUTHORITY_SNAPSHOT_INVALID, "approval epoch payload must be an object")
     body = {k: v for k, v in payload.items() if k != "digest"}
-    if payload.get("digest") != digest or _digest(body)[:32] != digest:
+    if payload.get("digest") != digest or not hmac.compare_digest(_epoch_mac(body), digest):
         raise AuthoritySnapshotError(AUTHORITY_SNAPSHOT_INVALID, "approval epoch digest mismatch")
     if body.get("schema") != EPOCH_SCHEMA:
         raise AuthoritySnapshotError(AUTHORITY_SNAPSHOT_INVALID, "approval epoch schema unsupported")
@@ -666,6 +677,11 @@ def verify_authority_snapshot(
 
     grant = snapshot.get("grant") or {}
     source = snapshot.get("auth_source")
+    if (epoch_body.get("source") != source or grant.get("source") != source
+            or epoch_body.get("issued_at") != snapshot.get("issued_at")
+            or any(epoch_body.get(k) != grant.get(k)
+                   for k in ("grant_id", "grant_created", "grant_expires"))):
+        raise AuthoritySnapshotError(AUTHORITY_SNAPSHOT_MISMATCH, "grant binding changed")
     live_grant: dict[str, Any] | None = None
     if source == "trust_root":
         live_grant, error = _grant_from_trust_root(
@@ -689,7 +705,7 @@ def verify_authority_snapshot(
     try:
         quota_state, _, quota_blocker = _quota_facts(
             project=Path(expected["project_root"]), provider=expected["provider"],
-            grant=live_grant if source == "trust_root" else grant)
+            grant=live_grant if source == "trust_root" else {"source": "owner_lease"})
     except Exception as exc:  # noqa: BLE001 - unreadable quota is not a pass
         raise AuthoritySnapshotError(
             AUTHORITY_SNAPSHOT_STALE,
