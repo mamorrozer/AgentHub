@@ -142,7 +142,12 @@ class Task27HostBrokerBridge:
                 and trust_context.get("trust_profile") == "LOCAL_TRUSTED_OWNER"):
             from agenthub_workers.host_trust import _os_username, load_trust_keys
             self.host_key, self.authority_key = load_trust_keys(trust_context)
-            self.data_root = trust_context.get("data_root")
+            bound_root = trust_context.get("data_root")
+            if not isinstance(bound_root, str) or not bound_root.strip():
+                raise ValueError(
+                    "BROKER_DATA_ROOT_UNBOUND: LOCAL_TRUSTED_OWNER trust context "
+                    "must carry the explicit authorization data root")
+            self.data_root = str(Path(bound_root).resolve())
             self.supports_real_mode = True
             self.trust_profile = "LOCAL_TRUSTED_OWNER"
             self.execution_mode = "LOCAL_TRUSTED_OWNER"
@@ -160,6 +165,7 @@ class Task27HostBrokerBridge:
             # never a production key provider.
             self.authority_key = SigningKey.generate()
             self.host_key = SigningKey.generate()
+            self.data_root = None
             self.supports_real_mode = False
             self.trust_profile = "TEST_ONLY"
             self.execution_mode = "TEST_ONLY_SAME_USER"

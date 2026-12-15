@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from agenthub_workers import host_trust, owner_lease, provider_cli as cli
-from agenthub_workers.broker_port import HostLaunchBrokerPort, build_launch_request
+from agenthub_workers.broker_port import BrokerError, HostLaunchBrokerPort, build_launch_request
 
 
 class _DummyBroker:
@@ -106,19 +106,25 @@ class OwnerLeaseTests(unittest.TestCase):
                 budget={"unit": "launches", "max_launches": 1},
                 execution_tier="LOCAL_TRUSTED_OWNER",
             )
-            port = HostLaunchBrokerPort(_DummyBroker())
+            # The authorization data root must be bound explicitly; there is no
+            # silent fallback to AGENTHUB_DATA_DIR or the default data root.
+            unbound_port = HostLaunchBrokerPort(_DummyBroker())
+            with patch.object(sys.stdin, "isatty", return_value=False):
+                with self.assertRaises(BrokerError) as unbound:
+                    unbound_port._admit(request)
+            self.assertEqual(unbound.exception.code, "BROKER_DATA_ROOT_UNBOUND")
+
+            port = HostLaunchBrokerPort(_DummyBroker(), data_root=data_root)
 
             # Without lease + non-TTY -> still raises TTY_REQUIRED
-            with patch("agenthub_workers.host_trust._resolve_data_root", return_value=data_root), \
-                    patch.object(sys.stdin, "isatty", return_value=False):
+            with patch.object(sys.stdin, "isatty", return_value=False):
                 with self.assertRaises(Exception) as caught:
                     port._admit(request)
                 self.assertEqual(getattr(caught.exception, "code", None), "TTY_REQUIRED")
 
             # With signed lease + non-TTY -> admitted without TTY prompt
             owner_lease.grant_lease(proj, providers=["antigravity-cli"], hours=8, data_root=data_root)
-            with patch("agenthub_workers.host_trust._resolve_data_root", return_value=data_root), \
-                    patch.object(sys.stdin, "isatty", return_value=False):
+            with patch.object(sys.stdin, "isatty", return_value=False):
                 admitted = port._admit(request)
                 self.assertTrue(admitted["report"]["ready"])
                 self.assertEqual(admitted["report"]["code"], "OK")

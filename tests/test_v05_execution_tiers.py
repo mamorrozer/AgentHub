@@ -116,6 +116,8 @@ class ExecutionTierTests(unittest.TestCase):
         self.assertTrue(request["request_sha256"])
 
     def test_local_owner_request_requires_a_real_tty(self):
+        import tempfile
+        from pathlib import Path
         from agenthub_workers.broker_port import build_launch_request
 
         broker = _LocalOwnerBroker()
@@ -128,9 +130,11 @@ class ExecutionTierTests(unittest.TestCase):
             budget={"unit": "launches", "max_launches": 1},
             execution_tier="LOCAL_TRUSTED_OWNER",
         )
-        with patch.object(sys.stdin, "isatty", return_value=False):
-            with self.assertRaises(Exception) as caught:
-                HostLaunchBrokerPort(broker)._admit(request)
+        with tempfile.TemporaryDirectory() as td:
+            port = HostLaunchBrokerPort(broker, data_root=Path(td))
+            with patch.object(sys.stdin, "isatty", return_value=False):
+                with self.assertRaises(Exception) as caught:
+                    port._admit(request)
         self.assertEqual(getattr(caught.exception, "code", None), "TTY_REQUIRED")
 
     def test_codex_is_explicitly_supported_but_never_auto_routed(self):
