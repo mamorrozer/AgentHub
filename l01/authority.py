@@ -240,21 +240,11 @@ class AuthorityGate:
             self._save_outcome(status, result)
             return {"settled": True, "action": "release_zero_token", "result": result}
         if status == "UNCERTAIN":
-            if not launched:
-                result = quota.abort(qdec, reason="START_REFUSED")
-                if not result.get("ok"):
-                    result = quota.reconcile_uncertain(
-                        self.project,
-                        client=self.client,
-                        reservation_id=qdec.get("reservation_id") or -1,
-                        outcome="released",
-                        evidence=evidence or "start refused before launch",
-                    )
-                self._save_outcome(status, result)
-                return {"settled": True, "action": "release", "result": result}
+            # LAUNCHING and STARTED both admit UNCERTAIN. Neither permits
+            # inference of non-start from a transport failure.
             result = quota.uncertain(qdec)
             self._save_outcome(status, result)
-            return {"settled": True, "action": "uncertain", "result": result}
+            return {"settled": False, "action": "uncertain", "result": result}
         if not launched:
             result = quota.abort(qdec, reason=status or "NOT_STARTED")
             self._save_outcome(status, result)
