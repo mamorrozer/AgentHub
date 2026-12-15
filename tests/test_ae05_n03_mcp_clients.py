@@ -208,7 +208,11 @@ class ServerProfileTests(Base):
 
     def test_full_profile_still_available_for_other_tasks(self):
         names = self._list_tools("all")
-        self.assertEqual(len(names), 21, names)
+        self.assertEqual(len(names), 27, names)
+        for job_tool in ("agenthub_job_submit", "agenthub_job_status",
+                         "agenthub_job_collect", "agenthub_job_verify",
+                         "agenthub_job_cancel", "agenthub_job_reconcile"):
+            self.assertIn(job_tool, names)
 
 
 class LifecycleTests(Base):

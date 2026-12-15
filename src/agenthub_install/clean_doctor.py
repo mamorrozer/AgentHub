@@ -13,7 +13,9 @@ CREDENTIAL_NAMES = re.compile(r"(auth\.json|credentials|token\.json|cookies|id_r
 
 
 def _run_doctor(root: Path, python: str) -> dict:
-    cli = root / "personal" / "cli.py"
+    cli = root / "src" / "personal" / "cli.py"
+    if not cli.is_file():
+        cli = root / "personal" / "cli.py"
     if not cli.is_file():
         return {"ok": False, "error": "CLI_MISSING", "checks": []}
     proc = subprocess.run([python, "-B", "-X", "utf8", str(cli), "doctor", "--json"],
@@ -82,6 +84,7 @@ def doctor(root, *, python: str | None = None) -> dict:
     checks.append({"name": "credential_leaks", "status": "FAIL" if creds else "PASS",
                    "detail": "发现疑似凭据文件" if creds else "未发现随包凭据", "files": creds})
     shipped = _run_doctor(root, python) if python else {"ok": False, "error": "NO_PYTHON"}
+    pending_first_run: list[str] = []
     if shipped.get("error"):
         checks.append({"name": "shipped_doctor", "status": "FAIL", "detail": shipped.get("error")})
     else:
@@ -100,14 +103,54 @@ def doctor(root, *, python: str | None = None) -> dict:
                 c["optional"] = True
                 c["detail"] = ("依赖缺失：缺少 cryptography 时本地任务桥无法产出产物；"
                                "重跑 install.cmd（离线 wheels）后复检。%s" % (c.get("detail") or ""))
-        fails = [c for c in shipped.get("checks", []) if c.get("status") == "FAIL" and not c.get("optional")]
-        optional = [c for c in shipped.get("checks", []) if c.get("status") == "FAIL" and c.get("optional")]
-        checks.append({"name": "shipped_doctor", "status": "PASS" if not fails else "FAIL",
-                       "detail": {"required": "pass" if not fails else fails,
-                                  "optional_missing": [c.get("name") for c in optional]}})
+            elif (c.get("name") == "runtime_separation" and not config["present"]
+                  and str(c.get("detail") or "").startswith("DATA_ROOT_UNSET")):
+                # First run before the wizard: the data root is intentionally not
+                # guessed.  This is "not configured yet" (WARN + wizard), never a
+                # reason to call the whole environment FAIL.  If config.json DOES
+                # exist while the data root is unset or unwritable, it stays FAIL.
+                c["pending"] = "FIRST_RUN_DATA_ROOT"
+                c["detail"] = ("首次运行尚未配置数据根（DATA_ROOT_UNSET）；"
+                               "运行 wizard.cmd --data-root <程序目录之外的绝对路径>。原样：%s"
+                               % (c.get("detail") or ""))
+                pending_first_run.append("runtime_separation")
+        fails = [c for c in shipped.get("checks", [])
+                 if c.get("status") == "FAIL" and not c.get("optional") and not c.get("pending")]
+        optional = [c for c in shipped.get("checks", [])
+                    if c.get("status") == "FAIL" and c.get("optional") and not c.get("pending")]
+        pending_names = [c.get("name") for c in shipped.get("checks", []) if c.get("pending")]
+        if fails:
+            shipped_check = {"name": "shipped_doctor", "status": "FAIL",
+                             "detail": {"required": fails,
+                                        "optional_missing": [c.get("name") for c in optional]}}
+        elif pending_names:
+            shipped_check = {"name": "shipped_doctor", "status": "WARN",
+                             "pending": pending_names,
+                             "code": "DATA_ROOT_UNSET",
+                             "fix": "运行 wizard.cmd --data-root <程序目录之外的绝对路径> 完成首次配置",
+                             "detail": {"required": "pass",
+                                        "optional_missing": [c.get("name") for c in optional],
+                                        "pending": pending_names}}
+        else:
+            shipped_check = {"name": "shipped_doctor", "status": "PASS",
+                             "detail": {"required": "pass",
+                                        "optional_missing": [c.get("name") for c in optional]}}
+        checks.append(shipped_check)
     required = [c for c in checks if c["status"] == "FAIL" and c["name"] not in ("first_run_config",)]
+    if required:
+        status = "FAIL"
+    elif pending_first_run:
+        status = "WARN"
+    else:
+        status = "PASS"
+    if not config["present"]:
+        next_step = ("运行 wizard.cmd --data-root <程序目录之外的绝对路径> 完成首次配置，再 start.cmd"
+                     if pending_first_run else "运行 wizard.cmd 生成 config.json，再 start.cmd")
+    else:
+        next_step = "start.cmd"
     return {"schema": "agenthub.clean-doctor/1", "root": str(root), "python": python,
-            "status": "PASS" if not required else "FAIL", "checks": checks,
+            "status": status, "checks": checks,
             "config": config, "dependencies": deps,
-            "next": "运行 wizard.cmd 生成 config.json，再 start.cmd" if not config["present"] else "start.cmd",
+            "pending_first_run": pending_first_run,
+            "next": next_step,
             "note": "不读取凭据内容；只按文件名判断是否随包"}

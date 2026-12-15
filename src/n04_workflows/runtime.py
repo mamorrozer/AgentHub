@@ -45,11 +45,12 @@ def install_tree() -> Path:
     candidates.append(N04_ROOT.parent / "v020_integration" / "tree")
     for candidate in candidates:
         root = candidate.resolve()
-        if ((root / "personal" / "core.py").is_file()
-                and (root / "engine" / "plan_scheduler.py").is_file()
-                and (root / "integration" / "l04_collab" / "l04_collab"
-                     / "orchestrator.py").is_file()):
-            return root
+        for base in (root / "src", root):
+            if ((base / "personal" / "core.py").is_file()
+                    and (base / "engine" / "plan_scheduler.py").is_file()
+                    and (base / "integration" / "l04_collab" / "l04_collab"
+                         / "orchestrator.py").is_file()):
+                return root
     raise BootstrapError(
         "AgentHub install tree not found; set N04_AGENTHUB_TREE or write the "
         "absolute tree path into %s" % POINTER)
@@ -61,11 +62,12 @@ def bootstrap(root: Path | None = None) -> dict:
     if _BOOTSTRAPPED is not None:
         return dict(_BOOTSTRAPPED)
     tree = Path(root).resolve() if root else install_tree()
-    l04_home = tree / "integration" / "l04_collab"
+    base = tree / "src" if (tree / "src" / "personal" / "core.py").is_file() else tree
+    l04_home = base / "integration" / "l04_collab"
     os.environ["AGENTHUB_HOME"] = str(tree)
     os.environ.setdefault("AGENTHUB_L04_HOME", str(l04_home))
     added = []
-    for entry in (tree, tree / "engine", l04_home, N04_ROOT):
+    for entry in (base, base / "engine", l04_home, N04_ROOT):
         text = str(entry)
         if text not in sys.path:
             sys.path.insert(0, text)

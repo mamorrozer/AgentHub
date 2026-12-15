@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""R17-B10 static doc tests for leader/skills/agenthub-orchestration.
+"""R17-B10 static doc tests for docs/leader/skills/agenthub-orchestration.
 
  verifies, without any real model call:
   1. SKILL.md frontmatter structure and compactness contract.
@@ -19,7 +19,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL_DIR = ROOT / "leader" / "skills" / "agenthub-orchestration"
+SKILL_DIR = ROOT / "docs" / "leader" / "skills" / "agenthub-orchestration"
 SKILL = SKILL_DIR / "SKILL.md"
 EXAMPLES = SKILL_DIR / "examples.md"
 
@@ -37,8 +37,8 @@ def _read(path: Path) -> str:
 
 def _real_worker_tools() -> set[str]:
     names: set[str] = set()
-    for rel in ("agenthub_workers/agenthub_mcp.py",
-                "agenthub_workers/parallel_dispatch.py"):
+    for rel in ("src/agenthub_workers/agenthub_mcp.py",
+                "src/agenthub_workers/parallel_dispatch.py"):
         names.update(TOOL_RE.findall(_read(ROOT / rel)))
     return {n for n in names if n.startswith("ah_")}
 
@@ -47,8 +47,8 @@ def _real_controller_tools() -> set[str]:
     # 源码审计确认：13 个在 mcp_server.py TOOL_DEFINITIONS，8 个在
     # task45_tools.py EXTRA_TOOLS，合并共 21 个真实工具。
     names: set[str] = set()
-    for rel in ("personal/controller/mcp_server.py",
-                "personal/controller/task45_tools.py"):
+    for rel in ("src/personal/controller/mcp_server.py",
+                "src/personal/controller/task45_tools.py"):
         p = ROOT / rel
         if p.exists():
             names.update(TOOL_RE.findall(_read(p)))
@@ -111,7 +111,7 @@ class ToolNameIntegrity(unittest.TestCase):
 
     def test_contract_vs_source_gap_documented(self):
         contract = __import__("json").loads(
-            _read(ROOT / "leader" / "contracts" / "controller_mcp_contract.json"))
+            _read(ROOT / "docs" / "leader" / "contracts" / "controller_mcp_contract.json"))
         contract_tools = set(contract["tools"].keys())
         source_tools = _real_controller_tools()
         missing_in_contract = sorted(source_tools - contract_tools)
@@ -195,11 +195,19 @@ class WorkflowExamples(unittest.TestCase):
 
 class DocOnlyDiffGuard(unittest.TestCase):
     def test_only_allowed_paths_added(self):
-        """If git is available, verify no protected file is modified in HEAD..worktree."""
+        """The B10 change set itself must be docs-only (integrated tree: inspect the adding commit)."""
         import subprocess
         try:
+            log = subprocess.run(
+                ["git", "log", "--follow", "--diff-filter=A", "--format=%H", "--",
+                 "docs/leader/skills/agenthub-orchestration/SKILL.md"],
+                cwd=str(ROOT), capture_output=True, text=True, timeout=10,
+            )
+            if log.returncode != 0 or not log.stdout.strip():
+                self.skipTest("B10 commit history unavailable")
+            adding = log.stdout.split()[-1]
             out = subprocess.run(
-                ["git", "diff", "--name-only", "r17/b05-integration", "HEAD"],
+                ["git", "show", "--name-only", "--format=", adding],
                 cwd=str(ROOT), capture_output=True, text=True, timeout=10,
             )
         except (OSError, subprocess.SubprocessError):
@@ -209,10 +217,12 @@ class DocOnlyDiffGuard(unittest.TestCase):
         changed = [line.strip() for line in out.stdout.splitlines() if line.strip()]
         allowed_prefixes = (
             "leader/skills/agenthub-orchestration/",
+            "docs/leader/skills/agenthub-orchestration/",
             "tests/test_r17_b10_leader_orchestration_doc.py",
         )
         illegal = [p for p in changed if not p.startswith(allowed_prefixes)]
         self.assertEqual(illegal, [], f"protected files modified: {illegal}")
+        self.assertTrue(any(p.endswith("SKILL.md") for p in changed))
 
 
 if __name__ == "__main__":

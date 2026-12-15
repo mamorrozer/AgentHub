@@ -28,7 +28,7 @@ STATE_SERIALIZATION = "core/1"
 
 ROOT = Path(__file__).resolve().parents[2]
 PERSONAL = Path(__file__).resolve().parent
-ENGINE = ROOT / "engine"
+ENGINE = ROOT / "src" / "engine"
 STATE_NAME = ".agenthub_personal"
 SCHEMA = "agenthub.personal.state/1"
 MODE = "PERSONAL_LOCAL"
@@ -2015,7 +2015,7 @@ def doctor() -> dict:
     try:
         out = subprocess.run([sys.executable, "-B", "-X", "utf8", str(ENGINE / "agenthub.py"), "--version"],
                              capture_output=True, text=True, timeout=30,
-                             env={**os.environ, "PYTHONPATH": str(ENGINE)})
+                             env={**os.environ, "PYTHONPATH": os.pathsep.join([str(ENGINE), str(ROOT / "src")])})
         checks.append({"name": "engine_cli", "status": "PASS" if out.returncode == 0 else "FAIL",
                        "optional": not crypto_ok,
                        "detail": (out.stdout or out.stderr).strip()[-200:]})

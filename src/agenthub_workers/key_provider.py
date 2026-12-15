@@ -58,7 +58,9 @@ class KeyRecord:
 
 def _import_broker_crypto():
     root = Path(__file__).resolve().parents[2]
-    ci_src = root / "client_integration" / "src"
+    ci_src = root / "adapters" / "client_integration" / "src"
+    if not ci_src.is_dir():
+        ci_src = root / "client_integration" / "src"
     if str(ci_src) not in sys.path:
         sys.path.insert(0, str(ci_src))
     from client_integration import bootstrap  # noqa: F401

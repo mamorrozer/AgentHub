@@ -35,6 +35,8 @@ def manifest() -> dict:
 
 def _declared_panel_version() -> str | None:
     for candidate in (paths.APP_ROOT / "app" / "l05" / "l05_views.py",
+                      paths.APP_ROOT / "src" / "app" / "l05" / "l05_views.py",
+                      paths.APP_ROOT / "src" / "personal" / "panel" / "server.py",
                       paths.APP_ROOT / "personal" / "panel" / "server.py"):
         try:
             text = candidate.read_text(encoding="utf-8-sig")

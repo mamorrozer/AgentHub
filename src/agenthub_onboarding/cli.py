@@ -130,7 +130,9 @@ def cmd_doctor(args) -> int:
             print("             → %s" % row["fix"])
     print("-" * 78)
     print("结论: %s" % doc.get("status"))
-    if doc.get("status") != "PASS":
+    if doc.get("status") == "WARN":
+        print("下一步: %s" % (doc.get("next") or "运行 wizard.cmd 完成首次配置"))
+    elif doc.get("status") != "PASS":
         print("下一步: 按上面的 code/处理 修复；仍失败时 diagnose.cmd --copy")
     if args.copy:
         bundle = diagnostics.bundle(root, extra={"checks": explained})

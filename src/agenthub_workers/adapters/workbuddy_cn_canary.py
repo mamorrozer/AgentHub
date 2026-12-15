@@ -345,7 +345,9 @@ canary_a_evidence_path: Path | str | None = None,
     pl_path = (
         Path(personal_local_policy_path)
         if personal_local_policy_path
-        else (repo_root / "client_integration" / "configs" / "personal_local.json")
+        else ((repo_root / "adapters" / "client_integration" / "configs" / "personal_local.json")
+              if (repo_root / "adapters" / "client_integration" / "configs" / "personal_local.json").is_file()
+              else (repo_root / "client_integration" / "configs" / "personal_local.json"))
     )
     pl_doc = _read_json_safe(pl_path)
     allowed_adapters = set(pl_doc.get("allowed_adapters") or [])

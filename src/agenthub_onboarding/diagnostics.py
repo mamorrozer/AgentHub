@@ -58,7 +58,8 @@ def explain_check(check: dict) -> dict:
         fix = "把该文件移出数据根或删除；若是随包运行时文件，请在 diagnose 中标注来源后复检。"
     return {"id": cid, "status": status, "code": code, "owner": owner,
             "reason": reason, "fix": fix,
-            "action": "run wizard.cmd" if cid == "first_run_config" else
+            "action": "run wizard.cmd" if cid == "first_run_config" or
+                      (cid == "shipped_doctor" and check.get("pending")) else
                       "run install.cmd --resume" if owner == "install" else
                       "start.cmd / stop.cmd" if owner == "runtime" else "read the reason above"}
 

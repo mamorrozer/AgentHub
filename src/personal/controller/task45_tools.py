@@ -601,11 +601,14 @@ def write_project_mcp_config(project_dir: str | Path, *,
         except (OSError, ValueError):
             existing = {}
     servers = existing.setdefault("mcpServers", {})
-    env = {"PYTHONUTF8": "1", "PYTHONPATH": str(_ROOT),
+    server_py = _ROOT / "src" / "personal" / "controller" / "mcp_server.py"
+    if not server_py.is_file():
+        server_py = _ROOT / "personal" / "controller" / "mcp_server.py"
+    env = {"PYTHONUTF8": "1", "PYTHONPATH": str(_ROOT / "src") + os.pathsep + str(_ROOT),
            "AGENTHUB_HOME": str(_ROOT)}
     servers["agenthub-controller"] = {
         "command": python_exe or sys.executable,
-        "args": ["-u", str(_ROOT / "personal" / "controller" / "mcp_server.py")],
+        "args": ["-u", str(server_py)],
         "env": env,
     }
     target.write_text(json.dumps(existing, ensure_ascii=False, indent=2) + "\n",

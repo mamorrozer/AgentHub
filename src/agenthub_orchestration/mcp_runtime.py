@@ -31,6 +31,9 @@ class Invocation:
                  inputs=None, outputs=None, timeout=180):
         token = secrets.token_hex(12)
         self.run_id = "mcp-" + token
+        # Host-minted epoch for this attempt. It is never parsed from caller
+        # JSON; F8 requires the task epoch and the host attempt epoch to match.
+        self.epoch = "mcp-epoch-" + token
         self.plane = SharedControlPlane()
         self.router = OrchestrationRouter(self.plane)
         self.test = host_test_only(provider)
@@ -43,7 +46,8 @@ class Invocation:
             "caller": dict(role="LEADER", caller_id="mcp-host", planning_depth=0),
             "authority": dict(permission_state="VERIFIED" if authorized is True else "DENIED",
                               identity_state="VERIFIED", quota_state="VERIFIED",
-                              execution_tier="TEST_ONLY" if self.test else "LOCAL_TRUSTED_OWNER"),
+                              execution_tier="TEST_ONLY" if self.test else "LOCAL_TRUSTED_OWNER",
+                              approval_epoch=None if self.test else self.epoch),
             "target": dict(client_id=provider, model_id=model),
             "budget": dict(unit="launches", max_launches=1), "timeout_seconds": timeout,
             "payload": dict(prompt=prompt, inputs=inputs or [], expected_artifacts=outputs or []),
@@ -69,7 +73,9 @@ class Invocation:
     def execute(self, project, effort, delivery_tree):
         task = dict(self.task, operation="start")
         receipt = {}
-        grant = HostAttempt(task, task["target"]["service_id"], delivery_tree=delivery_tree,
+        grant = HostAttempt(task, task["target"]["service_id"],
+                            current_epoch=None if self.test else self.epoch,
+                            delivery_tree=delivery_tree,
                             effort=effort, on_receipt=receipt.update)
         self.plane.executor = WorkerExecutor(
             project, lookup=lambda key: grant if key == self.run_id else None,

@@ -18,8 +18,8 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-CLIENT_SRC = ROOT / "client_integration" / "src"
-CLIENT_TESTS = ROOT / "client_integration" / "tests"
+CLIENT_SRC = ROOT / "adapters" / "client_integration" / "src"
+CLIENT_TESTS = ROOT / "adapters" / "client_integration" / "tests"
 for p in (str(ROOT), str(CLIENT_SRC), str(CLIENT_TESTS)):
     if p not in sys.path:
         sys.path.insert(0, p)
@@ -69,7 +69,7 @@ from agenthub_workers.adapters.workbuddy_http import WorkBuddyHttpModelAdapter  
 from agenthub_workers.owner_lease import canonical_provider  # noqa: E402
 from agenthub_workers.storage import sha256_file  # noqa: E402
 
-HTTP_DESCRIPTOR_PATH = ROOT / "client_integration" / "configs" / "workbuddy-cn-http.service.json"
+HTTP_DESCRIPTOR_PATH = ROOT / "adapters" / "client_integration" / "configs" / "workbuddy-cn-http.service.json"
 
 STRUCTURED_SCHEMA = {
     "type": "object",

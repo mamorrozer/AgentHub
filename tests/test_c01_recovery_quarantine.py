@@ -15,7 +15,7 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "engine"), str(ROOT)]
+sys.path[:0] = [str(ROOT / "src" / "engine"), str(ROOT)]
 try:
     import plan_store as store
     from _orphan_recovery import quarantine_expired, clear_quarantine

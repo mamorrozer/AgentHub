@@ -92,26 +92,46 @@ class ReplayJournal:
             raise StateError("HOST_REPLAY_ANCHOR_TRUST_REQUIRED")
         if not self.path.parent.is_dir():
             raise StateError("HOST_STATE_DIRECTORY_MISSING")
-        with self._db() as db:
-            db.execute("PRAGMA journal_mode=WAL")
-            db.executescript('''
-                CREATE TABLE IF NOT EXISTS launches (
-                    launch_id TEXT PRIMARY KEY, grant_id TEXT UNIQUE NOT NULL,
-                    nonce TEXT UNIQUE NOT NULL, request_sha256 TEXT NOT NULL,
-                    service_instance TEXT NOT NULL, state TEXT NOT NULL,
-                    fact_sha256 TEXT);
-                CREATE TABLE IF NOT EXISTS events (
-                    seq INTEGER PRIMARY KEY, payload TEXT NOT NULL,
-                    previous_sha256 TEXT NOT NULL, event_sha256 TEXT NOT NULL);
-                CREATE TABLE IF NOT EXISTS dispatch_nonces (
-                    nonce TEXT PRIMARY KEY, expires_at INTEGER NOT NULL,
-                    service_instance TEXT NOT NULL);
-            ''')
-            columns = {row[1] for row in db.execute("PRAGMA table_info(launches)")}
-            if "facts_json" not in columns:
-                # Additive migration: old event payloads remain byte-identical;
-                # audit normalizes their absent fact map as the empty object.
-                db.execute("ALTER TABLE launches ADD COLUMN facts_json TEXT NOT NULL DEFAULT '{}' ")
+        deadline = time.monotonic() + 10.0
+        while True:
+            try:
+                with self._db() as db:
+                    db.execute("PRAGMA journal_mode=WAL")
+                    db.executescript('''
+                        CREATE TABLE IF NOT EXISTS launches (
+                            launch_id TEXT PRIMARY KEY, grant_id TEXT UNIQUE NOT NULL,
+                            nonce TEXT UNIQUE NOT NULL, request_sha256 TEXT NOT NULL,
+                            service_instance TEXT NOT NULL, state TEXT NOT NULL,
+                            fact_sha256 TEXT);
+                        CREATE TABLE IF NOT EXISTS events (
+                            seq INTEGER PRIMARY KEY, payload TEXT NOT NULL,
+                            previous_sha256 TEXT NOT NULL, event_sha256 TEXT NOT NULL);
+                        CREATE TABLE IF NOT EXISTS dispatch_nonces (
+                            nonce TEXT PRIMARY KEY, expires_at INTEGER NOT NULL,
+                            service_instance TEXT NOT NULL);
+                    ''')
+                    columns = {row[1] for row in db.execute("PRAGMA table_info(launches)")}
+                    if "facts_json" not in columns:
+                        # Additive migration: old event payloads remain byte-identical;
+                        # audit normalizes their absent fact map as the empty object.
+                        try:
+                            db.execute("ALTER TABLE launches ADD COLUMN facts_json TEXT NOT NULL DEFAULT '{}' ")
+                        except sqlite3.OperationalError as exc:
+                            # A peer initialized the same schema between our check
+                            # and ALTER; the duplicate column is already the desired state.
+                            if "duplicate column" not in str(exc).lower():
+                                raise
+                break
+            except sqlite3.OperationalError as exc:
+                # Two host processes may initialize the same journal concurrently
+                # (e.g. competing supervisors). Schema creation is idempotent, so
+                # retry a transient lock/read-only window instead of failing the
+                # whole port before any supervision work happens.
+                low = str(exc).lower()
+                if (not any(k in low for k in ("locked", "busy", "readonly"))
+                        or time.monotonic() >= deadline):
+                    raise
+                time.sleep(0.05)
         self._assert_anchor_matches()
 
     @property

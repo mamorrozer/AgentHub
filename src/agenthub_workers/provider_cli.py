@@ -25,7 +25,8 @@ from pathlib import Path
 from typing import Any, Callable
 
 ROOT = Path(__file__).resolve().parents[2]
-for _p in (str(ROOT), str(ROOT / "src"), str(ROOT / "client_integration" / "src"),
+for _p in (str(ROOT), str(ROOT / "src"), str(ROOT / "adapters" / "client_integration" / "src"),
+           str(ROOT / "adapters" / "antigravity" / "src"), str(ROOT / "client_integration" / "src"),
            str(ROOT / "antigravity" / "src")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
@@ -147,7 +148,9 @@ def _discover_codex_readonly() -> dict[str, Any]:
 
 def _probe_backends() -> dict[str, Any]:
     out: dict[str, Any] = {}
-    ci_src = ROOT / "client_integration" / "src"
+    ci_src = ROOT / "adapters" / "client_integration" / "src"
+    if not ci_src.is_dir():
+        ci_src = ROOT / "client_integration" / "src"
     if str(ci_src) not in sys.path:
         sys.path.insert(0, str(ci_src))
     from client_integration import bootstrap  # noqa: F401

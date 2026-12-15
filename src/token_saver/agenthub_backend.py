@@ -146,10 +146,12 @@ def _session_entries_from_state(state: Dict[str, Any]) -> List[Dict[str, Any]]:
 
 def _ensure_agenthub_import(agenthub_root: str) -> Tuple[Any, Any, Any]:
     root = Path(agenthub_root).resolve()
-    if not (root / "personal" / "controller" / "controller.py").is_file():
+    base = root / "src" if (root / "src" / "personal" / "controller" / "controller.py").is_file() else root
+    if not (base / "personal" / "controller" / "controller.py").is_file():
         raise FileNotFoundError(f"AgentHub controller not found under: {root}")
-    if str(root) not in sys.path:
-        sys.path.insert(0, str(root))
+    for _entry in (str(base), str(root)):
+        if _entry not in sys.path:
+            sys.path.insert(0, _entry)
     from personal.controller import controller, handoff_contract, session_index  # type: ignore
 
     return controller, handoff_contract, session_index

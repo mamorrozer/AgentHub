@@ -97,11 +97,24 @@ class B05CoreIntegrationTests(unittest.TestCase):
     def test_a11_quota_posture_rejects_nonfinite_and_out_of_range_values(self):
         from agenthub_workers import agy_quota
 
-        for bad in (float("nan"), float("inf"), float("-inf"), -1, -0.1, 100.1, True, False, "10"):
+        # C05: corrupt/out-of-range cache values are UNKNOWN, not NORMAL.
+        for bad in (float("nan"), float("inf"), float("-inf"), -1, -0.1, 100.1):
             with self.subTest(bad=bad):
                 posture = agy_quota.evaluate_quota_posture({
                     "gemini": {"remaining_pct": bad},
                     "claude_gpt": {"remaining_pct": bad},
+                })
+                self.assertEqual(posture, {
+                    "mode": "UNKNOWN",
+                    "thin_hub_recommended": None,
+                    "advisor_circuit_open": None,
+                })
+        # A11: bools and non-numeric strings stay "absent", not invalid.
+        for absent in (True, False, "10"):
+            with self.subTest(absent=absent):
+                posture = agy_quota.evaluate_quota_posture({
+                    "gemini": {"remaining_pct": absent},
+                    "claude_gpt": {"remaining_pct": absent},
                 })
                 self.assertEqual(posture, {
                     "mode": "NORMAL",

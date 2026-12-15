@@ -102,8 +102,8 @@ Windows，CPython 3.12.10，SQLite 3.49.1。独立临时根、真实本地进程
 
 另外两份可复跑的现场证据：
 
-- `python -B audit/r17_d04/repro_live.py`：走 CLI 的四段真实链路（提交→独立监管器→验签确认→取消杀树→强杀重启→UNCERTAIN 与人工结算建议），11/11 检查通过，输出见 `audit/r17_d04/live_transcript.txt`。
-- `audit/r17_d04/blockers.json`：`production` 档案的实际阻断清单（BLOCKED + 14 条）与本地档案的自我描述。
+- `python -B docs/audit/r17_d04/repro_live.py`：走 CLI 的四段真实链路（提交→独立监管器→验签确认→取消杀树→强杀重启→UNCERTAIN 与人工结算建议），11/11 检查通过，输出见 `docs/audit/r17_d04/live_transcript.txt`。
+- `docs/audit/r17_d04/blockers.json`：`production` 档案的实际阻断清单（BLOCKED + 14 条）与本地档案的自我描述。
 
 `test_final_packaging.py` 中 `test_snapshot_copies_only_verified_vendor_files` 一条在本 worktree 干净基线上同样报 `NOT_RUN`（worktree 里 `tools/browser/node_modules` 是 gitignore 内容，不存在），与本次改动无关，未计入上表。
 

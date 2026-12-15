@@ -2230,8 +2230,6 @@ def _handle_ah_workflow_run(args: dict[str, Any]) -> dict[str, Any]:
 
 
 def _load_workflow_record(run_id: str) -> dict[str, Any] | None:
-    from tools.reliability.proc_lifecycle import creation_time, pid_alive
-
     sdir = _workflow_state_dir()
     if sdir is None:
         return None
@@ -2248,10 +2246,9 @@ def _load_workflow_record(run_id: str) -> dict[str, Any] | None:
     if not isinstance(disk, dict) or disk.get("run_id") != run_id:
         return None
     if disk.get("status") in ("QUEUED", "RUNNING"):
-        pid = disk.get("host_pid")
-        if (type(pid) is not int or not 0 < pid < 2**31 or not pid_alive(pid)
-                or creation_time(pid) != disk.get("host_created")):
-            return _uncertain(disk, "WORKFLOW_OWNER_UNVERIFIED")
+        # Disk JSON is a historical observation, never a live-ownership proof.
+        # A live host_pid still does not prove the workflow is still queued.
+        return _historical_workflow(disk)
     if parallel:
         return dict(disk, result=disk)
     if run_id.startswith("mcp-") and disk.get("status") != "UNCERTAIN":

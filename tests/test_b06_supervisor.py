@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "engine"), str(ROOT)]
+sys.path[:0] = [str(ROOT / "src" / "engine"), str(ROOT / "src"), str(ROOT)]
 try:
     import execution_supervisor as sup
     import plan_store as store
@@ -19,7 +19,7 @@ try:
 finally:
     del sys.path[:2]
 
-CLI = [sys._base_executable, "-I", "-B", str(ROOT / "engine/execution_supervisor.py")]
+CLI = [sys._base_executable, "-I", "-B", str(ROOT / "src" / "engine" / "execution_supervisor.py")]
 
 
 def until(fn):

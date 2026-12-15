@@ -2,7 +2,7 @@
 
 - 日期：2026-12-15（GMT+8）
 - 性质：**离线接入准备**。未发起任何真实模型调用、未运行豆包 CLI、未修改真实授权/数据根/安全策略、未 push。
-- 基线：AgentHub `r17/b08-doubao-readiness` @ `226f41b4e4b5ac5fb41e597aff28f4ac67d4b35b`（从 `r17/b07-audit` 同点新建的独立 worktree：`D:/AgentHub/dev/r17-b08-doubao-readiness`）
+- 基线：AgentHub `r17/b08-doubao-readiness` @ `226f41b4e4b5ac5fb41e597aff28f4ac67d4b35b`（从 `r17/b07-audit` 同点新建的独立 worktree）
 - 依据：前序 `reports/R16_A12_DOUBAO_AUTODISPATCH.md`（静态调查）、`deliverables/AH-DOUBAO-CONNECT-01`（CLI 能力/SIGTERM 事件）、现有 `DoubaoWorkerAdapter` 与 `engine/adapters/doubao_cli.py`。
 - 状态口径：`PASS / FAIL / BLOCKED / UNKNOWN / NOT_RUN` 逐项标注；**未实测项一律不写成已通过**。
 
@@ -60,7 +60,7 @@
 - **CLI-only ≠ MCP Worker**：`engine/configs/doubao_cli.json:12-13` `mcp_config_entry="NONE"` + 注释"Official 2.38.2 CLI has no CLI/project-level MCP config entry；mcpServers 是 ACP client request field only"；`doubao_cli.py:272-317 _mcp_capability_gate` 无 entry 且无 capability evidence → `NO_SUPPORTED_MCP_ENTRY`。官方 CLI 无 `mcp` 子命令（help + 包内静态检索 + 前序报告一致）。
 - **ACP 未验证**：`discovery.py:423-435` 的 `cli.acp serve` 是根据 `--help` 动态探测，未实际 serve；前序 `AH-DOUBAO-CONNECT-01` 中 ACP 路径被安全策略拦截、`CLI_MCP_LOAD=NOT_VERIFIED`。当前可见的五个 Worker MCP 工具属**豆包桌面连接器（GUI 通道）**，不是 CLI 通道。测试 T20 固化 ACP 合成响应 `real=False`。
 - **SHA pin 证据**：`client_integration/configs/clients.json:21` `executable_sha256=BD4CEBC2F79EF92D3844D21702D82E9267915FB30E220972B754540908C01AB4`（前序实测与本机 exe 一致，CLI 2.38.2）。本轮仅确认 pin 字段存在且为 64 位十六进制（测试 T18），**未在本轮重新核对磁盘二进制哈希**（属待验收）。
-- **SIGTERM 安全策略**：前序 `AH-DOUBAO-CONNECT-01_REPORT.md:15/29/49` 记录 2026-11-26 两次 `-p` canary 被安全策略 SIGTERM、stdout/stderr 0 字节、判定 `BLOCKED_SECURITY_POLICY`，**未重试、未切模型、未绕过**。该报告与证据包在仓库外（`D:/AgentHub/deliverables/AH-DOUBAO-CONNECT-01/`），本轮未解包复核其哈希。本轮代码侧防绕过：`_launch` 四重 fail-closed（`doubao_cli.py:780-788` Leader authority + plan tuple、:793-796 prompt 解析、:733-746/:799-802 OS isolation gate、:830-852 `prompt_sha256` + receipt 校验）；`engine/supervision.py:329-340` 在 OS isolation 不可用时不 Popen，直接返回 `OS_ISOLATION_UNAVAILABLE`。空 stdout/stderr 不会判成功（`PARSE_FAILED→UNKNOWN`，`EXIT_NONZERO→BLOCKED`）。**本轮未触发、未绕过该策略。**
+- **SIGTERM 安全策略**：前序 `AH-DOUBAO-CONNECT-01_REPORT.md:15/29/49` 记录 2026-11-26 两次 `-p` canary 被安全策略 SIGTERM、stdout/stderr 0 字节、判定 `BLOCKED_SECURITY_POLICY`，**未重试、未切模型、未绕过**。该报告与证据包在仓库外交付目录（`AH-DOUBAO-CONNECT-01/`），本轮未解包复核其哈希。本轮代码侧防绕过：`_launch` 四重 fail-closed（`doubao_cli.py:780-788` Leader authority + plan tuple、:793-796 prompt 解析、:733-746/:799-802 OS isolation gate、:830-852 `prompt_sha256` + receipt 校验）；`engine/supervision.py:329-340` 在 OS isolation 不可用时不 Popen，直接返回 `OS_ISOLATION_UNAVAILABLE`。空 stdout/stderr 不会判成功（`PARSE_FAILED→UNKNOWN`，`EXIT_NONZERO→BLOCKED`）。**本轮未触发、未绕过该策略。**
 
 ## 2. 合成端到端测试
 
@@ -91,7 +91,7 @@
 
 运行命令与结果：
 ```
-cd D:/AgentHub/dev/r17-b08-doubao-readiness
+cd <repo-root>
 python -B -X utf8 -m unittest tests.test_r17_b08_doubao_readiness
 Ran 20 tests ... OK
 ```

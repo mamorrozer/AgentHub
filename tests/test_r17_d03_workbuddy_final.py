@@ -15,8 +15,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CLIENT_SRC = ROOT / "client_integration" / "src"
-CLIENT_TESTS = ROOT / "client_integration" / "tests"
+CLIENT_SRC = ROOT / "adapters" / "client_integration" / "src"
+CLIENT_TESTS = ROOT / "adapters" / "client_integration" / "tests"
 for path in (str(ROOT), str(CLIENT_SRC), str(CLIENT_TESTS)):
     if path not in sys.path:
         sys.path.insert(0, path)

@@ -303,6 +303,12 @@ def app_root() -> Path:
     return Path(__file__).resolve().parents[2]
 
 
+def _tree_constant(rel_file: str, name: str, root=None):
+    """Read a constant from either the src/ product layout or the legacy layout."""
+    return (read_constant("src/" + rel_file, name, root=root)
+            or read_constant(rel_file, name, root=root))
+
+
 def read_constant(rel_file: str, name: str, root=None):
     """Read a module-level string constant without importing the module."""
     path = Path(root or app_root()) / rel_file
@@ -391,15 +397,15 @@ def resolve_adapter_identity(task: dict | None) -> dict:
     if mode == "WORKFLOW":
         return {
             "adapter_id": "n04-workflow-runner",
-            "adapter_version": read_constant("n04_workflows/__init__.py", "__version__")
+            "adapter_version": _tree_constant("n04_workflows/__init__.py", "__version__")
             or UNKNOWN,
             "client_version": None,
             "route_level": "WORKFLOW",
         }
     return {
-        "adapter_id": read_constant("engine/router.py", "L0_ADAPTER")
+        "adapter_id": _tree_constant("engine/router.py", "L0_ADAPTER")
         or "local-deterministic",
-        "adapter_version": read_constant("engine/agenthub.py", "VERSION") or UNKNOWN,
+        "adapter_version": _tree_constant("engine/agenthub.py", "VERSION") or UNKNOWN,
         "client_version": None,
         "route_level": "L0",
     }

@@ -23,7 +23,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-for _p in (str(ROOT), str(ROOT / "engine"), str(ROOT / "client_integration" / "src")):
+for _p in (str(ROOT), str(ROOT / "src" / "engine"), str(ROOT / "adapters" / "client_integration" / "src")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -207,7 +207,7 @@ class TestFailClosedDefaults(unittest.TestCase):
     """Checks 4/5/6: defaults and boundaries stay disabled / unknown."""
 
     def test_engine_config_defaults_disabled(self):
-        cfg = json.loads((ROOT / "engine" / "configs" / "doubao_cli.json").read_text(
+        cfg = json.loads((ROOT / "src" / "engine" / "configs" / "doubao_cli.json").read_text(
             encoding="utf-8"))
         self.assertFalse(cfg["enabled"])
         self.assertFalse(cfg["artifact_worker"]["enabled"])
@@ -228,7 +228,7 @@ class TestFailClosedDefaults(unittest.TestCase):
         self.assertIsNone(result["usage"])
 
     def test_sha_pin_present_in_adapter_table(self):
-        clients = json.loads((ROOT / "client_integration" / "configs" /
+        clients = json.loads((ROOT / "adapters" / "client_integration" / "configs" /
                               "clients.json").read_text(encoding="utf-8"))
         doubao = clients["doubao"]  # top-level executable profile
         sha = str(doubao.get("executable_sha256") or "")
@@ -238,7 +238,7 @@ class TestFailClosedDefaults(unittest.TestCase):
         # a real file/hash check and is a pending acceptance item.
 
     def test_cli_has_no_mcp_config_entry(self):
-        cfg = json.loads((ROOT / "engine" / "configs" / "doubao_cli.json").read_text(
+        cfg = json.loads((ROOT / "src" / "engine" / "configs" / "doubao_cli.json").read_text(
             encoding="utf-8"))
         self.assertEqual(cfg["mcp_config_entry"], "NONE")
         self.assertTrue(cfg["mcp_config_note"].startswith(

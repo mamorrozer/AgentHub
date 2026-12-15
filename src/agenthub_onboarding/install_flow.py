@@ -193,7 +193,7 @@ def run(root, *, python: str | None = None, timeout_base: float = 300.0,
         res = proc.run_bounded([str(vpy), "-B", "-X", "utf8", "-c",
                                 "import sys;from agenthub_onboarding.cli import _doctor_doc;"
                                 "d=_doctor_doc(sys.argv[1]);print('doctor status:',d.get('status'));"
-                                "raise SystemExit(0 if d.get('status') in ('PASS','WARN') else 3)",
+                                "raise SystemExit(0 if d.get('status') == 'PASS' else (4 if d.get('status') == 'WARN' else 3)",
                                 str(root)], cwd=root,
                                timeout=240.0, env={"PYTHONPATH": "%s;%s" % (root, root / "src")},
                                label="doctor", log_dir=log_dir)

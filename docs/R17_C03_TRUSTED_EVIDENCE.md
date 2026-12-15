@@ -5,7 +5,7 @@
 B07 F8 与 A12-005B 是同一信任边界缺陷的两个表现：**契约层把调用方声明字段
 当成权威事实**。
 
-- F8（`audit/r17_b07/REPORT.md:247`）：`LIGHTWEIGHT_INVOKE` 的 owner 路径中，
+- F8（`docs/audit/r17_b07/REPORT.md:247`）：`LIGHTWEIGHT_INVOKE` 的 owner 路径中，
   `authority.approval_epoch` 与 `HostAttempt.current_epoch` 同时为 `None` 时，
   `None == None` 通过 epoch 比较，dispatch 被调用。
 - A12-005B（`tests/A12_ACCEPTANCE_MATRIX.md:21,37`）：调用方自填
