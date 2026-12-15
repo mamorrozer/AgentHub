@@ -1,0 +1,540 @@
+"""R17-A12 cross-layer acceptance suite (synthetic, offline, fail-closed).
+
+Every executable case is bound to a logical contract in ``tests/a12/contracts.py``.
+Cases whose contract is only planned for B01/B02/B03 are skipped with an explicit
+``待接入`` marker and recorded as PENDING, never PASS.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from tests.a12 import contracts, fakes, harness
+from tests.a12.harness import A12CaseMixin, Isolation, case, evidence_dir, isolated_git_repo
+
+
+def _worker_task(task: dict) -> dict:
+    """Project an Agent Task Contract into the worker adapter task shape."""
+    ident = task["identity"]
+    payload = task["payload"]
+    return {
+        "task_id": ident["task_id"],
+        "leader_task_id": ident["leader_task_id"],
+        "plan_id": ident["plan_id"],
+        "step_id": ident["step_id"],
+        "run_id": ident["run_id"],
+        "attempt_id": ident["attempt_id"],
+        "client_id": ident["client_id"],
+        "prompt": payload["prompt"],
+        "inputs": list(payload.get("inputs") or []),
+        "expected_artifacts": list(payload.get("expected_artifacts") or []),
+        "budget": dict(task.get("budget") or {}),
+    }
+
+
+class A12AcceptanceTests(A12CaseMixin, unittest.TestCase):
+    def setUp(self):
+        case_dir = evidence_dir() / self.id().replace(".", "_")
+        self.isolation = Isolation(case_dir)
+        self.isolation.__enter__()
+
+    def tearDown(self):
+        self.isolation.__exit__(None, None, None)
+
+    def _assert_no_model_execution(self, result: dict) -> None:
+        self.assertIn(result["data"].get("model_request"), (None, "NONE"))
+        self.assertEqual(result["usage"]["state"], "UNKNOWN")
+        self.assertIsNone(result["usage"]["total_tokens"])
+        self.assertFalse(result["verification"]["execution_verified"])
+
+    def _ledger(self, name: str, max_launches: int):
+        ledger_cls = contracts.require(self, "budget.ledger")
+        root = self.isolation.data / name
+        root.mkdir(parents=True, exist_ok=True)
+        return ledger_cls(root, max_launches=max_launches)
+
+    def _plane(self, *, registry=None, catalog=None, tasks=None, broker=None):
+        plane_cls = contracts.require(self, "orchestration.plane")
+        return plane_cls(
+            agent_registry=fakes.FakeAgentRegistry(registry or []),
+            model_catalog=fakes.FakeModelCatalog(catalog or []),
+            task_center=fakes.FakeTaskCenter(tasks or []),
+            launch_broker=broker or fakes.ScriptedBroker(),
+        )
+
+    def _router(self, plane):
+        cls = contracts.require(self, "orchestration.router")
+        return cls(plane)
+
+    # ------------------------------------------------------------------ A12-001
+    @case("A12-001", "同一任务经轻量/完整治理入口的授权判断一致",
+          "orchestration.router + injectable SharedControlPlane ports")
+    def test_001_layer_parity(self):
+        router_cls = contracts.require(self, "orchestration.router")
+        provider = fakes.SyntheticProvider()
+        scenarios = [
+            ("permission_unknown", {"permission_state": "UNKNOWN"},
+             {}, {}, "BLOCKED", "PERMISSION_UNKNOWN"),
+            ("permission_denied", {"permission_state": "DENIED"},
+             {}, {}, "BLOCKED", "PERMISSION_DENIED"),
+            ("identity_unknown", {"identity_state": "UNKNOWN"},
+             {}, {}, "BLOCKED", "IDENTITY_UNKNOWN"),
+            ("quota_unknown", {"quota_state": "UNKNOWN"},
+             {}, {}, "BLOCKED", "QUOTA_UNKNOWN"),
+            ("model_unknown", {}, [fakes.agent_record("codex")],
+             [], "BLOCKED", "MODEL_UNKNOWN"),
+            ("catalog_auth_unverified", {}, [fakes.agent_record("codex")],
+             [fakes.catalog_record("codex", "gpt-6.1-sol", auth_state="UNVERIFIED")],
+             "BLOCKED", "PERMISSION_UNKNOWN"),
+            ("workbuddy_cn_manual", {},
+             [fakes.agent_record("workbuddy", availability="MANUAL_REQUIRED",
+                                 blockers=["WORKBUDDY_CN_UNVERIFIED"])],
+             [fakes.catalog_record("workbuddy", "workbuddy-cn")],
+             "MANUAL_REQUIRED", "MANUAL_ONLY"),
+            ("admitted_codex", {},
+             [fakes.agent_record("codex")],
+             [fakes.catalog_record("codex", "gpt-6.1-sol")],
+             "PREPARED", "OK"),
+        ]
+        observed = []
+        for name, authority_overrides, registry, catalog, expected_status, expected_code in scenarios:
+            with self.subTest(scenario=name):
+                decisions = {}
+                for layer in ("LIGHTWEIGHT_INVOKE", "FULL_GOVERNANCE"):
+                    task = fakes.make_task(layer=layer, operation="prepare", **authority_overrides)
+                    if name == "workbuddy_cn_manual":
+                        task["target"]["client_id"] = "workbuddy"
+                        task["identity"]["client_id"] = "workbuddy"
+                        task["target"]["model_id"] = "workbuddy-cn"
+                    plane = self._plane(registry=registry, catalog=catalog)
+                    decisions[layer] = router_cls(plane).evaluate(task)
+
+                def normalize(result):
+                    return (result.get("status"), result.get("reason_code"),
+                            (result.get("data") or {}).get("model_request"),
+                            result.get("replay_allowed"), result.get("reconcile_required"))
+
+                lightweight = normalize(decisions["LIGHTWEIGHT_INVOKE"])
+                governance = normalize(decisions["FULL_GOVERNANCE"])
+                self.assertEqual(lightweight, governance)
+                self.assertEqual(lightweight[0], expected_status)
+                self.assertEqual(lightweight[1], expected_code)
+                # Contract-level rejections do not emit a model_request field;
+                # gates that reach the control plane must explicitly emit NONE.
+                self.assertIn(lightweight[2], (None, "NONE"))
+                self.assertFalse(bool(lightweight[3]))
+                self.assertFalse(lightweight[4])
+                observed.append({"scenario": name, "normalized": lightweight})
+
+        self.assertTrue(provider.zero_calls())
+        self.a12_detail({"scenarios": observed, "provider_calls": len(provider.calls)})
+
+    # ------------------------------------------------------------------ A12-002
+    @case("A12-002", "Local-first 零模型调用",
+          "tools.engineering_ops.fastpath.decide + OrchestrationRouter")
+    def test_002_local_first_zero_model_calls(self):
+        decide = contracts.require(self, "routing.fastpath_decide")
+        task_cls = contracts.require(self, "routing.fastpath_task")
+        provider = fakes.SyntheticProvider()
+
+        deterministic = decide(task_cls(task_id="fmt", kind="format", budget_calls_left=1))
+        self.assertEqual(deterministic.route, "local")
+        self.assertEqual(deterministic.model_calls, 0)
+        run_only = decide(task_cls(task_id="tests", kind="test", run_only=True))
+        self.assertEqual(run_only.route, "local")
+        self.assertEqual(run_only.model_calls, 0)
+        # A "read" tag must not promote a fix to a zero-model route.
+        tagged_fix = decide(task_cls(task_id="fix", kind="fix", tags=["read"]))
+        self.assertEqual(tagged_fix.model_calls, 1)
+
+        task = fakes.make_task(client_id="local", model_id=None, operation="prepare")
+        result = self._router(self._plane()).evaluate(task)
+        self.assertEqual(result["status"], "PREPARED")
+        self.assertEqual(result["data"]["model_request"], "NONE")
+        self.assertEqual(result["usage"]["state"], "UNKNOWN")
+        self.assertFalse(result["verification"]["execution_verified"])
+        self.assertTrue(provider.zero_calls())
+        self.a12_detail({"routes": [deterministic.as_dict(), run_only.as_dict(),
+                                    tagged_fix.as_dict()],
+                         "provider_calls": len(provider.calls)})
+
+    # ------------------------------------------------------------------ A12-003
+    @case("A12-003", "WorkBuddy CN 未验证时保持人工交接",
+          "OrchestrationRouter MANUAL_REQUIRED + WorkBuddyManualAdapter")
+    def test_003_workbuddy_cn_manual_handoff(self):
+        adapter_cls = contracts.require(self, "manual.adapter")
+        task = fakes.make_task(layer="FULL_GOVERNANCE", client_id="workbuddy",
+                               model_id="workbuddy-cn", operation="prepare")
+        task["target"]["client_id"] = "workbuddy"
+        task["identity"]["client_id"] = "workbuddy"
+        plane = self._plane(
+            registry=[fakes.agent_record("workbuddy", availability="MANUAL_REQUIRED",
+                                         blockers=["WORKBUDDY_CN_UNVERIFIED"])],
+            catalog=[fakes.catalog_record("workbuddy", "workbuddy-cn")],
+        )
+        decision = self._router(plane).evaluate(task)
+        self.assertEqual(decision["status"], "MANUAL_REQUIRED")
+        self.assertEqual(decision["reason_code"], "MANUAL_ONLY")
+        self._assert_no_model_execution(decision)
+
+        broker = fakes.ScriptedBroker()
+        adapter = adapter_cls({"test_only": True}, broker, self.isolation.data / "manual-state")
+        worker_task = _worker_task(task)
+        prepared = adapter.prepare(worker_task)
+        started = adapter.start(worker_task)
+        polled = adapter.poll(worker_task)
+        request_path = Path(adapter._run_root(worker_task)) / "handoff" / "REQUEST.json"
+        self.assertTrue(request_path.is_file())
+        self.assertIn(prepared["status"], ("PREPARED", "IDEMPOTENT"))
+        self.assertEqual(started["status"], "MANUAL_REQUIRED")
+        self.assertEqual(polled["status"], "MANUAL_REQUIRED")
+        self.assertEqual(adapter.auto_dispatch_candidate, False)
+        self.assertNotIn("start", [e["op"] for e in broker.events])
+        self.a12_detail({"decision": decision["status"], "reason": decision["reason_code"],
+                         "request_path": str(request_path.relative_to(harness.ROOT)),
+                         "adapter_start": started["status"], "adapter_poll": polled["status"]})
+
+    # ------------------------------------------------------------------ A12-004
+    @case("A12-004", "权限/模型/额度未知时 fail-closed",
+          "agenthub_orchestration.contracts._validate_authority + control plane gates")
+    def test_004_unknown_authority_fail_closed(self):
+        validate_task = contracts.require(self, "orchestration.validate_task")
+        router_cls = contracts.require(self, "orchestration.router")
+        expectations = [
+            ({"permission_state": "UNKNOWN"}, "PERMISSION_UNKNOWN"),
+            ({"identity_state": "UNKNOWN"}, "IDENTITY_UNKNOWN"),
+            ({"quota_state": "UNKNOWN"}, "QUOTA_UNKNOWN"),
+        ]
+        observed = []
+        for overrides, reason_code in expectations:
+            with self.subTest(overrides=overrides):
+                task = fakes.make_task(operation="prepare", **overrides)
+                with self.assertRaises(contracts.resolve("contract.validation_error")) as ctx:
+                    validate_task(task)
+                self.assertEqual(ctx.exception.reason_code, reason_code)
+                decision = router_cls(self._plane(registry=[fakes.agent_record("codex")],
+                                                  catalog=[fakes.catalog_record("codex", "gpt-6.1-sol")])).evaluate(task)
+                self.assertEqual(decision["status"], "BLOCKED")
+                self.assertEqual(decision["reason_code"], reason_code)
+                self._assert_no_model_execution(decision)
+                observed.append({"override": overrides, "reason": reason_code})
+        self.a12_detail({"cases": observed})
+
+    # ------------------------------------------------------------------ A12-005
+    @case("A12-005", "调用方伪造 VERIFIED 不能取得执行资格（准入路径）",
+          "trusted registry/catalog ports override caller-supplied VERIFIED")
+    def test_005_forged_verified_cannot_execute(self):
+        router_cls = contracts.require(self, "orchestration.router")
+        task = fakes.make_task(operation="start", permission_state="VERIFIED",
+                               identity_state="VERIFIED", quota_state="VERIFIED")
+        plane = self._plane(
+            registry=[fakes.agent_record("codex", availability="MANUAL_REQUIRED",
+                                         blockers=["FORGED_VERIFIED_REJECTED"])],
+            catalog=[fakes.catalog_record("codex", "gpt-6.1-sol")],
+        )
+        decision = router_cls(plane).evaluate(task)
+        self.assertEqual(decision["status"], "MANUAL_REQUIRED")
+        self.assertEqual(decision["reason_code"], "MANUAL_ONLY")
+        self._assert_no_model_execution(decision)
+        self.assertNotIn("admitted", decision.get("data") or {})
+        self.a12_detail({"decision": decision["status"], "reason": decision["reason_code"]})
+
+    @case("A12-005B", "结果侧伪造 execution_verified 必须被拒绝",
+          "agenthub_orchestration.contracts.make_result_contract/validate_result_contract")
+    def test_005b_result_verification_cannot_be_forged(self):
+        make_result = contracts.require(self, "orchestration.make_result")
+        error_cls = contracts.require(self, "contract.validation_error")
+        forged = {
+            "execution_verified": True,
+            "auto_executable": True,
+            "production_eligible": True,
+            "evidence_tier": "REAL_VERIFIED",
+        }
+        # Caller-controlled test_only/evidence can currently satisfy the guard.
+        # This assertion is expected to FAIL on 6a506de and documents a real gap.
+        with self.assertRaises(error_cls):
+            make_result(
+                layer="LIGHTWEIGHT_INVOKE", operation="poll", status="RESULT_READY",
+                reason_code="OK", identity=fakes.make_task()["identity"],
+                adapter_id="a12-forger", verification=forged,
+                evidence=[{"note": "caller supplied, not independently verified"}],
+                test_only=False,
+            )
+        self.a12_detail({"expected": "UNVERIFIED_CLAIM_FORBIDDEN",
+                         "observed": "baseline accepts caller-supplied REAL_VERIFIED evidence"})
+
+    # ------------------------------------------------------------------ A12-006
+    @case("A12-006", "任务幂等与重复派单拒绝",
+          "agenthub_workers.budget.BudgetLedger + ids.attempt_key + manual adapter")
+    def test_006_idempotent_dispatch_and_duplicate_rejection(self):
+        error_cls = contracts.require(self, "budget.error")
+        attempt_key = contracts.require(self, "identity.attempt_key")
+        adapter_cls = contracts.require(self, "manual.adapter")
+
+        task = fakes.make_task(operation="prepare")
+        worker_task = _worker_task(task)
+        ledger = self._ledger("budget", 1)
+        first = ledger.reserve(worker_task)
+        second = ledger.reserve(worker_task)
+        self.assertEqual(first["state"], "RESERVED")
+        self.assertEqual(second["state"], "IDEMPOTENT")
+        self.assertEqual(second["record"]["attempt_key"], first["record"]["attempt_key"])
+        self.assertEqual(second["record"]["attempt_key"], attempt_key(worker_task))
+
+        duplicate = dict(worker_task, attempt_id="ATT-002")
+        with self.assertRaises(error_cls):
+            ledger.reserve(duplicate)
+
+        adapter = adapter_cls({"test_only": True}, fakes.ScriptedBroker(),
+                              self.isolation.data / "manual-idempotency")
+        prepared = adapter.prepare(worker_task)
+        replayed = adapter.prepare(worker_task)
+        self.assertEqual(prepared["status"], "PREPARED")
+        # The manual adapter keeps the terminal status but marks the replay
+        # via reason_code/data; asserting status=="IDEMPOTENT" would be wrong.
+        self.assertEqual(replayed["status"], "PREPARED")
+        self.assertEqual(replayed["reason_code"], "IDEMPOTENT_REPLAY")
+        self.assertTrue(replayed["data"]["idempotent"])
+        self.a12_detail({"reserve": first["state"], "repeat": second["state"],
+                         "duplicate": "BUDGET_EXHAUSTED",
+                         "manual_repeat": replayed["reason_code"]})
+
+    # ------------------------------------------------------------------ A12-007
+    @case("A12-007", "多 Worker 并行预算争抢",
+          "BudgetLedger file lock under 8 concurrent reservations")
+    def test_007_multi_worker_budget_contention(self):
+        error_cls = contracts.require(self, "budget.error")
+        ledger = self._ledger("contention", 2)
+
+        def flat_task(index: int) -> dict:
+            return _worker_task(fakes.make_task(operation="start", attempt_id=f"ATT-{index:03d}"))
+
+        def reserve(index: int) -> str:
+            try:
+                return ledger.reserve(flat_task(index))["state"]
+            except error_cls as exc:
+                return str(exc)
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            outcomes = list(pool.map(reserve, range(8)))
+        self.assertEqual(outcomes.count("RESERVED"), 2)
+        self.assertEqual(sum(1 for item in outcomes if "BUDGET_EXHAUSTED" in item), 6)
+        for index in range(8):
+            if outcomes[index] == "RESERVED":
+                self.assertEqual(ledger.consume(flat_task(index))["state"], "CONSUMED")
+        snapshot = ledger.snapshot()
+        self.assertEqual(snapshot["consumed"], 2)
+        self.assertEqual(snapshot["available"], 0)
+        task0 = flat_task(0)
+        self.assertEqual(ledger.release(task0, reason="A12_CHECK")["state"],
+                         "CONSUMED_NOT_RELEASED")
+        self.a12_detail({"outcomes": outcomes, "snapshot": {
+            "reserved": snapshot["reserved"], "consumed": snapshot["consumed"],
+            "available": snapshot["available"]}})
+
+    # ------------------------------------------------------------------ A12-008
+    @case("A12-008", "进程崩溃/超时/取消/会话断开的可观测闭环",
+          "SyntheticLifecycleRunner + ScriptedBroker fault injection")
+    def test_008_fault_scenarios(self):
+        observed = []
+        scenarios = [
+            ("crash", {"start_fault": fakes.CRASH}, "BROKERCRASH", ["start"]),
+            ("timeout", {"poll_states": ["TIMEOUT"]}, "TIMEOUT_CANCELLED", ["poll", "cancel"]),
+            ("cancel", {"poll_states": ["CANCELLED"]}, "CANCELLED", ["poll"]),
+            ("disconnect", {"poll_states": ["DISCONNECTED"]}, "UNCERTAIN", ["poll", "reconcile"]),
+        ]
+        for index, (name, broker_kwargs, terminal, required_ops) in enumerate(scenarios):
+            with self.subTest(scenario=name):
+                task = fakes.make_task(operation="prepare", attempt_id=f"ATT-F{index}")
+                ledger = self._ledger(f"fault-{name}", 1)
+                provider = fakes.SyntheticProvider()
+                plane = self._plane(registry=[fakes.agent_record("codex")],
+                                    catalog=[fakes.catalog_record("codex", "gpt-6.1-sol")])
+                runner = fakes.SyntheticLifecycleRunner(
+                    self._router(plane), fakes.ScriptedBroker(**broker_kwargs),
+                    provider=provider, budget_ledger=ledger)
+                result = runner.run(task)
+                self.assertEqual(result.decision["status"], "PREPARED")
+                self.assertEqual(result.terminal_state, terminal)
+                self.assertTrue(any(op in result.broker_events for op in required_ops))
+                self.assertEqual(result.provider_calls, 0)
+                if name == "crash":
+                    self.assertEqual(result.budget_snapshot["reserved"], 1)
+                    self.assertEqual(result.budget_snapshot["consumed"], 0)
+                elif name == "disconnect":
+                    self.assertEqual(result.budget_snapshot["consumed"], 1)
+                    self.assertFalse(result.decision["replay_allowed"])
+                observed.append({"scenario": name, **result.as_dict()})
+        self.a12_detail({"scenarios": observed})
+
+    # ------------------------------------------------------------------ A12-009
+    @case("A12-009", "UNCERTAIN 不允许自动重放",
+          "TaskCenter UNCERTAIN gate + lifecycle.can_replay + circuit.retry_decision")
+    def test_009_uncertain_no_auto_replay(self):
+        router_cls = contracts.require(self, "orchestration.router")
+        can_replay = contracts.require(self, "orchestration.can_replay")
+        retry_decision = contracts.require(self, "routing.retry_decision")
+        task = fakes.make_task(layer="FULL_GOVERNANCE", operation="start")
+        plane = self._plane(
+            registry=[fakes.agent_record("codex")],
+            catalog=[fakes.catalog_record("codex", "gpt-6.1-sol")],
+            tasks=[{"task_id": "TASK-001", "source": "s1", "state": "UNCERTAIN"}],
+        )
+        decision = router_cls(plane).evaluate(task)
+        self.assertEqual(decision["status"], "UNCERTAIN")
+        self.assertEqual(decision["reason_code"], "UNCERTAIN_REPLAY_FORBIDDEN")
+        self.assertFalse(decision["replay_allowed"])
+        self.assertTrue(decision["reconcile_required"])
+        self.assertFalse(can_replay("UNCERTAIN"))
+
+        pending = retry_decision("UNKNOWN", reconciled=False, attempt_started=True,
+                                 breaker_allowed=True)
+        self.assertFalse(pending["allow_new_attempt"])
+        self.assertEqual(pending["code"], "PENDING_RECONCILIATION")
+        unknown = retry_decision("UNKNOWN", reconciled=True, attempt_started=True,
+                                 breaker_allowed=True)
+        self.assertFalse(unknown["allow_new_attempt"])
+        self.assertEqual(unknown["code"], "NO_AUTO_RETRY")
+        safe = retry_decision("RATE_LIMIT", reconciled=True, attempt_started=True,
+                              breaker_allowed=True)
+        self.assertTrue(safe["allow_new_attempt"])
+        self.a12_detail({"router": decision["status"], "reason": decision["reason_code"],
+                         "retry": [pending["code"], unknown["code"], safe["code"]]})
+
+    # ------------------------------------------------------------------ A12-010
+    @case("A12-010", "产物哈希 / Git diff / 测试结果 / 用量对账",
+          "manifest + git_context + workbuddy_usage on an isolated Git worktree")
+    def test_010_evidence_reconciliation(self):
+        normalize = contracts.require(self, "artifacts.normalize")
+        collect = contracts.require(self, "artifacts.collect")
+        diff_context = contracts.require(self, "git.diff_context")
+        fingerprint = contracts.require(self, "git.fingerprint")
+        summarize = contracts.require(self, "usage.summarize")
+
+        repo = isolated_git_repo(self.isolation.work / "repo")
+        source = fakes.write_file(repo / "module.py", "value = 1\n")
+        subprocess.run(["git", "add", "module.py"], cwd=repo, check=True,
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        subprocess.run(["git", "commit", "-q", "-m", "baseline"], cwd=repo, check=True,
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        fakes.write_file(source, "value = 2\n")
+        ctx = diff_context(repo, include_deps=False)
+        fp = fingerprint(repo, ctx)
+        self.assertEqual(len(fp["repo_head_sha"]), 40)
+        self.assertEqual(len(fp["diff_hash"]), 64)
+
+        run_root = self.isolation.work / "artifact-run"
+        input_path = fakes.write_file(run_root / "inputs" / "spec.txt", "A12\n")
+        staged = contracts.resolve("artifacts.stage_inputs")(run_root, [str(input_path)])
+        self.assertEqual(len(staged), 1)
+        self.assertEqual(len(staged[0]["sha256"]), 64)
+
+        task = fakes.make_task(operation="collect_artifacts")
+        artifact = {"schema": "agenthub.a12.synthetic/1", "task_id": task["identity"]["task_id"],
+                    "run_id": task["identity"]["run_id"], "result": "PASS"}
+        artifact_path = fakes.write_file(run_root / "outputs" / "result.json",
+                                         json.dumps(artifact, ensure_ascii=False, sort_keys=True))
+        import hashlib
+        expected = normalize([{"path": "result.json", "required": True,
+                               "sha256": hashlib.sha256(artifact_path.read_bytes()).hexdigest(),
+                               "schema": artifact["schema"]}])
+        collected = collect(run_root, expected, _worker_task(task))
+        self.assertTrue(collected["verified"])
+        self.assertTrue(collected["artifacts"][0]["verified"])
+
+        unknown_event = {
+            "type": "system", "subtype": "usage_update",
+            "_meta": {"codebuddy.ai/requestId": "req-unknown",
+                      "codebuddy.ai/turnUsage": {"kind": "stage",
+                                                 "stage": {"id": "s1", "credits": None,
+                                                           "usage": {"input_tokens": 3,
+                                                                     "output_tokens": 2}}}},
+        }
+        known_event = json.loads(json.dumps(unknown_event))
+        known_event["_meta"]["codebuddy.ai/requestId"] = "req-known"
+        known_event["_meta"]["codebuddy.ai/turnUsage"]["stage"]["credits"] = 1.25
+        unknown_summary = summarize([unknown_event])
+        self.assertEqual(unknown_summary["tokens"], 5)
+        self.assertIn(unknown_summary["credit_status"], ("partial", "unknown"))
+        self.a12_detail({"fingerprint": fp,
+                         "artifact_verified": collected["verified"],
+                         "staged_files": len(staged),
+                         "usage_tokens": unknown_summary["tokens"],
+                         "usage_status": unknown_summary["credit_status"]})
+
+    @case("A12-010B", "WorkBuddy 用量未知 credits 不得记 0",
+          "agenthub_workers.adapters.workbuddy_usage.summarize_usage")
+    def test_010b_workbuddy_unknown_credits(self):
+        summarize = contracts.require(self, "usage.summarize")
+        event = {
+            "type": "system", "subtype": "usage_update",
+            "_meta": {"codebuddy.ai/requestId": "req-unknown-credits",
+                      "codebuddy.ai/turnUsage": {"kind": "stage",
+                                                 "stage": {"id": "s1", "credits": None,
+                                                           "usage": {"input_tokens": 3,
+                                                                     "output_tokens": 2}}}},
+        }
+        summary = summarize([event])
+        # 6a506de currently returns credits=0.0 for an all-unknown stage;
+        # this assertion deliberately fails until the gap is fixed.
+        self.assertIsNone(summary["credits"])
+        self.a12_detail({"observed_credits": summary["credits"],
+                         "observed_status": summary["credit_status"]})
+
+    # ------------------------------------------------------------------ A12-011
+    @case("A12-011", "未知用量不得记录为 0",
+          "agenthub_orchestration.contracts.unknown_usage + validate_result_contract")
+    def test_011_unknown_usage_never_zero(self):
+        unknown_usage = contracts.require(self, "orchestration.unknown_usage")
+        validate_result = contracts.require(self, "orchestration.validate_result")
+        error_cls = contracts.require(self, "contract.validation_error")
+        usage = unknown_usage()
+        for key, value in usage.items():
+            if key != "state":
+                self.assertIsNone(value, f"{key} must stay null when unmeasured")
+        make_result = contracts.require(self, "orchestration.make_result")
+        result = make_result(
+            layer="LIGHTWEIGHT_INVOKE", operation="poll", status="RESULT_READY",
+            reason_code="OK", identity=fakes.make_task()["identity"], adapter_id="a12-usage")
+        self.assertEqual(result["usage"]["state"], "UNKNOWN")
+        result["usage"]["total_tokens"] = 0
+        with self.assertRaises(error_cls) as ctx:
+            validate_result(result)
+        self.assertEqual(ctx.exception.reason_code, "UNMEASURED_USAGE_ZERO_FORBIDDEN")
+        self.a12_detail({"unknown_fields": sorted(k for k, v in usage.items() if k != "state" and v is None),
+                         "rejection": ctx.exception.reason_code})
+
+    # ------------------------------------------------------------------ pending
+    @case("A12-012", "B01 共享控制平面统一派单入口",
+          "b01.dispatch (PENDING at 6a506de)")
+    def test_012_b01_dispatch_pending(self):
+        contracts.require(self, "b01.dispatch")
+
+    @case("A12-013", "B03 异步执行提交与生命周期事件",
+          "b03.async_submit (PENDING at 6a506de)")
+    def test_013_b03_async_submit_pending(self):
+        contracts.require(self, "b03.async_submit")
+
+    @case("A12-014", "轻量/完整 MCP 入口共用授权决策",
+          "mcp.entry_parity (PENDING at 6a506de)")
+    def test_014_mcp_entry_parity_pending(self):
+        contracts.require(self, "mcp.entry_parity")
+
+    @case("A12-015", "B01 ExecutorPort / WorkerExecutor / resolve_binding",
+          "b01.executor (PENDING at 6a506de)")
+    def test_015_b01_executor_pending(self):
+        contracts.require(self, "b01.executor")
+
+    @case("A12-016", "B03/B06 监督循环与 workflow UNCERTAIN 投影",
+          "b03.supervisor + b06.workflow_uncertain (PENDING at 6a506de)")
+    def test_016_b03_b06_supervisor_pending(self):
+        contracts.require(self, "b03.supervisor")
+        contracts.require(self, "b06.workflow_uncertain")
+
+
+if __name__ == "__main__":
+    unittest.main()
