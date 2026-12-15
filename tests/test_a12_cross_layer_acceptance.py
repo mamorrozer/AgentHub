@@ -195,7 +195,7 @@ class A12AcceptanceTests(A12CaseMixin, unittest.TestCase):
         self.assertEqual(adapter.auto_dispatch_candidate, False)
         self.assertNotIn("start", [e["op"] for e in broker.events])
         self.a12_detail({"decision": decision["status"], "reason": decision["reason_code"],
-                         "request_path": str(request_path.relative_to(harness.ROOT)),
+                         "request_path": harness.display_path(request_path),
                          "adapter_start": started["status"], "adapter_poll": polled["status"]})
 
     # ------------------------------------------------------------------ A12-004

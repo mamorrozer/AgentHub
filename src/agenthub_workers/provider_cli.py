@@ -167,6 +167,32 @@ def _probe_backends() -> dict[str, Any]:
     return out
 
 
+def _codex_gate_for_project(policy_doc: dict, proj: Path) -> dict:
+    """Evaluate the codex gate for the project that owns this policy file.
+
+    A project-scoped ``worker_policy.json`` written by ``provider-setup
+    authorize`` has no ``default_project``.  Substituting the literal
+    ``agenthub`` made ``codex_gate`` raise ``ConfigError: unknown project`` and
+    broke the first read-only ``ah_status`` call (D07-F01).  Resolve by the
+    project directory name, then an explicit default, then a single-project
+    policy; otherwise report PROJECT_UNKNOWN instead of guessing.
+    """
+    from agenthub_ext import config as ext_cfg
+    projects = policy_doc.get("projects") or {}
+    if proj.name in projects:
+        worker_proj = proj.name
+    elif policy_doc.get("default_project") in projects:
+        worker_proj = str(policy_doc["default_project"])
+    elif len(projects) == 1:
+        worker_proj = next(iter(projects))
+    else:
+        worker_proj = None
+    if worker_proj is None:
+        return {"client": "codex", "enabled": False, "subscription_status": "unknown",
+                "eligible": False, "reasons": ["PROJECT_UNKNOWN"], "config": {}}
+    return ext_cfg.codex_gate(policy_doc, worker_proj)
+
+
 def cmd_doctor(args) -> dict[str, Any]:
     trust = verify_host_trust()
     backends = _probe_backends()
@@ -180,9 +206,7 @@ def cmd_doctor(args) -> dict[str, Any]:
         if not policy_file.is_file():
             policy_file = ROOT / "config" / "worker_policy.json"
         policy_doc = json.loads(policy_file.read_text(encoding="utf-8"))
-        from agenthub_ext import config as ext_cfg
-        worker_proj = str(policy_doc.get("default_project") or "agenthub")
-        codex_gate = ext_cfg.codex_gate(policy_doc, worker_proj)
+        codex_gate = _codex_gate_for_project(policy_doc, proj)
         budgets = {key: verification.budget(proj, key) for key in ("antigravity-cli", "codex")}
         project_status = {
             "project": str(proj),

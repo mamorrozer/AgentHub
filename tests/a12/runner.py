@@ -14,7 +14,7 @@ import time
 import unittest
 from pathlib import Path
 
-from .harness import ROOT, EVIDENCE_ROOT, ENV_EVIDENCE, finalize_report
+from .harness import ROOT, ENV_EVIDENCE, evidence_root, finalize_report
 
 TEST_MODULE = "tests.test_a12_cross_layer_acceptance"
 
@@ -32,8 +32,9 @@ def main(argv: list[str] | None = None) -> int:
     del argv
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
-    EVIDENCE_ROOT.mkdir(parents=True, exist_ok=True)
-    run_dir = EVIDENCE_ROOT / f"run-{int(time.time() * 1000)}"
+    root = evidence_root()
+    root.mkdir(parents=True, exist_ok=True)
+    run_dir = root / f"run-{int(time.time() * 1000)}"
     run_dir.mkdir(parents=True, exist_ok=False)
     import os
     os.environ[ENV_EVIDENCE] = str(run_dir)

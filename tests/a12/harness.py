@@ -19,6 +19,35 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 EVIDENCE_ROOT = ROOT / "runtime" / "a12-runs"
 ENV_EVIDENCE = "A12_EVIDENCE_DIR"
+ENV_EVIDENCE_ROOT = "A12_EVIDENCE_ROOT"
+
+
+def evidence_root() -> Path:
+    """Root for A12 run directories; override keeps sandboxes outside the app.
+
+    A data root inside the program directory is refused by product policy
+    (DATA_ROOT_INSIDE_APP), so a clean checkout/CI must be able to place the
+    whole A12 evidence tree elsewhere via ``A12_EVIDENCE_ROOT``.
+    """
+    override = os.environ.get(ENV_EVIDENCE_ROOT)
+    return Path(override).resolve() if override else EVIDENCE_ROOT
+
+
+def display_path(path) -> str:
+    """Report a path relative to the repo when possible, otherwise a stable tail."""
+    resolved = Path(path).resolve()
+    for base in (ROOT.resolve(), evidence_root()):
+        try:
+            return resolved.relative_to(base).as_posix()
+        except ValueError:
+            continue
+    run_dir = os.environ.get(ENV_EVIDENCE)
+    if run_dir:
+        try:
+            return resolved.relative_to(Path(run_dir).resolve()).as_posix()
+        except ValueError:
+            pass
+    return resolved.name
 
 PASS = "PASS"
 FAIL = "FAIL"
@@ -29,7 +58,7 @@ PENDING = "PENDING"  # 待接入, never PASS
 
 def evidence_dir() -> Path:
     override = os.environ.get(ENV_EVIDENCE)
-    path = Path(override).resolve() if override else EVIDENCE_ROOT / f"adhoc-{int(time.time() * 1000)}"
+    path = Path(override).resolve() if override else evidence_root() / f"adhoc-{int(time.time() * 1000)}"
     path.mkdir(parents=True, exist_ok=True)
     return path
 

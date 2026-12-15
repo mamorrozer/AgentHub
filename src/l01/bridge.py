@@ -363,7 +363,6 @@ def _public_result(task: dict, *, status: str, reason: str, detail: str = "",
                    host_broker_proof: dict | None = None,
                    test_only: bool = True,
                    stderr_tail: str = "") -> dict:
-    published = {item["path"]: item for item in (publish or {}).get("published") or []}
     artifact_records = []
     for item in (publish or {}).get("artifacts") or []:
         if item.get("verified"):
@@ -371,14 +370,9 @@ def _public_result(task: dict, *, status: str, reason: str, detail: str = "",
                 "path": item["path"], "sha256": item.get("sha256"),
                 "bytes": item.get("bytes"),
             })
-    if not artifact_records:
-        for item in (artifacts or []):
-            rel = item.get("path") if isinstance(item, dict) else str(item)
-            record = published.get(rel) or {}
-            artifact_records.append({
-                "path": rel, "sha256": record.get("sha256"),
-                "bytes": record.get("bytes"),
-            })
+    # Declared-but-uncollected paths (``artifacts``) are expectation input, not
+    # evidence.  A failed run reports an empty artifacts list plus an explicit
+    # state so a downstream agent cannot mistake a path echo for a product.
     req_model = str(requested_model or task.get("model") or "UNKNOWN")
     rep_model = str(reported_model or "UNKNOWN")
     model_source = "reported" if rep_model != "UNKNOWN" else "unreported"
@@ -399,6 +393,7 @@ def _public_result(task: dict, *, status: str, reason: str, detail: str = "",
         "model_source": model_source,
         "model_match": model_match,
         "artifacts": artifact_records,
+        "artifacts_state": "VERIFIED" if artifact_records else "NOT_COLLECTED",
         "artifact_records": (publish or {}).get("artifacts") or [],
         "session_id": session_id,
         "transport": transport,

@@ -63,6 +63,28 @@ def _config_state(root: Path) -> dict:
             "effective_mode": "ONLINE" if online and mode != "OFFLINE" else "OFFLINE_BY_DEFAULT"}
 
 
+def summarize_status(checks, *, config_present: bool, pending_first_run) -> tuple[str, str]:
+    """Overall verdict and next step shared by doctor and installer.
+
+    * any required FAIL -> FAIL
+    * first-run data root not configured yet -> WARN + wizard guidance
+    * otherwise PASS (first_run_config WARN alone is informational)
+    """
+    required = [c for c in checks if c["status"] == "FAIL" and c["name"] not in ("first_run_config",)]
+    if required:
+        status = "FAIL"
+    elif pending_first_run:
+        status = "WARN"
+    else:
+        status = "PASS"
+    if not config_present:
+        next_step = ("运行 wizard.cmd --data-root <程序目录之外的绝对路径> 完成首次配置，再 start.cmd"
+                     if pending_first_run else "运行 wizard.cmd 生成 config.json，再 start.cmd")
+    else:
+        next_step = "start.cmd"
+    return status, next_step
+
+
 def doctor(root, *, python: str | None = None) -> dict:
     root = Path(root).resolve()
     checks = []
@@ -136,18 +158,8 @@ def doctor(root, *, python: str | None = None) -> dict:
                              "detail": {"required": "pass",
                                         "optional_missing": [c.get("name") for c in optional]}}
         checks.append(shipped_check)
-    required = [c for c in checks if c["status"] == "FAIL" and c["name"] not in ("first_run_config",)]
-    if required:
-        status = "FAIL"
-    elif pending_first_run:
-        status = "WARN"
-    else:
-        status = "PASS"
-    if not config["present"]:
-        next_step = ("运行 wizard.cmd --data-root <程序目录之外的绝对路径> 完成首次配置，再 start.cmd"
-                     if pending_first_run else "运行 wizard.cmd 生成 config.json，再 start.cmd")
-    else:
-        next_step = "start.cmd"
+    status, next_step = summarize_status(checks, config_present=bool(config["present"]),
+                                         pending_first_run=pending_first_run)
     return {"schema": "agenthub.clean-doctor/1", "root": str(root), "python": python,
             "status": status, "checks": checks,
             "config": config, "dependencies": deps,
