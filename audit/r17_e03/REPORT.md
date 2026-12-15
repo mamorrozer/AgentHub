@@ -3,7 +3,7 @@
 日期：2026-12-15
 分支：`r17/e03-test-host`
 基线：`c2edd6de5f4a09859710035ccd803cec22b6710c`
-验收运行提交：`76bbee3caa19896a85de082cc32bffaf7426808c`（工作树干净）
+验收运行提交：`01a9bfda53bb10a8625cdd945efba5ce5e4296c0`（工作树干净）
 解释器：CPython 3.12.10（`Python 3.12.10 (tags/v3.12.10:0cc8128, Apr 8 2025)`）
 平台：Windows 11 10.0.26100
 
@@ -12,7 +12,7 @@
 | 项目 | 结果 |
 |---|---|
 | D07 原始 19 例（合成 Provider） | **19 PASS / 0 FAIL / 0 BLOCKED / 0 ERROR** |
-| E03 安全回归 | **14 PASS / 0 FAIL** |
+| E03 安全回归 | **15 PASS / 0 FAIL** |
 | 相关产品单测（7 个模块） | **69 PASS / 0 FAIL** |
 | 发行卫生 `release_guard --mode tree` | **ok=true, blocking=0** |
 | 真实 Provider 验收 | **NOT_RUN** |
@@ -36,30 +36,30 @@
 
 | 用例 | 结果 | 耗时 | 关键事实 |
 |---|---|---:|---|
-| P01 握手/工具发现/ping | PASS | 0.48s | 9 个工具，协议 2025-06-18 |
-| P02 非法 JSON-RPC/未知方法/工具 | PASS | 0.42s | -32700 / -32601，fail-closed |
-| P03 缺数据根 | PASS | 2.68s | `DATA_ROOT_UNSET`，不落盘、不猜路径 |
-| P04 本地检查守卫 | PASS | 0.62s | 0-token；危险命令/`-c`/路径逃逸被拒 |
-| R01 `ah_status` 发现 | PASS | 3.82s | 主机/信任/预算/租约可读，`model_requests=0` |
-| R02 产品形状 policy | PASS | 4.12s | 无 `default_project` 也不崩溃 |
-| R03 本地优先 | PASS | 2.37s | 0 次 Worker 启动 |
-| R04 fastpath | PASS | 0.17s | format/local，fix/model，run_only/local |
-| R05 A02 绑定 | PASS | 0.28s | 精确/缺失/歧义/碳路由 |
-| D01 成功 + 产物 | PASS | 3.37s | `RESULT_READY`，产物哈希匹配，`test_only=true`，`evidence_tier=SYNTHETIC`，daily used=1 |
-| D02 有回执无产物 | PASS | 3.44s | `ARTIFACT_MISSING`；Worker 实际到达 1 次 |
-| D03 模型身份不符 | PASS | 3.42s | `MODEL_MISMATCH`；Worker 实际到达 1 次 |
-| D04 超时 | PASS | 6.97s | `TIMEOUT`；单次启动；无产物 |
-| D05 有产物无回执 | PASS | 4.41s | `INVALID_JSON`；Worker 实际到达 1 次 |
-| D06 身份伪造 | PASS | 6.71s | 碳路由/越权项目/禁用客户端全部 BLOCKED，0 次启动 |
-| X01 跨进程连续性 | PASS | 5.60s | 两次 `RESULT_READY`，预算 remaining=2，spent=1 |
-| B01 预算竞争 | PASS | 4.50s | `INSUFFICIENT_LAUNCH_BUDGET`，0 次启动 |
-| B02 并行集成 | PASS | 9.73s | 2 次启动；分支 `agenthub/parallel-*`；回归 `PASSED`；`CANDIDATE_READY` |
-| G01 UNCERTAIN | PASS | 0.37s | `can_replay=false`，`UNCERTAIN_REPLAY_FORBIDDEN` |
+| P01 握手/工具发现/ping | PASS | 0.50s | 9 个工具，协议 2025-06-18 |
+| P02 非法 JSON-RPC/未知方法/工具 | PASS | 0.45s | -32700 / -32601，fail-closed |
+| P03 缺数据根 | PASS | 2.66s | `DATA_ROOT_UNSET`，不落盘、不猜路径 |
+| P04 本地检查守卫 | PASS | 0.78s | 0-token；危险命令/`-c`/路径逃逸被拒 |
+| R01 `ah_status` 发现 | PASS | 4.12s | 主机/信任/预算/租约可读，`model_requests=0` |
+| R02 产品形状 policy | PASS | 4.29s | 无 `default_project` 也不崩溃 |
+| R03 本地优先 | PASS | 2.66s | 0 次 Worker 启动 |
+| R04 fastpath | PASS | 0.18s | format/local，fix/model，run_only/local |
+| R05 A02 绑定 | PASS | 0.34s | 精确/缺失/歧义/碳路由 |
+| D01 成功 + 产物 | PASS | 4.06s | `RESULT_READY`，产物哈希匹配，`test_only=true`，`evidence_tier=SYNTHETIC`，daily used=1 |
+| D02 有回执无产物 | PASS | 3.75s | `ARTIFACT_MISSING`；Worker 实际到达 1 次 |
+| D03 模型身份不符 | PASS | 4.21s | `MODEL_MISMATCH`；Worker 实际到达 1 次 |
+| D04 超时 | PASS | 7.70s | `TIMEOUT`；单次启动；无产物 |
+| D05 有产物无回执 | PASS | 3.99s | `INVALID_JSON`；Worker 实际到达 1 次 |
+| D06 身份伪造 | PASS | 4.80s | 碳路由/越权项目/禁用客户端全部 BLOCKED，0 次启动 |
+| X01 跨进程连续性 | PASS | 6.11s | 两次 `RESULT_READY`，预算 remaining=2，spent=1 |
+| B01 预算竞争 | PASS | 4.34s | `INSUFFICIENT_LAUNCH_BUDGET`，0 次启动 |
+| B02 并行集成 | PASS | 10.83s | 2 次启动；分支 `agenthub/parallel-*`；回归 `PASSED`；`CANDIDATE_READY` |
+| G01 UNCERTAIN | PASS | 0.39s | `can_replay=false`，`UNCERTAIN_REPLAY_FORBIDDEN` |
 
 D02/D03/D05 增加了 `worker_reached` 判据，防止在启动前被门禁拒绝时“空过”。
 这是加强断言，不是降低断言。
 
-## 4. 安全回归（14 例）
+## 4. 安全回归（15 例）
 
 | 测试 | 断言 |
 |---|---|
@@ -69,6 +69,7 @@ D02/D03/D05 增加了 `worker_reached` 判据，防止在启动前被门禁拒�
 | `test_real_service_identity_is_rejected` | 非 `synthetic.*` service id 拒绝 |
 | `test_worker_outside_case_is_rejected` | 工作区外脚本拒绝 |
 | `test_hash_mismatch_is_rejected` | 脚本 SHA-256 不符拒绝 |
+| `test_relative_paths_are_rejected` | data_root / project / worker 脚本为相对路径时拒绝 |
 | `test_wrong_data_root_is_rejected` | manifest 与解析出的 test 根不一致拒绝 |
 | `test_worker_environment_excludes_real_credentials` | `ANTIGRAVITY_CSRF_TOKEN`、`OPENAI_API_KEY` 等不进入 Worker 环境 |
 | `test_valid_root_is_accepted` | `--check` 通过，tier=TEST_ONLY |
@@ -80,13 +81,13 @@ D02/D03/D05 增加了 `worker_reached` 判据，防止在启动前被门禁拒�
 
 ## 5. 关键证据
 
-证据包（仓库外）：`<evidence>\r17-e03-test-host-20261215\`
+证据包（仓库外）：`<evidence>\r17-e03-test-host-20261215-final\`
 
 - `transcripts/*.log`：19 例的原始 stdio 记录，每份首行记录实际启动 argv 与
   `host_tier`（TEST_ONLY / PRODUCTION）。
 - `evidence/*.json`：逐例判据与结果。
-- `RESULTS.json`：19 例汇总；`commit=76bbee3`、`git_status=[]`（干净树）。
-- `security-tests.log`：14 例安全回归原始输出。
+- `RESULTS.json`：19 例汇总；`commit=01a9bfd`、`git_status=[]`（干净树）。
+- `security-tests.log`：15 例安全回归原始输出。
 - `related-unit-tests.log`：69 例相关单测原始输出。
 - `release-guard.json` / `.log`：发行卫生门禁。
 
