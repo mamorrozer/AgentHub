@@ -1029,8 +1029,18 @@ def _drive_adapter(adapter, task, *, project: Path, run_id: str, step_id: str,
         record["status"] = envelope.get("status")
         record["reason_code"] = envelope.get("reason_code")
         record["reason_detail"] = envelope.get("reason_detail")
-        if (record["reason_code"] == "PROCESS_EXITED_NONZERO"
-                and "exit code 124" in str(record["reason_detail"] or "")):
+        obs = ((envelope.get("data") or {}).get("process_observation") or {})
+        broker_exited_timeout = (
+            record["status"] == "TIMEOUT"
+            and "tree_empty" not in envelope
+            and obs.get("exit_code") == 124
+            and obs.get("timed_out") is True
+        )
+        if (
+            broker_exited_timeout
+            or (record["reason_code"] == "PROCESS_EXITED_NONZERO"
+                and "exit code 124" in str(record["reason_detail"] or ""))
+        ):
             tree_empty = True
             if bridge is not None:
                 try:
@@ -1042,7 +1052,8 @@ def _drive_adapter(adapter, task, *, project: Path, run_id: str, step_id: str,
             record["status"] = "TIMEOUT" if tree_empty else "UNCERTAIN"
             record["reason_code"] = "TIMEOUT"
             record["tree_empty"] = tree_empty
-            record["reason_detail"] = "broker deadline elapsed (exit code 124)"
+            if not record["reason_detail"]:
+                record["reason_detail"] = "broker deadline elapsed (exit code 124)"
         if "tree_empty" in envelope:
             record["tree_empty"] = envelope.get("tree_empty")
         data = envelope.get("data") or {}

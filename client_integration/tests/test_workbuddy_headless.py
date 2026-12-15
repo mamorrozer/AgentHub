@@ -228,8 +228,11 @@ class TestWorkBuddyConfigTemplates(unittest.TestCase):
             self.assertIs(entry["paid_fallback"], False)
             self.assertEqual(entry["real_status"], "NOT_PROVEN")
             raw = json.dumps(entry, ensure_ascii=False)
-            self.assertNotIn("C:\\Users\\Song", raw)
-            self.assertNotIn("C:/Users/Song", raw)
+            home = Path.home()
+            self.assertNotIn(str(home), raw)
+            self.assertNotIn(home.as_posix(), raw)
+            self.assertNotIn(":\\\\Users\\\\", raw)
+            self.assertNotIn(":/Users/", raw)
         self.assertEqual(clients["clients"]["workbuddy-cn"]["region"], "CN")
         self.assertEqual(clients["clients"]["workbuddy-intl"]["region"], "INTL")
 
