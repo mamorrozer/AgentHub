@@ -37,6 +37,9 @@ _PROVIDER_ALIASES = {
     "workbuddy-cn": "workbuddy-cn",
     "workbuddy-cn-headless-adapter": "workbuddy-cn",
     "workbuddy-headless": "workbuddy-cn",
+    "workbuddy-cn-http": "workbuddy-cn-http",
+    "workbuddy-cn-http-adapter": "workbuddy-cn-http",
+    "workbuddy-http": "workbuddy-cn-http",
 }
 
 

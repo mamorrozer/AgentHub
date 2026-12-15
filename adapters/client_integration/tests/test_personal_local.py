@@ -172,7 +172,7 @@ class TestUnavailableHandoffs(unittest.TestCase):
         config = pl.load_clients()
         handoffs = pl.unavailable_handoffs(config)
         self.assertEqual(set(handoffs), {
-            "workbuddy-acp", "workbuddy-cn", "workbuddy-intl",
+            "workbuddy-acp", "workbuddy-cn", "workbuddy-cn-http", "workbuddy-intl",
             "antigravity-local", "antigravity-local-claude",
             "antigravity-cli", "antigravity-cli-test",
             "antigravity-cli-complex", "antigravity-cli-review",

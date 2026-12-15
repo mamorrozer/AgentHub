@@ -11,6 +11,7 @@ from .manual import CodexDisabledAdapter, WorkBuddyManualAdapter
 from .opencode import OpenCodeWorkerAdapter
 from .workbuddy import WorkBuddyAcpAdapter
 from .workbuddy_headless import WorkBuddyHeadlessAdapter
+from .workbuddy_http import WorkBuddyHttpModelAdapter
 
 
 def _deepseek_adapter(client_id, config, broker, state_root):
@@ -31,6 +32,8 @@ ADAPTERS = {
     "workbuddy-acp": WorkBuddyAcpAdapter,
     "workbuddy-manual": WorkBuddyManualAdapter,
     "workbuddy-headless": WorkBuddyHeadlessAdapter,
+    "workbuddy-http": WorkBuddyHttpModelAdapter,
+    "workbuddy-cn-http": WorkBuddyHttpModelAdapter,
     "codex": CodexExecAdapter,
     "deepseek": _deepseek_adapter,
     "deepseek-cli": _deepseek_adapter,
