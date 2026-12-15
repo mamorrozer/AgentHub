@@ -151,10 +151,20 @@ def _component_checks(checks):
 
 
 def _entry_checks(checks):
-    files = [("agenthub.cmd", paths.APP_ROOT / "agenthub.cmd"),
+    agenthub_cmd = (
+        paths.APP_ROOT / "agenthub.cmd"
+        if (paths.APP_ROOT / "agenthub.cmd").exists()
+        else paths.APP_ROOT / "scripts" / "bin" / "agenthub.cmd"
+    )
+    ux_panel = (
+        paths.APP_ROOT / "src" / "agenthub_ux" / "panel_api.py"
+        if (paths.APP_ROOT / "src" / "agenthub_ux" / "panel_api.py").exists()
+        else paths.APP_ROOT / "agenthub_ux" / "panel_api.py"
+    )
+    files = [("agenthub.cmd", agenthub_cmd),
              ("start.html", paths.APP_ROOT / "ui" / "start.html"),
              ("start.js", paths.APP_ROOT / "ui" / "start.js"),
-             ("agenthub_ux", paths.APP_ROOT / "agenthub_ux" / "panel_api.py")]
+             ("agenthub_ux", ux_panel)]
     missing = [name for name, target in files if not target.exists()]
     if missing:
         _add(checks, "entry", "使用入口", "FAIL",
