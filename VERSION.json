@@ -2,7 +2,7 @@
   "baseline_id": "723eb9e",
   "baseline_label": "v0.6.1 preview candidate R17-D01 integration candidate",
   "build_id": "v061-r17-d01-integration-rc",
-  "built_at": "2026-12-15T10:16:10Z",
+  "built_at": "2026-12-15T10:53:39Z",
   "channel": "preview",
   "compatibility": {
     "peer_rule": "release 渠道要求 build_id 完全一致；dev/preview 允许同版本不同构建并给出 WARN",
@@ -14,7 +14,7 @@
   },
   "components": {
     "controller": {
-      "digest": "sha256:a5ef98987cc7cd0d7cc5fcc6bf6c0ae51b62f420fb01d7a6ee67eb5c4558d1e1",
+      "digest": "sha256:e803b49bfc081ffb02e9808cdf46882857830a47b17ce53dff29429729737693",
       "entry": "src/personal/controller/mcp_server.py",
       "files": 13,
       "kind": "python",
@@ -110,7 +110,7 @@
       "version_source": "src/app/l05/l05_views.py:APP_VERSION"
     },
     "n02": {
-      "digest": "sha256:7ba8b340e8fc74b4086ad12fbb8f0faa3d44842c83a767fbba7cdd821f02be4b",
+      "digest": "sha256:4aa9a2ac434e04080cc405709f101729229c3f9478f626dafac82e1853e8021d",
       "entry": "src/n02/cli.py",
       "files": 12,
       "kind": "python",
@@ -134,7 +134,7 @@
       "version_source": "src/agenthub_n03/__init__.py:__version__"
     },
     "n04": {
-      "digest": "sha256:30350988146f6097790a9127c59172f764e5f6b02943411655e0e0a02aff94f2",
+      "digest": "sha256:55997f278ae03622f4fe9dad45f7e3263c4fdf784369ca41c3389d6a6e6cda27",
       "entry": "src/n04_workflows/cli.py",
       "files": 18,
       "kind": "python",
@@ -182,7 +182,7 @@
       "version_source": "src/personal/panel/server.py:APP_VERSION"
     },
     "runtime": {
-      "digest": "sha256:e9283effd87a0dda8d425eb593b650bac0efd0c74455fd028c9505ae03ac0390",
+      "digest": "sha256:ec71ebdfe45590088a5fc4e354c889b17b3ac61f2695e5105baea2372772556d",
       "entry": "src/agenthub_runtime/doctor.py",
       "files": 11,
       "kind": "python",
@@ -194,7 +194,7 @@
       "version_source": "src/agenthub_runtime/__init__.py:__version__"
     },
     "ux": {
-      "digest": "sha256:25e34c7f6cf156c261910f5a0bb222388bb27e68f2f929c4cb7941212a8441d1",
+      "digest": "sha256:e4e3afe41b46955aaa197eb8f7f9346d3baa88e42c67ee6b2fc6b7560359f9c2",
       "entry": "src/agenthub_ux/panel_api.py",
       "files": 17,
       "kind": "python",
@@ -220,8 +220,8 @@
   "python_requires": ">=3.12,<3.13",
   "python_tested": "3.12.10",
   "schema": "agenthub.release/1",
-  "source_digest": "sha256:fcecb4adfa58412058df3e101194c33ab1a41a3ccb42c40692743a8d8fa5efc4",
-  "source_file_count": 1678,
+  "source_digest": "sha256:7a0b0d5127ed8ebc7642d08f19c36fb3f4d7bea4b939106c9eca6e54225bcdbb",
+  "source_file_count": 1681,
   "source_origin": "release-package",
   "version": "0.6.1-preview-candidate"
 }
