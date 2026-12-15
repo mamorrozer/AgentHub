@@ -1,167 +1,316 @@
-# AgentHub MCP 工具指南（v0.4.0-preview，V08 审计版）
+# AgentHub MCP 工具指南（v0.6.1-preview / 9 工具矩阵）
 
-> 18 个工具；其中 17 个做过真实 stdio JSON-RPC 调用，`reconcile` 只审了 schema（没有构造 `UNCERTAIN` 场景）。本文的“返回值/错误码”均来自实测响应，未实测的会标明。
+本文件只描述**当前源码真实实现**的 MCP 服务：`agenthub-mcp`（`SERVER_INFO.version = 0.6.0-cost-router`），
+协议版本 `2025-06-18`，同时接受 `2024-11-05` / `2025-03-26` / `2025-11-25` 的 `initialize`。
 
-## 1. 先理解三件事
+事实来源（修改本文件前请先核对这三处，不要以旧文档为准）：
 
-**1) project 要传绝对路径。**
-v0.4.0 的解析规则：绝对路径原样使用；相对名按**程序根**拼接。`agenthub_list_projects` 返回的 `path` 是数据根相对路径（`projects/<name>`），**不能直接回传**。正确做法：
+| 内容 | 唯一来源 |
+| --- | --- |
+| 工具名、参数、枚举、默认值 | `agenthub_workers/agenthub_mcp.py` 的 `TOOL_DEFINITIONS`（前 8 个） |
+| 第 9 个工具 `ah_parallel_dispatch` 的 schema | `agenthub_workers/parallel_dispatch.py` 的 `definition()`，运行时追加进 `TOOL_DEFINITIONS` |
+| 授权/信任根/预算门控 | `agenthub_workers/trust_policy.py`、`agenthub_workers/owner_lease.py`、`agenthub_workers/provider_cli.py` |
 
-```text
-project = AGENTHUB_DATA_DIR + "/" + list_projects.projects[i].path
-例：<DATA_ROOT>/projects/demo
+本文的参数与返回值标注为 **REAL** 的部分，来自 2026-12-15 在 CPython 3.12 上对该源码树执行的本地
+stdio JSON-RPC 调用（`initialize` → `tools/list` → `tools/call`），**没有发起任何付费模型请求**。
+
+## 1. 启动与连接
+
+### 1.1 Windows 启动器（推荐）
+
+```bat
+:: 在 AgentHub 程序根执行；先声明数据根（见 INSTALL_AND_USAGE_zh.md 第 4 节）
+set "AGENTHUB_DATA_DIR=<DATA_ROOT>"
+agenthub-mcp.cmd
 ```
 
-这是真实 Issue #1（MCP 与面板发现规则不一致），由 U07 修复；本文与补丁只描述现状。
+`agenthub-mcp.cmd` 只是转发到 `-m agenthub_workers.agenthub_mcp` 的 stdio 入口：有 `.venv` 用 `.venv`，
+否则用 `py -3.12`，再否则用 PATH 上的 `python`。它自己**不写任何文件**，也不会拉起面板或服务。
 
-**2) project ≠ workspace。**
-- `project` 是**状态目录**：里面必须有 `.agenthub_personal/state.json`。
-- `workspace` 只是 `project_init` 的可选参数，用来指定状态目录；它不是“代码仓库”的同义词。
-- 对已有仓库直接 `project_init(project=<仓库路径>)` 会把状态写进仓库（实测原 4 个文件变 20 个），并写入 `inputs/goal.md`、`inputs/contract.md`，之后 S03 控制台导入会报 `E_IMPORT_CONFLICT`。推荐顺序：**先导入/复制到数据根，再 init**。
-
-**3) 只读与写操作。**
-
-| 只读（不改状态） | 会改状态 | 会启动进程 |
-|---|---|---|
-| `list_projects`、`read_project`、`get_status`、`get_artifacts`、`summarize`、`sessions`、`memory_handoff`、`client_capabilities`、`project_locate`、`get_status_batch`、`read_memory`、`get_execution_evidence` | `create_task`、`cancel`、`resume`、`reconcile`、`project_init` | `dispatch_batch`、`resume` |
-
-`project_init` 还会**写文件**（见上）。`cancel` / `reconcile` 具破坏性（`destructiveHint`）。补丁已把这些写进 MCP `annotations`，客户端可据此弹确认。
-
-## 2. 连接配置
-
-项目级 `.mcp.json`（Claude Code；DeepSeek 可用同形状，未端到端验证）：
+### 1.2 客户端配置
 
 ```json
 {
   "mcpServers": {
-    "agenthub-controller": {
-      "type": "stdio",
-      "command": "<AGENTHUB_ROOT>\\.venv\\Scripts\\python.exe",
-      "args": ["-u", "<AGENTHUB_ROOT>\\personal\\controller\\mcp_server.py"],
+    "agenthub": {
+      "command": "<AGENTHUB_ROOT>\\agenthub-mcp.cmd",
+      "args": [],
+      "env": { "AGENTHUB_DATA_DIR": "<DATA_ROOT>" }
+    }
+  }
+}
+```
+
+不用 `.cmd` 时可以直接起 Python（跨平台或自定义环境）：
+
+```json
+{
+  "mcpServers": {
+    "agenthub": {
+      "command": "<PYTHON_EXE>",
+      "args": ["-B", "-X", "utf8", "-m", "agenthub_workers.agenthub_mcp"],
       "env": {
-        "PYTHONPATH": "<AGENTHUB_ROOT>",
-        "PYTHONUTF8": "1",
-        "AGENTHUB_DATA_DIR": "<DATA_ROOT>"
+        "AGENTHUB_DATA_DIR": "<DATA_ROOT>",
+        "PYTHONPATH": "<AGENTHUB_ROOT>;<AGENTHUB_ROOT>/src;<AGENTHUB_ROOT>/client_integration/src;<AGENTHUB_ROOT>/antigravity/src"
       }
     }
   }
 }
 ```
 
-生成命令（推荐，不要手写）：
+模板：`config_templates/agenthub_mcp.mcp_config.json`。
 
-```powershell
-$env:AGENTHUB_DATA_DIR = "<DATA_ROOT>"
-.\.venv\Scripts\python.exe -m agenthub_n03 mcp generate --client claude-code --project-dir "<DATA_ROOT>\projects\demo"
+### 1.3 接入前必须先有数据根
+
+`tools/list` 不读数据根，所以没配置也能列出 9 个工具；但任何涉及信任根/租约的调用都会拒绝。
+实测（未声明可用数据根时）`ah_status` 返回：
+
+```json
+{ "host_trust": { "ok": false, "code": "DATA_ROOT_MISSING",
+                  "detail": "data root unavailable: ... （不会静默创建）" },
+  "model_requests": 0 }
 ```
 
-| 客户端 | v0.4.0 状态 | 说明 |
-|---|---|---|
-| Claude Code | 支持项目级 `.mcp.json` | 已有文件需 `--merge` |
-| DeepSeek（Claude Code host） | 复用 Claude Code 格式 | 未做端到端认证验证 |
-| Codex | 输出 TOML 片段 | 需手工合并到 `CODEX_HOME`，向导不改全局配置 |
-| OpenCode | 生成 `opencode.json` | 项目级；未端到端验证 |
-| 豆包 | 只能安装/探测，项目级 MCP 格式未验证 | 不要声称已接通 |
-| WorkBuddy | **未验证项目级格式**（`NO_VERIFIED_PROJECT_MCP_FORMAT_FOR_THIS_CLIENT`） | 只能把上面的 stdio JSON 交给客户端“自定义 MCP”入口，属于人工配置 |
-| Local | 内置确定性执行器 | 没有 `code` 能力，不能声明 `implement` |
+正确顺序：`install.cmd` → `wizard.cmd --data-root <绝对路径>` → 再让客户端接入 MCP。
+
+## 2. 9 个工具总览
+
+| 工具 | 作用 | 是否写状态 | 模型请求（典型） |
+| --- | --- | --- | --- |
+| `ah_status` | Host Trust / provider 钉扎 / 租约 / 信任根 / 实时额度 | 否（只写额度缓存） | 0 |
+| `ah_authorize_check` | 判定某工程+provider+model 是否已满足全部门控 | 否 | 0 |
+| `ah_run_local_check` | 运行白名单内的本地测试/构建命令，返回精简失败摘要 | 否 | 0 |
+| `ah_review_git_diff` | 自动推导 git diff + 依赖，跨模型独立审查并写报告 | 写报告文件 | 0（拦截/`dry_run`）或 1 |
+| `ah_read_review_report` | 读取工程内审查报告（带穿越/符号链接拦截） | 否 | 0 |
+| `ah_dispatch_task` | 派发受控编码/补测试/定点修复任务 | 写入工程 | 1（`dry_run`/预检失败为 0） |
+| `ah_parallel_dispatch` | 2–4 个互斥任务并行派单，成功才建本地候选分支 | 建本地分支 | 默认 `dry_run=true`，即 0 |
+| `ah_workflow_run` | 异步多阶段工作流（实现→本地验证→独立审查→可选返工） | 写入工程 | 0（`dry_run`）或多次 |
+| `ah_task_status` | 轮询 `ah_workflow_run` 的 run 状态 | 否 | 0 |
 
 ## 3. 工具参考
 
-格式：`名称` — 作用；关键参数；返回；常见错误。全部参数名与类型与 `tools/list` 一致。
+以下每个参数名、类型、枚举、默认值均与 `tools/list` 实际返回一致。
 
-### 3.1 项目发现
+### 3.1 `ah_status`
 
-**`agenthub_list_projects`**（只读）
-无参数。返回 `{schema, projects[], total}`；每项含 `path`（数据根相对）、`display_name`、`goal`、`counts{total,completed,running,pending,failed,cancelled,uncertain}`、`registered`。空数据根返回 `projects: []`，不报错。
+无必填参数。
 
-**`agenthub_project_locate`**（只读）
-`query`：名称片段 / 目标关键词 / `projects/<name>`。返回 `{count, projects[]}`。传绝对路径返回 0（已知限制）。
+| 参数 | 类型 | 说明 |
+| --- | --- | --- |
+| `project` | string，可选 | 顺带检查某个工程根的状态 |
 
-**`agenthub_read_project`**（只读）
-`project`（必填）、`with_handoff`（bool，默认 false）。
-返回 `{ok, project, goal, counts, budget}` + 可选 handoff。
-未初始化：`isError=true`，`{ok:false, status:"NOT_INITIALIZED", project, hint, next_action}`（补丁新增 `next_action`）。
+返回（REAL，键名即实际返回键）：
+`schema=agenthub.mcp.status/1`、`ok`、`read_only`、`host_trust`、`providers`、`project`、`leases`、
+`trust_roots`、`live_quota`、`next_steps`、`model_requests=0`。
 
-**`agenthub_get_status_batch`**（只读）
-`projects[]`（必填）、`brief`（默认 true）。返回 `{projects:[{project, ok, running, counts}], total}`；单个工程缺失只影响该条。
+- `providers` 里能看到钉扎是否一致（`pin_sha256` 与 `sha256`、`pin_ok`）与 `auth_state`（常见 `UNVERIFIED`）。
+- `live_quota` 来自本机钉扎的 `agy.exe usage`（隔离采集 + 60 秒本地缓存），取不到时给状态而不是编造数字。
+  这是 `ah_status` 唯一的落盘副作用：`<DATA_ROOT>\cache\agy_usage.json`；任务账本与授权状态都不改。
+- `trust_roots: []` + `leases: []` 表示还没做任何一次性授权，这是默认状态，不是错误。
 
-**`agenthub_project_init`**（写文件）
-`project`（可选，省略则按 goal 生成目录）、`goal`（必填）、`workspace`（可选）。
-返回 `{ok, already_initialized, project}`。副作用：`.agenthub_personal/*`、`.agents/mcp_config.json`、`.mcp.json`、`inputs/goal.md`、`inputs/contract.md`、`results/`、`runs/`，并生成默认 6 步 Local 计划。
+### 3.2 `ah_authorize_check`
 
-### 3.2 任务与调度
+| 参数 | 类型 | 默认 | 说明 |
+| --- | --- | --- | --- |
+| `project` | string | 必填 | 目标工程根目录 |
+| `provider` | enum `antigravity-cli` \| `codex` | `antigravity-cli` | 目标供应商 |
+| `model` | string | `claude-sonnet-5-5-medium` | 目标模型 |
+| `operation_kind` | enum `readonly_review` \| `coding` | `readonly_review` | 只读审查走 Tier 0，编码走 Tier 1 |
 
-**`agenthub_create_task`**（写状态）
-`project`（必填）、`goal`、`specs[]`、`mode`（fast/balanced/deep）、`constraints[]`、`replace`、`auto_assign`。
-`specs` 每项：`{step_id,title,role,agent,depends_on[],expected_artifacts[],prompt?,timeout_seconds?}`。
-- 只给 `goal` 时 **默认 replace=true**：会替换已有步骤。
-- `agent=local` 只能配 `requirements|tests|verify|review|summarize` 等无代码角色；声明 `implement` 会得到 `CAPABILITY_MISSING: local cannot satisfy code`。
-成功时返回 `{ok:true, …}` 并回写计划；失败走统一错误 envelope（见第 4 节）。
-常见错误：`PROJECT_NOT_AUTHORIZED`（工程未写进 `.agenthub_personal/worker_policy.json`）、`PROJECT_NOT_INITIALIZED`、`CAPABILITY_MISSING`。
+返回：`authorized`、`auth_tier`（`TIER_0` / `TIER_1` / `TIER_2`）、`auth_source`、`reason_code`、`blockers[]`、
+`gates{prerequisites_ok, policy_ok, worker_ok, lease_ok, budget_ok}`、`lease`、`trust_root`、`daily_budget`、
+`budget`、`owner_action_command`、`model_requests=0`。
 
-**`agenthub_dispatch_batch`**（启动进程）
-`project` 或 `projects[]`（二选一）、`step_ids[]`、`wait`、`timeout`、`max_concurrent_projects`。
-- 单工程 `wait` 默认 **true**；多工程默认 **false**；`timeout` 默认 120 秒。
-- `wait=true` 时返回 `{ok, project, run_id, finished, status{COMPLETED,...}, summary{all_completed, artifacts_verified, telemetry}}`。
-- 超时不会杀进程，用 `get_status` 继续轮询。
-常见错误：`INVALID_ARGUMENT`（两个工程参数都没给）、`PROJECT_NOT_INITIALIZED`。
+未做一次性授权时（REAL）：
 
-**`agenthub_cancel`**（破坏性）
-`project`、`grace`（秒，默认 10）。返回 `{ok, killed_process, running, counts}`。运行中的步骤变 `UNCERTAIN`，永不自动重放。
+```json
+{ "authorized": false,
+  "auth_tier": "TIER_2",
+  "reason_code": "QUICKSTART_REQUIRED",
+  "blockers": ["QUICKSTART_REQUIRED", "PROJECT_POLICY_NOT_AUTHORIZED",
+               "WORKER_PROFILE_NOT_AUTHORIZED", "OWNER_LEASE_REQUIRED",
+               "LAUNCH_BUDGET_EXHAUSTED"],
+  "owner_action_command": "provider-setup.cmd quickstart --provider antigravity-cli",
+  "model_requests": 0 }
+```
 
-**`agenthub_resume`**（启动进程）
-`project`、`reopen_cancelled`（默认 true）、`wait`（默认 false）。
-**注意**：对已完成工程调用也会起一个“空跑”run（无 ready 步骤，`running=false`），返回 `run_id`。不是错误，但会多一条 run 记录。
+把 `owner_action_command` 原样交给业主在**真实交互式终端**执行，是这个工具唯一正确的“下一步”。
 
-**`agenthub_reconcile`**（写状态）
-`project`、`step_id`、`reason`（必填）、`by`。给 `UNCERTAIN` 步骤留下人工结论，之后才能 resume。
+### 3.3 `ah_run_local_check`
 
-### 3.3 产物与证据
+| 参数 | 类型 | 默认 | 说明 |
+| --- | --- | --- | --- |
+| `project` | string | 必填 | 工程根目录；含 `..` 或越出信任根直接 BLOCKED |
+| `command` | string 或 string[] | 必填 | 白名单内的可执行名 + 参数 |
+| `subdir` | string，可选 | — | 工程内相对工作目录；含链接或越界即 BLOCKED |
+| `allowed_commands` | string[]，可选 | — | 本次额外放行的**裸可执行名** |
+| `timeout` | integer 1–600 | `120` | 超时秒数 |
+| `max_chars` | integer 256–32000 | `4000` | 摘要字符预算 |
 
-**`agenthub_get_artifacts`**（只读）
-`project`、`step_id`、`include_content`、`max_chars`（默认 800）。返回 `{ok, artifacts:[{path,sha256,verified,content?}], counts}`。二进制跳过预览。
+返回 `schema=agenthub.mcp.local-check/1`：`ok`、`status`（`PASSED` / `FAILED` / `BLOCKED` / `TIMEOUT`）、
+`exit_code`（超时 124，找不到可执行 127）、`command`、`project`、`cwd`、`failed_cases[]`、`summary`、
+`truncated`、`raw_output_chars`、`duration_ms`、`model_requests=0`。
 
-**`agenthub_get_execution_evidence`**（只读）
-`project`、`step_id`、`attempt`（**1 起**，必填）、`kind`（`summary|stdout|stderr|codex_message`，默认 summary）、`max_chars`（默认 800）。
-返回 `{ok, step_id, attempt, record{status, reason_code, artifacts[], evidence_ref, launch_fact, outcome_fact}}`；`kind=stdout` 返回带 `sha256` 的有界文本。
-`attempt=0` 或 step 不存在：`{ok:false, error:"execution evidence not found"}`。
-补丁前对 Local 恒为 not found（证据根硬编码 + 隔离 work 目录过滤）；补丁后正常。
+白名单内置：`pytest`、`python`、`cmake`、`ctest`、`ninja`、`msbuild`、`cargo`、`npm`、`tsc`、`ruff`、`mypy`、
+`git` 等；`python` 只允许 `-m` 安全模块（`pytest` / `unittest` / `compileall` / `ruff` / `mypy` …）；
+`git` 只允许 `status` / `diff` / `log` / `show` / `rev-parse`。`cmd`、`powershell`、`curl`、`del`、`taskkill` 等
+一律硬拒绝。工程自带 `.venv` 时会自动前置到 `PATH`。
 
-**`agenthub_summarize`**（只读）
-`project`。返回 `{ok, counts, all_completed, failed[], uncertain[], artifacts_verified, artifacts_total, telemetry{model_requests, local_launches, total_duration_seconds, tokens}, agent_stats}`。`tokens` 在客户端不报用量时为 `UNKNOWN`，不是 0。
+示例（REAL）：
 
-**`agenthub_sessions`**（只读）
-`project`。返回各客户端的 resume 索引。
+```json
+{ "name": "ah_run_local_check",
+  "arguments": { "project": "D:\\work\\demo", "command": ["git", "rev-parse", "--short", "HEAD"] } }
+```
 
-**`agenthub_memory_handoff`**（只读）
-`project`、`step_id`（必填）、`max_chars`（默认 2400）。返回 `{ok, schema, task_id, files[], memory, ...}`。
+```json
+{ "ok": true, "status": "PASSED", "exit_code": 0,
+  "command": ["git", "rev-parse", "--short", "HEAD"],
+  "failed_cases": [], "summary": "785e6d8", "truncated": false,
+  "raw_output_chars": 7, "duration_ms": 125, "model_requests": 0 }
+```
 
-**`agenthub_read_memory`**（只读）
-`project`、`query`（子串，可空=最近记录）、`limit`（默认 20）。实测 `query="goal"` 返回 0 条（记忆记录文本里没有这个词），属正常过滤结果。
+### 3.4 `ah_review_git_diff`
 
-### 3.4 客户端能力
+`project` 必填。可选：`base_ref`、`focus`、`extra_inputs[]`、`review_artifact`（默认 `outputs/review_report.md`）、
+`provider`（`auto`/`antigravity-cli`/`codex`，默认 `auto`）、`model`（默认 `auto`）、
+`risk`（`low`/`medium`/`high`/`critical`，默认 `low`）、`max_files`（24，1–100）、
+`max_total_bytes`（524288，1024–8388608）、`include_deps`（true）、
+`dep_summary_mode`（`summary`/`full`，默认 `summary`）、`force_refresh`（false）、`timeout`（180，1–600）、
+`dry_run`（false）。
 
-**`agenthub_client_capabilities`**（只读，无网络调用）
-`include_models`（bool）。
-返回 `{schema, clients[], models?, policy}`。`available: true` **不等于**已认证/有预算；在线派发还需 policy 开启、模型已验证、订阅或预算预留。
+- `dry_run: true` 只核验授权并返回将要送给模型的上下文，**不发模型请求**。
+- 默认按本地指纹缓存复用结果；`force_refresh: true` 才会强制重新审查。
+- 无有效信任根/租约时为 `BLOCKED`，报告不会生成。
 
-## 4. 错误语义速查
+### 3.5 `ah_read_review_report`
 
-| 现象 | 码 | 含义 / 处理 |
-|---|---|---|
-| `ok:false, status:NOT_INITIALIZED` | `NOT_INITIALIZED` | 路径下没有 `state.json`；响应里的 `project` 字段显示服务端实际解析到的路径 |
-| 短名/相对路径找不到工程 | `NOT_INITIALIZED` | 短名被拼到程序根；改传绝对路径 |
-| 创建任务被拒 | `PROJECT_NOT_AUTHORIZED` | 工程未写入 `.agenthub_personal/worker_policy.json` |
-| 声明 local 做 implement | `CAPABILITY_MISSING` | Local 无 code 能力；改用 init 自带计划或在线客户端 |
-| 缺参数 | `MISSING_ARGUMENT` | 按提示补 `project`/`step_id` 等 |
-| 未知工具 | `UNKNOWN_TOOL` | 工具名拼错；对照本文 |
-| 工具内部异常 | `CONTROLLER_ERROR` | 通常是路径/权限/状态问题，`message` 带异常类名 |
-| 网页审批被拒 | `MANUAL_CLI_REQUIRED`（HTTP 410） | 审批只能在真实终端 CLI 完成 |
-| 无会话访问 API | `SESSION_REQUIRED`（HTTP 401） | 先 `GET /` 拿 cookie；写操作还需 `/api/l05/bootstrap` 里的 `data.security.state_token` 作 `X-L05-Token` |
+`project` 必填；`report_path`（默认 `outputs/review_report.md`）、`max_chars`（24000，256–65536）、
+`severity_filter`（`all`/`high`/`high_medium`/`medium`/`low`，默认 `all`）。
+只读、纯本地：越界路径、符号链接、敏感文件名一律拒绝。
 
-## 5. 明确不在本版本
+### 3.6 `ah_dispatch_task`
 
-- `agenthub` 没有“运行在线模型”的默认路径：预算 0、Worker 全关、审批需本机 CLI。
-- 没有项目级 WorkBuddy 格式，也没有“自动发现所有已有工程”的 MCP 工具（`list_projects` 只看数据根 `projects/`）。
-- `agenthub_get_execution_evidence` 只读本地证据，不返回完整日志；完整 stdout 需 `kind=stdout` 且受 `max_chars` 限制。
-- 没有 MCP 写接口可以改授权/预算；这些必须走 `agenthub_projects approve` 或 `agenthub-admin.cmd`。
+必填：`project`、`prompt`、`expected_artifacts[]`（至少 1 项，工程内相对路径）。
+
+可选：`task_kind`（`coding`/`add_tests`/`targeted_fix`/`docs`/`format`/`log_summary`，默认 `coding`）、
+`risk`（默认 `low`）、`inputs[]`、`from_git_diff`（true）、`base_ref`、`include_deps`（true）、
+`dep_summary_mode`（`summary`）、`max_files`（24）、`max_total_bytes`（524288）、
+`provider`（`auto`）、`model`（`auto`）、`effort`（`low`/`medium`/`high`）、
+`precheck_command`、`precheck_subdir`、`precheck_timeout`（120）、`precheck_max_chars`（3000）、
+`timeout`（180）、`dry_run`（false）。
+
+- `precheck_command` 会先跑一次**0-Token** 本地检查；失败时把精简失败摘要注入任务提示，不发起模型请求。
+- `expected_artifacts` 是验收边界：产出不符或越界都判失败，不会“差不多就算过”。
+- 工程必须已获授权：位于已签名信任根内（Tier 0/1），或持有有效的 Ed25519 owner 租约
+  （`auth_source=owner_lease`、`auth_tier=EXPLICIT_LEASE`）；两者都没有就 `BLOCKED` 并给出 `owner_action_command`。
+
+### 3.7 `ah_parallel_dispatch`
+
+必填：`project`、`tasks`（2–4 项）、`regression_command`（必须以 `python -m unittest` 或 `python -m pytest` 开头）。
+
+`tasks` 每项字段：`prompt`、`expected_artifacts`（必填）、`inputs`、`task_kind`、`risk`、`provider`、`model`、
+`effort`、`timeout`。
+
+`dry_run` **默认 `true`**，即默认只出计划不调模型。
+
+行为边界（源码读得，非推测）：
+- 只在**干净 Git HEAD** 上启动，HEAD 变动或有已跟踪改动直接拒绝（`HEAD_CHANGED_OR_TRACKED_CHANGES`）。
+- 各任务的 `expected_artifacts` 必须互不重叠，重叠即 `OVERLAPPING_OUTPUTS`；`inputs` 必须是 git 已跟踪的常规文件
+  （否则 `INPUT_NOT_FILE`）。
+- 合并后先在 detached worktree 的合并提交上跑 `regression_command`，全绿才在工程里创建本地分支
+  `agenthub/<run_id>`（状态 `CANDIDATE_READY`）；失败不落分支。
+- unittest 需要 `Ran N tests` 且通过数大于跳过数、pytest 需要 `N passed`，否则 `NO_EXECUTED_TESTS`——
+  0 项或全部跳过不算通过。
+- 同步返回，不会后台跑；真实合并/推送仍需人工。
+
+### 3.8 `ah_workflow_run`
+
+仅 `project` 必填。常用可选：`prompt`、`expected_artifacts[]`、`inputs[]`、`from_git_diff`（true）、`base_ref`、
+`include_deps`、`dep_summary_mode`、`max_files`、`max_total_bytes`、`review_only`（false）、
+`review_artifact`、`review_focus`、`verify_cmd`、`verify_timeout`（120）、`auto_repair`（false）、
+`escalation_threshold`（2，1–5）、`task_kind`、`risk`、`provider`、`implement_model`（`auto`）、
+`review_model`（`auto`）、`effort`、`precheck_command`/`precheck_subdir`/`precheck_timeout`/`precheck_max_chars`、
+`timeout`、`dry_run`。
+
+立即返回 `run_id` 与 `poll_tool: ah_task_status`，不会阻塞等待。返工轮数有硬上限（默认 3 轮，
+MCP 面不暴露该参数），超限即 `REWORK_CIRCUIT_BREAKER` 并交回人工，不自动扩大预算。
+
+### 3.9 `ah_task_status`
+
+`run_id` 可选（省略即列出最近 run）、`include_stages`（默认 true）。只读、0 模型请求；返回阶段进度、
+完成状态与最终报告路径。
+
+## 4. 最小使用流程（推荐顺序）
+
+**第 1 步：看事实。**
+
+```json
+{ "name": "ah_status", "arguments": {} }
+```
+
+关注 `host_trust.ok`、`providers.*.pin_ok`、`trust_roots`、`leases`、`live_quota`、`next_steps`。
+`next_steps` 就是当前缺什么、该跑哪条命令（REAL 示例：`provider-setup.cmd trust init --profile local-owner --yes-ack ...`、
+`provider-setup.cmd probe --provider antigravity-cli`、`provider-setup.cmd pin-sync --provider codex`）。
+
+**第 2 步：判定授权。**
+
+```json
+{ "name": "ah_authorize_check", "arguments": { "project": "D:\\work\\demo" } }
+```
+
+`authorized: false` 时照 `owner_action_command` 在真实终端补齐；补齐前不要尝试 `ah_dispatch_task`。
+
+**第 3 步：0-Token 自检。**
+
+```json
+{ "name": "ah_run_local_check",
+  "arguments": { "project": "D:\\work\\demo",
+                 "command": ["python", "-m", "unittest", "discover", "-v"],
+                 "max_chars": 1600 } }
+```
+
+`status: PASSED` 且 `model_requests: 0` 再往下走；`FAILED` 就看 `failed_cases` 与 `summary` 定点修，
+不要把整个日志倒进模型上下文。
+
+**第 4 步：只有确认需要模型时才派单。** 先 `dry_run: true` 看计划和上下文体积，再决定是否真跑。
+
+## 5. 授权模型（默认离线）
+
+一次性业主准备（都在真实交互式终端，0 模型请求）：
+
+```bat
+provider-setup.cmd quickstart --provider antigravity-cli
+provider-setup.cmd trust-root add "<TRUST_ROOT>" --provider antigravity-cli --daily-limit 50 --json
+provider-setup.cmd trust-root list --json
+
+:: 只授权单个工程时的替代路径：签发有时限的 owner 租约
+provider-setup.cmd authorize --project "<PROJECT>" --provider antigravity-cli --model claude-sonnet-5-5-medium --grant-launches 10 --hours 8 --json
+```
+
+三级门控（源码 `trust_policy.py`）：
+
+| 层级 | 覆盖范围 | 是否需 TTY |
+| --- | --- | --- |
+| Tier 0 | 只读工具；信任根内、`auto_allow_models` 内的只读审查 | 否（计入每日额度） |
+| Tier 1 | 信任根内、不涉外部网络/远端推送的常规编码 | 否（计入每日额度，写审计） |
+| Tier 2 | 信任根外、路径/符号链接逃逸、未放行模型、额度耗尽、敏感路径、远端推送 | 是，fail-closed |
+
+常见的拒绝码：`OUTSIDE_TRUST_ROOT`、`PROVIDER_NOT_IN_TRUST_ROOT`、`MODEL_REQUIRES_TIER2_TTY`、
+`DAILY_AUTO_LIMIT_EXHAUSTED`、`QUICKSTART_REQUIRED`、`PATH_TRAVERSAL_REFUSED`、`COMMAND_BLOCKED`。
+
+## 6. “0-Token”指的是什么
+
+准确含义只有一条：**AgentHub 侧的这条本地路径不发模型请求**，返回里带 `model_requests: 0`。
+
+它**不代表**上层 AI 客户端那一轮不消耗 Token——客户端的推理、上下文重组、多轮往返都由客户端自己计费，
+AgentHub 无法也从不宣称替客户端省掉这些。同理，`ah_status`、`ah_task_status`、`ah_read_review_report`、
+`ah_run_local_check`、`tools/list` 是 0 模型请求；`ah_review_git_diff`（非 dry_run）、`ah_dispatch_task`、
+`ah_workflow_run` 会真实消耗供应商额度。
+
+## 7. 明确边界
+
+- 没有“默认就在线跑模型”的路径：默认离线，预算为 0，信任根与租约都要业主显式签发。
+- 不代签授权、不绕开额度、不自动购买额度、不推送远端、不做系统级隔离。
+- Tier 2 审批只能在真实交互式终端完成；网页、管道、重定向输入都不算审批。
+- 本指南只覆盖 MCP 工具面；安装、面板与端口见 `INSTALL_AND_USAGE_zh.md`。
