@@ -12,18 +12,28 @@
   </p>
   <p>
     <a href="START_HERE.md">Getting started</a> ·
-    <a href="AGENTHUB_CAPABILITIES.md">Capabilities</a> ·
+    <a href="docs/AGENTHUB_CAPABILITIES.md">Capabilities</a> ·
     <a href="docs/INSTALL_AND_USAGE_en.md">Installation guide</a> ·
+    <a href="https://mamorrozer.github.io/AgentHub/?lang=en">Online showcase</a> ·
     <a href="https://github.com/mamorrozer/AgentHub/releases">Releases and past downloads</a> ·
     <a href="README.md">简体中文</a>
   </p>
   <a href="docs/assets/agenthub-architecture.png" title="Click to view full 4K image (3840×2160)">
     <img src="docs/assets/agenthub-architecture.png" alt="AgentHub target architecture and staged capability overview" width="960">
   </a>
-  <p><sub><strong>Note:</strong> This diagram shows the target architecture and staged capability overview (click to view the 4K original). It does not indicate that R17 has completed all real acceptance checks; unverified features remain governed by their recorded stage in <a href="AGENTHUB_CAPABILITIES.md">Capabilities</a>.</sub></p>
+  <p><sub><strong>Note:</strong> This diagram shows the target architecture and staged capability overview (click to view the 4K original). It does not indicate that R17 has completed all real acceptance checks; unverified features remain governed by their recorded stage in <a href="docs/AGENTHUB_CAPABILITIES.md">Capabilities</a>.</sub></p>
 </div>
 
-> **v0.6.1-preview local preview** · [Parallel dispatch](docs/V060_PARALLEL.md) · [MIT license](LICENSE). Package identity comes from [VERSION.json](VERSION.json) (`version` / `channel` / `build_id`); earlier records stay in the [changelog](CHANGELOG.md). Real provider acceptance, public release, and production certification are recorded separately, and this preview claims none of them as complete.
+<!-- SHOWCASE:STATUS:BEGIN -->
+**Showcase status** (auto-synced from `website/status.json`, do not edit by hand)
+
+- In development: `0.6.1-preview-candidate` (preview, build `v061-r17-a07-r2`)
+- Last published: `0.4.2-preview+ad04` (2026-12-07) — 0.5.0 and later are local candidates, not releases
+- Console views 8 · Worker MCP tools 9 · Controller MCP tools 21 · data-root migration cases 21/21 · test functions 930 in 89 files (source count, not a full run)
+- Online showcase: <https://mamorrozer.github.io/AgentHub/>
+<!-- SHOWCASE:STATUS:END -->
+
+> Parallel dispatch: [V060_PARALLEL](docs/V060_PARALLEL.md) · [MIT license](LICENSE). Package identity comes from [VERSION.json](VERSION.json) (`version` / `channel` / `build_id`); earlier records stay in the [changelog](CHANGELOG.md). Real provider acceptance, public release, and production certification are recorded separately, and this preview claims none of them as complete. **Online showcase: <https://mamorrozer.github.io/AgentHub/?lang=en>**
 
 ## From project to result
 
@@ -85,7 +95,7 @@ Three design directions act as verifiable product constraints: **Local-first** (
 | Failure recovery | Cancel, reconcile, avoid unsafe task replay | Partially implemented; unified lifecycle pending verification |
 | Autonomous delivery | Single goal to multi-agent engineering delivery | Final acceptance target |
 
-See [Capabilities](AGENTHUB_CAPABILITIES.md) for the full four-stage matrix, the 9 Worker MCP and 21 Controller MCP tools, the three execution roles (`Local` / `Worker` / `Advisor`), resource policy, and the roadmap.
+See [Capabilities](docs/AGENTHUB_CAPABILITIES.md) for the full four-stage matrix, the Worker and Controller MCP tool lists, the three execution roles (`Local` / `Worker` / `Advisor`), resource policy, and the roadmap.
 
 ## Workbench at a glance
 

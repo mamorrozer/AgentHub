@@ -1,22 +1,55 @@
 # AgentHub · GitHub Pages 展示站点
 
 GitHub 仓库首页只能先显示文件列表；这个目录提供一份独立的项目展示页，让第一次访问的人先看到「这是什么、现在能做什么、证据在哪」。
-纯 HTML + CSS + 原生 JavaScript，无框架、无构建依赖。
+纯 HTML + CSS + 原生 JavaScript，无框架、无构建依赖、无 npm。
+
+- 线上地址（启用 Pages 后）：<https://mamorrozer.github.io/AgentHub/>
+- 英文：同址加 `?lang=en`，或点右上角语言按钮（选择会记在 `localStorage`）
 
 ## 目录
 
 ```text
 website/
-├── index.html              # 单页站点：首屏 / 双层架构 / 资源池 / 设计取向 / 能力矩阵 / 边界 / 证据 / Roadmap
+├── index.html                 # 单页站点：首屏 / 双层架构 / 资源池 / 设计取向 / 能力矩阵 / 边界 / 证据 / Roadmap
+├── status.json                # 展示状态单一来源：版本、发布、阶段、数量、站点地址
+├── scripts/showcase_sync.py   # 把 status.json 下发到 status.js / index.html / README 状态块
 ├── assets/
-│   ├── css/site.css        # 全部样式（深色科技风，与 4K 架构图同一套配色）
-│   ├── js/site.js          # 顶栏、移动端导航、锚点高亮、滚动出现、全屏看图、命令复制
-│   └── img/favicon.svg     # 站点图标（本目录自有）
-├── preview.ps1             # 本地预览：模拟 /AgentHub/ 子路径
-└── README.md               # 本文件
+│   ├── css/site.css           # 全部样式（深色科技风，与 4K 架构图同一套配色）
+│   ├── js/i18n.js             # 英文文案（中文原文留在 index.html，切换时按快照还原）
+│   ├── js/site.js             # 状态注入、语言切换、导航、锚点高亮、全屏看图、命令复制、视频位
+│   ├── data/status.js         # 生成物：window.AGENTHUB_STATUS（勿手改）
+│   └── img/favicon.svg        # 站点图标（本目录自有）
+├── preview.ps1                # 本地预览：模拟 /AgentHub/ 子路径
+└── README.md                  # 本文件
 ```
 
-架构图与界面截图**不在本目录存放**，构建时从 `docs/assets/` 复制（`assets/img/*.png|*.jpg` 已在 `.gitignore` 中排除，避免同一张图提交两份）。
+架构图、界面截图与演示录像**不在本目录存放**，构建时从 `docs/assets/` 复制（`assets/img/*.png|*.jpg`、`assets/media/` 已在 `.gitignore` 中排除，避免同一份素材提交两次）。
+
+## 状态只有一处来源
+
+版本号、发布状态、控制台视图数、Worker / Controller 工具数、迁移用例、测试函数数都写在 `website/status.json`，由脚本下发：
+
+```powershell
+python website/scripts/showcase_sync.py           # 写入 status.js、index.html 的 data-status 文本、README 状态块
+python website/scripts/showcase_sync.py --check   # 只校验，漂移则 exit 1（workflow 里会跑这一步）
+```
+
+脚本会同时核对 `VERSION.json` 的 `version` / `channel`：两者不一致直接失败，避免把旧版本号发到线上。
+`index.html` 里的静态数字只是无脚本时的回退值，正常浏览时由 `status.js` 覆盖。
+
+三段时间口径固定为：**已发布**（GitHub Releases 上一次公开预览）、**当前开发**（本分支候选，未发布）、**目标架构**（R17 目标形态，仍分阶段验收）。任何一处都不写「生产就绪」。
+
+## 中英文切换
+
+- 中文原文写在 `index.html` 的元素里，英文放在 `assets/js/i18n.js`（键名与 `data-i18n` 对应）。
+- 切换时脚本按加载时的中文快照还原，因此两种语言都不需要重复维护一遍中文。
+- 支持 `?lang=en` 深链、`localStorage` 记忆、`<html lang>` 同步，以及 `aria-pressed` / `aria-label` 更新。
+
+## 演示视频位
+
+`#demo` 区块默认 `hidden`，只有同时满足两个条件才出现：`status.json` 的 `demo.available=true`，且 `assets/media/agenthub-demo.mp4` 能加载出元数据。
+仓库里没有真实录像时，`site.js` 会直接把这个区块从 DOM 移除，页面上不会留空白占位。
+放置真实录像的方式：把文件放在 `docs/assets/agenthub-demo.mp4`，把 `status.json` 的 `demo.available` 改为 `true`，再跑一次同步脚本。
 
 ## 本地预览
 
@@ -26,24 +59,27 @@ pwsh website/preview.ps1 -Port 8090   # 换端口
 pwsh website/preview.ps1 -Root        # 不加子路径，直接看站点根
 ```
 
-脚本会先把 `docs/assets/` 里的图片复制到 `website/assets/img/`，再把站点组装到 `.preview/AgentHub/` 并起静态服务。
+脚本依次做四件事：跑状态同步 → 从 `docs/assets/` 复制图片（和存在的演示录像）→ 组装到 `.preview/AgentHub/` → 起静态服务。
 直接用 `file://` 打开 `website/index.html` 也能看，图片会回退到 `../docs/assets/`，但**不要**用这种方式验收子路径。
 
 ## 部署（GitHub Pages，项目子路径）
 
-`.github/workflows/pages.yml` 是部署草案，默认**只手动触发**，且只有输入 `publish` 时才真正部署：
+`.github/workflows/pages.yml` 是部署草案，**默认只手动触发**，且只有 `confirm_publish` 输入 `publish` 时才真正部署：
 
 1. 仓库 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**。
 2. **Actions → pages (manual preview) → Run workflow**：
-   - `confirm_publish` 留空或填其他值 → 只构建并上传 artifact，用于审查；
-   - `confirm_publish` 填 `publish` → 构建 + 发布到 `https://mamorrozer.github.io/AgentHub/`。
-3. 审查通过后，如需自动发布，再把 `pages.yml` 的触发条件从 `workflow_dispatch` 扩展为 `push`（限定分支与路径），这是后续决策，不在本任务范围。
+   - `confirm_publish` 留空或其他值 → 只构建并上传 artifact，用于审查；
+   - `confirm_publish` 填 `publish` → 构建并发布到 `https://mamorrozer.github.io/AgentHub/`。
+3. 启用正式发布前必须先通过总控审查；改成 `push` 自动触发属于后续决策，不在本任务范围。
+
+构建期额外跑两道卡口：`showcase_sync.py --check`（状态漂移即失败）与 HTML 站点根绝对路径 grep（项目子路径 `grep -q 'https://mamorrozer.github.io/AgentHub/'`）。
 
 ### 为什么能直接兼容 `/AgentHub/` 子路径
 
-- 站点里所有内部链接都是相对路径（`assets/...`、`#anchor`），没有以 `/` 开头的站点根绝对路径；workflow 里有一道 `grep` 检查会拒绝这类写法。
-- 文档类链接直接指向 GitHub 上的 `blob/main/`，不依赖 Pages 站点根。
-- artifact 由 `website/` 组装而成，`docs/` 不随站点发布，因此页面里不会出现只在仓库内有效的相对路径。
+- 站点内所有内部链接都是相对路径（`assets/...`、`#anchor`），没有以 `/` 开头的站点根绝对路径；workflow 的 grep 会拒绝这类写法。
+- `canonical` / `og:url` / `hreflang` 写的是完整项目地址 `https://mamorrozer.github.io/AgentHub/`，不是站点根。
+- 文档类链接指向 GitHub 上的 `blob/main/`，不依赖 Pages 站点根。
+- artifact 由 `website/` 组装而成，`scripts/`、`preview.ps1`、本 README 都不会随站点发布。
 
 ### 构建期资源复制
 
@@ -51,13 +87,14 @@ pwsh website/preview.ps1 -Root        # 不加子路径，直接看站点根
 docs/assets/agenthub-architecture.png → _site/assets/img/agenthub-architecture.png
 docs/assets/agenthub-workbench.jpg    → _site/assets/img/
 docs/assets/agenthub-testing.jpg      → _site/assets/img/
+docs/assets/agenthub-demo.mp4         → _site/assets/media/（存在时才复制）
 ```
 
-架构图由并行任务 A08 提交到 `docs/assets/agenthub-architecture.png`；本分支只引用该路径，不复制文件进入版本库。若该文件尚未合并，本地预览会提示缺图，页面显示为破图占位——这是预期的中间状态，不代表站点写错。
+架构图由 A08 提交到 `docs/assets/agenthub-architecture.png`，本分支只引用该路径，不在 `website/` 里另存一份。
 
 ## 内容口径
 
-页面上的每个能力都标了阶段，与仓库 `AGENTHUB_CAPABILITIES.md` 保持一致：
+页面上的每个能力都标了阶段，与仓库 `docs/AGENTHUB_CAPABILITIES.md` 保持一致：
 
 | 页面标签 | 含义 | 对应文档口径 |
 | --- | --- | --- |
@@ -73,12 +110,13 @@ docs/assets/agenthub-testing.jpg      → _site/assets/img/
 - 桌面 1440px 与移动 390px 下无横向滚动、无元素重叠。
 - 七个锚点（架构 / 资源池 / 设计取向 / 能力矩阵 / 边界 / 验收证据 / Roadmap）都能跳转并正确高亮。
 - 表格在窄屏改为逐条堆叠（能力名 / 说明 / 阶段），不需要横向滑动。
-- 支持键盘：`Tab` 可依次聚焦导航、按钮、卡片链接；`Esc` 关闭全屏看图与移动端菜单。
-- `prefers-reduced-motion: reduce` 下关闭滚动动画。
-- 各页面只依赖 `index.html`、`assets/css/site.css`、`assets/js/site.js`、`assets/img/*`。
+- 支持键盘：`Tab` 可依次聚焦导航、语言按钮、卡片链接；`Esc` 关闭全屏看图与移动端菜单，关闭后焦点回到触发元素。
+- 语言按钮：`aria-pressed` 反映当前语言，切换后 `<html lang>` 与屏幕阅读器播报同步。
+- `prefers-reduced-motion: reduce` 下关闭滚动动画；`prefers-contrast: more` 下提高对比度。
+- 站点只依赖 `index.html`、`status.json`（构建期）、`assets/css/site.css`、`assets/js/{i18n,site}.js`、`assets/data/status.js`、`assets/img/*`。
 
 ## 不做什么
 
-- 不改 `README.md`、业务源码与 `.github/workflows/release-check.yml`。
+- 不改核心业务代码、授权、预算与安全门禁；不改 `.github/workflows/release-check.yml`。
 - 不引入 npm 依赖、打包器或前端框架。
 - 不在任务内自动部署、不 push。

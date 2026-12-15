@@ -27,6 +27,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Verify showcase status is in sync
+        run: |
+          set -euo pipefail
+          # 版本号 / 能力阶段 / 测试与工具数量必须与 VERSION.json、status.json 一致，
+          # 漂移时直接失败，避免把旧数字发到线上。
+          python3 website/scripts/showcase_sync.py --check
+
       - name: Assemble site for project subpath /AgentHub/
         run: |
           set -euo pipefail
@@ -35,15 +42,24 @@ jobs:
           # 站点根 = website/，所有页面内链接均使用相对路径，因此项目子路径无需改写。
           cp -R website/. _site/
           rm -f _site/preview.ps1 _site/README.md
+          rm -rf _site/scripts _site/.preview _site/.shots
           mkdir -p _site/assets/img
           # 架构图与截图由 docs/assets 统一维护，构建期复制，仓库不留重复副本。
           cp docs/assets/agenthub-architecture.png _site/assets/img/
           cp docs/assets/agenthub-workbench.jpg _site/assets/img/
           cp docs/assets/agenthub-testing.jpg _site/assets/img/
+          # 真实演示录像同样只在存在时复制；缺失时站点自动隐藏演示区块。
+          if [ -f docs/assets/agenthub-demo.mp4 ]; then
+            mkdir -p _site/assets/media
+            cp docs/assets/agenthub-demo.mp4 _site/assets/media/
+            echo "demo video included"
+          else
+            echo "no demo video in repo; demo section stays hidden"
+          fi
           rm -f _site/.gitignore _site/assets/img/.gitignore
           touch _site/.nojekyll
           echo "--- staged files ---"
-          find _site -maxdepth 2 -type f | sort
+          find _site -maxdepth 3 -type f | sort
 
       - name: Verify staged site
         run: |
@@ -51,12 +67,17 @@ jobs:
           test -f _site/index.html
           test -f _site/assets/css/site.css
           test -f _site/assets/js/site.js
+          test -f _site/assets/js/i18n.js
+          test -f _site/assets/data/status.js
           test -f _site/assets/img/agenthub-architecture.png
           # 禁止绝对根路径，否则项目 Pages 会指到 mamorrozer.github.io/ 之外
           if grep -RInE '(src|href)="/[^/]' _site --include='*.html'; then
             echo "::error::found site-root-absolute reference; use relative paths for /AgentHub/ subpath"
             exit 1
           fi
+          # 站点地址必须是项目子路径，而不是站点根
+          grep -q 'https://mamorrozer.github.io/AgentHub/' _site/index.html
+          echo "subpath canonical OK"
 
       - name: Configure Pages
         uses: actions/configure-pages@v5

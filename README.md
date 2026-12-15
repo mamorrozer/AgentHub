@@ -12,18 +12,28 @@
   </p>
   <p>
     <a href="START_HERE.md">快速开始</a> ·
-    <a href="AGENTHUB_CAPABILITIES.md">能力总览</a> ·
+    <a href="docs/AGENTHUB_CAPABILITIES.md">能力总览</a> ·
     <a href="docs/INSTALL_AND_USAGE_zh.md">安装指南</a> ·
+    <a href="https://mamorrozer.github.io/AgentHub/">在线展示页</a> ·
     <a href="https://github.com/mamorrozer/AgentHub/releases">版本与历史下载</a> ·
     <a href="README.en.md">English</a>
   </p>
   <a href="docs/assets/agenthub-architecture.png" title="点击查看 4K 高清原图 (3840×2160)">
     <img src="docs/assets/agenthub-architecture.png" alt="AgentHub 目标架构与阶段性能力总览图" width="960">
   </a>
-  <p><sub><strong>说明：</strong>上图为 AgentHub 目标架构与阶段性能力总览（点击可查看 4K 原图），不代表 R17 已完成全部真实验收。未验证功能仍以<a href="AGENTHUB_CAPABILITIES.md">能力总览</a>中的实际阶段为准，不将未验证能力宣称为已完成。</sub></p>
+  <p><sub><strong>说明：</strong>上图为 AgentHub 目标架构与阶段性能力总览（点击可查看 4K 原图），不代表 R17 已完成全部真实验收。未验证功能仍以<a href="docs/AGENTHUB_CAPABILITIES.md">能力总览</a>中的实际阶段为准，不将未验证能力宣称为已完成。</sub></p>
 </div>
 
-> **v0.6.1-preview 本地预览候选** · [并行派单与回归](docs/V060_PARALLEL.md) · [MIT 许可证](LICENSE)。包的身份以 [VERSION.json](VERSION.json) 的 `version` / `channel` / `build_id` 为准；历史版本记录保留在[变更记录](CHANGELOG.md)。真实模型验收、正式发布与生产级认证单独记录，本预览不宣称已经完成。
+<!-- SHOWCASE:STATUS:BEGIN -->
+**展示状态**（由 `website/status.json` 自动同步，请勿手改）
+
+- 当前开发：`0.6.1-preview-candidate`（preview，构建 `v061-r17-a07-r2`）
+- 最近发布：`0.4.2-preview+ad04`（2026-12-07）——0.5.0 及之后均为本地候选，未发布
+- 控制台 8 视图 · Worker MCP 9 工具 · Controller MCP 21 工具 · 数据根迁移用例 21/21 · 测试函数 930 项 / 89 个文件（源码统计，非全量执行结果）
+- 在线展示页：<https://mamorrozer.github.io/AgentHub/>
+<!-- SHOWCASE:STATUS:END -->
+
+> 并行派单与回归见 [V060_PARALLEL](docs/V060_PARALLEL.md) · [MIT 许可证](LICENSE)。包的身份以 [VERSION.json](VERSION.json) 的 `version` / `channel` / `build_id` 为准；历史版本记录保留在[变更记录](CHANGELOG.md)。真实模型验收、正式发布与生产级认证单独记录，本预览不宣称已经完成。**在线展示页：<https://mamorrozer.github.io/AgentHub/>**
 
 ## 从项目到结果
 
@@ -85,7 +95,7 @@ flowchart TB
 | 异常恢复 | 取消、对账、避免不确定任务重放 | 部分实现；统一生命周期待验 |
 | 自主交付 | 单目标到多 Agent 工程交付 | 最终验收目标 |
 
-完整的四档阶段矩阵、9 个 Worker MCP 与 21 个 Controller MCP 工具清单、三种执行角色（`Local` / `Worker` / `Advisor`）、资源策略与 Roadmap 见[能力总览](AGENTHUB_CAPABILITIES.md)。
+完整的四档阶段矩阵、Worker 与 Controller 两侧的 MCP 工具清单、三种执行角色（`Local` / `Worker` / `Advisor`）、资源策略与 Roadmap 见[能力总览](docs/AGENTHUB_CAPABILITIES.md)。
 
 ## 工作台一览
 

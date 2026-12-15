@@ -14,8 +14,8 @@
   --line-strong: rgba(146, 160, 210, 0.24);
 
   --ink: #e9ecf6;
-  --ink-2: #a8b1c8;
-  --ink-3: #737e99;
+  --ink-2: #b6bfd4;
+  --ink-3: #8e98b2;
 
   --violet: #7c5cff;
   --violet-ink: #b3a6ff;
@@ -1064,6 +1064,8 @@ code {
 .roadmap tbody th[scope="row"] { width: 16%; white-space: nowrap; color: var(--violet-ink); font-family: var(--mono); font-size: 0.78rem; }
 .roadmap tbody td:nth-child(2) { width: 14%; color: var(--ink); font-weight: 550; }
 .roadmap tbody td:nth-child(3) { width: 40%; }
+
+.roadmap tbody td:last-child { width: auto; white-space: normal; }
 .roadmap tr.is-current td,
 .roadmap tr.is-current th[scope="row"] { background: rgba(51, 214, 166, 0.05); }
 .roadmap tr.is-current th[scope="row"] { box-shadow: inset 2px 0 0 var(--teal); }
@@ -1603,6 +1605,336 @@ code {
   .stat-grid { grid-template-columns: 1fr; }
   .brand-tag { display: none; }
   .hero-title { font-size: clamp(1.9rem, 9vw, 2.3rem); }
+}
+
+/* ==========================================================================
+   R17-A09-R2 展示收口层
+   1) 顶栏工具区与语言切换   2) 三段状态卡   3) README 入口
+   4) 演示视频位             5) 对比度与焦点补强   6) 英文排版   7) 移动端阅读
+   只做增量，不改动既有的深色视觉、渐变标题与品牌 mark。
+   ========================================================================== */
+
+/* ---------- 1. 顶栏工具区 ---------- */
+.header-inner { gap: 16px; }
+
+.nav { margin-left: auto; }
+
+.header-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 46px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink-2);
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.lang-switch:hover {
+  color: var(--ink);
+  border-color: rgba(124, 92, 255, 0.55);
+  background: rgba(124, 92, 255, 0.16);
+}
+
+.lang-switch[aria-pressed="true"] {
+  color: #fff;
+  border-color: rgba(124, 92, 255, 0.6);
+  background: linear-gradient(180deg, rgba(124, 92, 255, 0.34), rgba(124, 92, 255, 0.16));
+}
+
+/* ---------- 2. 三段状态卡：已发布 / 当前开发 / 目标架构 ---------- */
+.stage-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 9px;
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 9px 12px 10px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.stage::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--gray);
+}
+
+.stage-released::before { background: var(--teal); }
+.stage-current::before { background: var(--violet); }
+.stage-target::before { background: var(--amber); }
+
+.stage-key {
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.stage-val {
+  font-size: 0.86rem;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.stage-val code { font-size: 0.92em; }
+
+.stage-note {
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+/* 三段状态卡之后的分隔，沿用 aside-rows 的原有节奏 */
+.stage-list + .aside-rows {
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+
+/* ---------- 3. README 入口 ---------- */
+.hero-doc-link {
+  margin: -6px 0 24px;
+  font-size: 0.84rem;
+  color: var(--ink-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.hero-doc-link a {
+  color: var(--violet-ink);
+  border-bottom: 1px solid rgba(179, 166, 255, 0.35);
+  padding-bottom: 1px;
+}
+
+.hero-doc-link a:hover { color: #fff; border-bottom-color: #fff; }
+
+/* ---------- 4. 演示视频位（无真实录像时整块移除） ---------- */
+.section[hidden] { display: none; }
+
+.demo-figure {
+  margin: 0;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-strong);
+  background: rgba(9, 11, 17, 0.8);
+  overflow: hidden;
+}
+
+.demo-figure video {
+  display: block;
+  width: 100%;
+  max-height: 72vh;
+  background: #04050a;
+}
+
+.demo-figure figcaption {
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
+  font-size: 0.8rem;
+  color: var(--ink-3);
+}
+
+/* ---------- 5. 对比度与焦点补强 ---------- */
+.hero-sub,
+.hero-lead,
+.value-path,
+.pool-meta,
+.table-hint,
+.legend-note,
+.bounds-card li,
+.footer-bottom p { color: var(--ink-2); }
+
+.pool-meta,
+.value-path,
+.table-hint,
+.legend-note,
+.footer-bottom p { font-size: 0.8rem; }
+
+.st {
+  font-weight: 560;
+}
+
+.st-n {
+  color: #a9b3cb;
+  border-color: rgba(169, 179, 203, 0.34);
+  background: rgba(169, 179, 203, 0.12);
+}
+
+code {
+  color: #d5cdff;
+  border-color: rgba(124, 92, 255, 0.22);
+  background: rgba(124, 92, 255, 0.13);
+}
+
+:where(a, button, summary, [tabindex]):focus-visible {
+  outline: 2px solid #b3a6ff;
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.nav a:focus-visible,
+.lang-switch:focus-visible,
+.nav-toggle:focus-visible { outline-offset: 2px; }
+
+.lightbox-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* 键盘用户才看到的导航高亮，鼠标点击不额外增加视觉噪声 */
+.nav a.is-active { font-weight: 560; }
+
+/* 五张证据卡在宽屏铺满一行，窄屏按最小宽度自动回落，避免落单 */
+.stat-grid { grid-template-columns: repeat(auto-fit, minmax(186px, 1fr)); }
+
+/* Roadmap 列宽：只在桌面表格形态生效，窄屏堆叠时不能带百分比宽度 */
+@media (min-width: 921px) {
+  .roadmap { table-layout: fixed; }
+
+  .roadmap tbody th[scope="row"] { width: 15%; white-space: normal; }
+
+  .roadmap tbody td:nth-child(2) { width: 18%; }
+
+  .roadmap tbody td:nth-child(3) { width: 40%; }
+
+  .roadmap tbody td:last-child { width: auto; white-space: normal; }
+}
+
+/* 设计取向在窄屏改为单列（A09 版漏了这条规则） */
+@media (max-width: 920px) {
+  .value-grid { grid-template-columns: 1fr; }
+}
+
+/* ---------- 6. 英文排版（英文比中文长，放宽行高与字距） ---------- */
+html[lang="en"] body { letter-spacing: 0; line-height: 1.72; }
+
+html[lang="en"] .hero-title { letter-spacing: -0.01em; }
+
+html[lang="en"] .hero-lead { font-size: clamp(1rem, 1.4vw, 1.1rem); line-height: 1.65; }
+
+html[lang="en"] .lede,
+html[lang="en"] .layer-desc,
+html[lang="en"] .bounds-card li,
+html[lang="en"] .value-card li { line-height: 1.7; }
+
+html[lang="en"] .matrix tbody th[scope="row"] { width: 24%; }
+
+html[lang="en"] .brand-tag { letter-spacing: 0.02em; }
+
+html[lang="en"] .eyebrow { letter-spacing: 0.12em; }
+
+/* ---------- 7. 移动端阅读 ---------- */
+@media (max-width: 920px) {
+  .header-inner { gap: 10px; }
+
+  .header-tools { margin-left: auto; }
+
+  .nav {
+    margin-left: 0;
+    max-height: calc(100vh - var(--header-h));
+    overflow-y: auto;
+  }
+
+  .nav a { min-height: 44px; display: flex; align-items: center; }
+
+  .nav .nav-cta { min-height: 44px; display: flex; justify-content: center; }
+
+  .lang-switch { height: 38px; min-width: 48px; }
+
+  .nav-toggle { width: 44px; height: 38px; }
+}
+
+@media (max-width: 720px) {
+  body { line-height: 1.78; }
+
+  .hero-lead { font-size: 1rem; }
+
+  .hero-sub { font-size: 0.95rem; }
+
+  .hero-doc-link { font-size: 0.82rem; row-gap: 4px; }
+
+  .stage-val { font-size: 0.88rem; }
+
+  .stage-note { font-size: 0.76rem; }
+
+  .aside-rows dt { font-size: 0.8rem; }
+
+  .aside-rows dd { font-size: 0.88rem; }
+
+  .aside-rows > div { grid-template-columns: 64px minmax(0, 1fr); }
+
+  .aside-foot { font-size: 0.8rem; }
+
+  .matrix tbody th[scope="row"] { font-size: 1rem; line-height: 1.55; }
+
+  .matrix tbody td { font-size: 0.95rem; line-height: 1.72; }
+
+  .matrix tbody td[data-label]::before { font-size: 0.78rem; }
+
+  .stat-num { font-size: 1.9rem; }
+
+  .stat-note { font-size: 0.8rem; color: var(--ink-2); }
+
+  .table-hint,
+  .legend-note { font-size: 0.82rem; }
+
+  .footer-links a { min-height: 40px; display: flex; align-items: center; }
+
+  .value-path { font-size: 0.78rem; }
+
+  .copy-btn { min-height: 34px; padding-inline: 14px; }
+
+  .hero-actions .btn { white-space: normal; text-align: center; line-height: 1.35; }
+}
+
+@media (max-width: 460px) {
+  .brand-tag { display: inline-flex; font-size: 0.6rem; padding: 2px 7px; }
+
+  .lang-switch { min-width: 44px; padding: 0 8px; }
+
+  .stage-val { font-size: 0.84rem; }
+}
+
+@media (max-width: 560px) {
+  .footer-links { display: grid; grid-template-columns: 1fr; gap: 20px; }
+}
+
+/* 高对比度偏好：进一步压掉半透明底，保证文字可读 */
+@media (prefers-contrast: more) {
+  :root { --ink-2: #d2d8e6; --ink-3: #b3bccd; }
+
+  .stage,
+  .pool-card,
+  .value-card,
+  .bounds-card,
+  .evidence-list,
+  .hero-aside { background: #0c0f16; border-color: rgba(180, 192, 225, 0.4); }
 }
 
 /* ============================== 打印 ============================== */

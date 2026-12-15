@@ -1,3 +1,5 @@
 # 本地预览产物（preview.ps1 生成）与验收截图，不进版本库
 .preview/
 .shots/
+# 演示录像源文件放在 docs/assets，构建期复制到这里
+assets/media/
