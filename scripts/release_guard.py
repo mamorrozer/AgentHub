@@ -62,10 +62,14 @@ EXCLUDE_DIR_NAMES = {
 EXCLUDE_REL_DIRS = {
     "data", "projects", "workers", "runs", "evidence", "runtime", "private",
     "secrets", "panel/state", "config/panel/state", "scripts/state", "workspace/evidence",
-    "workspace/runtime", "modules/s05_browser_workspace/var",
-    "modules/s05_browser_workspace/evidence", "modules/s08_desktop_workspace/runtime",
-    "modules/s08_desktop_workspace/evidence", "modules/s08_desktop_workspace/tools",
+    "workspace/runtime", "src/workspace/evidence", "src/workspace/runtime",
+    "modules/s05_browser_workspace/var", "modules/s05_browser_workspace/evidence",
+    "src/modules/s05_browser_workspace/var", "src/modules/s05_browser_workspace/evidence",
+    "modules/s08_desktop_workspace/runtime", "modules/s08_desktop_workspace/evidence",
+    "modules/s08_desktop_workspace/tools", "src/modules/s08_desktop_workspace/runtime",
+    "src/modules/s08_desktop_workspace/evidence", "src/modules/s08_desktop_workspace/tools",
     ".context_store", "workspace/V14词频统计", "workspace/imp__ext_sample",
+    "src/workspace/V14词频统计", "src/workspace/imp__ext_sample",
     "tools/local_bridge/var", "tools/l03/evidence", "tools/l03/var",
     "tools/l03/V14词频统计", "tools/browser/profiles", "tools/browser/downloads",
     "tools/browser/logs", "tools/browser/evidence", "tools/browser/uploads",
@@ -111,7 +115,7 @@ DENY_PATHS = {
     "docs/DEPLOY_GUIDE_v0.3.0.md",
     "docs/DEPLOY_CHECKLIST.md",
     # dev residue / author-machine snapshots
-    "personal/controller/cli.py.l04.bak",
+    "src/personal/controller/cli.py.l04.bak",
     "src/testing_studio/tools/snap1_probe.exe",
     "panel/n03_panel_config.json",
     "config/panel/n03_panel_config.json",
@@ -176,7 +180,7 @@ DENY_REASONS = {
         ("stale_doc", "describes v0.3.0 files that are not in this package"),
     "docs/DEPLOY_CHECKLIST.md":
         ("stale_doc", "v0.3.0 deployment checklist; superseded by docs/INSTALL_AND_USAGE_*.md"),
-    "personal/controller/cli.py.l04.bak":
+    "src/personal/controller/cli.py.l04.bak":
         ("dev_residue", "editor backup of a superseded controller CLI"),
     "src/testing_studio/tools/snap1_probe.exe":
         ("dev_residue", "compiled probe binary from the developer machine"),

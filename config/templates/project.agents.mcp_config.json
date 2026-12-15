@@ -3,7 +3,7 @@
     "agenthub-controller": {
       "type": "stdio",
       "command": "<PYTHON_EXE>",
-      "args": ["-u", "<AGENTHUB_ROOT>/personal/controller/mcp_server.py"],
+      "args": ["-u", "<AGENTHUB_ROOT>/src/personal/controller/mcp_server.py"],
       "env": {
         "PYTHONPATH": "<AGENTHUB_ROOT>",
         "PYTHONUTF8": "1",

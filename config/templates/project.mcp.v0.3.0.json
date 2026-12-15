@@ -13,7 +13,7 @@
         "-X",
         "utf8",
         "-u",
-        "<AGENTHUB_ROOT>/personal/controller/mcp_server.py"
+        "<AGENTHUB_ROOT>/src/personal/controller/mcp_server.py"
       ],
       "env": {
         "AGENTHUB_APP_ROOT": "<AGENTHUB_ROOT>",

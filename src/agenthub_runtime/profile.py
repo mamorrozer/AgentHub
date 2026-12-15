@@ -1,0 +1,161 @@
+# -*- coding: utf-8 -*-
+"""组件登记表：产品内哪些部件需要参与版本握手。
+
+这张表是“L01–L05 + Controller + Panel + 网关 + 引擎”的唯一登记位置，
+doctor、manifest 构建、握手都读它，避免三处各写一份路径。
+"""
+from __future__ import annotations
+
+COMPONENTS = [
+    {
+        "id": "controller",
+        "role": "Controller / MCP 控制面",
+        "kind": "python",
+        "module": "personal.controller.controller",
+        "path": "src/personal/controller",
+        "entry": "src/personal/controller/mcp_server.py",
+        "version_source": ["src/personal/controller/__init__.py", "VERSION"],
+    },
+    {
+        "id": "panel",
+        "role": "Panel HTTP 控制台",
+        "kind": "python",
+        "module": "personal.panel.server",
+        "path": "src/personal/panel",
+        "entry": "src/personal/panel/server.py",
+        "version_source": ["src/personal/panel/server.py", "APP_VERSION"],
+    },
+    {
+        "id": "gateway",
+        "role": "工具网关（L03 前置的本地 MCP 网关）",
+        "kind": "python",
+        "module": "personal.mcp.gateway",
+        "path": "src/personal/mcp",
+        "entry": "src/personal/mcp/gateway.py",
+        "version_source": None,
+    },
+    {
+        "id": "l01",
+        "role": "L01 Worker 合同与授权",
+        "kind": "python",
+        "module": "l01",
+        "path": "src/l01",
+        "entry": "src/l01/bootstrap.py",
+        "version_source": ["src/l01/__init__.py", "__version__"],
+    },
+    {
+        "id": "l02",
+        "role": "L02 Workspace / Computer Use 桥",
+        "kind": "python",
+        "module": "workspace.l02_bridge",
+        "path": "src/workspace/l02_bridge",
+        "entry": "src/workspace/l02_bridge/gateway.py",
+        "version_source": ["src/workspace/l02_bridge/__init__.py", "__version__"],
+    },
+    {
+        "id": "l03",
+        "role": "L03 统一工具网关（Browser + Local Bridge）",
+        "kind": "node",
+        "module": None,
+        "path": "tools/l03",
+        "entry": "tools/l03/package.json",
+        "version_source": ["tools/l03/package.json", "version"],
+    },
+    {
+        "id": "l04",
+        "role": "L04 协作编排",
+        "kind": "python",
+        "module": "l04_collab",
+        "path": "src/integration/l04_collab/l04_collab",
+        "entry": "src/integration/l04_collab/l04_collab/orchestrator.py",
+        "version_source": None,
+    },
+    {
+        "id": "l05",
+        "role": "L05 八页控制台 UI 桥",
+        "kind": "python",
+        "module": "app.l05",
+        "path": "src/app/l05",
+        "entry": "src/app/server/l05_server.py",
+        "version_source": ["src/app/l05/l05_views.py", "APP_VERSION"],
+    },
+    {
+        "id": "ux",
+        "role": "P03 使用层（启动器 / 引导 / 使用首页）",
+        "kind": "python",
+        "module": "agenthub_ux",
+        "path": "src/agenthub_ux",
+        "entry": "src/agenthub_ux/panel_api.py",
+        "version_source": ["src/agenthub_ux/__init__.py", "__version__"],
+    },
+    {
+        "id": "engine",
+        "role": "Engine 合成执行与验收",
+        "kind": "python",
+        "module": "engine.agenthub",
+        "path": "src/engine",
+        "entry": "src/engine/agenthub.py",
+        "version_source": ["src/engine/agenthub.py", "VERSION"],
+    },
+    {
+        "id": "runtime",
+        "role": "N01 版本事实源与 doctor",
+        "kind": "python",
+        "module": "agenthub_runtime",
+        "path": "src/agenthub_runtime",
+        "entry": "src/agenthub_runtime/doctor.py",
+        "version_source": ["src/agenthub_runtime/__init__.py", "__version__"],
+    },
+    {
+        "id": "n02",
+        "role": "N02.1 受控任务桥（远程草稿 + 本地审批）",
+        "kind": "python",
+        "module": "n02",
+        "path": "src/n02",
+        "entry": "src/n02/cli.py",
+        "version_source": ["src/n02/__init__.py", "__version__"],
+    },
+    {
+        "id": "n03",
+        "role": "N03 AI 客户端接入向导",
+        "kind": "python",
+        "module": "agenthub_n03",
+        "path": "src/agenthub_n03",
+        "entry": "src/agenthub_n03/cli.py",
+        "version_source": ["src/agenthub_n03/__init__.py", "__version__"],
+    },
+    {
+        "id": "n04",
+        "role": "N04 工程协作工作流",
+        "kind": "python",
+        "module": "n04_workflows",
+        "path": "src/n04_workflows",
+        "entry": "src/n04_workflows/cli.py",
+        "version_source": ["src/n04_workflows/__init__.py", "__version__"],
+    },
+    {
+        "id": "n04b",
+        "role": "N04.1 任务桥适配层",
+        "kind": "python",
+        "module": "n041_bridge",
+        "path": "src/n041_bridge",
+        "entry": "src/n041_bridge/adapter.py",
+        "version_source": ["src/n041_bridge/__init__.py", "__version__"],
+    },
+    {
+        "id": "n05",
+        "role": "N05 低成本模式",
+        "kind": "python",
+        "module": "agenthub_cost",
+        "path": "src/agenthub_cost",
+        "entry": "src/agenthub_cost/cli.py",
+        "version_source": ["src/agenthub_cost/__init__.py", "__version__"],
+    },
+]
+
+BY_ID = {item["id"]: item for item in COMPONENTS}
+
+# doctor 需要对“跨版本导入”做检查的顶层模块名。
+TOP_LEVEL_IMPORTS = ["personal", "engine", "l01", "l04_collab", "agenthub_runtime",
+                     "workspace", "n02", "agenthub_n03", "n04_workflows",
+                     "n041_bridge", "agenthub_cost", "agenthub_ux"]

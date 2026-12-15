@@ -175,6 +175,18 @@ def build(root, chosen: dict, *, recreate: bool = True, timeout: int = 300) -> d
     sanitized = sanitize_venv_cfg(root, base)
     if sanitized.get("changed"):
         actions.append("SANITIZED_PYVENV_CFG")
+    # Ensure .venv automatically resolves repo root, src/, and adapters/*/src
+    sp = site_packages(venv)
+    if sp.is_dir():
+        pth_entries = [
+            str(root),
+            str(root / "src"),
+            str(root / "src" / "integration" / "l04_collab"),
+            str(root / "adapters" / "client_integration" / "src"),
+            str(root / "adapters" / "antigravity" / "src"),
+        ]
+        (sp / "agenthub_paths.pth").write_text("\n".join(pth_entries) + "\n", encoding="utf-8")
+        actions.append("WROTE_AGENTHUB_PATHS_PTH")
     check = subprocess.run([str(vpy), "-c", "import sys,json;print(json.dumps({'version':sys.version.split()[0],'prefix':sys.prefix}))"],
                            capture_output=True, text=True, timeout=60, encoding="utf-8", errors="replace")
     marker = {"schema": "agenthub.venv-provenance/1", "base_executable": chosen.get("executable"),

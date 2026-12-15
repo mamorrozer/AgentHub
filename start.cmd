@@ -86,7 +86,7 @@ if not exist "%ROOT%personal\cli.py" (
   echo [ERROR] E_CORE_MISSING  Core files are missing. Re-extract the release zip.
   exit /b 2
 )
-if not exist "%ROOT%app\server\l05_server.py" (
+if not exist "%ROOT%src\app\server\l05_server.py" (
   echo [ERROR] E_CONSOLE_MISSING  L05 console files are missing. Re-extract the release zip.
   exit /b 2
 )

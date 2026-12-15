@@ -2,7 +2,7 @@
   "baseline_id": "6a506de",
   "baseline_label": "v0.6.1 preview candidate R17 A07-R2 deep layout",
   "build_id": "v061-r17-a07-r2",
-  "built_at": "2026-12-15T07:16:12.336441+00:00",
+  "built_at": "2026-12-15T07:20:16.888317+00:00",
   "channel": "preview",
   "compatibility": {
     "peer_rule": "release 渠道要求 build_id 完全一致；dev/preview 允许同版本不同构建并给出 WARN",
@@ -14,64 +14,64 @@
   },
   "components": {
     "controller": {
-      "digest": "sha256:538d2e5a56a12e2fbb8a7d7056db0ae4b16e18f657918827b1443c1a6baf1d5a",
-      "entry": "personal/controller/mcp_server.py",
+      "digest": "sha256:b0754e0fa896446f0bb95aa5f23e2b62720d3eb372d14737694e7ad27b354c1d",
+      "entry": "src/personal/controller/mcp_server.py",
       "files": 12,
       "kind": "python",
       "module": "personal.controller.controller",
-      "path": "personal/controller",
+      "path": "src/personal/controller",
       "role": "Controller / MCP 控制面",
       "version": "1.4.2",
       "version_role": "mcp_compat_tag",
-      "version_source": "personal/controller/__init__.py:VERSION"
+      "version_source": "src/personal/controller/__init__.py:VERSION"
     },
     "engine": {
-      "digest": "sha256:819d43e38d841c911d3f46879697fec5097eefe7e5b2d333529321079b982d3f",
-      "entry": "engine/agenthub.py",
+      "digest": "sha256:33d370f7566d4ba81c03662e93f2cd12a1fffe4b87977ee65479be481ed3b466",
+      "entry": "src/engine/agenthub.py",
       "files": 104,
       "kind": "python",
       "module": "engine.agenthub",
-      "path": "engine",
+      "path": "src/engine",
       "role": "Engine 合成执行与验收",
       "version": "0.3.3-r3-work-candidate",
       "version_role": "internal_engine",
-      "version_source": "engine/agenthub.py:VERSION"
+      "version_source": "src/engine/agenthub.py:VERSION"
     },
     "gateway": {
-      "digest": "sha256:60d57013414383f6d1c50a15c7271225abfc76b5a19763e9486f8819e9c1e04f",
-      "entry": "personal/mcp/gateway.py",
+      "digest": "sha256:c7a25a04411bb20036222160ce056591e0d54c755e565213ea52165f1271e787",
+      "entry": "src/personal/mcp/gateway.py",
       "files": 6,
       "kind": "python",
       "module": "personal.mcp.gateway",
-      "path": "personal/mcp",
+      "path": "src/personal/mcp",
       "role": "工具网关（L03 前置的本地 MCP 网关）",
       "version": null,
       "version_role": "product_component",
       "version_source": null
     },
     "l01": {
-      "digest": "sha256:c0550f56dca334fd9ae837a192769984ca0765b7e29a7ba605434893b8d40154",
-      "entry": "l01/bootstrap.py",
+      "digest": "sha256:7773689ab78e74212f9a96eb96fa656afb14f7a494e493bee05116bc5290f852",
+      "entry": "src/l01/bootstrap.py",
       "files": 18,
       "kind": "python",
       "module": "l01",
-      "path": "l01",
+      "path": "src/l01",
       "role": "L01 Worker 合同与授权",
       "version": "1.0.0",
       "version_role": "product_component",
-      "version_source": "l01/__init__.py:__version__"
+      "version_source": "src/l01/__init__.py:__version__"
     },
     "l02": {
-      "digest": "sha256:1241dd2b1502b1172ec9b0c0cea52ec6f6e70fc2f615041f42315d6c3764eb4d",
-      "entry": "workspace/l02_bridge/gateway.py",
+      "digest": "sha256:0bf477fc1f6d8ad7b1253051e1db57d53c5d1079d3b9f665452a9947e21829c4",
+      "entry": "src/workspace/l02_bridge/gateway.py",
       "files": 15,
       "kind": "python",
       "module": "workspace.l02_bridge",
-      "path": "workspace/l02_bridge",
+      "path": "src/workspace/l02_bridge",
       "role": "L02 Workspace / Computer Use 桥",
       "version": "0.1.0-l02",
       "version_role": "product_component",
-      "version_source": "workspace/l02_bridge/__init__.py:__version__"
+      "version_source": "src/workspace/l02_bridge/__init__.py:__version__"
     },
     "l03": {
       "digest": "sha256:04bd3fcbfcf2294ddaa1bd4490cdba02bd08d3adb118233e82e770d807589151",
@@ -86,28 +86,28 @@
       "version_source": "tools/l03/package.json:version"
     },
     "l04": {
-      "digest": "sha256:dbaebb1767640f8c7632892631067dfbffae0c0101c62547f2c49d8814313d84",
-      "entry": "integration/l04_collab/l04_collab/orchestrator.py",
+      "digest": "sha256:413361276936566afb8283ca584a16109c1765f0bacdff4fdc5211eded75dc2a",
+      "entry": "src/integration/l04_collab/l04_collab/orchestrator.py",
       "files": 27,
       "kind": "python",
       "module": "l04_collab",
-      "path": "integration/l04_collab/l04_collab",
+      "path": "src/integration/l04_collab/l04_collab",
       "role": "L04 协作编排",
       "version": null,
       "version_role": "product_component",
       "version_source": null
     },
     "l05": {
-      "digest": "sha256:1dd926e713c8f467569e2e104a0ef33bd3904ecde811f7d1a1d5fcc24108ef99",
-      "entry": "app/server/l05_server.py",
+      "digest": "sha256:a3364d8710c0b722105bd9ed2dd0fb5aad31f68843a7c6a7edca8a115b0b2a61",
+      "entry": "src/app/server/l05_server.py",
       "files": 11,
       "kind": "python",
       "module": "app.l05",
-      "path": "app/l05",
+      "path": "src/app/l05",
       "role": "L05 八页控制台 UI 桥",
       "version": "0.4.0-preview",
       "version_role": "product_component",
-      "version_source": "app/l05/l05_views.py:APP_VERSION"
+      "version_source": "src/app/l05/l05_views.py:APP_VERSION"
     },
     "n02": {
       "digest": "sha256:fcbec387cdf1976b957d12ecab02011d62eed759f54eefe9e277286e6cc922d1",
@@ -122,88 +122,88 @@
       "version_source": "src/n02/__init__.py:__version__"
     },
     "n03": {
-      "digest": "sha256:421b945b28c3bf685339b7090252bc4ed2b40cfaad6ef2292c3b90ad0648cba8",
-      "entry": "agenthub_n03/cli.py",
+      "digest": "sha256:37eb8331e02c8c4133251a2aaa5378edad38b76da6951c2c40e5c3ba6ea3595d",
+      "entry": "src/agenthub_n03/cli.py",
       "files": 14,
       "kind": "python",
       "module": "agenthub_n03",
-      "path": "agenthub_n03",
+      "path": "src/agenthub_n03",
       "role": "N03 AI 客户端接入向导",
       "version": "n03.0.1",
       "version_role": "product_component",
-      "version_source": "agenthub_n03/__init__.py:__version__"
+      "version_source": "src/agenthub_n03/__init__.py:__version__"
     },
     "n04": {
-      "digest": "sha256:11766f13c4f5b19479e251a96d9e37ac7ff6e49db6c7eb9431693232e5b8b15c",
-      "entry": "n04_workflows/cli.py",
+      "digest": "sha256:30350988146f6097790a9127c59172f764e5f6b02943411655e0e0a02aff94f2",
+      "entry": "src/n04_workflows/cli.py",
       "files": 18,
       "kind": "python",
       "module": "n04_workflows",
-      "path": "n04_workflows",
+      "path": "src/n04_workflows",
       "role": "N04 工程协作工作流",
       "version": "0.3.0-n04",
       "version_role": "product_component",
-      "version_source": "n04_workflows/__init__.py:__version__"
+      "version_source": "src/n04_workflows/__init__.py:__version__"
     },
     "n04b": {
-      "digest": "sha256:ced814b8f8d911b9de8c623cdfa0e75750e16dbf76105d305d11180231fb3b69",
-      "entry": "n041_bridge/adapter.py",
+      "digest": "sha256:a961e5244569767995478b0b24501ca2e302b9fbe737f7938456bd2c70586762",
+      "entry": "src/n041_bridge/adapter.py",
       "files": 9,
       "kind": "python",
       "module": "n041_bridge",
-      "path": "n041_bridge",
+      "path": "src/n041_bridge",
       "role": "N04.1 任务桥适配层",
       "version": "0.4.1-n041",
       "version_role": "product_component",
-      "version_source": "n041_bridge/__init__.py:__version__"
+      "version_source": "src/n041_bridge/__init__.py:__version__"
     },
     "n05": {
-      "digest": "sha256:660354ebe1ddd1f2b62b8445f59eb4ee0a1b8f16033034453beeb26437b32fd7",
-      "entry": "agenthub_cost/cli.py",
+      "digest": "sha256:36becbda1a63ccd8af2f1b7acd70e28932e25aac3a65d41500be8bf898114321",
+      "entry": "src/agenthub_cost/cli.py",
       "files": 13,
       "kind": "python",
       "module": "agenthub_cost",
-      "path": "agenthub_cost",
+      "path": "src/agenthub_cost",
       "role": "N05 低成本模式",
       "version": "1.0.0",
       "version_role": "product_component",
-      "version_source": "agenthub_cost/__init__.py:__version__"
+      "version_source": "src/agenthub_cost/__init__.py:__version__"
     },
     "panel": {
-      "digest": "sha256:32693a6b6c77c8a2fdc5681570153e8c0a9b6abd929908dd08bdb7f91eb3a947",
-      "entry": "personal/panel/server.py",
+      "digest": "sha256:9a1adf508469664e9bce8c6c6a89ece800e060b891538ea1006996d918c84a1e",
+      "entry": "src/personal/panel/server.py",
       "files": 11,
       "kind": "python",
       "module": "personal.panel.server",
-      "path": "personal/panel",
+      "path": "src/personal/panel",
       "role": "Panel HTTP 控制台",
       "version": "0.4.0-preview",
       "version_role": "product_component",
-      "version_source": "personal/panel/server.py:APP_VERSION"
+      "version_source": "src/personal/panel/server.py:APP_VERSION"
     },
     "runtime": {
-      "digest": "sha256:26c1cb9b02b1783518b37e982aa5709b92937d303fd873e539cf4961ac2135de",
-      "entry": "agenthub_runtime/doctor.py",
+      "digest": "sha256:1697b49f8959b1fd1ad7dbeeb1997e373398f27b9d1d6d7b9cd53b946bd5ebe9",
+      "entry": "src/agenthub_runtime/doctor.py",
       "files": 11,
       "kind": "python",
       "module": "agenthub_runtime",
-      "path": "agenthub_runtime",
+      "path": "src/agenthub_runtime",
       "role": "N01 版本事实源与 doctor",
       "version": "0.1.0-n01",
       "version_role": "internal_runtime",
-      "version_source": "agenthub_runtime/__init__.py:__version__"
+      "version_source": "src/agenthub_runtime/__init__.py:__version__"
     },
     "ux": {
-      "digest": "sha256:61e0b4833d5d2038718af3b6b836e757eea788184dd35315c46880d6523cd9f3",
-      "entry": "agenthub_ux/panel_api.py",
+      "digest": "sha256:a60b5d3e325542638f7c2d7b5bfde84c0d5e43bac6bbe26fa4ba96868dbf33d3",
+      "entry": "src/agenthub_ux/panel_api.py",
       "files": 17,
       "kind": "python",
       "module": "agenthub_ux",
-      "path": "agenthub_ux",
+      "path": "src/agenthub_ux",
       "role": "P03 使用层（启动器 / 引导 / 使用首页）",
       "version": "0.3.0-dev",
       "version_role": "product_component",
-      "version_source": "agenthub_ux/__init__.py:__version__"
+      "version_source": "src/agenthub_ux/__init__.py:__version__"
     }
   },
   "data_root_policy": "fail-closed: 只认 AGENTHUB_DATA_DIR 或 config/data_root.json；缺失/版本冲突/路径不一致一律拒绝",
@@ -220,7 +220,7 @@
   "python_requires": ">=3.12,<3.13",
   "python_tested": "3.12.10",
   "schema": "agenthub.release/1",
-  "source_digest": "sha256:d7be93033156555d26028157910ca2065377b30ad644da922a722bfa02e41860",
+  "source_digest": "sha256:5e3c7c564e151dd498b7cdd8f024427ea6f8cc4ddea93409ef295ed4eefa1f60",
   "source_file_count": 1567,
   "source_origin": "AgentHub_v0.3.0-dev",
   "version": "0.6.1-preview-candidate"

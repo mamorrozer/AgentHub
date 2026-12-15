@@ -31,8 +31,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[1]
-if str(_ROOT) not in sys.path:
-    sys.path.insert(0, str(_ROOT))
+for _extra in (str(_ROOT / "src"), str(_ROOT)):
+    if _extra not in sys.path:
+        sys.path.insert(0, _extra)
 
 from agenthub_runtime.version import (  # noqa: E402
     DIGEST_EXCLUDE_DIRS as DIGEST_EXCLUDE_DIRS_FOR_MANIFEST,
@@ -63,9 +64,9 @@ REQUIRED_FILES = {
     "agenthub.cmd", "agenthub-admin.cmd", "START_HERE.md", "README.md", "README.en.md",
     "CHANGELOG.md", "THIRD_PARTY_NOTICES.md", "VERSION.json",
     "config/project_mcp_v030.json", "docs/QUICKSTART_FRIEND.md",
-    "agenthub_ux/__init__.py", "ui/start.html", "ui/start.js",
+    "src/agenthub_ux/__init__.py", "ui/start.html", "ui/start.js",
     "config/panel/n03_panel_config.template.json",
-    "scripts/build_release.py", "app/server/l05_server.py",
+    "scripts/build_release.py", "src/app/server/l05_server.py",
     "docs/releases/GITHUB_RELEASE_CHECKLIST.md", "docs/releases/RELEASE_NOTES_v0.4.0-preview.md",
     "licenses/playwright-core-LICENSE", "licenses/playwright-core-NOTICE",
     "tools/browser/package.json", "tools/browser/package-lock.json",
@@ -77,8 +78,8 @@ REQUIRED_FILES = {
     "src/agenthub_context/cli.py",
     "src/testing_studio/agenthub_testing/cli.py",
     "src/agenthub_devops/cli.py",
-    "modules/s05_browser_workspace/agenthub_browser_workspace/service.py",
-    "modules/s08_desktop_workspace/agenthub_desktop_workspace/cli.py",
+    "src/modules/s05_browser_workspace/agenthub_browser_workspace/service.py",
+    "src/modules/s08_desktop_workspace/agenthub_desktop_workspace/cli.py",
     "config/task_center.template.json",
     "ui/integration.html",
     # v0.4.0 V02 final integration
@@ -258,8 +259,10 @@ def refresh_identity(stage: Path, version: str, build_id: str, channel: str) -> 
     create ``__pycache__`` inside the tree it is about to hash and package.
     """
     stage_str = str(stage.resolve())
+    stage_src_str = str((stage / "src").resolve())
     previously = sys.dont_write_bytecode
     sys.dont_write_bytecode = True
+    sys.path.insert(0, stage_src_str)
     sys.path.insert(0, stage_str)
     try:
         from agenthub_runtime import profile, version as runtime_version
@@ -287,10 +290,11 @@ def refresh_identity(stage: Path, version: str, build_id: str, channel: str) -> 
         version_path.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n",
                                 encoding="utf-8")
     finally:
-        try:
-            sys.path.remove(stage_str)
-        except ValueError:
-            pass
+        for _p in (stage_str, stage_src_str):
+            try:
+                sys.path.remove(_p)
+            except ValueError:
+                pass
         for name in [n for n in list(sys.modules) if n == "agenthub_runtime"
                      or n.startswith("agenthub_runtime.")]:
             sys.modules.pop(name, None)

@@ -35,6 +35,7 @@ def copy_tree(dst: Path) -> Path:
 
 def run_py(code: str, *, cwd=None, env_extra=None, timeout=90) -> subprocess.CompletedProcess:
     env = {k: v for k, v in os.environ.items() if k not in {"PYTHONPATH", "PYTHONHOME"}}
+    env["PYTHONPATH"] = str(cwd or ROOT)
     env.update(env_extra or {})
     return subprocess.run([PY, "-B", "-X", "utf8", "-c", code], cwd=str(cwd or ROOT),
                           capture_output=True, text=True, encoding="utf-8", timeout=timeout, env=env)
@@ -42,6 +43,7 @@ def run_py(code: str, *, cwd=None, env_extra=None, timeout=90) -> subprocess.Com
 
 def run_module(args, *, cwd=None, env_extra=None, timeout=90) -> subprocess.CompletedProcess:
     env = {k: v for k, v in os.environ.items() if k not in {"PYTHONPATH", "PYTHONHOME"}}
+    env["PYTHONPATH"] = str(cwd or ROOT)
     env.update(env_extra or {})
     return subprocess.run([PY, "-B", "-X", "utf8", "-m", "agenthub_runtime"] + args,
                           cwd=str(cwd or ROOT), capture_output=True, text=True,
@@ -143,8 +145,8 @@ class N01RuntimeTests(unittest.TestCase):
         (target / "data" / "memory.json").write_text('{"memo":"keep"}', encoding="utf-8")
         (target / "auth").mkdir()
         (target / "auth" / "token.txt").write_text("secret-token", encoding="utf-8")
-        (target / "personal" / "panel").mkdir(parents=True)
-        (target / "personal" / "panel" / "server.py").write_text("OLD", encoding="utf-8")
+        (target / "src" / "personal" / "panel").mkdir(parents=True)
+        (target / "src" / "personal" / "panel" / "server.py").write_text("OLD", encoding="utf-8")
         (target / "notes-user.md").write_text("my notes", encoding="utf-8")
 
         sys.path.insert(0, str(ROOT))
@@ -166,8 +168,8 @@ class N01RuntimeTests(unittest.TestCase):
                          '{"memo":"keep"}')
         self.assertEqual((target / "auth/token.txt").read_text(encoding="utf-8"), "secret-token")
         self.assertTrue((target / "notes-user.md").is_file())
-        self.assertEqual((target / "personal/panel/server.py").read_text(encoding="utf-8").strip()[:3],
-                         ROOT.joinpath("personal/panel/server.py").read_text(
+        self.assertEqual((target / "src/personal/panel/server.py").read_text(encoding="utf-8").strip()[:3],
+                         ROOT.joinpath("src/personal/panel/server.py").read_text(
                              encoding="utf-8").strip()[:3])
 
     # 6 切换机制
@@ -189,7 +191,7 @@ class N01RuntimeTests(unittest.TestCase):
         self.assertEqual(status.returncode, 0, status.stderr[-2000:])
         self.assertTrue(json.loads(status.stdout)["present"])
 
-        drift_file = target / "personal" / "panel" / "server.py"
+        drift_file = target / "src" / "personal" / "panel" / "server.py"
         with drift_file.open("a", encoding="utf-8") as fh:
             fh.write("\n# drift\n")
         refused = run_module(["switch", "activate", "--profile", "dev",

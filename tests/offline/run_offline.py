@@ -34,11 +34,11 @@ REQUIRED_FILES = [
     "doctor.cmd",
     "uninstall.cmd",
     "run_tests.cmd",
-    "personal/cli.py",
-    "personal/panel/server.py",
-    "personal/panel/index.html",
-    "personal/panel/app.js",
-    "personal/panel/skin.css",
+    "src/personal/cli.py",
+    "src/personal/panel/server.py",
+    "src/personal/panel/index.html",
+    "src/personal/panel/app.js",
+    "src/personal/panel/skin.css",
     "scripts/portability_scan.py",
     "scripts/install_support.py",
     "scripts/panel_ctl.py",
@@ -66,7 +66,7 @@ FORBIDDEN_PATHS = [
     "evidence",
     "client_integration/evidence",
     "client_integration/.deps",
-    "personal/workers/evidence",
+    "src/personal/workers/evidence",
 ]
 _SEP = "\\"
 # Composed so the distribution carries no literal developer path of its own.
@@ -140,7 +140,7 @@ def check_structure(rep: Report) -> None:
     rep.add("统一工作台含八个导航入口",
             all(('data-view="%s"' % tab) in html for tab in tabs))
 
-    gateway = (ROOT / "app/server/l05_server.py").read_text(encoding="utf-8")
+    gateway = (ROOT / "src/app/server/l05_server.py").read_text(encoding="utf-8")
     integration = (ROOT / "src/agenthub_integration/panel_modules.py").read_text(encoding="utf-8")
     rep.add("统一面板的项目、任务及测试端点均已挂载",
             all(route in gateway for route in ("/api/v040/", "/api/s03/", "/api/taskcenter/", "/api/l05/testing/"))
@@ -148,7 +148,7 @@ def check_structure(rep: Report) -> None:
 
 
 def check_private_paths(rep: Report) -> None:
-    targets = ["personal", "scripts", "antigravity/src"]
+    targets = ["src/personal", "scripts", "adapters/antigravity/src", "antigravity/src"]
     hits: list[str] = []
     for target in targets:
         base = ROOT / target
@@ -247,7 +247,7 @@ def check_unittests(rep: Report) -> None:
             tail = "\n".join((proc.stdout + proc.stderr).strip().splitlines()[-4:])
             ok = proc.returncode == 0 and "FAILED" not in tail
             rep.add(name, ok, tail)
-        leftover = list((ROOT / "personal/workers").glob("*")) if (ROOT / "personal/workers").exists() else []
+        leftover = list((ROOT / "src/personal/workers").glob("*")) if (ROOT / "src/personal/workers").exists() else []
         generated = [p.name for p in leftover if p.name in {"evidence", "runs"}]
         rep.add("单元测试未在候选树写入运行证据", not generated, "generated: " + ", ".join(generated))
 
@@ -260,7 +260,7 @@ def check_unittests(rep: Report) -> None:
 
 
 def check_ui_static(rep: Report) -> None:
-    skin = (ROOT / "personal/panel/skin.css").read_text(encoding="utf-8", errors="replace")
+    skin = (ROOT / "src/personal/panel/skin.css").read_text(encoding="utf-8", errors="replace")
     rep.add("深色模式同时支持系统与手动开关",
             'prefers-color-scheme: dark' in skin and 'html[data-theme="dark"]' in skin)
     rep.add("hidden 属性不会被旧样式覆盖", "[hidden]" in skin and "display: none !important" in skin)

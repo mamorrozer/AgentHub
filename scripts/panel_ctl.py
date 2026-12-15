@@ -27,7 +27,7 @@ STATE_DIR = os.path.join(HERE, "state")
 PID_FILE = os.path.join(STATE_DIR, "panel.pid")
 META_FILE = os.path.join(STATE_DIR, "panel.meta.json")
 LOG_FILE = os.path.join(STATE_DIR, "panel.log")
-CLI_FILE = os.path.join(ROOT, "personal", "cli.py")
+CLI_FILE = os.path.join(ROOT, "src", "personal", "cli.py")
 
 HOST = "127.0.0.1"
 try:
@@ -110,7 +110,7 @@ def _write_record(pid: int) -> bool:
             {
                 "pid": pid,
                 "creation_time": stamp,
-                "cli": "personal/cli.py",
+                "cli": "src/personal/cli.py",
                 "host": HOST,
                 "port": PORT,
             },
@@ -189,7 +189,7 @@ def _is_our_panel(pid) -> bool:
     return (
         meta.get("pid") == pid
         and meta.get("creation_time") == stamp
-        and meta.get("cli") == "personal/cli.py"
+        and meta.get("cli") in {"personal/cli.py", "src/personal/cli.py"}
     )
 
 

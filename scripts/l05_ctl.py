@@ -39,7 +39,7 @@ if str(ROOT) not in sys.path:
 from agenthub_data_root import (DataRootRefusal, declarations,  # noqa: E402
                                 resolve as resolve_data_root)
 
-ENTRY_REL = "app/server/l05_server.py"
+ENTRY_REL = "src/app/server/l05_server.py"
 DEFAULT_PORT = 8765
 
 EXIT_OK = 0
@@ -317,7 +317,7 @@ def cmd_start(args) -> int:
     if not py.is_file():
         print("[ERROR] .venv missing; run install.cmd first.", file=sys.stderr)
         return EXIT_NO_VENV
-    entry = ROOT / "app" / "server" / "l05_server.py"
+    entry = ROOT / "src" / "app" / "server" / "l05_server.py"
     log = _logfile(root).open("a", encoding="utf-8")
     log.write("\n=== start %s ===\n" % time.strftime("%Y-%m-%d %H:%M:%S"))
     log.flush()
