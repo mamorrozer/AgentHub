@@ -21,9 +21,32 @@ if str(ROOT / "src") not in sys.path:
 import agenthub_data_root  # noqa: E402
 
 
+def _safe_temp_base() -> Path:
+    from agenthub_projects import scanner
+    candidates = [
+        os.environ.get("AGENTHUB_SAFE_TEST_TEMP"),
+        os.environ.get("RUNNER_TEMP"),
+        tempfile.gettempdir(),
+        str(ROOT.parent / "_ah_safe_test_tmp"),
+        str(Path(ROOT.drive + "\\_ah_safe_test_tmp")) if ROOT.drive else "/tmp/_ah_safe_test_tmp",
+    ]
+    for raw in candidates:
+        if not raw:
+            continue
+        cand = Path(raw).expanduser().resolve()
+        key = os.path.normcase(str(cand))
+        if key == scanner.USER_PROFILE or any(
+            key == s or key.startswith(s.rstrip("\\") + "\\") for s in scanner.SYSTEM_ROOTS
+        ):
+            continue
+        cand.mkdir(parents=True, exist_ok=True)
+        return cand
+    raise RuntimeError("No safe non-system temp directory available")
+
+
 class ClosureProjectionGrantsWritebackTests(unittest.TestCase):
     def setUp(self) -> None:
-        base_tmp = Path(tempfile.gettempdir())
+        base_tmp = _safe_temp_base()
         self.tmp = Path(tempfile.mkdtemp(prefix="ah_closure_proj_", dir=str(base_tmp)))
         self.data = self.tmp / "data"
         self.data.mkdir(parents=True, exist_ok=True)

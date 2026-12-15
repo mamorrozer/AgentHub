@@ -74,7 +74,7 @@ MIT 开源发布候选（`codex/v061-dogfood-and-quota`）：
 ## [0.5.2] - 未发布（本地候选；源码提交 2026-12-14）
 
 - **源码**：`b57ef3d`（`--from-git-diff` 自动上下文与瘦 MCP stdio 服务）→ `d42c9e1`（常驻 trust-root、三级风险/成本授权）→ `5a98f1f`（`workflow --review-only`、超时覆盖、0-token / `UNCERTAIN` 额度、stderr 传播修复）。分支 `codex/v052-agent-ergonomics`。`VERSION.json` 未提升。
-- **本地候选**：`AgentHub_v0.5.2-preview-candidate.zip` 两次构建——R10（对应 `d42c9e1`，12:55）与 R11（18:29 构建，晚于 `5a98f1f` 的 18:28 提交），均有独立安装目录，`D:\AgentHub\personal-v052-r10\DAILY_MANUAL.md` 记录 build `v052-ergonomics-20261214-r10`。
+- **本地候选**：`AgentHub_v0.5.2-preview-candidate.zip` 两次构建——R10（对应 `d42c9e1`，12:55）与 R11（18:29 构建，晚于 `5a98f1f` 的 18:28 提交），均有独立安装目录，`<DATA_ROOT>\DAILY_MANUAL.md` 记录 build `v052-ergonomics-20261214-r10`。
 - **真实验收**：未留存该版本统一验收 JSON / 报告，验收状态只到"本地安装 + 日常使用验证"，不升级为通过。
 - **正式 Release**：无。
 

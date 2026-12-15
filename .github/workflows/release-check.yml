@@ -50,8 +50,12 @@ jobs:
       - name: Build candidate ZIP
         shell: pwsh
         run: |
+          $versionDoc = Get-Content VERSION.json -Raw | ConvertFrom-Json
+          $version = [string]$versionDoc.version
+          if (-not $version -or $version -eq 'UNKNOWN') { throw "VERSION.json missing valid product version" }
+          if ($version -match '0\.4\.2') { throw "Refusing stale 0.4.2 version in VERSION.json: $version" }
           $archive = Join-Path $env:RUNNER_TEMP 'AgentHub-windows-preview-candidate.zip'
-          python scripts/build_release.py --stage "$env:RUNNER_TEMP/agenthub-stage" --zip $archive --version 0.4.2-preview-candidate --build-id "ci-$env:GITHUB_SHA-$env:GITHUB_RUN_ATTEMPT" --channel preview --edition candidate
+          python scripts/build_release.py --stage "$env:RUNNER_TEMP/agenthub-stage" --zip $archive --version $version --build-id "ci-$env:GITHUB_SHA-$env:GITHUB_RUN_ATTEMPT" --channel preview --edition candidate
 
       - name: Check and exercise the same ZIP
         shell: pwsh
@@ -61,10 +65,29 @@ jobs:
           if (-not $browser) { throw "Chromium executable missing" }
           python scripts/accept_candidate.py $archive --work "$env:RUNNER_TEMP/agenthub-acceptance" --full-tests --ci-non-interactive --browser-exe $browser.FullName
 
-      - name: Upload acceptance summary
+      - name: Collect and scan acceptance logs
+        if: always()
+        shell: pwsh
+        run: |
+          $work = Join-Path $env:RUNNER_TEMP 'agenthub-acceptance'
+          $out = Join-Path $env:RUNNER_TEMP 'agenthub-acceptance-artifacts'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $acc = Join-Path $work 'acceptance.json'
+          if (Test-Path $acc) { Copy-Item $acc -Destination (Join-Path $out 'acceptance.json') -Force }
+          $instLog = Get-ChildItem -Path (Join-Path $work 'runs') -Filter 'installed_tests*.log' -Recurse -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if ($instLog) { Copy-Item $instLog.FullName -Destination (Join-Path $out 'installed_tests.log') -Force }
+          $testsLog = Get-ChildItem -Path (Join-Path $work 'temp') -Filter 'tests.log' -Recurse -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if ($testsLog) { Copy-Item $testsLog.FullName -Destination (Join-Path $out 'tests.log') -Force }
+          $secretPattern = 'sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|-----BEGIN ([A-Z0-9]+ )?PRIVATE KEY-----|Bearer\s+[A-Za-z0-9._-]{20,}'
+          foreach ($f in (Get-ChildItem $out -File)) {
+            $hit = Select-String -Path $f.FullName -Pattern $secretPattern -AllMatches
+            if ($hit) { throw "Sensitive pattern detected in artifact $($f.Name)" }
+          }
+
+      - name: Upload acceptance summary and checked logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: windows-candidate-acceptance
-          path: ${{ runner.temp }}/agenthub-acceptance/acceptance.json
+          path: ${{ runner.temp }}/agenthub-acceptance-artifacts/
           if-no-files-found: warn

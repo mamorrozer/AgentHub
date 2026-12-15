@@ -90,11 +90,11 @@ class DailyAdmissionTests(unittest.TestCase):
                 self.launch()
             execute.assert_not_called()
 
-    def test_owner_lease_does_not_debit(self):
+    def test_matched_trust_root_debits_even_with_owner_lease(self):
         with patch.object(policy.owner_lease, "verify_active_lease", return_value={}), \
                 patch.object(self.bridge, "execute_step", return_value={"status": "RESULT_READY"}):
             self.assertEqual(self.launch()["status"], "RESULT_READY")
-            self.assertEqual(policy.inspect_daily_budget("r", 1)["used"], 0)
+            self.assertEqual(policy.inspect_daily_budget("r", 1)["used"], 1)
 
 
 class ReservationIsolationTests(unittest.TestCase):

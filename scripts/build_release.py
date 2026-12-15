@@ -43,7 +43,18 @@ from release_guard import (  # noqa: E402
     EXCLUDE_REL_DIRS, EXCLUDE_SUFFIXES, PLAYWRIGHT_VERSION, guard,
 )
 
-VERSION = "0.4.0-preview"
+def _default_product_version() -> str:
+    try:
+        doc = json.loads((_ROOT / "VERSION.json").read_text(encoding="utf-8-sig"))
+        ver = str(doc.get("version") or "").strip()
+        if ver and ver.upper() != "UNKNOWN":
+            return ver
+    except Exception:
+        pass
+    return "0.6.1-preview-candidate"
+
+
+VERSION = _default_product_version()
 PYTHON_MIN = "3.12"
 NODE_MIN = "22"
 

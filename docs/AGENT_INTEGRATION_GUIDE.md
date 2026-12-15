@@ -32,7 +32,7 @@
 ### 2.1 解释器只用安装树自带的 `.venv`
 
 - 唯一验证过的系列是 **CPython 3.12.x**；`VERSION.json` 写的是 `python_requires: ">=3.12,<3.13"`、`python_tested: "3.12.10"`，3.13 不在支持区间。
-- R15 的实际环境：`D:\AgentHub\personal-v061-r15\install\AgentHub_v0.6.1-preview-candidate\.venv\Scripts\python.exe`，`pyvenv.cfg` 里 `version = 3.12.10`、`home` 指向本机 `...\Python312`。
+- 标准安装环境：`<AGENTHUB_ROOT>\.venv\Scripts\python.exe`，`pyvenv.cfg` 里 `version = 3.12.10`、`home` 指向本机 `...\Python312`。
 - 不要依赖 PATH 上的 `python`：这台机器上是 **3.13.16**，且 `py` 启动器不存在。安装树里有 `.venv` 时 `.cmd` 会直接用 3.12；一旦 `.venv` 缺失，`where py` 判定失败后会退到 PATH 的 `python`，也就是 3.13——那不是验收过的路径。**显式写死 `.venv\Scripts\python.exe`** 才可复现。
 
 ### 2.2 工作目录与 `PYTHONPATH`
@@ -193,9 +193,9 @@ Codex 读 `[mcp_servers.*]`，Worker MCP 的片段长这样（路径用正斜杠
 
 ```toml
 [mcp_servers.agenthub]
-command = "D:/AgentHub/personal-v061-r15/install/AgentHub_v0.6.1-preview-candidate/agenthub-mcp.cmd"
+command = "<AGENTHUB_ROOT>/agenthub-mcp.cmd"
 args = []
-env = { AGENTHUB_DATA_DIR = "D:/AgentHub/personal-v061-r15/data" }
+env = { AGENTHUB_DATA_DIR = "<DATA_ROOT>" }
 ```
 
 要点：`mcp_servers`（下划线，不是 `mcpServers`）；命令必须是绝对路径；生成的只是片段，合并进 `~/.codex/config.toml` 是你自己的操作，本产品不会代写。Codex 的格式证据只到「搜索片段」级别，本包没有起过 Codex 进程做端到端验证——接完请自己发一次 `initialize` 核对 `serverInfo`。
