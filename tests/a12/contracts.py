@@ -131,13 +131,11 @@ CONTRACTS = {
         "b01.usage_accounting", "Honest usage accounting: launch, host HTTP, provider requests, tokens, cost",
         "agenthub_orchestration.usage", "build_usage_accounting"),
     "b03.async_submit": _c(
-        "b03.async_submit", "B03 asynchronous execution submission and lifecycle events",
-        status=PENDING,
-        expected="general async model job API not exposed; controller jobs are local-deterministic only"),
+        "b03.async_submit", "Durable async job submit/status/cancel lifecycle",
+        "agenthub_orchestration.async_jobs", "AsyncJobService"),
     "b03.session_disconnect": _c(
-        "b03.session_disconnect", "B03 session-disconnect signal and reconciliation hook",
-        status=PENDING,
-        expected="disconnect run -> UNCERTAIN state, no replay, explicit reconcile receipt"),
+        "b03.session_disconnect", "Session detach keeps durable execution and forbids replay",
+        "agenthub_orchestration.async_jobs", "AsyncJobService"),
     "b03.supervisor": _c(
         "b03.supervisor", "Durable execution supervisor and orphan quarantine",
         "engine._orphan_recovery", "quarantine_expired"),
@@ -145,10 +143,8 @@ CONTRACTS = {
         "b06.workflow_uncertain", "Workflow state write failure maps to UNCERTAIN with historical projection",
         "agenthub_workers.agenthub_mcp", "_persist_workflow_state"),
     "mcp.entry_parity": _c(
-        "mcp.entry_parity", "Worker MCP ah_* and Controller MCP agenthub_* share one authorization decision",
-        status=PENDING,
-        expected="worker MCP routes through OrchestrationRouter; controller jobs are local-only; "
-                 "shared host matrix parity still not end-to-end proven"),
+        "mcp.entry_parity", "Worker MCP ah_job_* and Controller MCP agenthub_job_* share one service",
+        "agenthub_orchestration.mcp_jobs", "call"),
 }
 
 _CACHE: dict[str, Contract | object] = {}

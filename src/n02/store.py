@@ -83,6 +83,7 @@ CREATE TABLE IF NOT EXISTS tasks (
     task_key TEXT NOT NULL DEFAULT '',
     workflow TEXT,
     handoff TEXT,
+    async_spec TEXT,
     goal TEXT NOT NULL,
     constraints TEXT NOT NULL,
     allowed_files TEXT NOT NULL,
@@ -157,6 +158,7 @@ N041_COLUMNS = collections.OrderedDict((
     ("task_key", "TEXT NOT NULL DEFAULT ''"),
     ("workflow", "TEXT"),
     ("handoff", "TEXT"),
+    ("async_spec", "TEXT"),
 ))
 
 N041_INDEXES = (
@@ -353,12 +355,12 @@ class TaskStore:
             """INSERT INTO tasks(task_id, idempotency_key, content_sha256, file_sha256,
                    draft_path, project_id, project_identity, draft_schema, mode, template,
                    engineering_id, input_digest, policy_digest, task_key, workflow,
-                   handoff,
+                   handoff, async_spec,
                    goal, constraints,
                    allowed_files, expected_artifacts, required_capabilities,
                    preferred_worker, budget, expires_at, state, received_at, updated_at,
                    submitted_by)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (payload["task_id"], payload["idempotency_key"], payload["content_sha256"],
              file_sha256, draft_path, payload["project_id"], payload["project_identity"],
              payload.get("draft_schema") or "agenthub.n02.task-draft/1",
@@ -368,6 +370,7 @@ class TaskStore:
              payload.get("policy_digest") or "", payload.get("task_key") or "",
              _json(payload.get("workflow")) if payload.get("workflow") is not None else None,
              _json(payload.get("handoff")) if payload.get("handoff") is not None else None,
+             _json(payload.get("async")) if payload.get("async") is not None else None,
              payload["goal"], _json(payload["constraints"]),
              _json(payload["allowed_files"]), _json(payload["expected_artifacts"]),
              _json(payload["required_capabilities"]), payload["preferred_worker"],
@@ -732,6 +735,7 @@ class TaskStore:
         for key in ("constraints", "allowed_files", "expected_artifacts",
                     "required_capabilities", "budget", "authorization", "workflow", "handoff"):
             out[key] = _loads(out.get(key), None)
+        out["async"] = _loads(out.get("async_spec"), None)
         out["artifact_count"] = self.db.execute(
             "SELECT COUNT(*) FROM artifacts WHERE task_id = ?", (row["task_id"],)).fetchone()[0]
         return out

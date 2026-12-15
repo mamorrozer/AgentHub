@@ -27,6 +27,7 @@ from pathlib import Path, PurePosixPath
 SCHEMA = "agenthub.n02.task-draft/1"
 SCHEMA_V2 = "agenthub.n02.task-draft/2"
 SCHEMA_V3 = "agenthub.n02.task-draft/3"
+SCHEMA_V4 = "agenthub.n02.task-draft/4"
 RESULT_SCHEMA = "agenthub.n02.result/1"
 RESULT_SCHEMA_V2 = "agenthub.n02.result/2"
 APPROVAL_SCHEMA = "agenthub.n02.approval/1"
@@ -454,9 +455,17 @@ def normalize_draft(raw, *, project_root: Path, project: dict, moment: datetime 
         raise DraftError("DRAFT_NOT_OBJECT", "draft must be one JSON object")
 
     draft_schema = str(raw.get("schema") or SCHEMA)
+    if draft_schema == SCHEMA_V4:
+        # V4 is a bounded multi-unit async job, not an L0 draft.  It has its
+        # own fixed field set and derives allowed_files/expected_artifacts from
+        # the units so a caller cannot smuggle a second declaration.
+        from . import async_protocol
+        return async_protocol.normalize(raw, project_root=project_root,
+                                        project=project, moment=moment)
     if draft_schema not in (SCHEMA, SCHEMA_V2, SCHEMA_V3):
         raise DraftError("DRAFT_SCHEMA",
-                         "schema must be %r, %r or %r" % (SCHEMA, SCHEMA_V2, SCHEMA_V3))
+                         "schema must be %r, %r, %r or %r"
+                         % (SCHEMA, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4))
     if draft_schema == SCHEMA_V3:
         accepted = ACCEPTED_KEYS_V3
     elif draft_schema == SCHEMA_V2:
@@ -645,6 +654,13 @@ def content_of(payload: dict) -> dict:
         "budget", "expires_at")}
     if payload.get("draft_schema") == SCHEMA_V3:
         base.update({"mode": payload["mode"], "handoff": payload["handoff"]})
+    if payload.get("draft_schema") == SCHEMA_V4:
+        # Wall-clock expiry is deliberately excluded: an idempotent retry a
+        # second later must still hash to the same request.  The execution
+        # deadline is bound inside ``async.deadline_seconds`` and the approval
+        # expiry is separately bound in the approval document.
+        base.pop("expires_at", None)
+        base["async"] = payload["async"]
     if payload.get("draft_schema") == SCHEMA_V2:
         base.update({
             "workflow": payload["workflow"],
@@ -688,4 +704,9 @@ def recompute_content(record: dict) -> str:
         "task_key": record.get("task_key") or "",
         "handoff": record.get("handoff"),
     }
+    if payload["draft_schema"] == SCHEMA_V4:
+        value = record.get("async")
+        if value is None:
+            value = json.loads(record.get("async_spec") or "null")
+        payload["async"] = value
     return sha256_text(canonical_json(content_of(payload)))
