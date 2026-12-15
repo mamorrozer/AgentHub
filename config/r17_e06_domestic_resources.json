@@ -1,0 +1,930 @@
+{
+  "schema": "agenthub.r17.e06.domestic-resources/1",
+  "generated_at": "2026-12-15T00:00:00+08:00",
+  "baseline": "c2edd6de5f4a09859710035ccd803cec22b6710c",
+  "scope": "CN domestic model services and Agent Runtimes observable from the current Windows host",
+  "verification": {
+    "real_model_requests": false,
+    "credentials_read": false,
+    "client_install_modified": false,
+    "adapter_enabled": false,
+    "network_model_calls": false,
+    "read_only_local_probes": true
+  },
+  "method": [
+    "Official documentation and pricing pages were read for model identifiers and capabilities.",
+    "CLI --version/--help and read-only model catalog commands were executed; no -p/--print task was sent.",
+    "Local HTTP endpoints were probed with GET /v1/models only; no Authorization header and no generation body.",
+    "Desktop install records, file versions and executable hashes were read without opening credential stores.",
+    "Every field that could not be evidenced is recorded as UNKNOWN; no value was inferred from a client being installed."
+  ],
+  "resources": [
+    {
+      "resource_id": "deepseek-official-api",
+      "display_name": "DeepSeek 官方 API",
+      "vendor": "DeepSeek",
+      "resource_class": "MODEL_SERVICE",
+      "eligibility": "ELIGIBLE_MODEL_SERVICE",
+      "channel_kind": "DIRECT_API",
+      "transports": ["HTTP_OPENAI", "HTTP_ANTHROPIC", "HTTP_RESPONSES"],
+      "client_id": "deepseek",
+      "execution_agent": null,
+      "endpoint": {
+        "base_url": "https://api.deepseek.com",
+        "anthropic_base_url": "https://api.deepseek.com/anthropic",
+        "models_endpoint": "GET https://api.deepseek.com/models",
+        "balance_endpoint": "GET https://api.deepseek.com/user/balance"
+      },
+      "models": [
+        {
+          "model_id": "deepseek-flash",
+          "display_name": "DeepSeek V4.1 Flash",
+          "model_version": "DeepSeek-V4.1-Flash-1214",
+          "context_window": 1048576,
+          "max_output_tokens": 393216,
+          "modalities": ["text", "image"],
+          "efforts": ["low", "high", "max"],
+          "source": "official_pricing_and_list_models"
+        },
+        {
+          "model_id": "deepseek-v4-pro",
+          "display_name": "DeepSeek V4 Pro",
+          "model_version": "DeepSeek-V4-Pro-0813",
+          "context_window": 1048576,
+          "max_output_tokens": 393216,
+          "modalities": ["text"],
+          "efforts": ["low", "high", "max"],
+          "source": "official_pricing"
+        }
+      ],
+      "capabilities": {
+        "text": true,
+        "vision": "FLASH_ONLY",
+        "tool_calls": true,
+        "structured_output": "JSON_OBJECT",
+        "json_schema": "UNKNOWN",
+        "file_edit": false,
+        "shell": false,
+        "mcp": false,
+        "acp": false,
+        "session_resume": false,
+        "async": "UNKNOWN",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "API_KEY",
+        "probe": "NOT_RUN_CREDENTIAL_BOUNDARY",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "PAYG",
+        "sharing": "INDEPENDENT",
+        "query_support": "YES_OFFICIAL_BALANCE_API",
+        "query_channel": "GET /user/balance",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "unit": "per_1m_tokens",
+        "pricing_verified": true,
+        "off_peak_multiplier": 0.5,
+        "deepseek-flash": {
+          "input_cache_hit_peak": 0.04,
+          "input_cache_hit_off_peak": 0.02,
+          "input_cache_miss_peak": 2.0,
+          "input_cache_miss_off_peak": 1.0,
+          "output_peak": 8.0,
+          "output_off_peak": 4.0
+        },
+        "deepseek-v4-pro": {
+          "input_cache_hit_peak": 0.3,
+          "input_cache_hit_off_peak": 0.15,
+          "input_cache_miss_peak": 9.0,
+          "input_cache_miss_off_peak": 4.5,
+          "output_peak": 27.0,
+          "output_off_peak": 13.5
+        },
+        "notes": "Peak hours are 09:00-12:00 and 14:00-18:00 Asia/Shanghai on weekdays excluding Chinese public holidays; all other hours are off-peak."
+      },
+      "evidence": [
+        "official:https://api-docs.deepseek.com/zh-cn/quick_start/pricing (observed 2026-12-15: deepseek-flash, 1M context, 384K output, peak/off-peak prices)",
+        "official:https://api-docs.deepseek.com/zh-cn/api/list-models (observed 2026-12-15: deepseek-flash context_window 1048576, max_output_tokens 393216)",
+        "official:https://api-docs.deepseek.com/zh-cn/guides/json_mode and /guides/tool_calls (observed 2026-12-15)",
+        "local:no DeepSeek credential was read; no key was present in an inspected non-secret environment variable"
+      ],
+      "readiness": "MODEL_ONLY_READY",
+      "recommended_tasks": [
+        "Long-context repository and document review (read-only)",
+        "Log triage and test-failure summarization",
+        "Structured extraction with JSON object output",
+        "Bilingual documentation and code commentary"
+      ],
+      "not_recommended_tasks": [
+        "Any task requiring file edits or shell execution: this is a model service, not an Agent Runtime",
+        "Unattended retries or automatic failover while auth and balance are UNVERIFIED"
+      ],
+      "acceptance_preconditions": [
+        "Owner supplies DEEPSEEK_API_KEY through a secret store; it must never appear in argv, logs or artifacts",
+        "GET /models succeeds and returns deepseek-flash before any generation request",
+        "GET /user/balance succeeds; remaining balance is recorded in the manual quota ledger",
+        "Exactly one bounded chat request with max_tokens <= 256 is sent; the usage block and request id are recorded",
+        "A CNY budget cap is set and automatic retry is disabled",
+        "JSON schema strict mode is verified separately before it is declared supported"
+      ],
+      "unknowns": ["AUTH", "REMAINING_QUOTA", "JSON_SCHEMA_STRICT", "ASYNC_BATCH", "ACCOUNT_RATE_LIMIT_TIER"]
+    },
+    {
+      "resource_id": "deepseek-via-claude-code",
+      "display_name": "DeepSeek Anthropic 端点 + Claude Code 宿主",
+      "vendor": "DeepSeek / Anthropic-compatible host",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "NOT_CONFIGURED",
+      "channel_kind": "CLI",
+      "transports": ["CLI_HEADLESS", "MCP_CLIENT"],
+      "client_id": "deepseek-claude",
+      "execution_agent": "claude-code",
+      "endpoint": {
+        "base_url": "https://api.deepseek.com/anthropic",
+        "host_cli": "claude"
+      },
+      "models": [
+        {
+          "model_id": "deepseek-flash",
+          "display_name": "DeepSeek V4.1 Flash",
+          "context_window": 1048576,
+          "max_output_tokens": 393216,
+          "modalities": ["text", "image"],
+          "source": "official_deepseek_anthropic_endpoint"
+        },
+        {
+          "model_id": "deepseek-v4-pro",
+          "display_name": "DeepSeek V4 Pro",
+          "context_window": 1048576,
+          "max_output_tokens": 393216,
+          "modalities": ["text"],
+          "source": "official_deepseek_anthropic_endpoint"
+        }
+      ],
+      "capabilities": {
+        "text": true,
+        "vision": "FLASH_ONLY",
+        "tool_calls": true,
+        "structured_output": "HOST_JSON_OUTPUT",
+        "file_edit": true,
+        "shell": true,
+        "mcp": true,
+        "acp": false,
+        "session_resume": true,
+        "async": "UNKNOWN",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "ANTHROPIC_COMPATIBLE_API_KEY",
+        "probe": "NOT_RUN_CREDENTIAL_BOUNDARY",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "PAYG",
+        "sharing": "INDEPENDENT",
+        "query_support": "YES_OFFICIAL_BALANCE_API",
+        "query_channel": "DeepSeek GET /user/balance",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": false,
+        "notes": "Host adds no separate model fee, but DeepSeek token pricing applies. No configured host endpoint was observed in this round."
+      },
+      "evidence": [
+        "local:claude --version -> 2.1.140",
+        "local:no user-level ANTHROPIC_BASE_URL was observed; DeepSeek routing is not configured",
+        "official:https://api-docs.deepseek.com/zh-cn/quick_start/pricing (Anthropic base URL)"
+      ],
+      "readiness": "NOT_CONFIGURED",
+      "recommended_tasks": [
+        "Only after explicit host configuration: read-only repository review and test explanation",
+        "A/B comparison against the WorkBuddy CN runtime on the same prompt"
+      ],
+      "not_recommended_tasks": [
+        "Claiming this channel works because the claude executable is installed",
+        "File edits or shell commands before the host endpoint and permission policy are verified"
+      ],
+      "acceptance_preconditions": [
+        "Set ANTHROPIC_BASE_URL and the API key through a secret store, never through a committed file",
+        "Verify with one read-only prompt that the served model version is DeepSeek, not an Anthropic model",
+        "Record token usage and cost; no retry",
+        "Run only in an isolated workspace with a tool allowlist"
+      ],
+      "unknowns": ["HOST_CONFIGURATION", "AUTH", "REMAINING_QUOTA", "TOOL_PERMISSION_POLICY"]
+    },
+    {
+      "resource_id": "workbuddy-cn-headless",
+      "display_name": "WorkBuddy CN / CodeBuddy Code Headless CLI",
+      "vendor": "Tencent",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": ["CLI_HEADLESS", "ACP_STDIO", "MCP_CLIENT"],
+      "client_id": "workbuddy",
+      "execution_agent": "codebuddy-code",
+      "endpoint": null,
+      "models": [
+        {"model_id": "auto", "display_name": "Auto", "context_window": "UNKNOWN", "max_output_tokens": "UNKNOWN", "modalities": ["text"], "source": "cli_help_2.185.0", "confidence": "MEDIUM"},
+        {"model_id": "glm-5v-turbo", "display_name": "GLM-5V Turbo", "context_window": "UNKNOWN", "max_output_tokens": "UNKNOWN", "modalities": ["text", "image"], "source": "cli_help_2.185.0", "confidence": "MEDIUM"},
+        {"model_id": "glm-5.1", "display_name": "GLM-5.1", "context_window": "UNKNOWN", "max_output_tokens": "UNKNOWN", "modalities": ["text"], "source": "cli_help_2.185.0", "confidence": "MEDIUM"},
+        {"model_id": "glm-5.0-turbo", "display_name": "GLM-5.0 Turbo", "context_window": "UNKNOWN", "max_output_tokens": "UNKNOWN", "modalities": ["text"], "source": "cli_help_2.185.0", "confidence": "MEDIUM"},
+        {"model_id": "glm-5.0", "display_name": "GLM-5.0", "context_window": "UNKNOWN", "max_output_tokens": "UNKNOWN", "modalities": ["text"], "source": "cli_help_2.185.0", "confidence": "MEDIUM"},
+        {"model_id": "glm-4.7", "display_name": "GLM-4.7", "context_window": "UNKNOWN", "max_output_tokens": "UNKNOWN", "modalities": ["text"], "source": "cli_help_2.185.0", "confidence": "MEDIUM"},
+        {"model_id": "kimi-k2.5", "display_name": "Kimi K2.5", "context_window": "UNKNOWN", "max_output_tokens": "UNKNOWN", "modalities": ["text"], "source": "cli_help_2.185.0", "confidence": "MEDIUM"},
+        {"model_id": "minimax-m2.7", "display_name": "MiniMax M2.7", "context_window": "UNKNOWN", "max_output_tokens": "UNKNOWN", "modalities": ["text"], "source": "cli_help_2.185.0", "confidence": "MEDIUM"},
+        {"model_id": "deepseek-v3-2-volc", "display_name": "DeepSeek V3.2 (Volcengine)", "context_window": "UNKNOWN", "max_output_tokens": "UNKNOWN", "modalities": ["text"], "source": "cli_help_2.185.0", "confidence": "MEDIUM"}
+      ],
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_SCHEMA_CLI",
+        "file_edit": "UNVERIFIED_REQUIRES_PERMISSION",
+        "shell": "UNVERIFIED_REQUIRES_PERMISSION",
+        "mcp": true,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SESSIONS",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "BROWSER_LOGIN_OR_API_KEY",
+        "probe": "NO_NONINVASIVE_AUTH_STATUS_COMMAND",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "SUBSCRIPTION",
+        "sharing": "SHARED_BUDDY_ONE",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "WorkBuddy personal center only",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": true,
+        "free_credits_per_month": 500,
+        "plans_cny_per_month": {"standard": 99, "advanced": 199, "flagship": 999},
+        "notes": "Credits are shared by WorkBuddy, Tencent Docs, ima and Tencent Weiyun. Per-task credit cost is model- and task-dependent and is not exposed by the CLI."
+      },
+      "evidence": [
+        "local:WorkBuddy desktop file version 5.12.3; version directory 5.13.1 is installed",
+        "local:bundled codebuddy-lite-wb 2.185.0; sha256 408F5F2DCDB20DBA3EB5DEC7FEC0E095103DCF7D869EE27BE708B4DB9A7BD797",
+        "local:official @tencent-ai/codebuddy-code 2.188.0 is installed; -v -> 2.188.0",
+        "local:--help exposes -p/--print, --output-format json|stream-json, --json-schema, --acp, --serve, --mcp-config and permission modes",
+        "official:https://www.workbuddy.ai/docs/cli/headless (observed 2026-12-15: -y is required for non-interactive tool operations)",
+        "official:https://www.workbuddy.ai/docs/cli/env-vars (observed 2026-12-15: China edition uses CODEBUDDY_INTERNET_ENVIRONMENT=internal)",
+        "official:https://www.workbuddy.cn/pricing (observed 2026-12-15: 500 free credits; 99/199/999 CNY plans)",
+        "official:https://www.workbuddy.cn/docs/workbuddy/Buddy-One/Credits (observed 2026-12-15: shared credit pool)"
+      ],
+      "readiness": "RUNTIME_CANDIDATE",
+      "recommended_tasks": [
+        "Read-only repository explanation and review",
+        "Log and test-failure analysis",
+        "JSON-schema constrained extraction",
+        "Vision tasks through glm-5v-turbo after model availability is confirmed"
+      ],
+      "not_recommended_tasks": [
+        "File edits or shell execution with -y / --dangerously-skip-permissions",
+        "Unattended tasks while login and remaining credits are UNKNOWN",
+        "Assuming the 2.185.0 help model list is valid for the 2.188.0 CLI without resolving models.json"
+      ],
+      "acceptance_preconditions": [
+        "User manually confirms login in the client or provides an API key through a secret store",
+        "Pin the CLI executable by version and SHA-256; disable auto-update",
+        "Run one text-only headless prompt with --output-format json and no -y; record whether tools are blocked",
+        "If file or shell tools are required, verify a non-bypass permission mode and an explicit tool allowlist in an isolated workspace",
+        "Record credits before and after in the client UI; no CLI quota query exists",
+        "Never use --auth none with --serve"
+      ],
+      "unknowns": ["LOGIN_STATUS", "REMAINING_CREDITS", "MODEL_ID_MAPPING_FOR_2.188.0", "FILE_EDIT_PERMISSION_PATH", "SERVE_AUTH_BEHAVIOR", "PER_TASK_CREDIT_COST"]
+    },
+    {
+      "resource_id": "workbuddy-cn-http-serve",
+      "display_name": "WorkBuddy CN HTTP Serve (REST / ACP over SSE)",
+      "vendor": "Tencent",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "UNVERIFIED_CHANNEL",
+      "channel_kind": "LOCAL",
+      "transports": ["HTTP_REST", "HTTP_ACP_SSE", "WEB_UI"],
+      "client_id": "workbuddy-http",
+      "execution_agent": "codebuddy-code",
+      "endpoint": {
+        "base_url": "http://127.0.0.1:<auto-assigned-port>",
+        "start_command": "codebuddy --serve --port <port> --auth password"
+      },
+      "models": [],
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_SCHEMA_CLI",
+        "file_edit": "UNVERIFIED_REQUIRES_PERMISSION",
+        "shell": "UNVERIFIED_REQUIRES_PERMISSION",
+        "mcp": true,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SESSIONS",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "SERVER_PASSWORD",
+        "probe": "NOT_STARTED",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "SUBSCRIPTION",
+        "sharing": "SHARED_BUDDY_ONE",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "WorkBuddy personal center only",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": false,
+        "notes": "Same shared credit pool as the headless CLI; HTTP overhead is not separately priced."
+      },
+      "evidence": [
+        "local:codebuddy --help -> --serve starts HTTP server (Web UI, REST API, ACP over HTTP SSE); --auth defaults to password; --auth none is explicitly unsafe",
+        "official:https://www.workbuddy.ai/docs/cli/README (ACP protocol for Zed/custom clients)"
+      ],
+      "readiness": "UNVERIFIED_CHANNEL",
+      "recommended_tasks": [
+        "Local IDE or bridge integration after password auth and loopback binding are verified",
+        "ACP-over-SSE client experiments in an isolated workspace"
+      ],
+      "not_recommended_tasks": [
+        "Starting the server with --auth none",
+        "Exposing the server beyond 127.0.0.1",
+        "Granting file or shell tools before a permission policy is verified"
+      ],
+      "acceptance_preconditions": [
+        "Start on loopback with --auth password; capture the generated password without logging it",
+        "Verify that an unauthenticated request is rejected",
+        "Run one read-only ACP prompt; record the session id and tool approvals",
+        "Verify file/shell tools remain blocked until explicitly approved",
+        "Stop the server after the test; no persistent service"
+      ],
+      "unknowns": ["PORT_ALLOCATION", "SERVER_AUTH_BEHAVIOR", "ACP_METHOD_SET", "FILE_EDIT_PERMISSION_PATH", "REMAINING_CREDITS"]
+    },
+    {
+      "resource_id": "doubao-cli",
+      "display_name": "豆包 CLI",
+      "vendor": "ByteDance",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": ["CLI_HEADLESS", "ACP_STDIO"],
+      "client_id": "doubao",
+      "execution_agent": "doubao",
+      "endpoint": null,
+      "models": [
+        {"model_id": "9", "display_name": "Auto", "efforts": ["low", "medium", "high"], "default_effort": "medium", "source": "doubao_model_list_2.38.2"},
+        {"model_id": "person-deepseek-v4-1-flash-261017", "display_name": "DeepSeek V4.1 Flash", "efforts": ["low", "medium", "high", "xhigh", "max"], "default_effort": "high", "source": "doubao_model_list_2.38.2", "is_default": true},
+        {"model_id": "seed-2-2-preview", "display_name": "豆包 2.2 Preview", "efforts": ["low", "medium", "high"], "default_effort": "high", "source": "doubao_model_list_2.38.2"},
+        {"model_id": "seed-lite-7b", "display_name": "豆包 2.1 Lite", "efforts": ["low", "medium", "high"], "default_effort": "medium", "source": "doubao_model_list_2.38.2"},
+        {"model_id": "person-glm-5-4", "display_name": "GLM 5.4", "efforts": ["low", "high", "max"], "default_effort": "high", "source": "doubao_model_list_2.38.2"},
+        {"model_id": "person-qwen4-max", "display_name": "Qwen 4 Max", "efforts": ["low", "high", "xhigh"], "default_effort": "high", "source": "doubao_model_list_2.38.2"},
+        {"model_id": "person-kimi-k3-1-pro-261111", "display_name": "Kimi K3.1 Pro", "efforts": ["low", "medium", "high", "xhigh", "max"], "default_effort": "high", "source": "doubao_model_list_2.38.2"},
+        {"model_id": "person-kimi-k3-1-pro-highspeed-261111", "display_name": "Kimi K3.1 Pro 高速", "efforts": ["low", "medium", "high", "xhigh", "max"], "default_effort": "high", "source": "doubao_model_list_2.38.2"},
+        {"model_id": "person-kimi-k3-261111", "display_name": "Kimi K3", "efforts": ["low", "medium", "high", "xhigh", "max"], "default_effort": "high", "source": "doubao_model_list_2.38.2"},
+        {"model_id": "person-glm-5-3-261111", "display_name": "GLM 5.3", "efforts": ["low", "high", "max"], "default_effort": "high", "source": "doubao_model_list_2.38.2"},
+        {"model_id": "person-glm-5-3-flash-261111", "display_name": "GLM 5.3 Flash", "efforts": ["low", "high", "max"], "default_effort": "high", "source": "doubao_model_list_2.38.2"},
+        {"model_id": "person-deepseek-v4-pro-ga-260813", "display_name": "DeepSeek V4 Pro", "efforts": ["low", "medium", "high", "xhigh", "max"], "default_effort": "high", "source": "doubao_model_list_2.38.2"},
+        {"model_id": "person-qwen3-8-max", "display_name": "Qwen 3.8 Max", "efforts": ["low", "high", "xhigh"], "default_effort": "high", "source": "doubao_model_list_2.38.2"},
+        {"model_id": "person-qwen3-8-flash", "display_name": "Qwen 3.8 Flash", "efforts": ["low", "high", "xhigh"], "default_effort": "high", "source": "doubao_model_list_2.38.2"},
+        {"model_id": "person-minimax-m4", "display_name": "MiniMax M4", "efforts": ["low", "medium", "high", "xhigh", "max"], "default_effort": "high", "source": "doubao_model_list_2.38.2"},
+        {"model_id": "person-step-5", "display_name": "Step 5", "efforts": ["low", "medium", "high", "xhigh", "max"], "default_effort": "high", "source": "doubao_model_list_2.38.2"},
+        {"model_id": "person-mimo-v2-6-pro", "display_name": "MiMo V2.6 Pro", "efforts": ["low", "medium", "high"], "default_effort": "high", "source": "doubao_model_list_2.38.2"},
+        {"model_id": "person-mimo-v2-6-flash", "display_name": "MiMo V2.6 Flash", "efforts": ["low", "medium", "high"], "default_effort": "high", "source": "doubao_model_list_2.38.2"},
+        {"model_id": "4", "display_name": "Doubao 2.1 Turbo", "efforts": ["low", "medium", "high"], "default_effort": "high", "source": "doubao_model_list_2.38.2"}
+      ],
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_ENVELOPE_ONLY",
+        "file_edit": "UNKNOWN",
+        "shell": "UNKNOWN",
+        "mcp": false,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SERVICE",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "DOUBAO_ACCOUNT_LOGIN",
+        "probe": "doubao auth status (local status only; --verify not run)",
+        "login_status": "LOGGED_IN_LOCAL_STATUS",
+        "login_status_confirmable": true
+      },
+      "quota": {
+        "source": "UNKNOWN",
+        "sharing": "UNKNOWN",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "UNKNOWN",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": false,
+        "notes": "No public per-model CLI price was observed; the account plan and whether usage consumes a paid quota are UNKNOWN."
+      },
+      "evidence": [
+        "local:doubao --version -> doubao 2.38.2",
+        "local:doubao auth status -> logged in (identifiers redacted; --verify not run)",
+        "local:doubao model list --json -> 19 models; default person-deepseek-v4-1-flash-261017",
+        "local:doubao --help -> -p, --output-format text|json|stream-json, --model, --effort, --permission-mode ask_always|ask_risky|always_allow, --resume, --service-start",
+        "local:doubao acp serve --help -> ACP v1 over stdio; default per-tool approval for side-effecting tools",
+        "official:https://www.doubao.com/work/docs/zh-cn/articles/376493082444-cli-commands (observed 2026-12-15)",
+        "official:https://www.doubao.com/work/docs/zh-cn/articles/247733152152-install-cli-agent (observed 2026-12-15: auth status --verify)",
+        "docs:R17_B08_DOUBAO_WORKER_READINESS.md (no real -p run; file-write and parser behavior not verified)"
+      ],
+      "readiness": "RUNTIME_CANDIDATE",
+      "recommended_tasks": [
+        "Read-only repository and document analysis",
+        "Text generation and model comparison",
+        "Session resume for multi-turn analysis",
+        "ACP experiments with an explicit approval bridge"
+      ],
+      "not_recommended_tasks": [
+        "File edits or shell commands until a real -p or ACP run verifies the Write/Edit tool",
+        "always_allow, -y, --dangerously-bypass-approvals-and-sandbox",
+        "Unattended --service-start dispatch while quota and remote consent are UNKNOWN"
+      ],
+      "acceptance_preconditions": [
+        "Run doubao auth status --verify once and record only the pass/fail, not account identifiers",
+        "Pin the executable SHA-256 and version 2.38.2; no client install changes",
+        "Run one text-only -p prompt with --permission-mode ask_always and --output-format json; record the result envelope and usage",
+        "For ACP, initialize one session, send one read-only prompt, and verify that side-effecting tools require approval",
+        "Test file editing only in an isolated temp workspace with explicit per-action approval; no retry",
+        "Record credits/usage before and after; stop if the billing source is still UNKNOWN"
+      ],
+      "unknowns": ["REAL_REQUEST_VERIFICATION", "FILE_EDIT", "SHELL", "REMAINING_QUOTA", "BILLING_SOURCE", "MODEL_CONTEXT_WINDOWS", "ACP_METHOD_SET"]
+    },
+    {
+      "resource_id": "hunyuan-tokenhub",
+      "display_name": "腾讯混元 TokenHub API",
+      "vendor": "Tencent",
+      "resource_class": "MODEL_SERVICE",
+      "eligibility": "ELIGIBLE_MODEL_SERVICE",
+      "channel_kind": "DIRECT_API",
+      "transports": ["HTTP_OPENAI", "HTTP_ANTHROPIC", "HTTP_RESPONSES"],
+      "client_id": "hunyuan",
+      "execution_agent": null,
+      "endpoint": {
+        "base_url": "https://tokenhub.tencentmaas.com/v1",
+        "models_endpoint": "GET https://tokenhub.tencentmaas.com/v1/models"
+      },
+      "models": [
+        {"model_id": "hy4-flash", "display_name": "Hunyuan Hy4 Flash", "context_window": 1048576, "max_input_tokens": 960000, "max_output_tokens": 65536, "modalities": ["text", "image"], "source": "official_hy_api_guide"},
+        {"model_id": "hy4", "display_name": "Hunyuan Hy4", "context_window": 1048576, "max_input_tokens": 960000, "max_output_tokens": 65536, "modalities": ["text", "image"], "source": "official_hy_api_guide"},
+        {"model_id": "hy4-preview", "display_name": "Hunyuan Hy4 Preview", "context_window": 1048576, "max_input_tokens": 960000, "max_output_tokens": 65536, "modalities": ["text"], "source": "official_hy_api_guide"},
+        {"model_id": "hy3", "display_name": "Hunyuan Hy3", "context_window": 262144, "max_input_tokens": 196608, "max_output_tokens": 131072, "modalities": ["text"], "source": "official_hy_api_guide"}
+      ],
+      "capabilities": {
+        "text": true,
+        "vision": true,
+        "tool_calls": true,
+        "structured_output": "JSON_SCHEMA",
+        "json_schema": true,
+        "file_edit": false,
+        "shell": false,
+        "mcp": false,
+        "acp": false,
+        "session_resume": false,
+        "async": "UNKNOWN",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "API_KEY",
+        "probe": "NOT_RUN_CREDENTIAL_BOUNDARY",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "PAYG",
+        "sharing": "UNKNOWN",
+        "query_support": "CONSOLE_ONLY",
+        "query_channel": "TokenHub console usage/billing",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "unit": "per_1m_tokens",
+        "pricing_verified": true,
+        "hy4-flash": {"input_cache_hit": 0.02, "input_cache_miss": 0.5, "output": 2.0},
+        "hy4": {"input_cache_hit": 0.3, "input_cache_miss": 6.0, "output": 18.0},
+        "hy4-preview": {"input": "UNKNOWN", "output": "UNKNOWN"},
+        "hy3": {"input": "UNKNOWN", "output": "UNKNOWN"},
+        "notes": "Hy4 Flash launch price observed 2026-11-16; list prices can change."
+      },
+      "evidence": [
+        "official:https://intl.cloud.tencent.com/zh/document/product/1300/80695 (observed 2026-12-15: hy4-flash 1M/960K/64K; hy4 vision; hy3 256K)",
+        "official:https://cloud.tencent.com/document/product/1823/132252 (observed 2026-12-15: OpenAI-compatible chat completions and json_schema)",
+        "official:https://cloud.tencent.com/document/product/1823/135872 (observed 2026-12-15: response_format json_schema, tools)",
+        "official_news:https://view.inews.qq.com/k/20261116A08ULD00 (observed 2026-12-15: Hy4 Flash 0.5/2 CNY per 1M tokens, cache hit 0.02)",
+        "local:no Hunyuan CLI or standalone runtime was found on this host"
+      ],
+      "readiness": "MODEL_ONLY_READY",
+      "recommended_tasks": [
+        "High-volume office document processing and summarization",
+        "Screenshot/table/chart extraction with json_schema",
+        "Agent workflow planning with tool calls",
+        "Cost-sensitive batch-like text jobs (sequential; no batch API found)"
+      ],
+      "not_recommended_tasks": [
+        "Tasks that require a local Agent Runtime: TokenHub is a model service only",
+        "Assuming a batch/async discount: no public batch API was found"
+      ],
+      "acceptance_preconditions": [
+        "Owner supplies a TokenHub API key through a secret store",
+        "GET /v1/models succeeds and returns hy4-flash before generation",
+        "One bounded chat completion with response_format json_schema is sent; usage and request id are recorded",
+        "Record the console balance before and after; no auto top-up",
+        "Verify whether the account has a free trial package and when it expires"
+      ],
+      "unknowns": ["AUTH", "REMAINING_QUOTA", "BATCH_ASYNC", "PRICE_HY4_PREVIEW", "PRICE_HY3", "RATE_LIMIT_TIER"]
+    },
+    {
+      "resource_id": "doubao-ark",
+      "display_name": "火山方舟豆包 Seed API",
+      "vendor": "ByteDance / Volcengine",
+      "resource_class": "MODEL_SERVICE",
+      "eligibility": "ELIGIBLE_MODEL_SERVICE",
+      "channel_kind": "DIRECT_API",
+      "transports": ["HTTP_OPENAI"],
+      "client_id": "doubao-ark",
+      "execution_agent": null,
+      "endpoint": {
+        "base_url": "https://ark.cn-beijing.volces.com/api/v3",
+        "models_endpoint": "UNKNOWN",
+        "usage_cli": "arkcli usage balance / usage plan (not installed)"
+      },
+      "models": [
+        {"model_id": "doubao-seed-2-1-pro-260915", "display_name": "Doubao Seed 2.1 Pro", "context_window": 1048576, "max_input_tokens": 1048576, "max_output_tokens": 262144, "modalities": ["text", "image", "video"], "source": "official_ark_model_list"},
+        {"model_id": "doubao-seed-2-1-lite-260915", "display_name": "Doubao Seed 2.1 Lite", "context_window": 1048576, "max_input_tokens": 1048576, "max_output_tokens": 262144, "modalities": ["text", "image", "video"], "source": "official_ark_model_list"},
+        {"model_id": "doubao-seed-2-1-turbo-260628", "display_name": "Doubao Seed 2.1 Turbo", "context_window": 262144, "max_input_tokens": 262144, "max_output_tokens": 262144, "modalities": ["text", "image", "video"], "source": "official_ark_model_list"},
+        {"model_id": "doubao-seed-evolving", "display_name": "Doubao Seed Evolving", "context_window": "UNKNOWN", "max_input_tokens": "UNKNOWN", "max_output_tokens": 262144, "modalities": ["text", "image", "video"], "source": "official_ark_model_list", "note": "Docs conflict: 256K vs 1024K context; keep UNKNOWN"},
+        {"model_id": "doubao-seed-2-0-lite-260428", "display_name": "Doubao Seed 2.0 Lite", "context_window": 262144, "max_input_tokens": 229376, "max_output_tokens": 131072, "modalities": ["text", "image", "video"], "source": "official_ark_model_list"}
+      ],
+      "capabilities": {
+        "text": true,
+        "vision": true,
+        "tool_calls": true,
+        "structured_output": "JSON_SCHEMA",
+        "json_schema": true,
+        "file_edit": false,
+        "shell": false,
+        "mcp": "PLATFORM_MCP_PLUGINS",
+        "acp": false,
+        "session_resume": false,
+        "async": "BATCH_JOBS",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "API_KEY",
+        "probe": "NOT_RUN_CREDENTIAL_BOUNDARY",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "PAYG",
+        "sharing": "UNKNOWN",
+        "query_support": "YES_ARKCLI_USAGE",
+        "query_channel": "arkcli usage balance / usage plan; console",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "unit": "per_1m_tokens",
+        "pricing_verified": true,
+        "doubao-seed-2-1-pro-260915": {"input": 6.0, "output": 30.0, "batch_input": 3.0, "batch_output": 15.0},
+        "doubao-seed-2-1-turbo-260628": {"input": 3.0, "output": 15.0},
+        "doubao-seed-evolving": {"input": 6.0, "output": 30.0},
+        "doubao-seed-2-1-lite-260915": {"input": "UNKNOWN", "output": "UNKNOWN"},
+        "doubao-seed-2-0-lite-260428": {"input_range": [0.6, 1.8], "output_range": [3.6, 10.8]},
+        "notes": "Batch inference is 50% of list price for supported models; doubao-seed-evolving does not support batch."
+      },
+      "evidence": [
+        "official:https://docs.volcengine.com/docs/ark/model-list?lang=zh (observed 2026-12-15: model IDs, 1024K/256K context, batch support)",
+        "official:https://www.volcengine.com/docs/82379/2549861?lang=zh (observed 2026-12-15: Seed 2.1 Pro/Turbo/Evolving, batch inference, vision)",
+        "official:https://ai.volcengine.com/model (observed 2026-12-15: 6/30, 3/15, lite/mini price ranges)",
+        "official:https://ark.volcengine.com/region:cn-beijing/docs/usage-and-diagnostics (observed 2026-12-15: arkcli usage balance/plan)",
+        "local:arkcli is not installed; quota query support is documented but not executable here"
+      ],
+      "readiness": "MODEL_ONLY_READY",
+      "recommended_tasks": [
+        "Coding and long-chain Agent planning (Pro)",
+        "High-volume structured extraction (Lite/Turbo)",
+        "GUI/screenshot/video understanding",
+        "Offline batch jobs where the 50% batch price applies"
+      ],
+      "not_recommended_tasks": [
+        "Tasks requiring local file edits: Ark is a model service only",
+        "Assuming doubao-seed-evolving batch support"
+      ],
+      "acceptance_preconditions": [
+        "Owner supplies an Ark API key through a secret store",
+        "Confirm the exact model ID and region endpoint; one bounded chat request is sent",
+        "Record usage and request id; no retry",
+        "Install or authorize arkcli separately before claiming quota observability",
+        "Batch acceptance is separate: create one small batch job and verify the output manifest"
+      ],
+      "unknowns": ["AUTH", "REMAINING_QUOTA", "ARKCLI_INSTALL", "BATCH_ENDPOINT_DETAILS", "EVOLVING_CONTEXT", "LITE_260915_PRICE"]
+    },
+    {
+      "resource_id": "workbuddy-cn-desktop-handoff",
+      "display_name": "WorkBuddy CN 桌面端（人工交接）",
+      "vendor": "Tencent",
+      "resource_class": "HUMAN_HANDOFF",
+      "eligibility": "MANUAL_ONLY",
+      "channel_kind": "DESKTOP_BUNDLE",
+      "transports": ["GUI"],
+      "client_id": "workbuddy-desktop",
+      "execution_agent": "human",
+      "endpoint": null,
+      "models": [],
+      "capabilities": {
+        "text": true,
+        "vision": true,
+        "tool_calls": true,
+        "structured_output": "UNKNOWN",
+        "file_edit": true,
+        "shell": true,
+        "mcp": true,
+        "acp": false,
+        "session_resume": true,
+        "async": "BACKGROUND_TASKS",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "BROWSER_LOGIN",
+        "probe": "NOT_PERFORMED",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "SUBSCRIPTION",
+        "sharing": "SHARED_BUDDY_ONE",
+        "query_support": "UI_ONLY",
+        "query_channel": "WorkBuddy personal center",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": true,
+        "notes": "Same shared credit pool as the CLI; the UI is the only supported place to inspect remaining credits in this round."
+      },
+      "evidence": [
+        "local:WorkBuddy desktop is installed; file version 5.12.3",
+        "official:https://www.workbuddy.cn/pricing (observed 2026-12-15)",
+        "official:https://www.workbuddy.cn/docs/workbuddy/Buddy-One/Credits (observed 2026-12-15: balance is viewed in the personal center)"
+      ],
+      "readiness": "MANUAL_HANDOFF",
+      "recommended_tasks": [
+        "Manual login confirmation",
+        "Credit balance and consumption review",
+        "Subscription purchase or cancellation",
+        "Visual inspection of generated artifacts"
+      ],
+      "not_recommended_tasks": [
+        "Automating GUI clicks or credential entry",
+        "Treating the desktop app as an unattended worker"
+      ],
+      "acceptance_preconditions": [
+        "A human confirms login and records only the account tier, never the account identifier",
+        "A human records the credit balance before and after the first run",
+        "No automated credential entry or GUI automation"
+      ],
+      "unknowns": ["LOGIN_STATUS", "REMAINING_CREDITS", "MODEL_SELECTION", "PER_TASK_CREDIT_COST"]
+    }
+  ],
+  "catalog_services": [
+    {
+      "channel_id": "deepseek-official",
+      "client_id": "deepseek",
+      "model_id": "deepseek-flash",
+      "channel_kind": "DIRECT_API",
+      "region": "CN",
+      "capabilities": ["text", "vision", "tool_calls", "json_object"],
+      "auth": {"state": "UNVERIFIED", "method": "API_KEY"},
+      "quota": {"source": "PAYG", "sharing": "INDEPENDENT"},
+      "price": {"model": "PER_1K_TOKENS", "verified": true, "currency": "CNY", "input_per_million": 2.0, "output_per_million": 8.0},
+      "execution": {"verified": false, "auto_executable": false, "scope": "DISCOVERY_ONLY"},
+      "availability": "UNKNOWN",
+      "provenance": {"source": "r17-e06-discovery", "grade": "OFFICIAL_DOCS_ONLY"}
+    },
+    {
+      "channel_id": "deepseek-official",
+      "client_id": "deepseek",
+      "model_id": "deepseek-v4-pro",
+      "channel_kind": "DIRECT_API",
+      "region": "CN",
+      "capabilities": ["text", "tool_calls", "json_object"],
+      "auth": {"state": "UNVERIFIED", "method": "API_KEY"},
+      "quota": {"source": "PAYG", "sharing": "INDEPENDENT"},
+      "price": {"model": "PER_1K_TOKENS", "verified": true, "currency": "CNY", "input_per_million": 9.0, "output_per_million": 27.0},
+      "execution": {"verified": false, "auto_executable": false, "scope": "DISCOVERY_ONLY"},
+      "availability": "UNKNOWN",
+      "provenance": {"source": "r17-e06-discovery", "grade": "OFFICIAL_DOCS_ONLY"}
+    },
+    {
+      "channel_id": "hunyuan-tokenhub",
+      "client_id": "hunyuan",
+      "model_id": "hy4-flash",
+      "channel_kind": "DIRECT_API",
+      "region": "CN",
+      "capabilities": ["text", "vision", "tool_calls", "json_schema"],
+      "auth": {"state": "UNVERIFIED", "method": "API_KEY"},
+      "quota": {"source": "PAYG", "sharing": "UNKNOWN"},
+      "price": {"model": "PER_1K_TOKENS", "verified": true, "currency": "CNY", "input_per_million": 0.5, "output_per_million": 2.0},
+      "execution": {"verified": false, "auto_executable": false, "scope": "DISCOVERY_ONLY"},
+      "availability": "UNKNOWN",
+      "provenance": {"source": "r17-e06-discovery", "grade": "OFFICIAL_DOCS_ONLY"}
+    },
+    {
+      "channel_id": "hunyuan-tokenhub",
+      "client_id": "hunyuan",
+      "model_id": "hy4",
+      "channel_kind": "DIRECT_API",
+      "region": "CN",
+      "capabilities": ["text", "vision", "tool_calls", "json_schema"],
+      "auth": {"state": "UNVERIFIED", "method": "API_KEY"},
+      "quota": {"source": "PAYG", "sharing": "UNKNOWN"},
+      "price": {"model": "PER_1K_TOKENS", "verified": true, "currency": "CNY", "input_per_million": 6.0, "output_per_million": 18.0},
+      "execution": {"verified": false, "auto_executable": false, "scope": "DISCOVERY_ONLY"},
+      "availability": "UNKNOWN",
+      "provenance": {"source": "r17-e06-discovery", "grade": "OFFICIAL_DOCS_ONLY"}
+    },
+    {
+      "channel_id": "hunyuan-tokenhub",
+      "client_id": "hunyuan",
+      "model_id": "hy4-preview",
+      "channel_kind": "DIRECT_API",
+      "region": "CN",
+      "capabilities": ["text", "tool_calls", "json_schema"],
+      "auth": {"state": "UNVERIFIED", "method": "API_KEY"},
+      "quota": {"source": "PAYG", "sharing": "UNKNOWN"},
+      "price": {"model": "UNKNOWN", "verified": false},
+      "execution": {"verified": false, "auto_executable": false, "scope": "DISCOVERY_ONLY"},
+      "availability": "UNKNOWN",
+      "provenance": {"source": "r17-e06-discovery", "grade": "OFFICIAL_DOCS_ONLY"}
+    },
+    {
+      "channel_id": "hunyuan-tokenhub",
+      "client_id": "hunyuan",
+      "model_id": "hy3",
+      "channel_kind": "DIRECT_API",
+      "region": "CN",
+      "capabilities": ["text", "tool_calls", "json_schema"],
+      "auth": {"state": "UNVERIFIED", "method": "API_KEY"},
+      "quota": {"source": "PAYG", "sharing": "UNKNOWN"},
+      "price": {"model": "UNKNOWN", "verified": false},
+      "execution": {"verified": false, "auto_executable": false, "scope": "DISCOVERY_ONLY"},
+      "availability": "UNKNOWN",
+      "provenance": {"source": "r17-e06-discovery", "grade": "OFFICIAL_DOCS_ONLY"}
+    },
+    {
+      "channel_id": "doubao-ark",
+      "client_id": "doubao-ark",
+      "model_id": "doubao-seed-2-1-pro-260915",
+      "channel_kind": "DIRECT_API",
+      "region": "CN",
+      "capabilities": ["text", "vision", "video", "tool_calls", "json_schema", "batch"],
+      "auth": {"state": "UNVERIFIED", "method": "API_KEY"},
+      "quota": {"source": "PAYG", "sharing": "UNKNOWN"},
+      "price": {"model": "PER_1K_TOKENS", "verified": true, "currency": "CNY", "input_per_million": 6.0, "output_per_million": 30.0},
+      "execution": {"verified": false, "auto_executable": false, "scope": "DISCOVERY_ONLY"},
+      "availability": "UNKNOWN",
+      "provenance": {"source": "r17-e06-discovery", "grade": "OFFICIAL_DOCS_ONLY"}
+    },
+    {
+      "channel_id": "doubao-ark",
+      "client_id": "doubao-ark",
+      "model_id": "doubao-seed-2-1-lite-260915",
+      "channel_kind": "DIRECT_API",
+      "region": "CN",
+      "capabilities": ["text", "vision", "video", "tool_calls", "json_schema", "batch"],
+      "auth": {"state": "UNVERIFIED", "method": "API_KEY"},
+      "quota": {"source": "PAYG", "sharing": "UNKNOWN"},
+      "price": {"model": "UNKNOWN", "verified": false},
+      "execution": {"verified": false, "auto_executable": false, "scope": "DISCOVERY_ONLY"},
+      "availability": "UNKNOWN",
+      "provenance": {"source": "r17-e06-discovery", "grade": "OFFICIAL_DOCS_ONLY"}
+    },
+    {
+      "channel_id": "doubao-ark",
+      "client_id": "doubao-ark",
+      "model_id": "doubao-seed-2-1-turbo-260628",
+      "channel_kind": "DIRECT_API",
+      "region": "CN",
+      "capabilities": ["text", "vision", "video", "tool_calls", "json_schema", "batch"],
+      "auth": {"state": "UNVERIFIED", "method": "API_KEY"},
+      "quota": {"source": "PAYG", "sharing": "UNKNOWN"},
+      "price": {"model": "PER_1K_TOKENS", "verified": true, "currency": "CNY", "input_per_million": 3.0, "output_per_million": 15.0},
+      "execution": {"verified": false, "auto_executable": false, "scope": "DISCOVERY_ONLY"},
+      "availability": "UNKNOWN",
+      "provenance": {"source": "r17-e06-discovery", "grade": "OFFICIAL_DOCS_ONLY"}
+    },
+    {
+      "channel_id": "doubao-ark",
+      "client_id": "doubao-ark",
+      "model_id": "doubao-seed-evolving",
+      "channel_kind": "DIRECT_API",
+      "region": "CN",
+      "capabilities": ["text", "vision", "video", "tool_calls", "json_schema"],
+      "auth": {"state": "UNVERIFIED", "method": "API_KEY"},
+      "quota": {"source": "PAYG", "sharing": "UNKNOWN"},
+      "price": {"model": "PER_1K_TOKENS", "verified": true, "currency": "CNY", "input_per_million": 6.0, "output_per_million": 30.0},
+      "execution": {"verified": false, "auto_executable": false, "scope": "DISCOVERY_ONLY"},
+      "availability": "UNKNOWN",
+      "provenance": {"source": "r17-e06-discovery", "grade": "OFFICIAL_DOCS_ONLY"}
+    },
+    {
+      "channel_id": "doubao-ark",
+      "client_id": "doubao-ark",
+      "model_id": "doubao-seed-2-0-lite-260428",
+      "channel_kind": "DIRECT_API",
+      "region": "CN",
+      "capabilities": ["text", "vision", "video", "tool_calls", "json_schema", "batch"],
+      "auth": {"state": "UNVERIFIED", "method": "API_KEY"},
+      "quota": {"source": "PAYG", "sharing": "UNKNOWN"},
+      "price": {"model": "UNKNOWN", "verified": false},
+      "execution": {"verified": false, "auto_executable": false, "scope": "DISCOVERY_ONLY"},
+      "availability": "UNKNOWN",
+      "provenance": {"source": "r17-e06-discovery", "grade": "OFFICIAL_DOCS_ONLY"}
+    }
+  ],
+  "local_http_observations": [
+    {
+      "endpoint": "http://127.0.0.1:8788/v1/models",
+      "label": "wb-proxy",
+      "reachable": true,
+      "auth_required": false,
+      "model_count": 31,
+      "domestic_model_samples": ["deepseek-v4.1-flash", "hy4flash", "glm-5.3", "kimi-k3.1-pro", "minimax-m3.1-flash", "step-5"],
+      "eligibility": "DO_NOT_INTEGRATE",
+      "reason": "Unofficial local gateway; its README documents desktop-token extraction and upstream identity-header rewriting. This crosses the credential and billing boundary."
+    },
+    {
+      "endpoint": "http://127.0.0.1:8789/v1/models",
+      "label": "doubao-web relay",
+      "reachable": true,
+      "auth_required": false,
+      "model_count": 2,
+      "domestic_model_samples": ["doubao-web", "doubao-web-deepthink"],
+      "eligibility": "DO_NOT_INTEGRATE",
+      "reason": "Browser/desktop-session relay for the Doubao web product, not a supported model API; session lifetime and terms are unstable."
+    },
+    {
+      "endpoint": "http://127.0.0.1:8790/v1/models",
+      "label": "wb-shim",
+      "reachable": true,
+      "auth_required": false,
+      "model_count": 6,
+      "domestic_model_samples": ["deepseek-v4.1-flash", "deepseek-v4-pro", "hy4flash", "glm-5.3-flash", "minimax-m3.1-flash"],
+      "eligibility": "DO_NOT_INTEGRATE",
+      "reason": "Unofficial WorkBuddy shim; depends on the same account-token path and shared credits."
+    },
+    {
+      "endpoint": "http://127.0.0.1:8791/v1/models",
+      "label": "modelscope shim",
+      "reachable": true,
+      "auth_required": false,
+      "model_count": 1,
+      "domestic_model_samples": ["deepseek-v4.1-flash-ms"],
+      "eligibility": "DO_NOT_INTEGRATE",
+      "reason": "Third-party free-quota proxy; quota ownership, rate limits and terms are outside AgentHub control."
+    },
+    {
+      "endpoint": "http://127.0.0.1:8792/v1/models",
+      "label": "doubao-web relay v6",
+      "reachable": true,
+      "auth_required": false,
+      "model_count": 5,
+      "domestic_model_samples": ["doubao-web", "person-deepseek-v4-1-flash-261017", "person-glm-5-4", "person-kimi-k3-1-pro-highspeed-261111"],
+      "eligibility": "DO_NOT_INTEGRATE",
+      "reason": "CDP/browser-session relay; automation of a consumer web session is not an approved integration channel."
+    },
+    {
+      "endpoint": "http://127.0.0.1:3000/v1/models",
+      "label": "aiproxy management gateway",
+      "reachable": true,
+      "auth_required": true,
+      "http_status": 401,
+      "model_count": 0,
+      "eligibility": "DO_NOT_INTEGRATE",
+      "reason": "Management gateway requiring a bearer token; not a model catalog and not approved as an AgentHub channel."
+    }
+  ]
+}
