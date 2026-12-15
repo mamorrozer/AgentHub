@@ -1,8 +1,8 @@
 {
-  "baseline_id": "6a506de",
-  "baseline_label": "v0.6.1 preview candidate R17-B05 core integration",
-  "build_id": "v061-r17-b05-integration",
-  "built_at": "2026-12-15T09:11:26.799817+00:00",
+  "baseline_id": "723eb9e",
+  "baseline_label": "v0.6.1 preview candidate R17-D03 WorkBuddy dual-channel integration",
+  "build_id": "v061-r17-d03-workbuddy-final",
+  "built_at": "2026-12-15T09:41:42.094620+00:00",
   "channel": "preview",
   "compatibility": {
     "peer_rule": "release 渠道要求 build_id 完全一致；dev/preview 允许同版本不同构建并给出 WARN",
@@ -220,8 +220,8 @@
   "python_requires": ">=3.12,<3.13",
   "python_tested": "3.12.10",
   "schema": "agenthub.release/1",
-  "source_digest": "sha256:576b5f17e5046dc02465d6a6ff19c303bb55f121d27571070fe57ec5fea985da",
-  "source_file_count": 1589,
+  "source_digest": "sha256:cb3a51d46cd4ebd60eb2087fd8438bb0618b5aebd55e4a06dc12b264fcea560a",
+  "source_file_count": 1604,
   "source_origin": "AgentHub_v0.3.0-dev",
   "version": "0.6.1-preview-candidate"
 }

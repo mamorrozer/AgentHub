@@ -38,8 +38,13 @@
       "zero_cost_assumed": false,
       "cost_boundary": {
         "status": "UNKNOWN",
+        "approval_id": null,
+        "approved_by": null,
         "server_side_cap_verified": false,
-        "owner_accepted_unbounded_risk": false
+        "owner_accepted_unbounded_risk": false,
+        "max_requests": null,
+        "max_cost_usd": null,
+        "note": "Only a signed cbappr- approval under the explicit data root can unlock real mode; caller booleans are not proof."
       },
       "quota_source": "UNKNOWN",
       "quota_state": "UNKNOWN",

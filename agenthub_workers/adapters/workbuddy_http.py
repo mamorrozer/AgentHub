@@ -13,9 +13,10 @@ Hard safety boundaries:
 * Zero credential reads or vendor auth bypass.
 * Never claims Agent file-editing capability (refuses ``agent_runtime`` or
   workspace file artifacts with ``PERMISSION_DENIED``).
-* Real mode fails closed with ``COST_BOUNDARY_UNKNOWN`` unless a verifiable
-  server-side cost cap or an explicit owner risk waiver with ``approval_ref``
-  is configured.
+* Real mode fails closed with ``COST_BOUNDARY_UNKNOWN`` unless the explicit
+  data root holds a signed authority approval with a verified server-side cost
+  cap, or the same signed record carries an explicit owner risk waiver.  A
+  caller-supplied boolean is never accepted as that proof.
 * Honest accounting: distinguishes ``local_http_requests`` (0 or 1),
   ``http_request_sent`` (bool), and ``actual_model_requests`` (0 only when
   proven not sent; ``None``/UNKNOWN whenever an upstream proxy could retry or
@@ -36,6 +37,7 @@ from typing import Any
 
 from ..base import BaseWorkerAdapter, _hash_value
 from ..budget import BudgetError, BudgetLedger
+from ..cost_boundary import CHANNEL_MODEL_ONLY_HTTP, resolve_cost_boundary
 from ..ids import IdentityError, identity, run_dir_name, validate_task
 from ..manifest import (
     ManifestError,
@@ -172,6 +174,7 @@ class WorkBuddyHttpModelAdapter(BaseWorkerAdapter):
         self.max_tokens = int(self.config.get("max_tokens", 512))
         self._inflight_lock = threading.Lock()
         self._inflight: dict[str, _InFlightHttpCall] = {}
+        self._cost_boundary_state: dict[str, Any] = {}
 
     def capabilities(self):
         caps = super().capabilities()
@@ -217,25 +220,48 @@ class WorkBuddyHttpModelAdapter(BaseWorkerAdapter):
             "safe_endpoint": f"{scheme}://{host}:{port}{full_path}",
         }
 
+    def _cost_boundary_decision(self) -> dict[str, Any]:
+        """Resolve the signed cost-boundary approval for this route.
+
+        The caller may only supply ``{"approval_id": "cbappr-..."}``; every
+        boolean in that dict is compared against the signed record and a
+        contradiction fails closed.  In test mode no real request is sent, so
+        the gate is reported as ``TEST_ONLY`` without pretending to be verified.
+        """
+        if not self.real_mode:
+            return {
+                "ok": True,
+                "code": "OK",
+                "detail": "test_only synthetic endpoint",
+                "mode": "TEST_ONLY",
+                "server_side_cap_verified": False,
+                "max_requests": None,
+                "max_cost_usd": None,
+            }
+        data_root = self.config.get("data_root")
+        decision = resolve_cost_boundary(
+            data_root=data_root,
+            channel=CHANNEL_MODEL_ONLY_HTTP,
+            claim=self.config.get("cost_boundary"),
+            client_id=self.client_id,
+            model=str(self.config.get("model") or "").strip() or None,
+        )
+        self._cost_boundary_state = decision
+        return decision
+
     def _check_cost_boundary(self) -> tuple[bool, str, str]:
         """Fail closed in real mode when no verifiable cost boundary exists."""
-        if not self.real_mode:
-            return True, "OK", "test_only synthetic endpoint"
-        cb = self.config.get("cost_boundary")
-        if not isinstance(cb, dict):
-            return (
-                False,
-                "COST_BOUNDARY_UNKNOWN",
-                "real_mode requires a verifiable server-side cost cap or explicit owner risk waiver",
-            )
-        if cb.get("server_side_cap_verified") is True:
-            return True, "OK", "server-side hard cost cap verified"
-        if cb.get("owner_accepted_unbounded_risk") is True and str(cb.get("approval_ref") or "").strip():
-            return True, "OK", "explicit owner unbounded-cost risk waiver recorded"
+        decision = self._cost_boundary_decision()
+        if decision.get("ok") is True:
+            if decision.get("mode") == "TEST_ONLY":
+                return True, "OK", "test_only synthetic endpoint"
+            if decision.get("mode") == "VERIFIED_SERVER_CAP":
+                return True, "OK", "signed authority approval with a verified server-side cost cap"
+            return True, "OK", "signed authority approval records an explicit owner unbounded-cost risk waiver"
         return (
             False,
             "COST_BOUNDARY_UNKNOWN",
-            "no verifiable server-side cost cap; refusing real HTTP generation",
+            "%s: %s" % (decision.get("code"), decision.get("detail")),
         )
 
     def _preflight(self):
@@ -397,6 +423,10 @@ class WorkBuddyHttpModelAdapter(BaseWorkerAdapter):
             return self._envelope_for_state("prepare", state)
 
         budget_max = (task.get("budget") or {}).get("max_launches", self.config.get("max_launches", 1))
+        # A signed server-side request cap can only lower the launch budget, never raise it.
+        cap_requests = (self._cost_boundary_state or {}).get("max_requests")
+        if isinstance(cap_requests, int) and not isinstance(cap_requests, bool) and cap_requests >= 1:
+            budget_max = min(budget_max, cap_requests)
         ledger = BudgetLedger(self._run_root(task), budget_max, test_only=not self.real_mode)
         try:
             reservation = ledger.reserve(task)
