@@ -12,6 +12,13 @@ from .compat import (
     task_contract_to_worker_task,
     to_worker_result_v1,
 )
+from .evidence import (
+    ATTESTATION_SCHEMA,
+    ExecutionEvidenceError,
+    issue_execution_attestation,
+    verify_execution_attestation,
+    verification_from_attestation,
+)
 from .contracts import (
     CALLER_ROLES,
     CONTRACT_VERSION,
@@ -64,6 +71,11 @@ __all__ = [
     "CALLER_ROLES",
     "CONTRACT_VERSION",
     "ContractValidationError",
+    "ATTESTATION_SCHEMA",
+    "ExecutionEvidenceError",
+    "issue_execution_attestation",
+    "verify_execution_attestation",
+    "verification_from_attestation",
     "ExtRegistryAdapter",
     "LaunchBrokerPort",
     "MODEL_SELECTION_MODES",

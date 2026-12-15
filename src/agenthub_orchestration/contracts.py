@@ -274,6 +274,14 @@ def _validate_authority(
             raise ContractValidationError("IDENTITY_UNKNOWN", f"identity_state is {ident}; fail-closed")
         if client_id != "local" and quota != "VERIFIED":
             raise ContractValidationError("QUOTA_UNKNOWN", f"quota_state is {quota}; fail-closed for non-local worker")
+        # 权威事实：任何非 TEST_ONLY 的执行发起都必须绑定非空审批纪元。
+        # LIGHTWEIGHT owner 过去可与 HostAttempt.current_epoch 同时为 None 而
+        # 通过相等比较（B07 F8）；此处先 fail-closed，再由 runtime 校验相等。
+        if tier != ExecutionTier.TEST_ONLY.value and not epoch:
+            raise ContractValidationError(
+                "APPROVAL_EPOCH_REQUIRED",
+                f"non-TEST_ONLY {layer} prepare/start requires non-empty authority.approval_epoch",
+            )
         if layer == "FULL_GOVERNANCE" and not epoch:
             raise ContractValidationError(
                 "APPROVAL_EPOCH_REQUIRED",
@@ -402,7 +410,16 @@ def _validate_verification(
     test_only: bool,
     evidence: list[Any],
     strict_unknown_fields: bool,
+    attestation: Any = None,
+    identity: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    """校验 verification 数据块（结构层）。
+
+    权威事实层：任何 ``execution_verified`` / ``auto_executable`` /
+    ``production_eligible`` 的 True 断言，以及 ``evidence_tier=REAL_VERIFIED``，
+    都必须来自通过验签的 attestation（由 ``_verification_from_attestation``
+    生成），**不能**由调用方自填字段 + 任意 evidence 构造。
+    """
     if not isinstance(raw, dict):
         raise ContractValidationError("INPUT_INVALID", "verification must be an object")
     if strict_unknown_fields:
@@ -422,20 +439,35 @@ def _validate_verification(
         raise ContractValidationError("INPUT_INVALID", f"verification.evidence_tier invalid: {tier}")
 
     any_claimed = exec_v or auto_v or prod_v
-    if test_only and any_claimed:
+    # 权威事实：REAL_VERIFIED 断言只能由验证通过的 attestation 提供。
+    trusted = (_verification_from_attestation(attestation, identity=identity)
+               if attestation is not None else None)
+    if trusted is not None and test_only:
+        # 合成路径永远不能升级为真实验证。
         raise ContractValidationError(
             "UNVERIFIED_CLAIM_FORBIDDEN",
-            "test_only results cannot assert execution_verified, auto_executable, or production_eligible",
+            "test_only result cannot carry REAL_VERIFIED attestation",
         )
-    if any_claimed and (tier != "REAL_VERIFIED" or not evidence):
+    if trusted is not None:
+        # 调用方自填断言必须与权威产物一致，否则视为伪造。
+        if any_claimed and not (exec_v == trusted["execution_verified"]
+                                and auto_v == trusted["auto_executable"]
+                                and prod_v == trusted["production_eligible"]
+                                and tier == trusted["evidence_tier"]):
+            raise ContractValidationError(
+                "UNVERIFIED_CLAIM_FORBIDDEN",
+                "verification claims must match the verified attestation",
+            )
+        return dict(trusted)
+    if any_claimed or tier == "REAL_VERIFIED":
         raise ContractValidationError(
             "UNVERIFIED_CLAIM_FORBIDDEN",
-            "execution_verified/auto_executable/production_eligible require REAL_VERIFIED tier and non-empty evidence",
+            "verified claims/REAL_VERIFIED require a signed, host-attested execution evidence",
         )
     return {
-        "execution_verified": exec_v,
-        "auto_executable": auto_v,
-        "production_eligible": prod_v,
+        "execution_verified": False,
+        "auto_executable": False,
+        "production_eligible": False,
         "evidence_tier": tier,
     }
 
@@ -461,6 +493,43 @@ def unverified_claim(*, test_only: bool = True) -> dict[str, Any]:
         "production_eligible": False,
         "evidence_tier": "SYNTHETIC" if test_only else "NONE",
     }
+
+
+def _verification_from_attestation(
+    attestation: Any, *, identity: dict[str, Any] | None = None
+) -> dict[str, Any] | None:
+    """把已验签的 attestation 转成 verification 块（延迟导入避免循环）。
+
+    token 由宿主用权威密钥签发，签发时已绑定身份/项目/epoch；此处做
+    自包含复验，并在提供 ``identity`` 时交叉校验 token 身份与 result 身份，
+    防止调用方拿"为其它任务签发的合法 token"给当前 result 背书。
+    """
+    from .evidence import (
+        ATTESTATION_SCHEMA,
+        IDENTITY_KEYS,
+        verification_from_attestation,
+    )
+    try:
+        verified = verification_from_attestation(attestation)
+    except Exception:
+        raise ContractValidationError(
+            "UNVERIFIED_CLAIM_FORBIDDEN",
+            "attestation is not a valid signed execution-evidence token",
+        )
+    if identity is not None:
+        body = {
+            k: v for k, v in attestation.items()
+            if k not in ("signature", "authority_key_id")
+        }
+        att_ident = body.get("identity")
+        if (body.get("schema") != ATTESTATION_SCHEMA
+                or not isinstance(att_ident, dict)
+                or any(att_ident.get(k) != identity.get(k) for k in IDENTITY_KEYS)):
+            raise ContractValidationError(
+                "UNVERIFIED_CLAIM_FORBIDDEN",
+                "attestation identity does not match result identity",
+            )
+    return verified
 
 
 def validate_task_contract(
@@ -546,6 +615,7 @@ def validate_result_contract(
     result: dict[str, Any],
     *,
     strict_unknown_fields: bool = True,
+    attestation: Any = None,
 ) -> dict[str, Any]:
     """Validate and return a sanitized copy of an ``agenthub.agent-result/1`` contract."""
     if not isinstance(result, dict):
@@ -593,6 +663,8 @@ def validate_result_contract(
         test_only=test_only,
         evidence=sanitized_evidence,
         strict_unknown_fields=strict_unknown_fields,
+        attestation=attestation,
+        identity=ident,
     )
 
     replay_allowed = result.get("replay_allowed", False)
@@ -683,8 +755,13 @@ def make_result_contract(
     reconcile_required: bool | None = None,
     next_attempt_required: bool | None = None,
     ext: dict[str, Any] | None = None,
+    attestation: Any = None,
 ) -> dict[str, Any]:
-    """Construct and validate an ``agenthub.agent-result/1`` document."""
+    """Construct and validate an ``agenthub.agent-result/1`` document.
+
+    ``attestation`` 必须是已经由 :func:`agenthub_orchestration.evidence.verify_execution_attestation`
+    验签并绑定到本次身份/项目/epoch 的 body；否则所有 verified 断言被拒绝。
+    """
     status_upper = str(status).upper()
     doc = {
         "schema": RESULT_CONTRACT_SCHEMA,
@@ -713,7 +790,7 @@ def make_result_contract(
         "test_only": test_only,
         "ext": ext or {},
     }
-    return validate_result_contract(doc)
+    return validate_result_contract(doc, attestation=attestation)
 
 
 __all__ = [

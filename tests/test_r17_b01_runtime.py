@@ -171,6 +171,10 @@ class RuntimeTests(unittest.TestCase):
         from agenthub_model_router.resource_binding import build_bindings
         from agenthub_workers import provider_cli, trust_policy
         self.task["authority"]["execution_tier"] = "LOCAL_TRUSTED_OWNER"
+        # R17-C03：真实 owner 路径必须绑定非空审批纪元（F8 双 None 绕过已封堵）。
+        self.task["authority"]["approval_epoch"] = "epoch-owner-preflight"
+        self.grant = HostAttempt(self.task, self.grant.service_id,
+                                 self.task["authority"]["approval_epoch"])
         clients = fixtures._verified_clients()
         clients["clients"]["codex"].update(real_mode=True, real_preflight_approved=True,
                                           real_status="VERIFIED_REAL_REQUEST")
