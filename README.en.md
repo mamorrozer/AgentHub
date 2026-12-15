@@ -34,12 +34,12 @@ For local Preview acceptance, use the Windows ZIP together with its matching SHA
 
 ```bat
 install.cmd
-wizard.cmd --client local --mode offline --data-root "%LOCALAPPDATA%\AgentHub\preview-data"
+wizard.cmd --client local --mode offline --yes --data-root "%LOCALAPPDATA%\AgentHub\preview-data"
 doctor.cmd
 start.cmd
 ```
 
-`wizard.cmd` has no `--yes` / `--port` flags; use `--force-data-root` to switch to another data root, while `--force` only overwrites the old configuration and never moves data. Open the console at the local address printed by the launcher. Run `stop.cmd` when finished. Browser MCP also requires Node.js 22 and a browser, which you can install with `install-browser.cmd`. See the [installation and usage guide](docs/INSTALL_AND_USAGE_en.md); local MCP client configuration is in the [client integration guide](docs/AGENT_INTEGRATION_GUIDE.md).
+Public `wizard.cmd` flags: `--yes` (non-interactive, accept the values shown in the terminal), `--port <port>` (record the console port), `--dry-run` (show what would be written, write nothing), `--allow-data-root-change` (switch to a new empty data root without migrating old data) and `--force` (only when `config.json` already exists and must be rewritten). `scripts\wizard.cmd` is a separate internal compatibility entry (`agenthub_install.cli` with `--force-data-root` / `--keep-data-root`); do not mix its flags with the root command. Open the console at the local address printed by the launcher. Run `stop.cmd` when finished. Browser MCP also requires Node.js 22 and a browser, which you can install with `install-browser.cmd`. See the [installation and usage guide](docs/INSTALL_AND_USAGE_en.md).
 
 The first-run wizard automatically initializes only a **new, empty data root**. If the selected directory already contains data but is missing the AF05 authorization epoch, setup stops with `DATA_ROOT_MIGRATION_REQUIRED` and preserves the data. Follow the Windows [existing data root migration steps](docs/INSTALL_AND_USAGE_en.md#existing-data-root-migration): inspect the data, run preflight, and approve the snapshot plan before applying it. Do not create epoch files by hand.
 
@@ -53,7 +53,13 @@ The first-run wizard automatically initializes only a **new, empty data root**. 
 
 ## MCP tools (9)
 
-`agenthub-mcp.cmd` exposes nine `ah_*` tools over stdio. They still pass the same trust-root, owner-lease and daily-budget gates and never bypass local approval:
+Two different MCP services run side by side on this machine; do not mix them up:
+
+- **Worker MCP**: `agenthub-mcp.cmd` in the program root (`agenthub_workers/agenthub_mcp.py`) exposing the nine `ah_*` tools below over stdio: 0-token local checks, cross-model review, and dispatch to Worker / Advisor. Client configuration is in the [client integration guide](docs/AGENT_INTEGRATION_GUIDE.md).
+- **Controller MCP**: `personal/controller/mcp_server.py`, exposing 21 `agenthub_*` tools (project registration, task drafts, status and artifact read-back); generate its client config with `agenthub_n03 mcp generate`. See the [MCP tools guide](docs/MCP_GUIDE.md).
+- **Browser MCP** (L03): Node.js-side browser tools configured by `install-browser.cmd`; it does no model dispatch.
+
+The nine Worker MCP tools still pass the same trust-root, owner-lease and daily-budget gates and never bypass local approval:
 
 | Tool | Purpose | Model calls |
 | --- | --- | --- |

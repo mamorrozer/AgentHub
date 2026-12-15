@@ -29,7 +29,9 @@ Set-Location $ROOT
 .\wizard.cmd --client local --mode offline --data-root '<DATA_ROOT>\v0.6.1-preview'
 ```
 
-向导把选择写进 `config\data_root.json`（含产品、版本、build_id），并在数据根建立 `config/n02.json` 等运行配置。`install.cmd` 结束时会提示一个建议路径，那只是提示，不会被自动采用。`wizard.cmd` 不接受 `--yes` / `--port`；换根用 `--force-data-root`，`--force` 只覆盖旧配置、不搬迁数据。
+向导把选择写进 `config\data_root.json`（含产品、版本、build_id），并在数据根建立 `config/n02.json` 等运行配置。`install.cmd` 结束时会提示一个建议路径，那只是提示，不会被自动采用。
+
+根目录 `wizard.cmd` 的公开参数：`--yes`（非交互接受终端上显示的值）、`--port <端口>`（记录控制台端口给 `start.cmd`）、`--dry-run`（只显示将要写入的内容，不写任何文件）、`--allow-data-root-change`（换到新的空数据根，旧数据不迁移）、`--force`（`config.json` 已存在且确需重写时）。`scripts\wizard.cmd` 是内部兼容入口（`agenthub_install.cli`，参数为 `--force-data-root` / `--keep-data-root`），两套参数不要混用；对外步骤一律用根目录命令。
 
 数据根必须与程序根分开；数据根缺失、版本身份冲突、路径不一致时，所有入口都拒绝而不是猜测。
 
@@ -69,7 +71,7 @@ Set-Location $ROOT
 
 设置页显示真实 build ID（以 `VERSION.json` 为准）、程序根与当前数据根。MCP、CLI、Panel 读同一个 `project_id`：S03 导入时把 S03 的 id 直接写进身份注册表，不再二次生成。
 
-MCP 客户端接入 `agenthub-mcp.cmd` 后有 9 个 `ah_*` 工具：`ah_status`、`ah_authorize_check`、`ah_run_local_check`、`ah_review_git_diff`、`ah_read_review_report`、`ah_dispatch_task`、`ah_parallel_dispatch`、`ah_workflow_run`、`ah_task_status`。各自作用与模型调用次数见同目录 `README.md` 的「MCP 工具（9 个）」一节。
+MCP 客户端接入根目录 `agenthub-mcp.cmd`（Worker MCP）后有 9 个 `ah_*` 工具：`ah_status`、`ah_authorize_check`、`ah_run_local_check`、`ah_review_git_diff`、`ah_read_review_report`、`ah_dispatch_task`、`ah_parallel_dispatch`、`ah_workflow_run`、`ah_task_status`。它不是 `personal/controller/mcp_server.py`（Controller MCP，`agenthub_*` 项目/任务/状态工具，接入见 `docs/MCP_GUIDE.md`）。各自作用与模型调用次数见同目录 `README.md` 的「MCP 工具（9 个）」一节。
 
 ## 7. 本地真实路径（无网页旁路）
 

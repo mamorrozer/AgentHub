@@ -34,12 +34,12 @@
 
 ```bat
 install.cmd
-wizard.cmd --client local --mode offline --data-root "%LOCALAPPDATA%\AgentHub\preview-data"
+wizard.cmd --client local --mode offline --yes --data-root "%LOCALAPPDATA%\AgentHub\preview-data"
 doctor.cmd
 start.cmd
 ```
 
-`wizard.cmd` 没有 `--yes` / `--port`；要换用另一个数据根用 `--force-data-root`，`--force` 只覆盖旧配置、不搬迁数据。根据启动输出中的本机地址打开控制台；结束后运行 `stop.cmd`。Browser MCP 需要额外安装 Node.js 22 和浏览器，可通过 `install-browser.cmd` 配置。详细步骤见[安装与使用](docs/INSTALL_AND_USAGE_zh.md)；本机 MCP 客户端接入配置见[客户端接入指南](docs/AGENT_INTEGRATION_GUIDE.md)。
+`wizard.cmd` 的公开参数：`--yes`（非交互接受终端上显示的值）、`--port <端口>`（记录控制台端口）、`--dry-run`（只显示将要写入的内容，不写文件）、`--allow-data-root-change`（换到新的空数据根，旧数据不迁移）、`--force`（`config.json` 已存在且确需重写时）。`scripts\wizard.cmd` 是另一套内部兼容入口（`agenthub_install.cli`，用 `--force-data-root` / `--keep-data-root`），不要和根目录命令的参数混用。根据启动输出中的本机地址打开控制台；结束后运行 `stop.cmd`。Browser MCP 需要额外安装 Node.js 22 和浏览器，可通过 `install-browser.cmd` 配置。详细步骤见[安装与使用](docs/INSTALL_AND_USAGE_zh.md)。
 
 首次向导只会自动初始化**全新的空数据根**。选中的目录若已有数据、但缺少 AF05 授权纪元，向导会以 `DATA_ROOT_MIGRATION_REQUIRED` 停止并保留数据。迁移前请按[已有数据根迁移步骤](docs/INSTALL_AND_USAGE_zh.md#已有数据根迁移)检查、预检并确认快照计划；不要手工创建纪元文件。
 
@@ -53,7 +53,13 @@ start.cmd
 
 ## MCP 工具（9 个）
 
-`agenthub-mcp.cmd` 以 stdio 暴露 9 个 `ah_*` 工具。它们仍走同一套 trust-root、owner 租约与每日预算门控，不会绕过本机审批：
+本机有两套互不相同的 MCP 服务，接入时不要混用：
+
+- **Worker MCP**：根目录 `agenthub-mcp.cmd`（`agenthub_workers/agenthub_mcp.py`），stdio 暴露下面 9 个 `ah_*` 工具，负责 0-Token 本地检查、跨模型审查，以及向 Worker / Advisor 派单。接入配置见[客户端接入指南](docs/AGENT_INTEGRATION_GUIDE.md)。
+- **Controller MCP**：`personal/controller/mcp_server.py`，暴露 21 个 `agenthub_*` 工具（项目登记、任务草稿、状态与产物回读），客户端配置由 `agenthub_n03 mcp generate` 生成。说明见 [MCP 工具指南](docs/MCP_GUIDE.md)。
+- **Browser MCP**（L03）：由 `install-browser.cmd` 配置的 Node.js 侧浏览器工具，不承担模型派单。
+
+Worker MCP 的 9 个工具仍走同一套 trust-root、owner 租约与每日预算门控，不会绕过本机审批：
 
 | 工具 | 作用 | 模型调用 |
 | --- | --- | --- |
