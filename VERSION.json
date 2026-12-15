@@ -1,8 +1,8 @@
 {
-  "baseline_id": "c2edd6d",
-  "baseline_label": "v0.6.1 preview candidate R17-E01 convergence baseline",
-  "build_id": "v061-r17-e01-convergence",
-  "built_at": "2026-12-15T12:24:28Z",
+  "baseline_id": "3c093fd",
+  "baseline_label": "R17 IC01 unified execution core on E01",
+  "build_id": "v061-r17-integrated-core",
+  "built_at": "2026-12-15T13:16:55Z",
   "channel": "preview",
   "compatibility": {
     "peer_rule": "release 渠道要求 build_id 完全一致；dev/preview 允许同版本不同构建并给出 WARN",
@@ -220,8 +220,8 @@
   "python_requires": ">=3.12,<3.13",
   "python_tested": "3.12.10",
   "schema": "agenthub.release/1",
-  "source_digest": "sha256:ae70f85cb76d28ad44a57e264e9b6dec5ee398bb3950bfc1ced674ec4c2fbdaf",
-  "source_file_count": 1634,
+  "source_digest": "sha256:6a5232c388f71ba44597bb4ebdcd83d73fdc758b44a45436c0b31b9bd4681ccb",
+  "source_file_count": 1681,
   "source_origin": "release-package",
   "version": "0.6.1-preview-candidate"
 }
