@@ -431,6 +431,37 @@ class QuotaState:
                 "consumes_quota": consumes, "approval_id": approval_id,
                 "remaining": remaining}
 
+    # ------------------------------------------------------------------ inspect
+    def reservation_state(self, reservation_id):
+        """Read the durable accounting + launch lifecycle view of one reservation."""
+        with self._read() as conn:
+            row = conn.execute(
+                "SELECT state, quota_source, release_reason, client, role, "
+                "operation_kind, request_key FROM reservations WHERE reservation_id=?",
+                (int(reservation_id),)).fetchone()
+            if row is None:
+                return None
+            lifecycle = conn.execute(
+                "SELECT phase, outcome, evidence FROM reservation_lifecycle "
+                "WHERE reservation_id=?", (int(reservation_id),)).fetchone()
+            started = conn.execute(
+                "SELECT 1 FROM audit WHERE reservation_id=? AND action='STARTED'",
+                (int(reservation_id),)).fetchone() is not None
+        return {
+            "reservation_id": int(reservation_id),
+            "state": row["state"],
+            "quota_source": row["quota_source"],
+            "release_reason": row["release_reason"],
+            "client": row["client"],
+            "role": row["role"],
+            "operation_kind": row["operation_kind"],
+            "request_key": row["request_key"],
+            "phase": lifecycle["phase"] if lifecycle else None,
+            "outcome": lifecycle["outcome"] if lifecycle else None,
+            "evidence": lifecycle["evidence"] if lifecycle else None,
+            "started_audit": bool(started),
+        }
+
     # ------------------------------------------------------------------ commit
     @staticmethod
     def _settle_bucket(conn, row, *, spent):
@@ -452,14 +483,17 @@ class QuotaState:
                 (reservation_id,)).fetchone()
             if row is None:
                 conn.rollback()
-                return {"ok": False, "code": "NOT_FOUND"}
+                return {"ok": False, "code": "NOT_FOUND", "action": "consume",
+                        "billable": None}
             if row["state"] == "COMMITTED":
                 conn.rollback()
                 return {"ok": True, "reservation_id": reservation_id,
-                        "state": "COMMITTED"}
+                        "state": "COMMITTED", "action": "consume",
+                        "billable": True, "already_settled": True}
             if row["state"] != "RESERVED":
                 conn.rollback()
-                return {"ok": False, "code": "RESERVATION_RELEASED"}
+                return {"ok": False, "code": "RESERVATION_RELEASED",
+                        "action": "consume", "billable": None}
 
             if row["quota_source"] == "bucket":
                 self._settle_bucket(conn, row, spent=True)
@@ -490,16 +524,25 @@ class QuotaState:
                 detail={"usage_status": usage_status,
                         "session_id": session_id, "observed_model": observed_model},
                 now=now)
-        return {"ok": True, "reservation_id": reservation_id, "state": "COMMITTED"}
+        return {"ok": True, "reservation_id": reservation_id, "state": "COMMITTED",
+                "action": "consume", "billable": True}
 
     def release_zero_token_failure(self, reservation_id, *, reason, evidence):
-        """Release a reservation for a 0-token pre-inference failure (e.g. UNAUTHENTICATED)."""
+        """Release a reservation for a 0-token pre-inference failure (e.g. UNAUTHENTICATED).
+
+        This is an explicit billing decision, not an inference from a missing
+        usage report: the caller must name a pre-inference rejection reason and
+        supply evidence.  It is valid after STARTED because a provider can
+        reject authentication before any inference is billed.
+        """
         reason_code = str(reason or "").strip().upper()
         if reason_code not in ZERO_TOKEN_NON_BILLABLE_REASONS:
-            return {"ok": False, "code": "INVALID_ZERO_TOKEN_REASON"}
+            return {"ok": False, "code": "INVALID_ZERO_TOKEN_REASON",
+                    "action": "release_zero_token", "billable": None}
         ev = str(evidence or "").strip()
         if not ev:
-            return {"ok": False, "code": "EVIDENCE_REQUIRED"}
+            return {"ok": False, "code": "EVIDENCE_REQUIRED",
+                    "action": "release_zero_token", "billable": None}
         now = self.clock()
         reservation_id = int(reservation_id)
         with self._transaction() as conn:
@@ -509,12 +552,20 @@ class QuotaState:
                 (reservation_id,),
             ).fetchone()
             if row is None:
-                return {"ok": False, "code": "NOT_FOUND"}
+                return {"ok": False, "code": "NOT_FOUND",
+                        "action": "release_zero_token", "billable": None}
             state = row["state"]
             if state in ("RELEASED", "RECONCILED_RELEASED"):
-                return {"ok": True, "reservation_id": reservation_id, "state": state}
+                return {"ok": True, "reservation_id": reservation_id, "state": state,
+                        "action": "release_zero_token", "billable": False,
+                        "already_settled": True}
             if state == "COMMITTED":
-                return {"ok": False, "code": "ALREADY_COMMITTED"}
+                return {"ok": False, "code": "ALREADY_COMMITTED",
+                        "action": "release_zero_token", "billable": True}
+            lifecycle = conn.execute(
+                "SELECT phase FROM reservation_lifecycle WHERE reservation_id=?",
+                (reservation_id,)).fetchone()
+            phase = lifecycle["phase"] if lifecycle else None
             if row["quota_source"] == "bucket":
                 self._settle_bucket(conn, row, spent=False)
             conn.execute(
@@ -537,10 +588,89 @@ class QuotaState:
                 reservation_id=reservation_id,
                 client=row["client"],
                 role=row["role"],
-                detail={"reason": reason_code, "evidence": ev},
+                detail={"reason": reason_code, "evidence": ev,
+                        "lifecycle_phase": phase, "billable": False},
                 now=now,
             )
-        return {"ok": True, "reservation_id": reservation_id, "state": "RELEASED"}
+        return {"ok": True, "reservation_id": reservation_id, "state": "RELEASED",
+                "action": "release_zero_token", "billable": False}
+
+    def _release_not_started_locked(self, conn, reservation_id, *, reason_code, ev, now):
+        """Shared body of release_not_started/resolve; caller owns the transaction."""
+        reservation_id = int(reservation_id)
+        row = conn.execute(
+            "SELECT state, quota_source, client, role, operation_kind, "
+            "request_key FROM reservations WHERE reservation_id=?",
+            (reservation_id,)).fetchone()
+        if row is None:
+            return {"ok": False, "code": "NOT_FOUND",
+                    "action": "release_not_started", "billable": None}
+        if row["state"] in ("RELEASED", "RECONCILED_RELEASED"):
+            return {"ok": True, "reservation_id": reservation_id,
+                    "state": row["state"], "action": "release_not_started",
+                    "billable": False, "already_settled": True}
+        if row["state"] == "COMMITTED":
+            return {"ok": False, "code": "ALREADY_COMMITTED",
+                    "action": "release_not_started", "billable": True}
+        if row["state"] != "RESERVED":
+            return {"ok": False, "code": "CONFLICTING_SETTLEMENT",
+                    "action": "release_not_started", "billable": None}
+        lifecycle = conn.execute(
+            "SELECT phase FROM reservation_lifecycle WHERE reservation_id=?",
+            (reservation_id,)).fetchone()
+        phase = lifecycle["phase"] if lifecycle else None
+        started = conn.execute(
+            "SELECT 1 FROM audit WHERE reservation_id=? AND action='STARTED'",
+            (reservation_id,)).fetchone() is not None
+        if started or phase == "STARTED":
+            return {"ok": False, "code": "ALREADY_STARTED",
+                    "action": "release_not_started", "billable": True,
+                    "lifecycle_phase": phase}
+        if phase not in (None, "LAUNCHING", "UNCERTAIN"):
+            return {"ok": False, "code": "CONFLICTING_LIFECYCLE",
+                    "action": "release_not_started", "billable": None,
+                    "lifecycle_phase": phase}
+        if row["quota_source"] == "bucket":
+            self._settle_bucket(conn, row, spent=False)
+        conn.execute(
+            "UPDATE reservations SET state='RELEASED', updated_at=?, "
+            "release_reason=? WHERE reservation_id=?",
+            (now, "NOT_STARTED:" + reason_code, reservation_id))
+        conn.execute(
+            "INSERT INTO reservation_lifecycle "
+            "(reservation_id,phase,outcome,evidence,updated_at) VALUES (?,'SETTLED','not_started_refused',?,?) "
+            "ON CONFLICT(reservation_id) DO UPDATE SET phase='SETTLED', "
+            "outcome='not_started_refused',evidence=excluded.evidence,updated_at=excluded.updated_at",
+            (reservation_id, ev, now))
+        self._audit(
+            conn, "RELEASED_NOT_STARTED",
+            operation_kind=row["operation_kind"],
+            request_key=row["request_key"],
+            reservation_id=reservation_id, client=row["client"],
+            role=row["role"],
+            detail={"reason": reason_code, "evidence": ev,
+                    "lifecycle_phase": phase, "billable": False},
+            now=now)
+        return {"ok": True, "reservation_id": reservation_id, "state": "RELEASED",
+                "action": "release_not_started", "billable": False}
+
+    def release_not_started(self, reservation_id, *, reason, evidence):
+        """Release a reservation only on positive proof that no process started.
+
+        ``evidence`` is mandatory and must come from the execution layer
+        (adapter start envelope / Host broker state), never from a missing
+        STARTED audit.  A reservation whose lifecycle reached STARTED, or that
+        has a STARTED audit row, can never be released here: the provider may
+        have been billed even when the response or usage was lost.
+        """
+        reason_code = str(reason or "NOT_STARTED").strip().upper()
+        ev = str(evidence or "").strip()
+        if not ev:
+            return {"ok": False, "code": "EVIDENCE_REQUIRED",
+                    "action": "release_not_started", "billable": None}
+        with self._transaction() as conn:
+            return self._release_not_started_locked(
+                conn, reservation_id, reason_code=reason_code, ev=ev, now=self.clock())
 
     def reconcile_uncertain_reservations(
         self,
@@ -550,44 +680,88 @@ class QuotaState:
         evidence="",
         stale_after_seconds=0,
         reservation_id=None,
+        allow_launching=False,
     ):
-        """Idempotently settle RESERVED/UNCERTAIN reservations (released or consumed)."""
+        """Idempotently settle RESERVED reservations on explicit operator evidence.
+
+        Default scope is unchanged: bulk reconciliation only touches lifecycle
+        ``UNCERTAIN`` rows; a targeted decision may also touch a reservation
+        that never entered the launch lifecycle.
+
+        ``allow_launching=True`` is the repair path for an old reservation that
+        is stuck in ``LAUNCHING`` because the previous code refused to settle it
+        after an explicit start refusal.  It is only honoured for a targeted
+        ``released`` decision, requires caller evidence, and still refuses a row
+        that carries a STARTED audit: absence of that audit is never treated as
+        proof of non-start by itself.
+        """
         norm_outcome = str(outcome or "").strip().lower()
         if norm_outcome not in ("released", "consumed"):
             return {"ok": False, "code": "INVALID_OUTCOME"}
         ev = str(evidence or "").strip()
         if not ev:
             return {"ok": False, "code": "EVIDENCE_REQUIRED"}
+        if allow_launching and (reservation_id is None or norm_outcome != "released"):
+            return {"ok": False, "code": "TARGETED_RELEASE_REQUIRED"}
         now = self.clock()
         cutoff = now - float(stale_after_seconds) if float(stale_after_seconds or 0) > 0 else None
         settled_ids: list[int] = []
+        skipped_started: list[int] = []
+        skipped_phase: list[dict] = []
         with self._transaction() as conn:
-            query = "SELECT reservation_id, client, role, quota_source, operation_kind, request_key, created_at FROM reservations WHERE state='RESERVED'"
-            # RESERVED is also the accounting state during a live launch.
-            # Only a targeted decision may settle a pre-launch reservation.
-            query += """ AND (EXISTS (
-                SELECT 1 FROM reservation_lifecycle AS l
-                WHERE l.reservation_id=reservations.reservation_id AND l.phase='UNCERTAIN'
-            ) OR (? AND NOT EXISTS (
-                SELECT 1 FROM reservation_lifecycle AS l
-                WHERE l.reservation_id=reservations.reservation_id
-            )))"""
-            params: list[object] = [int(reservation_id is not None)]
+            query = (
+                "SELECT r.reservation_id, r.client, r.role, r.quota_source, "
+                "r.operation_kind, r.request_key, r.created_at, "
+                "l.phase AS lifecycle_phase, "
+                "EXISTS(SELECT 1 FROM audit a WHERE a.reservation_id=r.reservation_id "
+                "AND a.action='STARTED') AS started_audit "
+                "FROM reservations r LEFT JOIN reservation_lifecycle l "
+                "ON l.reservation_id=r.reservation_id WHERE r.state='RESERVED'")
+            params: list[object] = []
             if client:
-                query += " AND client=?"
+                query += " AND r.client=?"
                 params.append(str(client))
             if reservation_id is not None:
-                query += " AND reservation_id=?"
+                query += " AND r.reservation_id=?"
                 params.append(int(reservation_id))
             if cutoff is not None:
-                query += " AND created_at <= ?"
+                query += " AND r.created_at <= ?"
                 params.append(cutoff)
             rows = conn.execute(query, tuple(params)).fetchall()
             for row in rows:
                 rid = int(row["reservation_id"])
+                phase = row["lifecycle_phase"]
+                started = bool(row["started_audit"])
+                if norm_outcome == "released" and started:
+                    # A STARTED audit is positive evidence of a launch; a
+                    # missing receipt is not evidence of the opposite.
+                    skipped_started.append(rid)
+                    continue
+                if reservation_id is None:
+                    # Bulk mode never guesses: only an explicit UNCERTAIN phase.
+                    if phase != "UNCERTAIN":
+                        continue
+                else:
+                    if phase is None:
+                        pass
+                    elif phase == "UNCERTAIN":
+                        pass
+                    elif phase == "LAUNCHING":
+                        if not allow_launching:
+                            skipped_phase.append({"reservation_id": rid, "phase": phase})
+                            continue
+                    elif phase == "STARTED":
+                        skipped_phase.append({"reservation_id": rid, "phase": phase})
+                        continue
+                    else:
+                        skipped_phase.append({"reservation_id": rid, "phase": phase})
+                        continue
                 if norm_outcome == "released":
                     if row["quota_source"] == "bucket":
                         self._settle_bucket(conn, row, spent=False)
+                    reconciled_outcome = (
+                        "reconciled_not_started" if phase in ("LAUNCHING", "UNCERTAIN")
+                        else "reconciled_released")
                     conn.execute(
                         "UPDATE reservations SET state='RECONCILED_RELEASED', updated_at=?, "
                         "release_reason=? WHERE reservation_id=?",
@@ -595,20 +769,22 @@ class QuotaState:
                     )
                     conn.execute(
                         "INSERT INTO reservation_lifecycle "
-                        "(reservation_id,phase,outcome,evidence,updated_at) VALUES (?,'SETTLED','reconciled_released',?,?) "
+                        "(reservation_id,phase,outcome,evidence,updated_at) VALUES (?,'SETTLED',?,?,?) "
                         "ON CONFLICT(reservation_id) DO UPDATE SET phase='SETTLED', "
-                        "outcome='reconciled_released',evidence=excluded.evidence,updated_at=excluded.updated_at",
-                        (rid, ev, now),
+                        "outcome=excluded.outcome,evidence=excluded.evidence,updated_at=excluded.updated_at",
+                        (rid, reconciled_outcome, ev, now),
                     )
                     self._audit(
                         conn,
-                        "RECONCILED_RELEASED",
+                        "RECONCILED_NOT_STARTED" if reconciled_outcome == "reconciled_not_started"
+                        else "RECONCILED_RELEASED",
                         operation_kind=row["operation_kind"],
                         request_key=row["request_key"],
                         reservation_id=rid,
                         client=row["client"],
                         role=row["role"],
-                        detail={"evidence": ev},
+                        detail={"evidence": ev, "lifecycle_phase": phase,
+                                "billable": False},
                         now=now,
                     )
                 else:
@@ -638,7 +814,7 @@ class QuotaState:
                         reservation_id=rid,
                         client=row["client"],
                         role=row["role"],
-                        detail={"evidence": ev},
+                        detail={"evidence": ev, "lifecycle_phase": phase},
                         now=now,
                     )
                 settled_ids.append(rid)
@@ -651,6 +827,8 @@ class QuotaState:
             "outcome": norm_outcome,
             "settled": len(settled_ids),
             "reservation_ids": settled_ids,
+            "skipped_started": skipped_started,
+            "skipped_phase": skipped_phase,
             "remaining_reserved": remaining_reserved,
         }
 
@@ -665,21 +843,25 @@ class QuotaState:
                 (reservation_id,)).fetchone()
             if row is None:
                 conn.rollback()
-                return {"ok": False, "code": "NOT_FOUND"}
+                return {"ok": False, "code": "NOT_FOUND", "action": "release",
+                        "billable": None}
             lifecycle = conn.execute(
                 "SELECT phase FROM reservation_lifecycle WHERE reservation_id=?",
                 (reservation_id,)).fetchone()
             if lifecycle and lifecycle["phase"] in ("LAUNCHING", "STARTED", "UNCERTAIN"):
                 conn.rollback()
-                return {"ok": False, "code": "RECONCILE_REQUIRED"}
+                return {"ok": False, "code": "RECONCILE_REQUIRED",
+                        "action": "release", "billable": None}
             state = row["state"]
             if state == "COMMITTED":
                 conn.rollback()
-                return {"ok": False, "code": "ALREADY_COMMITTED"}
+                return {"ok": False, "code": "ALREADY_COMMITTED",
+                        "action": "release", "billable": True}
             if state != "RESERVED":
                 conn.rollback()
                 return {"ok": True, "reservation_id": reservation_id,
-                        "state": state}
+                        "state": state, "action": "release", "billable": False,
+                        "already_settled": True}
             if row["quota_source"] == "bucket":
                 self._settle_bucket(conn, row, spent=False)
             conn.execute(
@@ -691,7 +873,8 @@ class QuotaState:
                 request_key=row["request_key"], reservation_id=reservation_id,
                 client=row["client"], role=row["role"],
                 detail={"reason": reason}, now=now)
-        return {"ok": True, "reservation_id": reservation_id, "state": "RELEASED"}
+        return {"ok": True, "reservation_id": reservation_id, "state": "RELEASED",
+                "action": "release", "billable": False}
 
     # ---------------------------------------------------------------- reconcile
     def stale_reservations(self, stale_after_seconds=600):
@@ -753,49 +936,59 @@ class QuotaState:
         return self._launch_phase(reservation_id, "UNCERTAIN")
 
     def resolve(self, reservation_id, outcome, *, evidence):
-        """Settle one reservation atomically with required evidence."""
+        """Settle one reservation atomically with required evidence.
+
+        ``not_started`` is the explicit-refusal path and carries the same
+        STARTED guard as :meth:`release_not_started`.  ``consumed`` records the
+        opposite decision: a model call may have been billed, so the bucket is
+        spent even when the usage report is UNKNOWN.
+        """
         if outcome not in ("consumed", "not_started") or not isinstance(evidence, str) or not evidence.strip():
             return {"ok": False, "code": "EVIDENCE_REQUIRED"}
         now = self.clock()
+        reservation_id = int(reservation_id)
+        if outcome == "not_started":
+            with self._transaction() as conn:
+                return self._release_not_started_locked(
+                    conn, reservation_id, reason_code="OPERATOR_NOT_STARTED",
+                    ev=evidence.strip(), now=now)
         with self._transaction() as conn:
             row = conn.execute(
                 "SELECT * FROM reservations WHERE reservation_id=?",
-                (int(reservation_id),)).fetchone()
+                (reservation_id,)).fetchone()
             if row is None:
-                return {"ok": False, "code": "NOT_FOUND"}
-            terminal = "COMMITTED" if outcome == "consumed" else "RELEASED"
+                return {"ok": False, "code": "NOT_FOUND",
+                        "action": "consume", "billable": None}
+            terminal = "COMMITTED"
             if row["state"] == terminal:
-                return {"ok": True, "state": terminal}
+                return {"ok": True, "state": terminal, "action": "consume",
+                        "billable": True, "already_settled": True}
             if row["state"] != "RESERVED":
-                return {"ok": False, "code": "CONFLICTING_SETTLEMENT"}
-            started = conn.execute(
-                "SELECT 1 FROM audit WHERE reservation_id=? AND action='STARTED'",
-                (int(reservation_id),)).fetchone()
-            if outcome == "not_started" and started:
-                return {"ok": False, "code": "ALREADY_STARTED"}
+                return {"ok": False, "code": "CONFLICTING_SETTLEMENT",
+                        "action": "consume", "billable": None}
             if row["quota_source"] == "bucket":
-                self._settle_bucket(conn, row, spent=outcome == "consumed")
-            if outcome == "consumed":
-                conn.execute(
-                    "INSERT OR IGNORE INTO usage_records "
-                    "(reservation_id,usage_status,reported_at) VALUES (?,'UNKNOWN',?)",
-                    (int(reservation_id), now))
+                self._settle_bucket(conn, row, spent=True)
             conn.execute(
-                "UPDATE reservations SET state=?,updated_at=?,release_reason=? "
+                "INSERT OR IGNORE INTO usage_records "
+                "(reservation_id,usage_status,reported_at) VALUES (?,'UNKNOWN',?)",
+                (reservation_id, now))
+            conn.execute(
+                "UPDATE reservations SET state=?,updated_at=?,release_reason=NULL "
                 "WHERE reservation_id=?",
-                (terminal, now, evidence if outcome == "not_started" else None,
-                 int(reservation_id)))
+                (terminal, now, reservation_id))
             conn.execute(
                 "INSERT INTO reservation_lifecycle "
                 "(reservation_id,phase,outcome,evidence,updated_at) VALUES (?,'SETTLED',?,?,?) "
                 "ON CONFLICT(reservation_id) DO UPDATE SET phase='SETTLED', "
                 "outcome=excluded.outcome,evidence=excluded.evidence,updated_at=excluded.updated_at",
-                (int(reservation_id), outcome, evidence, now))
-            self._audit(conn, "RECONCILED_" + outcome.upper(),
+                (reservation_id, outcome, evidence, now))
+            self._audit(conn, "RECONCILED_CONSUMED",
                         request_key=row["request_key"],
-                        reservation_id=int(reservation_id), client=row["client"],
-                        role=row["role"], detail={"evidence": evidence}, now=now)
-        return {"ok": True, "state": terminal}
+                        reservation_id=reservation_id, client=row["client"],
+                        role=row["role"],
+                        detail={"evidence": evidence, "billable": True}, now=now)
+        return {"ok": True, "state": terminal, "action": "consume",
+                "billable": True}
 
     # ------------------------------------------------------------------ circuit
     def circuit(self, client, failure_class):

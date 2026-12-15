@@ -141,6 +141,64 @@ def _envelope_status(value) -> str:
     return str((value or {}).get("status") or (value or {}).get("state") or "").upper()
 
 
+def _start_outcome(value) -> str:
+    """Read the adapter's explicit statement about process creation.
+
+    Only an adapter-produced marker counts.  A missing marker is UNKNOWN, not
+    NOT_STARTED: a lost start receipt cannot prove that no process exists.
+    """
+    if not isinstance(value, dict):
+        return "UNKNOWN"
+    data = value.get("data") if isinstance(value.get("data"), dict) else {}
+    marker = str(data.get("start_outcome") or "").strip().upper()
+    if marker in {"NOT_STARTED", "STARTED", "STARTED_UNVERIFIED", "UNKNOWN"}:
+        return marker
+    return "UNKNOWN"
+
+
+def _start_evidence(value, outcome: str) -> str:
+    envelope = value if isinstance(value, dict) else {}
+    return "start_outcome=%s;status=%s;reason=%s" % (
+        outcome, _envelope_status(envelope) or "UNKNOWN",
+        str(envelope.get("reason_code") or "UNKNOWN"))
+
+
+def _has_launch_evidence(value) -> bool:
+    if not isinstance(value, dict):
+        return False
+    data = value.get("data") if isinstance(value.get("data"), dict) else {}
+    launch = data.get("launch")
+    if isinstance(launch, dict) and launch:
+        return True
+    if value.get("launch_id") or data.get("launch_id"):
+        return True
+    if data.get("host_fact_verified") is True:
+        return True
+    return False
+
+
+def _explicit_start_refusal(value, outcome: str, status: str) -> bool:
+    """Positive non-start evidence from the adapter's synchronous start result.
+
+    A marked NOT_STARTED is authoritative.  Legacy adapters that predate the
+    marker can still refuse synchronously with BLOCKED/REJECTED (validation,
+    broker admission, TTY, missing executable) or the base adapter's
+    ``FAILED/PROCESS_NOT_STARTED``.  Those are explicit adapter statements.  A
+    bare missing STARTED audit is never used here.
+    """
+    if status in {"STARTED", "RUNNING"} or _has_launch_evidence(value):
+        return False
+    if outcome == "NOT_STARTED":
+        return True
+    if outcome in {"STARTED", "STARTED_UNVERIFIED"}:
+        return False
+    if status in {"BLOCKED", "REJECTED", "MANUAL_REQUIRED"}:
+        return True
+    if status == "FAILED" and str((value or {}).get("reason_code") or "").upper() == "PROCESS_NOT_STARTED":
+        return True
+    return False
+
+
 def _run_root(adapter, task) -> Path:
     return Path(adapter._run_root(task))
 
@@ -349,6 +407,9 @@ def _public_result(task: dict, *, status: str, reason: str, detail: str = "",
         "stderr_tail": str(stderr_tail or ""),
         "launch": launch,
         "launch_started": _envelope_status(launch) in {"STARTED", "RUNNING"},
+        "launch_verified": bool(
+            (((launch or {}).get("data") or {}).get("launch") or {}).get("host_fact_verified")),
+        "start_outcome": (_start_outcome(launch) if isinstance(launch, dict) else None),
         "quota_reservation_id": (gate_result or {}).get("reservation_id"),
         "authorization": gate_result,
         "host_broker_proof": host_broker_proof,
@@ -871,76 +932,124 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
     try:
         adapter = _adapter(key, config, broker_obj, state_root, gate)
     except (ClientUnavailable, GateError) as exc:
-        gate.settle(status="BLOCKED", launched=False, evidence="adapter unavailable")
-        return _public_result(
+        settlement = gate.settle(status="BLOCKED", launched=False,
+                                 start_outcome="NOT_STARTED",
+                                 evidence="adapter unavailable before launch")
+        result = _public_result(
             task, status="BLOCKED",
             reason=getattr(exc, "code", "ADAPTER_UNAVAILABLE"),
             detail=getattr(exc, "detail", str(exc)),
             gate_result=gate_result, requested_model=model,
             host_broker_proof=broker_report.get("proof"), test_only=test_only,
         )
+        result["quota_settlement"] = settlement
+        return result
     except Exception as exc:  # noqa: BLE001 - adapter construction is a closed gate
-        gate.settle(status="BLOCKED", launched=False, evidence="adapter construction failed")
-        return _public_result(
+        settlement = gate.settle(status="BLOCKED", launched=False,
+                                 start_outcome="NOT_STARTED",
+                                 evidence="adapter construction failed before launch")
+        result = _public_result(
             task, status="BLOCKED", reason="ADAPTER_CONSTRUCTION_FAILED",
             detail="%s: %s" % (type(exc).__name__, str(exc)[:240]),
             gate_result=gate_result, requested_model=model,
             host_broker_proof=broker_report.get("proof"), test_only=test_only,
         )
+        result["quota_settlement"] = settlement
+        return result
 
     prepared = adapter.prepare(task)
     if _envelope_status(prepared) != "PREPARED":
-        gate.settle(status=_envelope_status(prepared) or "BLOCKED", launched=False,
-                    evidence="prepare refused")
-        return _public_result(
+        settlement = gate.settle(status=_envelope_status(prepared) or "BLOCKED",
+                                 launched=False, start_outcome="NOT_STARTED",
+                                 evidence="prepare refused before launch")
+        result = _public_result(
             task, status="BLOCKED",
             reason=(prepared or {}).get("reason_code") or "PREPARE_FAILED",
             detail=(prepared or {}).get("reason_detail") or "",
             gate_result=gate_result, launch=prepared, requested_model=model,
             host_broker_proof=broker_report.get("proof"), test_only=test_only,
         )
+        result["quota_settlement"] = settlement
+        return result
 
     sent = gate.mark_sent(transport=config.get("preferred_transport") or spec.transport)
     if not sent.get("ok"):
-        gate.settle(status="BLOCKED", launched=False, evidence="duplicate send refused")
-        return _public_result(
+        settlement = gate.settle(status="BLOCKED", launched=False,
+                                 start_outcome="UNKNOWN",
+                                 evidence="duplicate send refused; prior send boundary state unknown")
+        result = _public_result(
             task, status="REJECTED", reason="DUPLICATE_SEND_REFUSED",
             detail="transport switch cannot send a second process",
             gate_result=gate_result, requested_model=model,
             host_broker_proof=broker_report.get("proof"), test_only=test_only,
         )
+        result["quota_settlement"] = settlement
+        return result
     begin = gate.begin_launch()
     if not begin.get("ok"):
-        gate.settle(status="BLOCKED", launched=False, evidence="begin_launch refused")
-        return _public_result(
+        settlement = gate.settle(status="BLOCKED", launched=False,
+                                 start_outcome="UNKNOWN",
+                                 evidence="begin_launch refused; another launch may own the reservation")
+        result = _public_result(
             task, status="BLOCKED", reason="BUDGET_LIFECYCLE_REFUSED",
             detail=str(begin.get("code") or "begin_launch"),
             gate_result=gate_result, requested_model=model,
             host_broker_proof=broker_report.get("proof"), test_only=test_only,
         )
-    # The send boundary has been crossed. A missing or non-running
+        result["quota_settlement"] = settlement
+        return result
+    # The send boundary has been crossed. Only an explicit adapter statement
+    # that no process was created may release quota; a missing or non-running
     # acknowledgement cannot authorize a retry or a refund, even without usage.
     try:
         started = adapter.start(task)
-    except Exception:
-        started = {"status": "UNCERTAIN", "reason_code": "START_ACK_LOST"}
-    if not isinstance(started, dict) or _envelope_status(started) not in {"STARTED", "RUNNING"}:
-        launch_doc = (
-            started if isinstance(started, dict)
-            else {"status": "UNCERTAIN", "reason_code": "START_ACK_LOST"}
-        )
-        settlement = gate.settle(status="UNCERTAIN", launched=False,
-                                 evidence="start not confirmed")
+    except Exception as exc:  # noqa: BLE001 - the call may have reached the broker
+        started = {"status": "UNCERTAIN", "reason_code": "START_ACK_LOST",
+                   "reason_detail": "%s: %s" % (type(exc).__name__, str(exc)[:200]),
+                   "data": {"start_outcome": "UNKNOWN"}}
+    if not isinstance(started, dict):
+        started = {"status": "UNCERTAIN", "reason_code": "START_ACK_LOST",
+                   "data": {"start_outcome": "UNKNOWN"}}
+    launch_status = _envelope_status(started)
+    outcome = _start_outcome(started)
+    explicit_not_started = _explicit_start_refusal(started, outcome, launch_status)
+    if explicit_not_started:
+        terminal_status = launch_status if launch_status in {
+            "BLOCKED", "FAILED", "REJECTED", "MANUAL_REQUIRED"} else "BLOCKED"
+        settlement = gate.settle(
+            status=terminal_status, launched=False,
+            start_outcome="NOT_STARTED" if outcome != "NOT_STARTED" else outcome,
+            evidence=_start_evidence(started, "NOT_STARTED"),
+            reason_code=str(started.get("reason_code") or terminal_status))
         result = _public_result(
-            task, status="UNCERTAIN",
-            reason=launch_doc.get("reason_code") or "START_UNCONFIRMED",
-            detail=launch_doc.get("reason_detail") or "",
-            gate_result=gate_result, launch=launch_doc, requested_model=model,
+            task, status=terminal_status,
+            reason=started.get("reason_code") or "PROCESS_NOT_STARTED",
+            detail=started.get("reason_detail") or "",
+            gate_result=gate_result, launch=started, requested_model=model,
             host_broker_proof=broker_report.get("proof"), test_only=test_only,
         )
-        result.update(quota_settlement=settlement, launch_started=None, real_model_request=None)
+        result.update(quota_settlement=settlement, launch_started=False,
+                      launch_verified=False, real_model_request=False)
         history.append_history(project, result)
         return result
+    if outcome not in {"STARTED", "STARTED_UNVERIFIED"} and launch_status not in {"STARTED", "RUNNING"}:
+        settlement = gate.settle(status="UNCERTAIN", launched=False,
+                                 start_outcome="UNKNOWN",
+                                 evidence=_start_evidence(started, outcome))
+        result = _public_result(
+            task, status="UNCERTAIN",
+            reason=started.get("reason_code") or "START_UNCONFIRMED",
+            detail=started.get("reason_detail") or "",
+            gate_result=gate_result, launch=started, requested_model=model,
+            host_broker_proof=broker_report.get("proof"), test_only=test_only,
+        )
+        result.update(quota_settlement=settlement, launch_started=None,
+                      launch_verified=False, real_model_request=None)
+        history.append_history(project, result)
+        return result
+    # A verified or broker-asserted launch: record STARTED even when the
+    # receipt could not be verified. Quota must be consumed until a terminal or
+    # explicit zero-token decision exists.
     gate.confirm_started()
 
     deadline = time.monotonic() + timeout
@@ -1024,7 +1133,9 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
     usage = normalized.get("usage") or {}
     settle = gate.settle(status=status, launched=True, usage=usage,
                          session_id=session_id, observed_model=reported_model,
-                         evidence="l01 bridge terminal", reason_code=reason)
+                         evidence=_start_evidence(started, outcome or "STARTED"),
+                         reason_code=reason,
+                         start_outcome=outcome if outcome in {"STARTED", "STARTED_UNVERIFIED"} else "STARTED")
     # Missing usage cannot establish zero cost. Leave uncertain reservations
     # with the existing quota owner until explicit reconciliation.
     if session_id:

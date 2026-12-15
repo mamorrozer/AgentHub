@@ -5,6 +5,62 @@ from agenthub_workers import trust_policy
 from l01 import bridge
 
 
+def _positive_usage_reported(result: dict) -> bool:
+    """Any positive token or cost observation blocks a daily refund."""
+    usage = result.get("usage")
+    if not isinstance(usage, dict):
+        return False
+    for key in ("input_tokens", "output_tokens", "total_tokens"):
+        value = usage.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0:
+            return True
+    for key in ("total_cost_usd", "cost_usd", "cost", "amount_usd"):
+        value = usage.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0:
+            return True
+    provider_cost = usage.get("provider_reported_cost")
+    if isinstance(provider_cost, dict):
+        value = provider_cost.get("amount")
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0:
+            return True
+    return False
+
+
+def _daily_refund_decision(result: dict) -> tuple[bool, str]:
+    """One rule for both budget layers.
+
+    The L01 settlement is authoritative: it already distinguishes a positive
+    start refusal / zero-token pre-inference rejection from an unknown launch.
+    Falling back to status+launch flags is only for results that never acquired
+    a reservation (pre-gate refusals).
+    """
+    if _positive_usage_reported(result):
+        return False, "POSITIVE_USAGE_REPORTED"
+    settlement = result.get("quota_settlement")
+    if isinstance(settlement, dict):
+        disposition = str(settlement.get("billing_disposition") or "").strip().upper()
+        if "daily_refund_eligible" in settlement:
+            return bool(settlement.get("daily_refund_eligible")), disposition or "SETTLEMENT"
+        if disposition in {"NOT_STARTED", "NON_BILLABLE_ZERO_TOKEN"}:
+            return True, disposition
+        if disposition:
+            return False, disposition
+    if result.get("launch_started") is True or result.get("launch_verified") is True:
+        # Legacy bridge result without a settlement object: only an explicit
+        # pre-inference rejection may refund after a launch.
+        from tools.engineering_ops.quota_state import ZERO_TOKEN_NON_BILLABLE_REASONS
+        reason = str(result.get("reason_code") or "").strip().upper()
+        status = str(result.get("status") or "").strip().upper()
+        if status in {"BLOCKED", "FAILED", "REJECTED"} and reason in ZERO_TOKEN_NON_BILLABLE_REASONS:
+            return True, "NON_BILLABLE_ZERO_TOKEN"
+        return False, "LAUNCH_STARTED"
+    if result.get("quota_reservation_id") is None and result.get("launch") is None:
+        status = str(result.get("status") or "").strip().upper()
+        if status in {"BLOCKED", "REJECTED", "FAILED", "MANUAL_REQUIRED"}:
+            return True, "PRE_GATE_NOT_STARTED"
+    return False, "UNKNOWN"
+
+
 def execute_owner_step(request: dict, *, delivery_tree: Path | None = None) -> dict:
     """Internal entry point for a normalized one-launch owner request."""
     project = Path(request["project"])
@@ -30,24 +86,20 @@ def execute_owner_step(request: dict, *, delivery_tree: Path | None = None) -> d
                                        detail=str(exc), requested_model=model, test_only=False)
         result["model_requests"] = 0
         return result
-    res_status = str(result.get("status") or "")
-    res_reason = str(result.get("reason_code") or "").strip().upper()
-    usage = result.get("usage")
-    has_positive_tokens = isinstance(usage, dict) and any(
-        isinstance(usage.get(k), (int, float)) and usage.get(k) > 0
-        for k in ("input_tokens", "output_tokens", "total_tokens")
-    )
-    from tools.engineering_ops.quota_state import ZERO_TOKEN_NON_BILLABLE_REASONS
-    # A rejected artifact can follow a billable launch. Lost responses and
-    # UNCERTAIN outcomes must retain the daily debit even without usage.
-    launch_confirmed = result.get("launch_started") is True or result.get("launch") is not None
-    non_billable = res_status in ("BLOCKED", "REJECTED", "FAILED") and (
-        res_reason in ZERO_TOKEN_NON_BILLABLE_REASONS
-        or (
-            not launch_confirmed
-            and (res_status in ("BLOCKED", "REJECTED") or res_reason == "START_FAILED")
-        )
-    )
-    if non_billable and not has_positive_tokens and debit is not None:
-        trust_policy.refund_daily_debit(debit)
+    refund, disposition = _daily_refund_decision(result)
+    result["daily_billing_disposition"] = disposition
+    if refund and debit is not None:
+        try:
+            trust_policy.refund_daily_debit(debit)
+            result["daily_refund"] = {"ok": True, "disposition": disposition}
+        except Exception as exc:  # noqa: BLE001 - keep the result, record the gap
+            result["daily_refund"] = {
+                "ok": False, "disposition": disposition,
+                "error": "%s: %s" % (type(exc).__name__, str(exc)[:240]),
+            }
+    else:
+        result["daily_refund"] = {
+            "ok": False, "refunded": False, "disposition": disposition,
+            "reason": "not_eligible" if not refund else "no_debit",
+        }
     return result

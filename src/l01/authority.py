@@ -172,14 +172,28 @@ class AuthorityGate:
                     "reservation_id": decision.get("reservation_id"),
                 }
             self.decision = decision
-            self._save({
+            document = {
                 "schema": SCHEMA, "allowed": True, "attempt_key": self.key,
                 "client": self.client, "fingerprint": self.fingerprint,
                 "origin": self.origin, "model": self.model,
                 "reasoning_effort": self.reasoning_effort,
                 "decision": decision, "reservation_id": decision.get("reservation_id"),
                 "transport": transport, "sent": False,
-            })
+            }
+            try:
+                self._save(document)
+            except Exception:
+                # The quota row may already exist but the gate document never
+                # became durable; no send can follow, so release on positive
+                # local evidence instead of leaving a lost reservation.
+                try:
+                    from personal import quota as quota_layer
+                    quota_layer.release_not_started(
+                        decision, reason="GATE_SAVE_FAILED",
+                        evidence="quota reserved but gate document write failed before send")
+                except Exception:  # noqa: BLE001 - preserve the original failure
+                    pass
+                raise
             return {
                 "schema": SCHEMA, "allowed": True, "code": "RESERVED",
                 "reason": "one authorization + one quota reservation",
@@ -215,51 +229,182 @@ class AuthorityGate:
         return quota.confirm_started(self._quota_decision(decision)) if decision.get("allowed") else {
             "ok": False, "code": "NO_RESERVATION"}
 
+    @staticmethod
+    def _usage_accounting(usage: dict | None) -> dict:
+        """Token totals and reported cost are observations, never a billing proof."""
+        total_tokens = 0
+        reported_cost = 0.0
+        cost_reported = False
+        if isinstance(usage, dict):
+            for key in ("input_tokens", "output_tokens", "total_tokens"):
+                value = usage.get(key)
+                if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0:
+                    total_tokens += int(value)
+            for key in ("total_cost_usd", "cost_usd", "cost", "amount_usd"):
+                value = usage.get(key)
+                if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0:
+                    cost_reported = True
+                    reported_cost = max(reported_cost, float(value))
+            provider_cost = usage.get("provider_reported_cost")
+            if isinstance(provider_cost, dict):
+                value = provider_cost.get("amount")
+                if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0:
+                    cost_reported = True
+                    reported_cost = max(reported_cost, float(value))
+        return {"total_tokens": total_tokens,
+                "positive_tokens": total_tokens > 0,
+                "cost_reported": cost_reported,
+                "reported_cost": reported_cost,
+                "positive_cost": cost_reported and reported_cost > 0}
+
+    @staticmethod
+    def _settlement(action: str, result: dict, *, status: str,
+                    start_outcome: str, settled: bool, billable,
+                    disposition: str, usage: dict) -> dict:
+        return {
+            "schema": "agenthub.l01.settlement/1",
+            "action": action,
+            "settled": bool(settled),
+            "status": status,
+            "start_outcome": start_outcome or "UNKNOWN",
+            "billable": billable,
+            "billing_disposition": disposition,
+            "daily_refund_eligible": disposition in {
+                "NOT_STARTED", "NON_BILLABLE_ZERO_TOKEN"},
+            "usage": usage,
+            "result": result,
+        }
+
     def settle(self, *, status: str, launched: bool, usage: dict | None = None,
                session_id: str | None = None, observed_model: str | None = None,
-               evidence: str = "", reason_code: str = "") -> dict:
+               evidence: str = "", reason_code: str = "",
+               start_outcome: str = "") -> dict:
+        """Settle the attempt's single reservation exactly once.
+
+        ``start_outcome`` is the execution layer's explicit statement about
+        process creation: NOT_STARTED (positive refusal), STARTED,
+        STARTED_UNVERIFIED (broker asserted a launch but the receipt did not
+        verify), or UNKNOWN (receipt lost / transport failure).  Missing
+        evidence is never upgraded to NOT_STARTED.
+        """
         from tools.engineering_ops.quota_state import ZERO_TOKEN_NON_BILLABLE_REASONS
 
-        decision = self.decision or (self._load().get("decision") or {})
-        if not decision.get("allowed"):
-            return {"settled": False, "reason": "no reservation"}
-        qdec = self._quota_decision(decision)
-        total_tokens = 0
-        if isinstance(usage, dict):
-            for k in ("input_tokens", "output_tokens", "total_tokens"):
-                v = usage.get(k)
-                if isinstance(v, (int, float)) and v > 0:
-                    total_tokens += int(v)
-        norm_reason = str(reason_code or "").strip().upper()
-        if status in ("BLOCKED", "FAILED", "REJECTED") and norm_reason in ZERO_TOKEN_NON_BILLABLE_REASONS and total_tokens == 0:
-            result = quota.release_zero_token_failure(
-                qdec,
-                reason=norm_reason,
-                evidence=evidence or norm_reason,
-            )
-            self._save_outcome(status, result)
-            return {"settled": True, "action": "release_zero_token", "result": result}
-        if status == "UNCERTAIN":
-            # LAUNCHING and STARTED both admit UNCERTAIN. Neither permits
-            # inference of non-start from a transport failure.
-            result = quota.uncertain(qdec)
-            self._save_outcome(status, result)
-            return {"settled": False, "action": "uncertain", "result": result}
-        if not launched:
-            result = quota.abort(qdec, reason=status or "NOT_STARTED")
-            self._save_outcome(status, result)
-            return {"settled": True, "action": "release", "result": result}
-        result = quota.complete(qdec, usage=usage, session_id=session_id,
-                                observed_model=observed_model)
-        self._save_outcome(status, result)
-        return {"settled": True, "action": "consume", "result": result}
-
-    def _save_outcome(self, status, result):
         document = self._load()
-        document["terminal"] = {
-            "status": status, "result": result,
+        prior_terminal = document.get("terminal")
+        if isinstance(prior_terminal, dict) and isinstance(prior_terminal.get("settlement"), dict):
+            return dict(prior_terminal["settlement"], idempotent=True)
+        decision = self.decision or (document.get("decision") or {})
+        if not decision.get("allowed"):
+            return {"schema": "agenthub.l01.settlement/1", "settled": False,
+                    "action": "noop", "billing_disposition": "NO_RESERVATION",
+                    "billable": None, "daily_refund_eligible": False,
+                    "reason": "no reservation"}
+        qdec = self._quota_decision(decision)
+        norm_reason = str(reason_code or "").strip().upper()
+        norm_status = str(status or "").strip().upper()
+        outcome = str(start_outcome or "").strip().upper()
+        if outcome not in {"NOT_STARTED", "STARTED", "STARTED_UNVERIFIED", "UNKNOWN"}:
+            outcome = "UNKNOWN"
+        accounting = self._usage_accounting(usage)
+        action = "uncertain"
+        disposition = "UNKNOWN"
+        billable = None
+        settled = False
+        try:
+            if norm_status == "UNCERTAIN":
+                result = quota.uncertain(qdec)
+                action = "uncertain"
+                disposition = "UNKNOWN"
+                billable = None
+            elif (norm_status in {"BLOCKED", "FAILED", "REJECTED"}
+                  and norm_reason in ZERO_TOKEN_NON_BILLABLE_REASONS
+                  and outcome != "UNKNOWN"
+                  and not accounting["positive_tokens"]
+                  and not accounting["positive_cost"]):
+                if outcome == "NOT_STARTED":
+                    result = quota.release_not_started(
+                        qdec, reason=norm_reason,
+                        evidence=evidence or ("start_outcome=NOT_STARTED:" + norm_reason))
+                    action = "release_not_started"
+                else:
+                    result = quota.release_zero_token_failure(
+                        qdec, reason=norm_reason,
+                        evidence=evidence or norm_reason)
+                    action = "release_zero_token"
+                settled = bool(result.get("ok"))
+                if settled:
+                    disposition = "NOT_STARTED" if action == "release_not_started" else (
+                        "NON_BILLABLE_ZERO_TOKEN")
+                    billable = False
+                elif result.get("code") == "ALREADY_COMMITTED":
+                    disposition, billable = "BILLABLE_STARTED", True
+                elif result.get("code") == "ALREADY_STARTED":
+                    disposition, billable = "STARTED_UNRESOLVED", None
+            elif outcome == "NOT_STARTED":
+                result = quota.release_not_started(
+                    qdec, reason=norm_reason or norm_status or "NOT_STARTED",
+                    evidence=evidence or "start_outcome=NOT_STARTED")
+                action = "release_not_started"
+                settled = bool(result.get("ok"))
+                if settled:
+                    disposition, billable = "NOT_STARTED", False
+                elif result.get("code") == "ALREADY_STARTED":
+                    disposition, billable = "STARTED_UNRESOLVED", None
+                elif result.get("code") == "ALREADY_COMMITTED":
+                    disposition, billable = "BILLABLE_STARTED", True
+            elif launched or outcome in {"STARTED", "STARTED_UNVERIFIED"}:
+                result = quota.complete(qdec, usage=usage, session_id=session_id,
+                                        observed_model=observed_model)
+                action = "consume"
+                settled = bool(result.get("ok"))
+                if settled:
+                    disposition, billable = "BILLABLE_STARTED", True
+            elif norm_status in {"BLOCKED", "FAILED", "REJECTED", "MANUAL_REQUIRED"} and outcome == "UNKNOWN":
+                # No positive start evidence and no deliberate launch: keep the
+                # reservation for reconciliation instead of inventing a refund.
+                result = quota.uncertain(qdec)
+                action = "uncertain"
+                disposition, billable = "UNKNOWN", None
+            else:
+                result = quota.uncertain(qdec)
+                action = "uncertain"
+                disposition, billable = "UNKNOWN", None
+        except Exception as exc:  # noqa: BLE001 - settlement must report, never pretend
+            result = {"ok": False, "code": "SETTLEMENT_EXCEPTION",
+                      "detail": "%s: %s" % (type(exc).__name__, str(exc)[:240])}
+            action = "error"
+            disposition, billable, settled = "UNKNOWN", None, False
+        if action == "uncertain":
+            settled = False
+        settlement = self._settlement(
+            action, result, status=norm_status, start_outcome=outcome,
+            settled=settled, billable=billable, disposition=disposition,
+            usage=accounting)
+        self._save_outcome(settlement)
+        return settlement
+
+    def _save_outcome(self, settlement: dict) -> None:
+        document = self._load()
+        record = {
+            "status": settlement.get("status"),
+            "result": settlement.get("result"),
+            "settlement": settlement,
             "unverified_note": "client-reported usage is not an invoice",
         }
+        if settlement.get("settled") and settlement.get("action") in {
+                "consume", "release", "release_zero_token", "release_not_started"}:
+            document["terminal"] = record
+        document["last_settlement"] = settlement
+        history = document.setdefault("settlement_history", [])
+        history.append({
+            "action": settlement.get("action"),
+            "status": settlement.get("status"),
+            "start_outcome": settlement.get("start_outcome"),
+            "billing_disposition": settlement.get("billing_disposition"),
+            "settled": settlement.get("settled"),
+        })
+        if len(history) > 32:
+            del history[:-32]
         self._save(document)
 
 

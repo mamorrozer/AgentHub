@@ -37,6 +37,7 @@ class WorkerState:
                 "request": None,
                 "prepared": None,
                 "launch": None,
+                "start_outcome": None,
                 "stdout_path": None,
                 "stderr_path": None,
                 "client_report": None,

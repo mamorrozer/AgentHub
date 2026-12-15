@@ -38,10 +38,15 @@ _METHOD_ALIASES = {
 
 
 class BrokerError(RuntimeError):
-    def __init__(self, code, detail=None):
+    def __init__(self, code, detail=None, *, start_outcome=None):
         super().__init__(detail or code)
         self.code = code
         self.detail = detail
+        # Optional execution fact for start(): NOT_STARTED is a positive
+        # refusal; STARTED_UNVERIFIED means the broker asserted a launch but
+        # the host receipt failed verification; UNKNOWN means the call may or
+        # may not have reached the host.
+        self.start_outcome = start_outcome
 
 
 def _canonical_hash(value):
@@ -406,17 +411,35 @@ class HostLaunchBrokerPort:
         original_request = self._prepared_requests.get(prepared_id)
         if original_request is None and not self.test_only:
             raise BrokerError("PREPARED_REQUEST_UNKNOWN",
-                              "real launch start requires the original prepared request")
+                              "real launch start requires the original prepared request",
+                              start_outcome="NOT_STARTED")
         if original_request is not None:
-            self._admit(original_request)
-        response = self._report("start", self._call("start", prepared))
+            try:
+                self._admit(original_request)
+            except BrokerError as exc:
+                if getattr(exc, "start_outcome", None) is None:
+                    exc.start_outcome = "NOT_STARTED"
+                raise
+        try:
+            response = self._report("start", self._call("start", prepared))
+        except BrokerError as exc:
+            if getattr(exc, "start_outcome", None) is None:
+                exc.start_outcome = "UNKNOWN"
+            raise
+        except Exception as exc:  # noqa: BLE001 - transport outcome is unknown
+            raise BrokerError("START_OUTCOME_UNKNOWN", str(exc)[:240],
+                              start_outcome="UNKNOWN") from exc
         state = str(response.get("state") or response.get("status") or "").upper()
         started = bool(response.get("started")) or state in {"STARTED", "RUNNING"}
         if not started:
+            outcome = str(response.get("start_outcome") or "").upper()
+            if outcome not in {"NOT_STARTED", "UNKNOWN", "STARTED_UNVERIFIED"}:
+                outcome = "NOT_STARTED" if state in {"NOT_STARTED", "PREPARED"} else "UNKNOWN"
             return {
                 "started": False, "state": state or "NOT_STARTED",
                 "reason_code": response.get("reason_code", "PROCESS_NOT_STARTED"),
                 "detail": response.get("detail"),
+                "start_outcome": outcome,
                 "response": response,
             }
         verified = False
@@ -433,9 +456,11 @@ class HostLaunchBrokerPort:
                 verified = False
         if not verified and tier is not ExecutionTier.TEST_ONLY:
             raise BrokerError("HOST_FACT_UNVERIFIED",
-                              "launch fact did not verify against pinned keys, grant, request, attempt, run and launch IDs")
+                              "launch fact did not verify against pinned keys, grant, request, attempt, run and launch IDs",
+                              start_outcome="STARTED_UNVERIFIED")
         return {
             "started": True, "state": "STARTED",
+            "start_outcome": "STARTED",
             "launch_id": response.get("launch_id") or response.get("handle_id"),
             "pid": response.get("pid"),
             "stdout_path": response.get("stdout_path"),
