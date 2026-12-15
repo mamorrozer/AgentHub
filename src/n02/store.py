@@ -166,8 +166,13 @@ N041_INDEXES = (
 
 
 class TaskStore:
-    def __init__(self, db_path: Path):
+    def __init__(self, db_path: Path, *, read_only=False):
         self.db_path = Path(db_path)
+        if read_only:
+            self.db = sqlite3.connect(self.db_path.resolve().as_uri() + "?mode=ro", uri=True)
+            self.db.row_factory = sqlite3.Row
+            self.history_enabled = history.table_present(self.db)
+            return
         # AE04: a *new* ledger is created with the history schema; an existing
         # file is never rewritten implicitly.  A legacy ledger has to be
         # migrated explicitly (``task-ledger-migrate --apply``) so ordinary
@@ -424,7 +429,6 @@ class TaskStore:
         if self.history_enabled:
             history.record_approval(self.db, dict(self.require(task_id)),
                                     decision="REJECTED", reason=reason, approved_by=actor)
-        self.db.commit()
         self.event(task_id, "reject", actor=actor, state=REJECTED,
                    detail={"reason": reason, "was_approved": was_approved},
                    lifecycle="TASK_CANCELLED" if was_approved else "TASK_REJECTED")
@@ -488,6 +492,17 @@ class TaskStore:
                                    token=epoch_token, now=None)
             except epoch_gate.EpochError as exc:
                 raise StoreError(exc.code, str(exc)) from None
+        # Serialize opt-in queue admission with legacy CLI and B01 starts.
+        if not self.db.in_transaction:
+            self.db.execute("BEGIN IMMEDIATE")
+        if self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
+                           "AND name='controller_jobs'").fetchone():
+            job = self.db.execute("SELECT * FROM controller_jobs WHERE task_id=?",
+                                  (task_id,)).fetchone()
+            if job and ((task_id, job["owner"]) != getattr(self, "job_binding", None)
+                        or job["digest"] != approval_digest or job["cancelled"]):
+                self.db.rollback()
+                raise StoreError("JOB_RESERVED", "governed start required")
         attempt = None
         if self.history_enabled:
             # The attempt row is written in the SAME transaction as the
