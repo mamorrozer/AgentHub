@@ -159,6 +159,25 @@ def capabilities(source) -> dict:
 
 
 # ------------------------------------------------------------- current state
+def _controller_job(conn, row):
+    if "controller_jobs" not in _tables(conn):
+        return {}
+    job = conn.execute("SELECT digest,cancelled FROM controller_jobs WHERE task_id=?",
+                       (row["task_id"],)).fetchone()
+    if not job:
+        return {}
+    state = row["state"]
+    if job[0] != row["approval_digest"]:
+        state = "BINDING_MISMATCH"
+    elif state == "APPROVED":
+        state = "QUEUED"
+    elif job[1] and (state == "REJECTED" or (state == "FAILED" and
+                        row["controller_status"] == "STOPPED_BEFORE_LAUNCH")):
+        state = "CANCELLED"
+    return {"job": {"job_id": row["task_id"], "state": state,
+                    "cancel_requested": bool(job[1])}}
+
+
 def current_state(source, task_id: str) -> dict:
     def build(conn, mode):
         row = _task_row(conn, task_id)
@@ -167,6 +186,7 @@ def current_state(source, task_id: str) -> dict:
         return _envelope(
             True, task_id=task_id, open_mode=mode,
             current={
+                **_controller_job(conn, row),
                 "state": row.get("state"),
                 "result_status": row.get("result_status"),
                 "controller_status": row.get("controller_status"),

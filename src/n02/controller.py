@@ -468,6 +468,23 @@ def execute(config: Config, store: TaskStore, task_id: str) -> dict:
                                      ("allowed", "code", "reason", "model", "client",
                                       "reservation_id", "operation_kind")})
 
+    # Cancellation during staging is authoritative until launch intent.
+    # After intent, only a supervisor with a bound handle can attest a stop.
+    if getattr(store, "job_binding", None):
+        with store.db:
+            store.db.execute("BEGIN IMMEDIATE")
+            job = store.db.execute("SELECT owner,digest,cancelled FROM controller_jobs "
+                                   "WHERE task_id=?", (task_id,)).fetchone()
+            if (not job or (task_id, job["owner"]) != store.job_binding
+                    or job["digest"] != task["approval_digest"]
+                    or job["cancelled"] or store.task(task_id)["state"] != "RUNNING"):
+                store.finish(task_id, state=FAILED, controller_status="STOPPED_BEFORE_LAUNCH",
+                             result={"status": FAILED, "error_code": "LAUNCH_REFUSED"})
+                raise ControllerError("LAUNCH_REFUSED", "job no longer eligible")
+            store.event(task_id, "job_launch_intent", actor=job["owner"], state="RUNNING",
+                        attempt_id=store.task(task_id)["current_attempt_id"],
+                        detail={"plan_id": plan["plan_id"], "plan_sha256": plan["plan_sha256"]})
+
     timeout = task["budget"]["max_runtime_seconds"] + config.timeout_grace
     try:
         run = run_controller(config, workspace, "run", timeout)

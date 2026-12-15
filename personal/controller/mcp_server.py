@@ -228,6 +228,13 @@ def _fail(code: str, message: str) -> dict[str, Any]:
 
 def call_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     args = arguments if isinstance(arguments, dict) else {}
+    if name.startswith("agenthub_job_"):
+        from personal.controller import jobs
+        try:
+            payload = jobs.call(name, args)
+        except Exception as exc:
+            return _fail(getattr(exc, "code", "JOB_UNAVAILABLE"), "Job operation refused")
+        return {**_ok(payload), "isError": not payload["ok"]}
     if task45_tools is not None:
         try:
             handled, response = task45_tools.call(name, args, sys.modules[__name__])
@@ -398,6 +405,10 @@ if _mcp_metadata is not None:
 # server advertises and accepts only the explicit read-only allowlist below, so an
 # execution-capable tool (dispatch/cancel/resume/register/migrate) is neither
 # listed nor callable by the client. Unset keeps the historical full surface.
+from personal.controller import jobs as _jobs
+TOOL_DEFINITIONS = TOOL_DEFINITIONS + _jobs.definitions()
+
+
 def tool_profile() -> str:
     return os.environ.get("AGENTHUB_MCP_PROFILE", "all").strip().lower()
 
