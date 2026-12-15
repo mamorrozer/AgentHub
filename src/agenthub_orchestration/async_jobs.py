@@ -877,25 +877,26 @@ class AsyncJobService:
         plan_id = plan_id_for(task_id)
         fenced = []
         plan_state = view["plan_state"]
+        publication_gap = False
         if plan_path.is_file():
-            plan_id = plan_id_for(task_id)
             with closing(plan_store.connect(str(plan_path))) as conn:
-                try:
-                    conn.execute("BEGIN IMMEDIATE")
+                plan = plan_store.get_plan(conn, plan_id)
+                if plan and plan["status"] == "RUNNING":
+                    # quarantine_expired owns its BEGIN IMMEDIATE and rechecks
+                    # lease epoch inside it. Never nest a second transaction.
+                    from _orphan_recovery import quarantine_expired
+                    fenced = quarantine_expired(conn, plan_id, plan["lease_epoch"])
                     plan = plan_store.get_plan(conn, plan_id)
-                    if plan is not None and plan["status"] != plan_store.QUARANTINED_PLAN_STATUS:
-                        from _orphan_recovery import quarantine_expired
-                        fenced = quarantine_expired(conn, plan_id, plan["lease_epoch"])
-                    plan = plan_store.get_plan(conn, plan_id)
-                    plan_state = plan["status"] if plan else plan_state
-                    conn.commit()
-                except Exception:
-                    conn.rollback()
-                    raise
-        if task["state"] == store.RUNNING and plan_state == plan_store.QUARANTINED_PLAN_STATUS:
+                plan_state = plan["status"] if plan else None
+                publication_gap = bool(plan and _plan_event(conn, plan_id, TERMINAL)
+                                       and (not plan["owner_token"]
+                                            or plan["lease_expires_at"] <= time.time()))
+        if (self.store.task(task_id)["state"] == store.RUNNING
+                and (plan_state == plan_store.QUARANTINED_PLAN_STATUS or publication_gap)):
             self.store.mark_uncertain(
-                task_id, reason="async supervisor lease expired; no replay",
-                controller_status="SUPERVISOR_LOST", actor=self.caller_id)
+                task_id, reason="unsettled async execution; no replay",
+                controller_status=("PUBLICATION_INTERRUPTED" if publication_gap
+                                   else "SUPERVISOR_LOST"), actor=self.caller_id)
         receipt = {
             "resolution": "HELD",
             "replay": "FORBIDDEN",
@@ -946,20 +947,19 @@ class AsyncJobService:
         if view["state"] != "COMPLETED":
             raise AsyncJobError("JOB_NOT_COMPLETE",
                                 "collect requires COMPLETED (current: %s)" % view["state"])
-        artifacts, errors = self._verify_artifacts(task_id, view)
-        if errors:
-            raise AsyncJobError("ARTIFACT_INTEGRITY_FAILED",
-                                "artifact bytes do not match the recorded evidence",
-                                detail={"errors": errors})
+        report = self._verify_view(task_id, view)
+        if not report["verified"]:
+            raise AsyncJobError("ARTIFACT_INTEGRITY_FAILED", "job evidence is incomplete",
+                                detail={"checks": report["checks"]})
         return {"ok": True, "job_id": task_id, "state": view["state"],
-                "artifacts": artifacts, "verification": "REHASHED",
+                "artifacts": report["artifacts"], "verification": "REHASHED",
                 "model_requests": view["model_requests"]}
 
     def verify(self, task_id: str) -> dict:
+        return self._verify_view(task_id, self.status(task_id))
+
+    def _verify_view(self, task_id, view):
         task = self.store.task(task_id)
-        if not task.get("async"):
-            raise AsyncJobError("NOT_ASYNC_JOB", "task is not an async job")
-        view = self.status(task_id)
         checks = []
         plan_path = plan_db_path(self.cfg)
         conn = _read_only_plan(plan_path)
@@ -984,40 +984,76 @@ class AsyncJobService:
                            "ok": task["state"] == store.SUCCEEDED})
             checks.append({"name": "all_steps_completed",
                            "ok": all(row["status"] == "COMPLETED" for row in steps)})
-        artifacts, errors = self._verify_artifacts(task_id, view)
+        checks.append({"name": "approved_units", "ok": admission == job_admission(task, self.cfg)})
+        checks.append({"name": "terminal_bytes", "ok": self._terminal_matches(task, view)})
+        artifacts, errors = self._verify_artifacts(task_id, view, task)
         checks.append({"name": "artifact_bytes", "ok": not errors,
                        "detail": errors[:10]})
         ledger = {row["name"]: row for row in self.store.artifacts(task_id)}
+        checks.append({"name": "artifact_set", "ok": set(ledger) == {a["name"] for a in artifacts}})
         for item in artifacts:
             row = ledger.get(item["name"])
             checks.append({"name": "ledger:%s" % item["name"],
-                           "ok": bool(row and row["sha256"] == item["sha256"])})
+                           "ok": bool(row and row["step_id"] == item["unit_id"]
+                                      and all(row[k] == item[k] for k in ("sha256", "size", "rel_path")))})
         verified = all(item["ok"] for item in checks)
         return {"ok": verified, "verified": verified, "job_id": task_id,
                 "state": view["state"], "checks": checks, "artifacts": artifacts,
                 "model_requests": view["model_requests"]}
 
-    def _verify_artifacts(self, task_id: str, view: dict):
+    def _terminal_matches(self, task, view):
+        terminal = view.get("terminal") or {}
+        rel = "async_jobs/%s/job_result.json" % task["task_id"]
+        root = Path(self.cfg.data_root).resolve()
+        path = root / rel
+        try:
+            if (terminal.get("status") != "COMPLETED" or view["state"] != "COMPLETED"
+                    or terminal.get("replay") != "FORBIDDEN" or path.resolve() != path
+                    or terminal.get("result_rel_path") != rel or task.get("result_rel_path") != rel):
+                return False
+            data = path.read_bytes()
+            if any(doc.get("result_sha256") != sha256(data).hexdigest()
+                   or doc.get("result_bytes") != len(data) for doc in (terminal, task)):
+                return False
+            result = json.loads(data)
+            return (result["schema"] == "agenthub.async-job-result/1"
+                    and result["job_id"] == task["task_id"] and result["plan_id"] == view["plan_id"]
+                    and result["state"] == "COMPLETED" and result["test_only"] is True
+                    and result["artifacts"] == view["artifacts"]
+                    and len(result["units"]) == len(view["units"])
+                    and all(old["unit_id"] == live["unit_id"] and old["run_id"] == live["run_id"]
+                            and old["orchestration"] == live["orchestration"]
+                            and live["state"] == old["status"] == "COMPLETED"
+                            for old, live in zip(result["units"], view["units"])))
+        except (ValueError, KeyError, OSError, TypeError):
+            return False
+
+    def _verify_artifacts(self, task_id: str, view: dict, task):
         artifacts = []
         errors = []
-        root = Path(self.cfg.data_root)
+        root = Path(self.cfg.data_root).resolve()
+        expected = {u["unit_id"] + "/" + rel:
+                    "async_jobs/%s/units/%s/outputs/%s" % (task_id, u["unit_id"], rel)
+                    for u in task["async"]["units"] for rel in u["expected_artifacts"]}
         for unit in view["units"]:
             for item in unit.get("artifacts") or []:
                 rel = item.get("rel_path")
-                if not rel:
-                    errors.append("missing rel_path for %s" % item.get("name"))
+                if (not rel or item.get("unit_id") != unit["unit_id"]
+                        or expected.pop(item.get("name"), None) != rel):
+                    errors.append("unexpected artifact %s" % item.get("name"))
                     continue
                 path = root / rel
-                if not path.is_file() or path.is_symlink():
+                if not path.is_file() or path.is_symlink() or path.resolve() != path:
                     errors.append("missing artifact %s" % rel)
                     continue
                 actual = protocol.sha256_file(path)
                 if actual != item.get("sha256"):
                     errors.append("sha256 mismatch %s" % rel)
                     continue
-                if path.stat().st_size != int(item.get("size") or -1):
+                if path.stat().st_size != item.get("size"):
                     errors.append("size mismatch %s" % rel)
                     continue
                 artifacts.append({**item, "path": str(path), "rel_path": rel,
                                   "verified": True})
+        errors.extend("missing declared artifact " + name for name in expected)
         return artifacts, errors

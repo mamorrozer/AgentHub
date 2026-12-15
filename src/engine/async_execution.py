@@ -132,6 +132,29 @@ def _job_home(root: Path, job_id: str) -> Path:
     return Path(root) / "async_jobs" / job_id
 
 
+def dependency_manifest(c, root, admission, unit):
+    """Bind direct predecessors only, using approved names and supervisor hashes."""
+    by_id = {u["unit_id"]: u for u in admission["units"]}
+    manifest = []
+    for parent in unit["depends_on"]:
+        record = _unit_event(c, admission["plan_id"], parent)
+        expected = [parent + "/" + rel for rel in by_id[parent]["expected_artifacts"]]
+        items = record.get("artifacts") or []
+        if (record.get("status") != "COMPLETED"
+                or [a["name"] for a in items] != expected):
+            raise ValueError("incomplete dependency evidence")
+        for item in items:
+            name = item["name"]
+            rel = "async_jobs/%s/units/%s/outputs/%s" % (
+                admission["job_id"], parent, name.split("/", 1)[1])
+            source = _safe_artifact(Path(root), rel)
+            if (item["rel_path"] != rel or source.stat().st_size != item["size"]
+                    or protocol.sha256_file(source) != item["sha256"]):
+                raise ValueError("dependency content changed")
+            manifest.append(dict(name=name, rel_path=rel, size=item["size"], sha256=item["sha256"]))
+    return manifest
+
+
 def request_for(scope, spec, *, root: Path):
     """Build the fixed Host Broker request for one synthetic unit."""
     job_id = spec["job_id"]
@@ -153,18 +176,29 @@ def request_for(scope, spec, *, root: Path):
             raise ValueError("snapshot input hash changed: %s" % item["path"])
         inputs.append({"path": item["path"], "sha256": item["sha256"],
                        "size": int(item["size"])})
+    dependencies = spec.get("dependencies", [])
+    for item in dependencies:
+        source = _safe_artifact(Path(root), item["rel_path"])
+        target = _safe_artifact(attempt / "dependencies", item["name"])
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+        if protocol.sha256_file(target) != item["sha256"]:
+            raise ValueError("dependency changed during copy")
     mode = unit.get("runner_mode") or "ok"
     sleep_ms = int(spec.get("sleep_ms") or 0)
     if mode in ("sleep", "tree") and not sleep_ms:
         sleep_ms = 5000
     request = {
         "schema": REQUEST_SCHEMA,
+        "run_id": scope.run_id,
+        "attempt_id": scope.attempt_id,
         "job_id": job_id,
         "unit_id": unit_id,
         "prompt": unit["prompt"],
         "mode": mode,
         "sleep_ms": sleep_ms,
         "inputs": inputs,
+        "dependencies": dependencies,
         "expected_artifacts": list(unit["expected_artifacts"]),
         "script_sha256": worker_sha256(),
         "execution_tier": "SYNTHETIC",
@@ -187,7 +221,7 @@ def request_for(scope, spec, *, root: Path):
         "timeout_seconds": max(1.0, int(spec["timeout_ms"]) / 1000.0),
         "prompt_sha256": protocol.sha256_text(unit["prompt"]),
         "input_manifest_sha256": protocol.sha256_text(
-            json.dumps(inputs, sort_keys=True, separators=(",", ":"))),
+            json.dumps([inputs, dependencies], sort_keys=True, separators=(",", ":"))),
         "budget": {"max_launches": 1},
         # The local profile is a documented TEST_ONLY substitute: the broker
         # gates require the production-shaped selectors, while the port report
@@ -228,7 +262,7 @@ def settle(outcome, result, prepared, run, *, root: Path, admission: dict,
     from agenthub_orchestration.usage import build_usage_accounting
 
     outcome, proof = _verify_outputs(outcome, result, prepared, run, root=root,
-                                     admission=admission, unit=unit)
+                                     admission=admission, unit=unit, evidence=evidence)
     usage = build_usage_accounting(receipt={"start_outcome": "STARTED"}, test_only=True)
     status = {"COMPLETED": "RESULT_READY", "UNKNOWN": "UNCERTAIN"}.get(outcome, outcome)
     reason = {"RESULT_READY": "OK", "UNCERTAIN": "UNKNOWN_REQUIRES_RECONCILE",
@@ -245,7 +279,7 @@ def settle(outcome, result, prepared, run, *, root: Path, admission: dict,
     return outcome, proof
 
 
-def _verify_outputs(outcome, result, prepared, run, *, root, admission, unit):
+def _verify_outputs(outcome, result, prepared, run, *, root, admission, unit, evidence):
     """Recompute artifacts from bytes; never trust the worker's declared hash."""
     proof = {
         "tree_empty": result.get("tree_empty"),
@@ -270,7 +304,21 @@ def _verify_outputs(outcome, result, prepared, run, *, root, admission, unit):
     except (OSError, ValueError):
         return "FAILED", {**proof, "reason_code": "WORKER_RESULT_UNREADABLE",
                           "artifacts": []}
-    declared = {item.get("rel_path"): item for item in worker_result.get("artifacts") or []}
+    if (not isinstance(worker_result, dict)
+            or worker_result.get("schema") != "agenthub.async-unit-result/1"
+            or worker_result.get("job_id") != job_id or worker_result.get("unit_id") != unit_id
+            or worker_result.get("run_id") != run
+            or worker_result.get("attempt_id") != evidence["attempt_id"]
+            or worker_result.get("dependencies") != evidence["dependencies"]
+            or worker_result.get("status") != "COMPLETED"
+            or worker_result.get("execution_tier") != "SYNTHETIC"
+            or worker_result.get("test_only") is not True):
+        return "FAILED", {**proof, "reason_code": "WORKER_IDENTITY_MISMATCH", "artifacts": []}
+    items = worker_result.get("artifacts") or []
+    if (not isinstance(items, list) or not all(isinstance(i, dict) for i in items)
+            or [i.get("rel_path") for i in items] != unit["expected_artifacts"]):
+        return "FAILED", {**proof, "reason_code": "ARTIFACT_VERIFICATION_FAILED", "artifacts": []}
+    declared = {item["rel_path"]: item for item in items}
     artifacts = []
     errors = []
     output_root = attempt / "outputs"
@@ -286,11 +334,16 @@ def _verify_outputs(outcome, result, prepared, run, *, root, admission, unit):
             continue
         actual = protocol.sha256_file(source)
         claim = declared.get(rel) or {}
-        if claim.get("sha256") != actual:
+        if (claim.get("sha256") != actual or claim.get("size") != source.stat().st_size
+                or claim.get("name") != unit_id + "/" + rel):
             errors.append("worker-declared sha256 mismatch for %s" % rel)
-        target = final_root / rel
+            continue
+        target = _safe_artifact(final_root, rel)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
+        if protocol.sha256_file(target) != actual:
+            errors.append("published artifact differs for %s" % rel)
+            continue
         rel_path = "async_jobs/%s/units/%s/outputs/%s" % (job_id, unit_id, rel)
         artifacts.append({
             "name": "%s/%s" % (unit_id, rel),
@@ -320,7 +373,7 @@ def _write_result(root: Path, job_id: str, payload: dict) -> tuple[Path, str, in
     target.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
     temporary = target.with_name(target.name + ".tmp-%x" % os.getpid())
-    temporary.write_text(text, encoding="utf-8")
+    temporary.write_bytes(text.encode("utf-8"))
     os.replace(temporary, target)
     return target, protocol.sha256_text(text), len(text.encode("utf-8"))
 

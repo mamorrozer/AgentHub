@@ -72,6 +72,7 @@ def artifact_body(request: dict, rel: str) -> bytes:
             "unit_id": request["unit_id"],
             "artifact": rel,
             "prompt_sha256": sha256_text(request["prompt"]),
+            "dependencies": request.get("dependencies") or [],
             "inputs": [{"path": item["path"], "sha256": item["sha256"]}
                        for item in request.get("inputs") or []],
             "test_only": True,
@@ -109,6 +110,11 @@ def main(argv: list[str]) -> int:
             return fail(request, "INPUT_HASH_MISMATCH",
                         "input missing or changed: %s" % item["path"], 69)
 
+    for item in request.get("dependencies") or []:
+        path = cwd / "dependencies" / item["name"]
+        if (not path.is_file() or path.stat().st_size != item["size"]
+                or sha256_file(path) != item["sha256"]):
+            return fail(request, "DEPENDENCY_HASH_MISMATCH", item["name"], 69)
     mode = request.get("mode") or "ok"
     if mode == "sleep":
         time.sleep(max(0, int(request.get("sleep_ms") or 0)) / 1000.0)
@@ -148,6 +154,9 @@ def main(argv: list[str]) -> int:
     write_json(cwd / "result.json", {
         "schema": "agenthub.async-unit-result/1",
         "status": "COMPLETED",
+        "run_id": request["run_id"],
+        "attempt_id": request["attempt_id"],
+        "dependencies": request.get("dependencies") or [],
         "reason_code": "OK",
         "job_id": request["job_id"],
         "unit_id": request["unit_id"],

@@ -537,10 +537,15 @@ def execute_async_plan(c, key, owner, admission, root, lease, checkpoint,
                 return
             timeout_ms = min(int(unit["timeout_seconds"]) * 1000,
                              max(1000, int(remaining * 1000)))
-            spec = dict(job_id=admission["job_id"], unit=unit,
+            try:
+                dependencies = async_execution.dependency_manifest(conn, root, admission, unit)
+            except (OSError, KeyError, TypeError, ValueError):
+                _mark_unit_not_started(conn, key, unit_id, "BLOCKED", "DEPENDENCY_EVIDENCE_INVALID")
+                return
+            spec = dict(job_id=admission["job_id"], unit=unit, dependencies=dependencies,
                         timeout_ms=timeout_ms,
                         sleep_ms=admission.get("sleep_ms") or 0)
-            evidence = {}
+            evidence = {"dependencies": dependencies}
             inputs = dict(schema="agenthub.async-unit-spec/1", **spec)
             execute_step(
                 conn, key, owner, inputs, lease, checkpoint, shared_port,
