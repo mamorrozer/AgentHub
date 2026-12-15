@@ -2,7 +2,7 @@
 
 - 验收人：独立验收（D07），不代表 B01/B02/B03/B06/B07/A12 任一实现团队
 - 验收日期：2026-12-15
-- 解释器：CPython 3.12.10（`C:\Users\Song\AppData\Local\Programs\Python\Python312\python.exe`）
+- 解释器：CPython 3.12.10（`python.exe`）
 - 数据根：全部使用 `AGENTHUB_DATA_ROOT_MODE=test` + `AGENTHUB_TEST_DATA_ROOT` 的临时根，位于仓库之外
 - 未 push；未调用真实模型；未修改业务实现
 
@@ -23,7 +23,7 @@
 
 ## 1. 验收目标与 Git 实况
 
-计划目标：`D:\AgentHub\dev\r17-final-core`，分支 `r17/final-core`。
+计划目标：`<worktree-root>\r17-final-core`，分支 `r17/final-core`。
 
 验收开始（17:20 左右）实际状态：HEAD `723eb9e`，工作树干净。此时联合候选**并未完成**：A12、B02、B03-R2、B07、C01、C02、C04、C05、D03、D05 均不是 `723eb9e` 的祖先，D03 工作树还有未解决的合并冲突（`UU`）。
 
@@ -55,9 +55,9 @@ a7a24cc merge(r17/final-core): integrate C05 quota numeric edge hardening (98112
 
 处置：不修改候选，改为在**冻结快照**上判定。
 
-- `D:\AgentHub\dev\r17-d07-final`：`git worktree add --detach dfc1551`，只额外放入测试侧 `audit/r17_d07`（未提交进产品）
-- `D:\AgentHub\dev\r17-d07-latest`：`git worktree add --detach 50638ee`，用于漂移后的最终复跑
-- `D:\AgentHub\dev\r17-d07-acceptance`：分支 `r17/d07-acceptance`，基于 `723eb9e`，承载验收框架本身
+- `<worktree-root>\r17-d07-final`：`git worktree add --detach dfc1551`，只额外放入测试侧 `audit/r17_d07`（未提交进产品）
+- `<worktree-root>\r17-d07-latest`：`git worktree add --detach 50638ee`，用于漂移后的最终复跑
+- `<worktree-root>\r17-d07-acceptance`：分支 `r17/d07-acceptance`，基于 `723eb9e`，承载验收框架本身
 - 证据：`723eb9e`、`dfc1551`、`50638ee` 三套。**矩阵以 `dfc1551` 为准，`50638ee` 复跑结果一致**。
 
 ### 1.1 漂移后的最终状态（50638ee）
@@ -195,7 +195,7 @@ B07 回归测试合计：B01 2/2、B03 3/3、A10 6/6 全部通过。
 - 矩阵：`audit/r17_d07/ACCEPTANCE_MATRIX.md`
 - 失败清单：`audit/r17_d07/FAILURES.md`
 - 原始证据（不在仓库内）：
-  - `D:\AgentHub\evidence\r17-d07-dfc1551\` —— 冻结快照 `dfc1551`（权威）
-  - `D:\AgentHub\evidence\r17-d07-final-20261215\` —— `723eb9e` 对照
-  - `D:\AgentHub\evidence\r17-d07-acceptance-20261215\` —— 首轮与安装证据
+  - `<evidence>\r17-d07-dfc1551\` —— 冻结快照 `dfc1551`（权威）
+  - `<evidence>\r17-d07-final-20261215\` —— `723eb9e` 对照
+  - `<evidence>\r17-d07-acceptance-20261215\` —— 首轮与安装证据
   - 每个用例含 `evidence/<ID>.json`、`transcripts/<ID>-*.log`、`RESULTS.json`、`SHA256SUMS.txt`

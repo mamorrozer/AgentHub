@@ -16,6 +16,14 @@ from pathlib import Path
 from .env import PYTHON, REPO
 
 SERVER_ARGV = [PYTHON, "-B", "-X", "utf8", "-m", "agenthub_workers.agenthub_mcp"]
+# The E03 launcher is a separate process boundary. The harness picks it for
+# synthetic cases; a request parameter can never do so on the product server.
+E03_SERVER_ARGV = [PYTHON, "-B", "-X", "utf8", "-m",
+                   "agenthub_workers.agenthub_mcp_test_host"]
+
+
+def server_argv(env: dict) -> list[str]:
+    return E03_SERVER_ARGV if env.get("R17_D07_HOST") == "e03" else SERVER_ARGV
 
 
 class MCPError(RuntimeError):
@@ -46,8 +54,9 @@ class MCPProcess:
     def start(self) -> None:
         import subprocess
 
+        argv = server_argv(self.env)
         self.proc = subprocess.Popen(
-            SERVER_ARGV,
+            argv,
             cwd=str(REPO),
             env=self.env,
             stdin=subprocess.PIPE,
@@ -60,6 +69,9 @@ class MCPProcess:
         )
         threading.Thread(target=self._pump_stdout, name=f"{self.name}-out", daemon=True).start()
         threading.Thread(target=self._pump_stderr, name=f"{self.name}-err", daemon=True).start()
+        self._log("::", {"event": "spawn", "argv": argv,
+                         "host_tier": "TEST_ONLY" if self.env.get("R17_D07_HOST") == "e03"
+                         else "PRODUCTION"})
 
     def _pump_stdout(self) -> None:
         assert self.proc and self.proc.stdout
@@ -89,6 +101,12 @@ class MCPProcess:
             except Exception:
                 proc.kill()
                 proc.wait(timeout=timeout)
+        for stream in (proc.stdout, proc.stderr):
+            try:
+                if stream is not None:
+                    stream.close()
+            except OSError:
+                pass
         self.proc = None
 
     @property

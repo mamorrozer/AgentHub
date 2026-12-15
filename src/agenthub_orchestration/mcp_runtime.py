@@ -7,6 +7,7 @@ from agenthub_workers.storage import read_json
 from agenthub_model_router import policy, resource_binding
 from .contracts import CONTRACT_VERSION, TASK_CONTRACT_SCHEMA, ContractValidationError
 from .control_plane import OrchestrationRouter, SharedControlPlane
+from .host_profile import ProductHostProfile
 from .resources import resolve_binding
 from .runtime import HostAttempt, WorkerExecutor
 
@@ -26,9 +27,12 @@ def host_test_only(provider):
     return False
 
 
+_PRODUCT_PROFILE = ProductHostProfile()
+
+
 class Invocation:
     def __init__(self, provider, model, authorized, *, kind="coding", prompt="Check authorization",
-                 inputs=None, outputs=None, timeout=180):
+                 inputs=None, outputs=None, timeout=180, profile=None):
         token = secrets.token_hex(12)
         self.run_id = "mcp-" + token
         # Host-minted epoch for this attempt. It is never parsed from caller
@@ -36,7 +40,10 @@ class Invocation:
         self.epoch = "mcp-epoch-" + token
         self.plane = SharedControlPlane()
         self.router = OrchestrationRouter(self.plane)
-        self.test = host_test_only(provider)
+        # The profile is chosen when the host process is constructed. MCP
+        # request arguments never reach this attribute.
+        self.profile = profile if profile is not None else _PRODUCT_PROFILE
+        self.test = self.profile.test_only(provider)
         self.task = {
             "schema": TASK_CONTRACT_SCHEMA, "version": CONTRACT_VERSION,
             "layer": "LIGHTWEIGHT_INVOKE", "operation": "prepare",
@@ -59,7 +66,7 @@ class Invocation:
             if self.task["authority"]["permission_state"] == "VERIFIED":
                 if target["client_id"] not in ("codex", "antigravity-cli"):
                     raise ContractValidationError("RESOURCE_NOT_READY", "unsupported owner adapter")
-                binding = resolve_binding(host_bindings(), target, test_only=self.test)
+                binding = resolve_binding(self.profile.bindings(), target, test_only=self.test)
                 target["service_id"] = binding["binding_key"]
         except Exception as exc:
             from .contracts import make_result_contract
@@ -79,7 +86,8 @@ class Invocation:
                             effort=effort, on_receipt=receipt.update)
         self.plane.executor = WorkerExecutor(
             project, lookup=lambda key: grant if key == self.run_id else None,
-            bindings=host_bindings, control_plane=self.plane)
+            bindings=self.profile.bindings, control_plane=self.plane,
+            test_owner_admission=self.profile.test_owner_admission)
         result = self.router.execute(self.run_id, caller_id="mcp-host", layer=task["layer"])
         count = receipt.get("model_requests")
         if count is None:

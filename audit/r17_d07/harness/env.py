@@ -21,7 +21,8 @@ def _clean_env() -> dict:
     for name in ("AGENTHUB_DATA_DIR", "L05_DATA_DIR", "AGENTHUB_S03_DATA",
                  "AGENTHUB_DATA_ROOT_MODE", "AGENTHUB_TEST_DATA_ROOT",
                  "AGENTHUB_DATA_ROOT_ALLOW_DRIFT",
-                 "AH_TEST_PROVIDER", "AH_TEST_MODE", "AH_TEST_REPORT_MODEL"):
+                 "AH_TEST_PROVIDER", "AH_TEST_MODE", "AH_TEST_REPORT_MODEL",
+                 "R17_D07_HOST", "AGENTHUB_E03_TEST_PROFILE"):
         env.pop(name, None)
     return env
 

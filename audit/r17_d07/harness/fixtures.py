@@ -191,24 +191,62 @@ def record_runtime_probe(data_root: Path, client: str, executable: Path) -> dict
 
 def write_worker_profile(project: Path, client_key: str, *, executable: Path,
                          argv_prefix: list[str], model: str, timeout: int = 30,
-                         real_mode: bool = True) -> Path:
+                         real_mode: bool = True, test_only: bool = False) -> Path:
+    """Owner-written profile. E03 writes an explicit TEST_ONLY synthetic profile."""
     body = {
         "enabled": True,
-        "real_mode": real_mode,
-        "real_preflight_approved": real_mode,
-        "execution_tier": "LOCAL_TRUSTED_OWNER",
+        "test_only": bool(test_only),
+        "real_mode": bool(real_mode and not test_only),
+        "preflight_approved": bool(test_only),
+        "real_preflight_approved": bool(real_mode and not test_only),
+        "execution_tier": "TEST_ONLY" if test_only else "LOCAL_TRUSTED_OWNER",
         "executable": str(executable),
         "executable_sha256": sha256_file(executable),
         "argv_prefix": argv_prefix,
         "model": model,
-        "auth_mode": "antigravity_login",
-        "subscription_status": "available",
-        "login_verified": True,
+        "auth_mode": "synthetic_stub" if test_only else "antigravity_login",
+        "subscription_status": "synthetic" if test_only else "available",
+        "login_verified": False if test_only else True,
         "timeout_seconds": timeout,
         "env_allowlist": ["AH_TEST_MODE", "AH_TEST_PROVIDER", "AH_TEST_REPORT_MODEL",
                           "AH_TEST_COUNTER", "AGENTHUB_TEST_DATA_ROOT"],
     }
     return _write_json(project / ".agenthub_personal" / "workers" / f"{client_key}.json", body)
+
+
+def write_data_root_meta(data_root: Path) -> Path:
+    """Seal the disposable root as a test root (the product resolver checks mode)."""
+    return _write_json(data_root / "data_root.meta.json", {
+        "schema": "agenthub.data-root/1",
+        "mode": "test",
+        "created_by": "r17-e03-test-host",
+        "product": "AgentHub",
+    })
+
+
+def write_synthetic_manifest(workspace, *, model: str, stub: Path,
+                             provider: str = "antigravity-cli") -> Path:
+    """Register exactly one synthetic service for the isolated E03 host."""
+    document = {
+        "schema": "agenthub.e03.synthetic-host/1",
+        "tier": "TEST_ONLY",
+        "synthetic": True,
+        "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "data_root": str(Path(workspace.data_root).resolve()),
+        "project": str(Path(workspace.project).resolve()),
+        "services": [{
+            "provider": provider,
+            "model": model,
+            "service_id": "synthetic.%s.%s" % (provider, model),
+            "worker": {
+                "kind": "python_stub",
+                "script": str(Path(stub).resolve()),
+                "sha256": sha256_file(stub),
+            },
+        }],
+        "notes": "R17-E03 isolated acceptance host; no real provider or account",
+    }
+    return _write_json(Path(workspace.root) / "e03_test_host.json", document)
 
 
 def write_project_policy(project: Path, client_key: str, models: list[str],
@@ -266,6 +304,7 @@ def prepare_dispatch_case(workspace, *, model: str = "gemini-4-neon-high",
     trust = provision_host_trust(workspace.data_root)
     if not trust.get("ok"):
         return {"ok": False, "stage": "host_trust", "detail": trust}
+    write_data_root_meta(workspace.data_root)
     root = add_trust_root(workspace.project, workspace.data_root, model=model)
     if not root.get("ok"):
         return {"ok": False, "stage": "trust_root", "detail": root}
@@ -275,13 +314,15 @@ def prepare_dispatch_case(workspace, *, model: str = "gemini-4-neon-high",
         return {"ok": False, "stage": "runtime_probe", "detail": probe}
 
     write_worker_profile(workspace.project, "antigravity", executable=Path(PYTHON),
-                         argv_prefix=[str(stub)], model=model, timeout=timeout)
+                         argv_prefix=[str(stub)], model=model, timeout=timeout,
+                         test_only=True)
     write_project_policy(workspace.project, "antigravity", [model])
     write_budget_override(workspace.project, "antigravity", launches)
     granted = grant_launch_budget(workspace.project, workspace.data_root,
                                   client="antigravity-cli", amount=launches)
     if not granted.get("ok"):
         return {"ok": False, "stage": "launch_budget", "detail": granted}
+    manifest = write_synthetic_manifest(workspace, model=model, stub=stub)
 
     extra_env = {
         "AGENTHUB_AGY_EXE": str(PYTHON),
@@ -289,7 +330,12 @@ def prepare_dispatch_case(workspace, *, model: str = "gemini-4-neon-high",
         "AH_TEST_REPORT_MODEL": model,
         "AH_TEST_MODE": "ok",
         "AH_TEST_COUNTER": str(counter),
+        # The D07 stdio client selects the E03 launcher from this harness-only
+        # variable; the product server never reads it.
+        "R17_D07_HOST": "e03",
+        "AGENTHUB_E03_TEST_PROFILE": str(manifest),
     }
     return {"ok": True, "stub": str(stub), "counter": str(counter), "env": extra_env,
             "trust": trust, "trust_root": root, "probe": probe,
-            "pin": str(pin), "project": str(workspace.project)}
+            "pin": str(pin), "project": str(workspace.project),
+            "e03_manifest": str(manifest)}

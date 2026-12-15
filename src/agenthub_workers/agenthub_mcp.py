@@ -37,6 +37,7 @@ for _p in (
         sys.path.insert(0, _p)
 
 from agenthub_orchestration.mcp_runtime import Invocation
+from agenthub_orchestration.host_profile import ProductHostProfile
 from agenthub_workers import fs_security, git_context, host_trust, model_routing, owner_lease, provider_cli, trust_policy  # noqa: E402
 from agenthub_workers.manifest import (  # noqa: E402
     MAX_ARTIFACT_BYTES,
@@ -86,6 +87,19 @@ _RUN_ID_RE = re.compile(r"^[A-Za-z0-9_-]{4,64}$")
 
 _ASYNC_TASKS_LOCK = threading.Lock()
 _ASYNC_TASKS: dict[tuple[Path, str], dict[str, Any]] = {}
+
+# Selected once by the process entry point. The product ``main`` always sets a
+# ProductHostProfile; only the separate E03 launcher passes a synthetic profile.
+# JSON-RPC params are never consulted here.
+_HOST_PROFILE = None
+
+
+def active_host_profile():
+    global _HOST_PROFILE
+    if _HOST_PROFILE is None:
+        _HOST_PROFILE = ProductHostProfile()
+    return _HOST_PROFILE
+
 
 TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
@@ -563,7 +577,8 @@ def _handle_ah_authorize_check(args: dict[str, Any]) -> dict[str, Any]:
     status = provider_cli.inspect_project_authorization(
         proj, provider, client_key, model, operation_kind=operation_kind
     )
-    decision = Invocation(provider, model, status["authorized"]).prepare()
+    decision = Invocation(provider, model, status["authorized"],
+                          profile=active_host_profile()).prepare()
     lease = status.get("lease") or {}
     troot = status.get("trust_root") or {}
     return _ok({
@@ -1620,7 +1635,8 @@ def _handle_ah_dispatch_task(args: dict[str, Any], *, delivery_tree: Path | None
             "ok": False,
             "status": "BLOCKED",
             "task_kind": task_kind,
-            "orchestration": Invocation(provider, model, False).prepare(),
+            "orchestration": Invocation(provider, model, False,
+                                        profile=active_host_profile()).prepare(),
             "auth_tier": auth.get("auth_tier"),
             "auth_source": auth.get("auth_source"),
             "reason_code": auth["reason_code"],
@@ -1726,7 +1742,8 @@ def _handle_ah_dispatch_task(args: dict[str, Any], *, delivery_tree: Path | None
     if precheck is not None and not precheck.get("ok"):
         dispatch_prompt = f"{dispatch_prompt}\n\n{_format_precheck_prompt_injection(precheck)}"
     invocation = Invocation(provider, model, True, kind=task_kind, prompt=dispatch_prompt,
-                            inputs=input_relpaths, outputs=expected_artifacts, timeout=timeout)
+                            inputs=input_relpaths, outputs=expected_artifacts, timeout=timeout,
+                            profile=active_host_profile())
     decision = invocation.prepare()
     if decision["status"] != "PREPARED":
         return _ok(dict(schema="agenthub.mcp.dispatch-task/1", ok=False, status="BLOCKED",
@@ -2396,10 +2413,15 @@ def _force_utf8_stdio() -> None:
             pass
 
 
-def main(argv: list[str] | None = None) -> int:
+def serve(profile=None) -> int:
+    """Run the stdio loop with one host profile chosen by the caller.
+
+    ``None`` means the product profile.  The E03 acceptance launcher calls this
+    with a SyntheticHostProfile; no stdio flag or JSON-RPC field can select it.
+    """
+    global _HOST_PROFILE
+    _HOST_PROFILE = profile if profile is not None else ProductHostProfile()
     _force_utf8_stdio()
-    parser = argparse.ArgumentParser(description="AgentHub Thin Stdio MCP Server")
-    parser.parse_args(argv)
     shutdown_requested = False
 
     for raw_line in sys.stdin:
@@ -2479,6 +2501,13 @@ def main(argv: list[str] | None = None) -> int:
         if shutdown_requested:
             break
     return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    """The product entry point. Always the production host profile."""
+    parser = argparse.ArgumentParser(description="AgentHub Thin Stdio MCP Server")
+    parser.parse_args(argv)
+    return serve(ProductHostProfile())
 
 
 if __name__ == "__main__":

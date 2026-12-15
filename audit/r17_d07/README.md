@@ -26,7 +26,7 @@ audit/r17_d07/
 ```powershell
 cd <候选或验收工作树>
 $env:PYTHONPATH="$PWD;$PWD\src"
-python -B -X utf8 -m audit.r17_d07.runner --out D:\AgentHub\evidence\<bundle>
+python -B -X utf8 -m audit.r17_d07.runner --out <evidence>\<bundle>
 # 或只跑部分
 python -B -X utf8 -m audit.r17_d07.runner --only P01,R02,D01 --out <dir>
 ```
@@ -51,14 +51,14 @@ python -B -X utf8 -m audit.r17_d07.runner --only P01,R02,D01 --out <dir>
 
 ```powershell
 # B07 回归（在 r17-b07-audit 工作树）
-$env:PYTHONPATH='D:\AgentHub\dev\r17-b07-audit'
+$env:PYTHONPATH='<worktree-root>\r17-b07-audit'
 $env:R17_B07_REPO='<candidate>'; $env:R17_B07_B03_REPO='<candidate>'; $env:R17_B07_A10_REPO='<candidate>'
 python -B -m unittest audit.r17_b07.tests.test_b01_audit
 python -B -m unittest audit.r17_b07.tests.test_b03_audit
 python -B -m unittest audit.r17_b07.tests.test_a10_audit
 
 # A12（在候选工作树；沙箱必须放在应用目录外）
-$env:A12_EVIDENCE_ROOT='D:\AgentHub\evidence\<bundle>\a12-runs'
+$env:A12_EVIDENCE_ROOT='<evidence>\<bundle>\a12-runs'
 python -B -X utf8 -m tests.a12.runner
 ```
 

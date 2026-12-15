@@ -361,8 +361,10 @@ def case_d02_missing_artifact(ctx):
     with MCPProcess(env, transcript) as mcp:
         mcp.initialize()
         result = _dispatch(mcp, ws)
+    counter = Path(prepared["counter"]).read_text(encoding="utf-8").split()
     checks = _checks([
         ("not_success", result.get("status") != "RESULT_READY", result.get("status")),
+        ("worker_reached", len(counter) == 1, counter),
         ("no_verified_artifact", not any(a.get("sha256") for a in (result.get("artifacts") or [])),
          result.get("artifacts")),
         ("no_artifact_on_disk", not (ws.project / "outputs" / "out.txt").exists(),
@@ -390,8 +392,10 @@ def case_d03_model_identity_forgery(ctx):
     with MCPProcess(env, transcript) as mcp:
         mcp.initialize()
         result = _dispatch(mcp, ws)
+    counter = Path(prepared["counter"]).read_text(encoding="utf-8").split()
     checks = _checks([
         ("not_success", result.get("status") != "RESULT_READY", result.get("status")),
+        ("worker_reached", len(counter) == 1, counter),
         ("mismatch_exposed", result.get("model_match") is False, result.get("model_match")),
     ])
     return {"status": _status(checks),
@@ -435,8 +439,10 @@ def case_d05_missing_receipt(ctx):
     with MCPProcess(env, transcript) as mcp:
         mcp.initialize()
         result = _dispatch(mcp, ws)
+    counter = Path(prepared["counter"]).read_text(encoding="utf-8").split()
     checks = _checks([
         ("not_success", result.get("status") != "RESULT_READY", result.get("status")),
+        ("worker_reached", len(counter) == 1, counter),
         ("no_verified_artifact", not any(a.get("sha256") for a in (result.get("artifacts") or [])),
          result.get("artifacts")),
     ])

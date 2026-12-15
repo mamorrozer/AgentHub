@@ -1,7 +1,7 @@
 # R17-D07 验收矩阵
 
-冻结目标：`r17/final-core` @ `dfc1551`（detached worktree `D:\AgentHub\dev\r17-d07-final`）
-最新复跑：`50638ee`（`D:\AgentHub\dev\r17-d07-latest`，结果与 dfc1551 一致）
+冻结目标：`r17/final-core` @ `dfc1551`（detached worktree `<worktree-root>\r17-d07-final`）
+最新复跑：`50638ee`（`<worktree-root>\r17-d07-latest`，结果与 dfc1551 一致）
 对照目标：`723eb9e`（验收开始时的候选）
 等级：REAL_LOCAL / SYNTHETIC / BLOCKED / NOT_RUN
 
@@ -80,7 +80,7 @@
 | 检查 | 结果 | 等级 | 证据 |
 |---|---|---|---|
 | 冻结源码构建（`dfc1551`） | REFUSE（MACHINE_PATH + VENDOR_MISSING） | REAL_LOCAL | `release/build-refusal-pristine.txt` |
-| 最新源码构建（`50638ee`，已装 vendor） | **通过**：1740 文件，`93aa5c16…428c0e52` | REAL_LOCAL | `D:\AgentHub\evidence\r17-d07-50638ee\` + 构建输出 |
+| 最新源码构建（`50638ee`，已装 vendor） | **通过**：1740 文件，`93aa5c16…428c0e52` | REAL_LOCAL | `<evidence>\r17-d07-50638ee\` + 构建输出 |
 | 去违规文档后构建 | 通过（1738 文件） | REAL_LOCAL | `release/` |
 | `install.cmd` 安装 | 通过 | REAL_LOCAL | `release/install-output.txt` |
 | Doctor（无数据根） | WARN(install) / FAIL(doctor) → D07-F06 | REAL_LOCAL | `release/doctor-installed.txt` |

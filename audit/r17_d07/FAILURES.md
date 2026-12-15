@@ -38,7 +38,7 @@ codex_gate = ext_cfg.codex_gate(policy_doc, worker_proj)
 
 **建议**：`codex_gate` 对未知项目返回 `eligible=false, reasons=["PROJECT_UNKNOWN"]`；或在 doctor 中用项目名优先、`default_project` 仅作回退。
 
-**证据**：`D:\AgentHub\evidence\r17-d07-dfc1551\evidence\R02.json`
+**证据**：`<evidence>\r17-d07-dfc1551\evidence\R02.json`
 
 ---
 
@@ -91,7 +91,7 @@ REFUSE: release hygiene gate failed: MACHINE_PATH, VENDOR_MISSING
 ```
 
 **定位**：
-- `R17-A10-R5.md:50-51`：`D:/AgentHub/personal-v060-r14/install/.../site-packages`、`$env:LOCALAPPDATA/...`
+- `R17-A10-R5.md:50-51`：`<agent-hub-root>/personal-v060-r14/install/.../site-packages`、`$env:LOCALAPPDATA/...`
 - `docs/R17_B08_DOUBAO_WORKER_READINESS.md`：同类本机路径
 - `tools/browser/node_modules` 未安装（vendored 依赖缺失）
 
@@ -113,7 +113,7 @@ REFUSE: release hygiene gate failed: MACHINE_PATH, VENDOR_MISSING
 
 **建议**：发布流程引入 `RELEASE_CANDIDATE` 冻结（tag 或 `refs/r17/rc-*`），验收期间禁止移动；验收报告只接受冻结 SHA。
 
-**证据**：`D:\AgentHub\evidence\r17-d07-*` 两套 `RESULTS.json` 的 `commit` 字段
+**证据**：`<evidence>\r17-d07-*` 两套 `RESULTS.json` 的 `commit` 字段
 
 ---
 
@@ -143,4 +143,4 @@ REFUSE: release hygiene gate failed: MACHINE_PATH, VENDOR_MISSING
 
 **要解除 BLOCKED**：owner 明确授权一次有界真实调用（真实 `agy`/`codex`，单次、限额、可审计），或在测试宿主上显式注入受支持的路由（不能靠修改产品 registry 伪造）。
 
-**证据**：`evidence/D01.json`（`dfc1551`）与 `D:\AgentHub\evidence\r17-d07-final-20261215\evidence\D01.json`（`723eb9e`，RESULT_READY）
+**证据**：`evidence/D01.json`（`dfc1551`）与 `<evidence>\r17-d07-final-20261215\evidence\D01.json`（`723eb9e`，RESULT_READY）
