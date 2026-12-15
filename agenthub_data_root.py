@@ -426,7 +426,8 @@ def check_entries(entries=("mcp", "cli", "panel", "controller", "n02", "n04",
 
 
 def install_sys_path() -> None:
-    """Entry points that live in a subdirectory need the product root importable."""
-    root = str(app_root())
-    if root not in sys.path:
-        sys.path.insert(0, root)
+    """Entry points that live in a subdirectory need the product root and src/ importable."""
+    base = app_root()
+    for extra in (str(base / "src"), str(base)):
+        if extra not in sys.path:
+            sys.path.insert(0, extra)

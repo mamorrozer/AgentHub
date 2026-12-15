@@ -2,7 +2,7 @@
   "baseline_id": "6a506de",
   "baseline_label": "v0.6.1 preview candidate R17 A07-R2 deep layout",
   "build_id": "v061-r17-a07-r2",
-  "built_at": "2026-12-15T07:11:59.233467+00:00",
+  "built_at": "2026-12-15T07:16:12.336441+00:00",
   "channel": "preview",
   "compatibility": {
     "peer_rule": "release 渠道要求 build_id 完全一致；dev/preview 允许同版本不同构建并给出 WARN",
@@ -50,7 +50,7 @@
       "version_source": null
     },
     "l01": {
-      "digest": "sha256:db7d9d6c591d938f4842ea4c061532f36b342ed1f6bef9da34c58f560ca7f4d8",
+      "digest": "sha256:c0550f56dca334fd9ae837a192769984ca0765b7e29a7ba605434893b8d40154",
       "entry": "l01/bootstrap.py",
       "files": 18,
       "kind": "python",
@@ -220,8 +220,8 @@
   "python_requires": ">=3.12,<3.13",
   "python_tested": "3.12.10",
   "schema": "agenthub.release/1",
-  "source_digest": "sha256:b8d13cacc76c97318999254c7bbca3811c7ca076a184a42f3ec893d8e0d8e75b",
-  "source_file_count": 1566,
+  "source_digest": "sha256:d7be93033156555d26028157910ca2065377b30ad644da922a722bfa02e41860",
+  "source_file_count": 1567,
   "source_origin": "AgentHub_v0.3.0-dev",
   "version": "0.6.1-preview-candidate"
 }

@@ -1,7 +1,7 @@
 {
   "schema": "agenthub.collab_ui.vendored/1",
   "source": "lab/post_release/AC05_COLLAB_PRACTICAL/aa04_manual_collab",
-  "vendored_at": "aa04_manual_collab/",
+  "vendored_at": "src/aa04_manual_collab/",
   "files": [
     {
       "file": "__init__.py",

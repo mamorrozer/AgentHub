@@ -222,7 +222,7 @@ class QuotaBoundaryRegressionTests(unittest.TestCase):
 
 class ConfigurationConsistencyTests(unittest.TestCase):
     def test_online_worker_is_default_off_but_explicit_authorization_can_be_enabled(self):
-        cfg = json.loads((ROOT / "token_saver" / "config.json").read_text(encoding="utf-8"))
+        cfg = json.loads((ROOT / "src" / "token_saver" / "config.json").read_text(encoding="utf-8"))
         backend = cfg["agenthub_backend"]
         self.assertFalse(backend["allow_codex_worker"])
         self.assertNotIn("codex", [str(x).lower() for x in backend["external_workers"]])

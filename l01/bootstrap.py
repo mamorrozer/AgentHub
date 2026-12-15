@@ -33,7 +33,10 @@ class RootError(RuntimeError):
 
 
 def _valid(path: Path, markers) -> bool:
-    return path.is_dir() and all((path / pkg / name).is_file() for pkg, name in markers)
+    return path.is_dir() and all(
+        (path / pkg / name).is_file() or (path / "src" / pkg / name).is_file()
+        for pkg, name in markers
+    )
 
 
 def _resolve(explicit, env_name, default: Path, markers, label: str) -> Path:
@@ -87,11 +90,15 @@ def install(core=None, *, k01=True, k02=True, k03=True) -> dict[str, str]:
     """
     root = core_root(core)
     _add(root)
+    if (root / "src").is_dir():
+        _add(root / "src")
     out = {"core": str(root)}
     if k01:
         try:
             value = k01_root()
             _add(value)
+            if (value / "src").is_dir():
+                _add(value / "src")
             out["k01"] = str(value)
         except RootError as exc:
             out["k01_error"] = str(exc)
@@ -99,6 +106,8 @@ def install(core=None, *, k01=True, k02=True, k03=True) -> dict[str, str]:
         try:
             value = k02_root()
             _add(value)
+            if (value / "src").is_dir():
+                _add(value / "src")
             out["k02"] = str(value)
         except RootError as exc:
             out["k02_error"] = str(exc)
@@ -112,10 +121,11 @@ def install(core=None, *, k01=True, k02=True, k03=True) -> dict[str, str]:
             out["k03"] = str(value)
         except RootError as exc:
             out["k03_error"] = str(exc)
-    agy_src = root / "antigravity" / "src"
-    if _valid(agy_src, _AGY_MARKERS):
-        _add(agy_src)
-        out["antigravity"] = str(agy_src)
+    for agy_src in (root / "adapters" / "antigravity" / "src", root / "antigravity" / "src"):
+        if _valid(agy_src, _AGY_MARKERS):
+            _add(agy_src)
+            out["antigravity"] = str(agy_src)
+            break
     _installed.clear()
     _installed.update(out)
     return out

@@ -112,7 +112,7 @@ DENY_PATHS = {
     "docs/DEPLOY_CHECKLIST.md",
     # dev residue / author-machine snapshots
     "personal/controller/cli.py.l04.bak",
-    "testing_studio/tools/snap1_probe.exe",
+    "src/testing_studio/tools/snap1_probe.exe",
     "panel/n03_panel_config.json",
     "config/panel/n03_panel_config.json",
     # runtime-generated state that must be created per machine
@@ -178,7 +178,7 @@ DENY_REASONS = {
         ("stale_doc", "v0.3.0 deployment checklist; superseded by docs/INSTALL_AND_USAGE_*.md"),
     "personal/controller/cli.py.l04.bak":
         ("dev_residue", "editor backup of a superseded controller CLI"),
-    "testing_studio/tools/snap1_probe.exe":
+    "src/testing_studio/tools/snap1_probe.exe":
         ("dev_residue", "compiled probe binary from the developer machine"),
     "panel/n03_panel_config.json":
         ("runtime_generated", "written by the N03 panel on first run, per machine"),

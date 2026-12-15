@@ -141,7 +141,7 @@ def check_structure(rep: Report) -> None:
             all(('data-view="%s"' % tab) in html for tab in tabs))
 
     gateway = (ROOT / "app/server/l05_server.py").read_text(encoding="utf-8")
-    integration = (ROOT / "agenthub_integration/panel_modules.py").read_text(encoding="utf-8")
+    integration = (ROOT / "src/agenthub_integration/panel_modules.py").read_text(encoding="utf-8")
     rep.add("统一面板的项目、任务及测试端点均已挂载",
             all(route in gateway for route in ("/api/v040/", "/api/s03/", "/api/taskcenter/", "/api/l05/testing/"))
             and "/api/l05/testing/" in integration)

@@ -12,7 +12,7 @@ from .common import ROOT, Assertions
 
 
 def _load_token_saver():
-    path = ROOT / "token_saver" / "token-saver.py"
+    path = ROOT / "src" / "token_saver" / "token-saver.py"
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     body = []
     for node in tree.body:

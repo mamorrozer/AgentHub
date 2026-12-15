@@ -17,8 +17,8 @@ if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 if str(ROOT / "app") not in sys.path:
     sys.path.insert(0, str(ROOT / "app"))
-if str(ROOT / "testing_studio") not in sys.path:
-    sys.path.insert(0, str(ROOT / "testing_studio"))
+if str(ROOT / "src" / "testing_studio") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src" / "testing_studio"))
 
 import agenthub_data_root  # noqa: E402
 

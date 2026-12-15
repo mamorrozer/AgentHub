@@ -172,7 +172,7 @@ class PolicySourceTests(unittest.TestCase):
         policy = authorization.load_global_policy(ROOT)
         self.assertEqual(policy["global_forbid_clients"], [])
         self.assertNotIn("codex", policy.get("origin_forbid_clients", {}).get("token_saver", []))
-        token_config = json.loads((ROOT / "token_saver" / "config.json").read_text(encoding="utf-8"))
+        token_config = json.loads((ROOT / "src" / "token_saver" / "config.json").read_text(encoding="utf-8"))
         self.assertTrue(token_config["security"]["forbid_codex"])
         self.assertFalse(token_config["agenthub_backend"]["allow_codex_worker"])
 

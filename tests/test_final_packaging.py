@@ -59,15 +59,15 @@ class FinalPackagingTests(unittest.TestCase):
 
     def test_agenthub_orchestration_is_required_and_not_ignored_by_release_build(self):
         expected = {
-            "agenthub_orchestration/__init__.py",
-            "agenthub_orchestration/contracts.py",
-            "agenthub_orchestration/lifecycle.py",
-            "agenthub_orchestration/compat.py",
-            "agenthub_orchestration/control_plane.py",
+            "src/agenthub_orchestration/__init__.py",
+            "src/agenthub_orchestration/contracts.py",
+            "src/agenthub_orchestration/lifecycle.py",
+            "src/agenthub_orchestration/compat.py",
+            "src/agenthub_orchestration/control_plane.py",
         }
         self.assertTrue(expected.issubset(build_release.REQUIRED_FILES))
-        self.assertNotIn("agenthub_orchestration", build_release.ignored(ROOT, ["agenthub_orchestration"], ROOT))
-        pkg_dir = ROOT / "agenthub_orchestration"
+        self.assertNotIn("agenthub_orchestration", build_release.ignored(ROOT / "src", ["agenthub_orchestration"], ROOT))
+        pkg_dir = ROOT / "src" / "agenthub_orchestration"
         names = [p.name for p in pkg_dir.iterdir() if p.is_file() and p.suffix == ".py"]
         self.assertEqual(build_release.ignored(pkg_dir, names, ROOT), set())
         for rel in expected:
