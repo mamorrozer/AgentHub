@@ -151,7 +151,8 @@ B07 回归测试合计：B01 2/2、B03 3/3、A10 6/6 全部通过。
 
 ### 3.3 A12 跨层验收（SYNTHETIC）
 
-`dfc1551` 自带 A12 套件：**15 PASS / 0 FAIL / 3 PENDING**（18 例）。
+`dfc1551` 自带 A12 套件：**15 PASS / 0 FAIL / 3 PENDING**（18 例，测试侧两处补丁后）。
+`50638ee` 原样运行：**14 PASS / 1 ERROR / 3 PENDING**；唯一 ERROR 仍是 A12-012 的 `DATA_ROOT_INSIDE_APP`（D07-F03 未修），B07 回归在 `50638ee` 上仍 3/3 模块全绿。
 
 - PENDING：A12-013（通用异步模型任务 API 未暴露）、A12-014（Worker MCP 已接 `OrchestrationRouter`，Controller 侧仍只做本地确定性任务，主机矩阵端到端对等未证明）、A12-016（`plan_store` 导入失败，supervisor 投影未被执行）
 - 注意：套件默认把沙箱数据根放在应用目录内，`dfc1551` 的数据根守卫会拒绝（`DATA_ROOT_INSIDE_APP`），因此需要测试侧两处小改（`A12_EVIDENCE_ROOT` 支持外部根、`relative_to` 容错）。这本身是 **D07-F03**。

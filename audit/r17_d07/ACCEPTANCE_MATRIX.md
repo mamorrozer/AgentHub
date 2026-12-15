@@ -71,7 +71,9 @@
 | A12-015 | PASS | Executor 绑定失败 |
 | A12-016 | PENDING | `plan_store` 导入失败，supervisor 投影未执行 |
 
-汇总：15 PASS / 0 FAIL / 3 PENDING（`a12-run3.txt`）。
+汇总：
+- `dfc1551` + 测试侧两处补丁：15 PASS / 0 FAIL / 3 PENDING（`a12-run3.txt`）
+- `50638ee` 原样：14 PASS / 1 ERROR / 3 PENDING；ERROR 为 A12-012 `DATA_ROOT_INSIDE_APP`（D07-F03）
 
 ## D. 发行包与运行时
 
