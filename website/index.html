@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentHub — One Leader. Many Agents. Shared Governance.</title>
+<meta name="description" content="AgentHub 是一个可由任意主控驱动的多 Agent 执行与治理平台：双层执行架构、主控无关的资源池，Local-first、Cost-aware、Evidence-driven，Windows 本地预览。">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#06070b">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AgentHub — One Leader. Many Agents. Shared Governance.">
+<meta property="og:description" content="可由任意主控驱动的多 Agent 执行与治理平台。双层执行架构、主控无关资源池、本机审批与可回读证据。">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/site.css">
+<script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+<a class="skip-link" href="#main">跳到主要内容</a>
+
+<!-- ===== 顶部导航 ===== -->
+<header class="site-header" id="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="#top" aria-label="AgentHub 首页">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="cubeStroke" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#a89bff"/>
+            <stop offset="1" stop-color="#4f7dff"/>
+          </linearGradient>
+        </defs>
+        <path d="M16 2.8 27.4 9.2v13.6L16 29.2 4.6 22.8V9.2Z" fill="none" stroke="url(#cubeStroke)" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M16 2.8v9.4m0 0 11.4 6.6M16 12.2 4.6 18.8M16 12.2v17" fill="none" stroke="url(#cubeStroke)" stroke-width="1.2" stroke-linejoin="round" opacity=".75"/>
+      </svg>
+      <span class="brand-name">AgentHub</span>
+      <span class="brand-tag">v0.6.1-preview</span>
+    </a>
+
+    <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="primaryNav" aria-label="打开导航">
+      <span class="nav-toggle-bar"></span>
+      <span class="nav-toggle-bar"></span>
+    </button>
+
+    <nav class="nav" id="primaryNav" aria-label="主导航">
+      <a href="#architecture" data-nav>架构</a>
+      <a href="#pool" data-nav>资源池</a>
+      <a href="#principles" data-nav>设计取向</a>
+      <a href="#capabilities" data-nav>能力矩阵</a>
+      <a href="#boundaries" data-nav>边界</a>
+      <a href="#evidence" data-nav>验收证据</a>
+      <a href="#roadmap" data-nav>Roadmap</a>
+      <a class="nav-cta" href="https://github.com/mamorrozer/AgentHub" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <span id="top"></span>
+
+  <!-- ===== 首屏 ===== -->
+  <section class="hero">
+    <div class="hero-glow" aria-hidden="true"></div>
+    <div class="wrap hero-inner">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="dot"></span>Windows · Local-first · Preview</p>
+
+        <h1 class="hero-title">
+          <span class="line">One Leader.</span>
+          <span class="line">Many Agents.</span>
+          <span class="line grad">Shared Governance.</span>
+        </h1>
+
+        <p class="hero-lead">
+          一个可由任意主控驱动的多 Agent 执行与治理平台。Codex、AGY、Claude 或任意已登记的 MCP 客户端都能担任 Leader；
+          AgentHub 把任务、权限、额度与证据收在同一个治理面上。
+        </p>
+        <p class="hero-sub">
+          从项目接入、任务草稿到本机人工审批执行，上下文与结果证据都留在你的机器上。
+        </p>
+
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="https://github.com/mamorrozer/AgentHub" target="_blank" rel="noopener">
+            查看 GitHub 仓库
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/mamorrozer/AgentHub/blob/main/START_HERE.md" target="_blank" rel="noopener">
+            快速开始
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/mamorrozer/AgentHub/blob/main/AGENTHUB_CAPABILITIES.md" target="_blank" rel="noopener">
+            能力总览
+          </a>
+        </div>
+
+        <ul class="hero-chips" aria-label="产品取向">
+          <li><span class="chip-dot chip-local"></span>Local-first<span class="chip-sub">本地优先</span></li>
+          <li><span class="chip-dot chip-cost"></span>Cost-aware<span class="chip-sub">成本可控</span></li>
+          <li><span class="chip-dot chip-evi"></span>Evidence-driven<span class="chip-sub">证据可验</span></li>
+        </ul>
+      </div>
+
+      <aside class="hero-aside" aria-label="项目当前状态">
+        <div class="aside-head">
+          <span class="aside-title">当前状态</span>
+          <span class="aside-en">At a glance</span>
+        </div>
+        <dl class="aside-rows">
+          <div><dt>版本</dt><dd><code>0.6.1-preview</code><span class="aside-note">以 VERSION.json 为准</span></dd></div>
+          <div><dt>平台</dt><dd>Windows 10 / 11 · CPython 3.12 x64</dd></div>
+          <div><dt>许可</dt><dd>MIT</dd></div>
+          <div><dt>控制台</dt><dd>8 视图 · 只监听 <code>127.0.0.1</code></dd></div>
+          <div><dt>MCP</dt><dd>9 个 Worker 工具 · 21 个 Controller 工具</dd></div>
+        </dl>
+        <ul class="aside-badges">
+          <li><span class="st st-v">Local 执行 已验证</span></li>
+          <li><span class="st st-a">Worker / Advisor 适配器</span></li>
+          <li><span class="st st-n">Host 低权限 未部署</span></li>
+        </ul>
+        <p class="aside-foot">
+          默认 fail-closed：数据根缺失即拒绝启动，审批只能在本机终端逐字确认。
+        </p>
+      </aside>
+
+      <figure class="hero-figure" data-reveal>
+        <div class="figure-frame">
+          <img id="architectureShot"
+               src="assets/img/agenthub-architecture.png"
+               data-fallback="../docs/assets/agenthub-architecture.png"
+               alt="AgentHub 双层执行架构总览：Leader 主控层、轻量调用层与完整治理层、统一治理核心、Agent 与模型资源池、核心能力矩阵、发展路线图"
+               width="3840" height="2160">
+          <button class="figure-expand" type="button" data-lightbox="architectureShot" aria-label="全屏查看架构图">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M14 10v4h-4M2 2l4.5 4.5M14 14 9.5 9.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <figcaption>
+          AgentHub 双层执行架构总览（源图 <code>docs/assets/agenthub-architecture.png</code>）。
+          图示表达架构方向与阶段配色，具体验收状态以<a href="#capabilities">能力矩阵</a>为准。
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ===== 01 双层执行架构 ===== -->
+  <section class="section" id="architecture">
+    <div class="wrap">
+      <div class="section-head" data-reveal>
+        <p class="eyebrow"><span class="num">01</span>Architecture</p>
+        <h2>双层执行架构：把任务送出去，把治理留下来</h2>
+        <p class="lede">
+          轻量调用层负责低成本、低延迟地把任务送到执行者手上；完整治理层负责权限、预算、隔离与证据。
+          两层共用同一套任务协议，因此换主控、换执行者都不会改变治理口径。
+        </p>
+      </div>
+
+      <div class="layer-grid">
+        <article class="layer layer-a" data-reveal>
+          <header class="layer-head">
+            <span class="layer-index">Layer 1</span>
+            <h3>轻量调用层 <em>Lightweight Dispatch</em></h3>
+            <span class="st st-p">部分已验证</span>
+          </header>
+          <p class="layer-desc">快速任务派发：低成本、低延迟，返回结构化结果。</p>
+          <ul class="tag-grid">
+            <li><span class="tag-code">&gt;_</span><span>CLI</span></li>
+            <li><span class="tag-code">{ }</span><span>MCP</span></li>
+            <li><span class="tag-code">↔</span><span>ACP</span></li>
+            <li><span class="tag-code">((•))</span><span>HTTP / SSE</span></li>
+          </ul>
+          <ul class="fact-list">
+            <li>Local 确定性执行（需求 / 测试 / 审查模板）与 5 个 0-Token MCP 工具已本机验证。</li>
+            <li>需要模型的派单默认 <code>dry_run</code>，真实链路尚未验收。</li>
+          </ul>
+        </article>
+
+        <article class="layer layer-b" data-reveal>
+          <header class="layer-head">
+            <span class="layer-index">Layer 2</span>
+            <h3>完整治理层 <em>Governed Execution</em></h3>
+            <span class="st st-a">基础实现</span>
+          </header>
+          <p class="layer-desc">高权限、高风险、长任务：全流程治理。</p>
+          <ul class="tag-grid">
+            <li><span class="tag-code">▣</span><span>Host Broker</span></li>
+            <li><span class="tag-code">⛨</span><span>权限信任</span></li>
+            <li><span class="tag-code">▤</span><span>额度配额</span></li>
+            <li><span class="tag-code">▥</span><span>工作区隔离</span></li>
+          </ul>
+          <ul class="tag-grid tag-grid-wide">
+            <li><span class="tag-code">◷</span><span>超时 / 取消</span></li>
+            <li><span class="tag-code">▦</span><span>产物 / 审计</span></li>
+            <li><span class="tag-code">✓</span><span>独立验收</span></li>
+          </ul>
+          <ul class="fact-list">
+            <li>信任根、owner 租约、日预算、授权纪元与产物校验已落地。</li>
+            <li>Host Broker 宿主服务未部署，低权限执行保持 fail-closed。</li>
+          </ul>
+        </article>
+      </div>
+
+      <div class="flow-bar" data-reveal>
+        <span class="flow-chip">统一任务协议 · Agent Task Contract</span>
+      </div>
+
+      <div class="plane" data-reveal>
+        <div class="plane-head">
+          <span class="plane-icon" aria-hidden="true">◎</span>
+          <h3>统一治理核心 <em>Shared Control Plane</em></h3>
+          <span class="st st-v">已验证</span>
+        </div>
+        <ul class="plane-grid">
+          <li><strong>任务账本</strong><span>唯一登记权威，历史表记录每次尝试</span></li>
+          <li><strong>项目目录</strong><span>接入扫描与只读投影</span></li>
+          <li><strong>授权纪元</strong><span>缺 token 即拒绝，篡改与回滚分别拒绝</span></li>
+          <li><strong>额度观测</strong><span>真实余量进 ah_status，仅作建议</span></li>
+          <li><strong>产物校验</strong><span>SHA-256 校验、回滚与 quarantine</span></li>
+          <li><strong>审查报告</strong><span>落盘后可只读回读</span></li>
+        </ul>
+      </div>
+
+      <p class="legend-note" data-reveal>
+        阶段口径：绿色=本机已验证，蓝色=代码与门控在、真实链路待验收，橙色=适配器阶段、默认 fail-closed，灰色=仅路线图条目。
+      </p>
+    </div>
+  </section>
+
+  <!-- ===== 02 资源池 ===== -->
+  <section class="section section-alt" id="pool">
+    <div class="wrap">
+      <div class="section-head" data-reveal>
+        <p class="eyebrow"><span class="num">02</span>Resource Pool</p>
+        <h2>主控无关的 Agent 资源池</h2>
+        <p class="lede">
+          Leader 不绑定任何一家模型：换成 Codex、AGY、Claude 或另一个 MCP 客户端，任务协议、门控与证据口径都不变。
+          谁能执行、以什么权限执行，由资源池侧的资格决定，而不是由主控宣称。
+        </p>
+      </div>
+
+      <div class="leader-row" data-reveal>
+        <span class="leader-label">Leader / 主控层</span>
+        <div class="leader-pills">
+          <span>Codex</span><span>AGY</span><span>Claude</span><span>其他 MCP 客户端</span>
+        </div>
+        <p class="leader-note">理解目标 · 拆解任务 · 选择执行者 · 检查结果 · 决定返工</p>
+      </div>
+
+      <div class="pool-grid">
+        <article class="pool-card" data-reveal>
+          <header><h3>Local 确定性执行</h3><span class="st st-v">已验证</span></header>
+          <p>审批通过后按本地固定模板执行需求、测试、审查步骤，以当前 Windows 用户身份运行，不调用模型。</p>
+          <p class="pool-meta">不提供任意代码生成；不支持的步骤会被能力检查拒绝。</p>
+        </article>
+        <article class="pool-card" data-reveal>
+          <header><h3>Worker · Antigravity <code>agy.exe</code></h3><span class="st st-a">适配器</span></header>
+          <p>承担编码、补测与定向修复，经 MCP 工具派发，必须满足 trust-root、owner 租约与日预算。</p>
+          <p class="pool-meta">默认关闭，在线预算为 0；<code>execution.verified=false</code>，端到端执行 NOT_RUN。</p>
+        </article>
+        <article class="pool-card" data-reveal>
+          <header><h3>Worker · Codex CLI</h3><span class="st st-a">适配器</span></header>
+          <p>同一套派单门控下的外部编码执行者，按 provider 与 model 钉扎校验后才会放行。</p>
+          <p class="pool-meta">需要显式授权与预算；真实模型链路未验收。</p>
+        </article>
+        <article class="pool-card" data-reveal>
+          <header><h3>Advisor · 高成本复核池</h3><span class="st st-a">适配器</span></header>
+          <p>只有角色或风险路由到审查档（或显式指定 Claude 模型）时才会调用，负责独立复核与返工判定。</p>
+          <p class="pool-meta">Claude 池剩余低于 30% 返回 <code>ADVISOR_QUOTA_CIRCUIT_OPEN</code>，需显式 <code>force_override</code>。</p>
+        </article>
+        <article class="pool-card" data-reveal>
+          <header><h3>Production Host 低权限执行</h3><span class="st st-a">未部署</span></header>
+          <p>独立 SID / AppContainer 宿主、签名 launch / outcome fact 与 canary 资格框架已就绪。</p>
+          <p class="pool-meta">宿主服务缺失（<code>PRODUCTION_HOST_BROKER_ABSENT</code>），保持 <code>BLOCKED</code>。</p>
+        </article>
+        <article class="pool-card pool-card-note" data-reveal>
+          <header><h3>没有「自动派单」</h3><span class="st st-n">Planned</span></header>
+          <p>任何对话式客户端都不存在「写个目标就自动派给 Worker」的通路；派单必须由已登记的 MCP 客户端显式调用并通过门控。</p>
+          <p class="pool-meta">自动派单、异步回调与跨会话无人值守均在路线图上。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 03 三个设计取向 ===== -->
+  <section class="section" id="principles">
+    <div class="wrap">
+      <div class="section-head" data-reveal>
+        <p class="eyebrow"><span class="num">03</span>Design Stance</p>
+        <h2>Local-first、Cost-aware、Evidence-driven</h2>
+        <p class="lede">三个取向不是口号，而是可以逐条核对的产品约束；每一条都能指到仓库里的实现位置。</p>
+      </div>
+
+      <div class="value-grid">
+        <article class="value-card" data-reveal>
+          <span class="value-icon" aria-hidden="true">⌂</span>
+          <h3>Local-first</h3>
+          <p class="value-en">数据留在本机，审批发生在终端</p>
+          <ul>
+            <li>数据根是唯一权威，缺失即拒绝启动，不回落任何历史目录。</li>
+            <li>控制台只监听 <code>127.0.0.1</code>；程序根只读。</li>
+            <li>安装默认离线，用包内 <code>wheels/</code> 装固定依赖。</li>
+            <li>审批在本机交互式终端逐字确认，网页与管道输入都不能替代。</li>
+          </ul>
+          <p class="value-path">agenthub_data_root.py · config/ · install.cmd · wizard.cmd</p>
+        </article>
+
+        <article class="value-card" data-reveal>
+          <span class="value-icon" aria-hidden="true">◎</span>
+          <h3>Cost-aware</h3>
+          <p class="value-en">先跑 0-Token 检查，再谈模型调用</p>
+          <ul>
+            <li>派单工具默认 <code>dry_run</code>，按角色与风险三级路由。</li>
+            <li>只有审查与高风险档才落到高成本池。</li>
+            <li>额度只做只读观测并给出建议姿态，真正阻断的是熔断。</li>
+            <li>日预算与租约让同一份额度不被重复预留。</li>
+          </ul>
+          <p class="value-path">agy_quota.py · model_routing.py · personal/quota.py · trust_policy.py</p>
+        </article>
+
+        <article class="value-card" data-reveal>
+          <span class="value-icon" aria-hidden="true">▤</span>
+          <h3>Evidence-driven</h3>
+          <p class="value-en">没有本机证据，就不写「已完成」</p>
+          <ul>
+            <li>任务账本是唯一登记权威，每次尝试写历史表。</li>
+            <li>产物按 SHA-256 校验：缺文件、哈希错误、冲突、部分提交都会回滚或 quarantine。</li>
+            <li>跨模型审查报告落盘并可只读回读。</li>
+            <li>交付文档按 <code>REAL</code> / <code>SYNTHETIC</code> / <code>NOT_RUN</code> 分栏。</li>
+          </ul>
+          <p class="value-path">src/n02/ · agenthub_task_center/ · scripts/build_release.py · docs/TEST_EVIDENCE.md</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 04 能力矩阵 ===== -->
+  <section class="section section-alt" id="capabilities">
+    <div class="wrap">
+      <div class="section-head" data-reveal>
+        <p class="eyebrow"><span class="num">04</span>Capability Matrix</p>
+        <h2>功能能力矩阵：每一项都带阶段</h2>
+        <p class="lede">
+          能力只落在四档之一。下表与仓库 <code>AGENTHUB_CAPABILITIES.md</code> 同源；代码在但真实链路未跑通的能力写「待验证」，
+          依赖未部署的写「适配器」，只有路线图条目的写「Planned」。
+        </p>
+      </div>
+
+      <div class="matrix-legend" data-reveal>
+        <span><i class="st st-v">已验证</i>有本机可复现证据或真实只读观测</span>
+        <span><i class="st st-p">待验证</i>代码与门控在，真实外部链路未跑通</span>
+        <span><i class="st st-a">适配器</i>依赖未部署或资格未确认，默认 fail-closed</span>
+        <span><i class="st st-n">Planned</i>仅路线图条目，不在安装指引中当作现有能力</span>
+      </div>
+
+      <div class="table-wrap" data-reveal>
+        <table class="matrix">
+          <caption class="sr-only">AgentHub 功能能力与验收阶段</caption>
+          <thead>
+            <tr><th scope="col">能力</th><th scope="col">实现内容与边界</th><th scope="col">阶段</th></tr>
+          </thead>
+          <tbody>
+            <tr class="group"><th colspan="3">本机运行面</th></tr>
+            <tr>
+              <th scope="row">离线安装与 .venv 重建</th>
+              <td>使用包内 <code>wheels/</code> 安装固定依赖，无需联网；安装、清理、重装均实测通过。</td>
+              <td><span class="st st-v">已验证</span></td>
+            </tr>
+            <tr>
+              <th scope="row">数据根唯一权威 · fail-closed</th>
+              <td>无数据根配置时所有入口拒绝启动（<code>[REFUSED]</code>，exit 5），不回退作者目录或 <code>%LOCALAPPDATA%</code>。</td>
+              <td><span class="st st-v">已验证</span></td>
+            </tr>
+            <tr>
+              <th scope="row">启动 / 停止 / 状态 / 诊断</th>
+              <td><code>start</code> / <code>stop</code> / <code>doctor</code> / runtime-doctor 实测；<code>stop</code> 需 pid、创建时间、命令行、数据根与实例令牌全部吻合。</td>
+              <td><span class="st st-v">已验证</span></td>
+            </tr>
+            <tr>
+              <th scope="row">数据根阶梯迁移与备份恢复</th>
+              <td><code>inspect</code> → <code>apply</code> 自动快照，<code>rollback</code> 逐字节回滚；迁移用例 21/21。真实恢复会撤销旧授权纪元。</td>
+              <td><span class="st st-v">已验证</span></td>
+            </tr>
+            <tr>
+              <th scope="row">8 视图本机控制台</th>
+              <td>八项一级导航与后端一一对应；网页端 <code>POST /api/v040/*</code> 一律 410，审批只能在本地任务面完成。</td>
+              <td><span class="st st-v">已验证</span></td>
+            </tr>
+
+            <tr class="group"><th colspan="3">项目、任务与授权</th></tr>
+            <tr>
+              <th scope="row">项目接入与只读投影</th>
+              <td>Preview 主流程在真实 Edge 中完成新建、导航、选择；<code>project_id</code> 在 Panel / MCP / CLI 间一致。</td>
+              <td><span class="st st-v">已验证</span></td>
+            </tr>
+            <tr>
+              <th scope="row">任务草稿、账本与回读</th>
+              <td>校验后写入草稿箱，首页区分待审批 / 待执行 / 运行中；结果文档多出的文件进 <code>supplementary</code>，不改写登记口径。</td>
+              <td><span class="st st-v">已验证</span></td>
+            </tr>
+            <tr>
+              <th scope="row">本机 TTY 逐字审批</th>
+              <td>审批绑定任务内容、身份与有效期；管道与测试模式不能替代。历史 TTY 记录不结转到新候选。</td>
+              <td><span class="st st-v">已验证</span></td>
+            </tr>
+            <tr>
+              <th scope="row">授权纪元与旁路拒绝</th>
+              <td>缺 <code>epoch_token</code> 返回 <code>AUTHORIZATION_EPOCH_REQUIRED</code>；篡改与回滚分别拒绝，提交前二次比对。</td>
+              <td><span class="st st-v">已验证</span></td>
+            </tr>
+
+            <tr class="group"><th colspan="3">执行角色</th></tr>
+            <tr>
+              <th scope="row">Local 确定性执行</th>
+              <td>需求、测试、审查三类固定模板，以当前 Windows 用户身份运行，不调用模型；真实产物哈希已校验。</td>
+              <td><span class="st st-v">已验证</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Worker（agy.exe / Codex CLI）</th>
+              <td>适配器、Pin 校验与派单门控已就绪；默认关闭、在线预算 0，目录条目 <code>execution.verified=false</code>，端到端执行 NOT_RUN。</td>
+              <td><span class="st st-a">适配器</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Advisor 高成本复核池</th>
+              <td>仅在审查档或显式指定时调用；真实 Advisor 调用未验收。</td>
+              <td><span class="st st-a">适配器</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Production Host 低权限执行</th>
+              <td>Broker、签名 fact 与 canary 资格框架已实现，但宿主服务未部署，<code>REAL_LOW_PRIVILEGE</code> 保持 <code>BLOCKED</code>。</td>
+              <td><span class="st st-a">适配器</span></td>
+            </tr>
+            <tr>
+              <th scope="row">worktree 并行派单与合入回归</th>
+              <td>在干净 HEAD 上并发 2–4 个输出互斥任务，只合入有 SHA-256 证据的声明文件，通过回归才建本地候选分支；默认 <code>dry_run</code>。</td>
+              <td><span class="st st-p">待验证</span></td>
+            </tr>
+            <tr>
+              <th scope="row">异步多阶段工作流</th>
+              <td>实现 → 本地验证 → 独立审查 → 可选返工，立即返回 <code>run_id</code>；返工 3 轮触发 <code>REWORK_CIRCUIT_BREAKER</code> 交回人工。</td>
+              <td><span class="st st-p">待验证</span></td>
+            </tr>
+            <tr>
+              <th scope="row">跨模型独立审查</th>
+              <td><code>ah_review_git_diff</code> 自动推导 diff 与依赖，<code>dry_run</code> 只返回上下文；真实审查模型调用未验收。</td>
+              <td><span class="st st-p">待验证</span></td>
+            </tr>
+
+            <tr class="group"><th colspan="3">客户端接入</th></tr>
+            <tr>
+              <th scope="row">Worker MCP · 0-Token 工具</th>
+              <td><code>ah_status</code> / <code>ah_authorize_check</code> / <code>ah_run_local_check</code> / <code>ah_read_review_report</code> / <code>ah_task_status</code>，stdio 注册与门控实测。</td>
+              <td><span class="st st-v">已验证</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Worker MCP · 模型工具</th>
+              <td><code>ah_dispatch_task</code> / <code>ah_parallel_dispatch</code> / <code>ah_workflow_run</code> / <code>ah_review_git_diff</code>；门控与 <code>dry_run</code> 预检可用，真实链路 NOT_RUN。</td>
+              <td><span class="st st-p">待验证</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Controller MCP · 21 个工具</th>
+              <td>项目登记、任务草稿、状态与产物回读；工具清单以 <code>personal/controller/TOOL_MATRIX.json</code> 为准。</td>
+              <td><span class="st st-v">已验证</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Browser MCP（L03）</th>
+              <td>Node.js 22 + 随包 <code>playwright-core</code>；合成网页与真实 Chromium 路径已跑通，默认 DNS / 回环防护。</td>
+              <td><span class="st st-p">待验证</span></td>
+            </tr>
+
+            <tr class="group"><th colspan="3">成本与额度</th></tr>
+            <tr>
+              <th scope="row">额度只读观测</th>
+              <td><code>agy.exe usage --json</code> 经隔离采集与 60 秒本地缓存进入 <code>ah_status.live_quota</code>；是真实观测，但只作建议。</td>
+              <td><span class="st st-v">已验证</span></td>
+            </tr>
+            <tr>
+              <th scope="row">三级成本路由与日预算</th>
+              <td>路由与预算门控经回归覆盖，超限直接拦截；按路由落到真实模型的执行属适配器阶段。</td>
+              <td><span class="st st-v">已验证</span></td>
+            </tr>
+            <tr>
+              <th scope="row">两条真实熔断</th>
+              <td><code>ADVISOR_QUOTA_CIRCUIT_OPEN</code>（Claude 池低于 30%，需显式 <code>force_override</code>）与 <code>REWORK_CIRCUIT_BREAKER</code> 才会真正阻断。</td>
+              <td><span class="st st-v">已验证</span></td>
+            </tr>
+
+            <tr class="group"><th colspan="3">证据与审计</th></tr>
+            <tr>
+              <th scope="row">产物完整性校验</th>
+              <td>缺文件、哈希错误、冲突、部分提交、回滚与 quarantine 均有故障测试；未模拟 OS 级断电或磁盘损坏。</td>
+              <td><span class="st st-v">已验证</span></td>
+            </tr>
+            <tr>
+              <th scope="row">三态交付口径</th>
+              <td>交付文档区分 <code>REAL</code> / <code>SYNTHETIC</code> / <code>NOT_RUN</code>，冻结候选与历史证据不改写。</td>
+              <td><span class="st st-v">已验证</span></td>
+            </tr>
+
+            <tr class="group group-planned"><th colspan="3">规划阶段（不在运行路径）</th></tr>
+            <tr>
+              <th scope="row">自动派单</th>
+              <td>不存在「写个目标就自动派给 Worker」的通路；派单必须由已登记的 MCP 客户端显式调用。</td>
+              <td><span class="st st-n">Planned</span></td>
+            </tr>
+            <tr>
+              <th scope="row">异步回调</th>
+              <td>工作流只提供 <code>run_id</code> 与只读轮询，没有回调推送。</td>
+              <td><span class="st st-n">Planned</span></td>
+            </tr>
+            <tr>
+              <th scope="row">跨会话无人值守</th>
+              <td>审批绑定具体任务、身份与有效期，无人值守绕过不可用。</td>
+              <td><span class="st st-n">Planned</span></td>
+            </tr>
+            <tr>
+              <th scope="row">生产级认证与公开发行</th>
+              <td>当前为本地 Preview 候选；生产宿主部署、OS 级隔离与正式发行均未完成。</td>
+              <td><span class="st st-n">Planned</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-hint">窄屏下列表按能力逐条展开；桌面端为对照表格。</p>
+    </div>
+  </section>
+
+  <!-- ===== 05 安全与权限边界 ===== -->
+  <section class="section" id="boundaries">
+    <div class="wrap">
+      <div class="section-head" data-reveal>
+        <p class="eyebrow"><span class="num">05</span>Boundaries</p>
+        <h2>安全与权限边界</h2>
+        <p class="lede">
+          边界写在这里，也写在代码里。已经落地的限制与明确不宣称的能力分两栏列出，避免把「有门控」误读成「有沙箱」。
+        </p>
+      </div>
+
+      <div class="bounds-grid">
+        <article class="bounds-card bounds-yes" data-reveal>
+          <header><h3>已经落地的边界</h3><span class="st st-v">已验证</span></header>
+          <ul>
+            <li><strong>只监听回环</strong>：控制台与网关只绑 <code>127.0.0.1</code>，不对外暴露端口。</li>
+            <li><strong>数据根唯一权威</strong>：配置缺失直接 <code>[REFUSED]</code> 退出，不会悄悄回落到旧目录。</li>
+            <li><strong>程序根只读</strong>：运行期写入只发生在数据根与 <code>.venv</code>，写入程序根被拒（<code>PROGRAM_ROOT_WRITE</code>）。</li>
+            <li><strong>审批不可代理</strong>：绑定任务内容、身份与有效期，网页请求、管道输入与测试模式都无法替代人工逐字确认。</li>
+            <li><strong>授权纪元强制</strong>：缺 <code>epoch_token</code> 拒绝执行，篡改与回滚分别拒绝。</li>
+            <li><strong>默认关闭高成本通道</strong>：Worker 默认关闭、在线预算为 0；额度姿态只作建议，真正阻断的是熔断。</li>
+          </ul>
+        </article>
+
+        <article class="bounds-card bounds-no" data-reveal>
+          <header><h3>明确不宣称</h3><span class="st st-n">Planned</span></header>
+          <ul>
+            <li><strong>没有操作系统沙箱</strong>：TTY 审批确认的是一次明确任务，不能隔离同一 Windows 账户下有权运行任意代码的程序。</li>
+            <li><strong>没有自动派单</strong>：派单必须由已登记的 MCP 客户端显式调用并通过门控。</li>
+            <li><strong>没有异步回调</strong>：只有 <code>run_id</code> 与只读轮询。</li>
+            <li><strong>没有跨会话无人值守</strong>：审批与执行绑定到具体任务实例。</li>
+            <li><strong>Worker / Advisor 真实端到端执行 NOT_RUN</strong>：目录条目仍为 <code>execution.verified=false</code>。</li>
+            <li><strong>生产宿主未部署</strong>：<code>PRODUCTION_HOST_BROKER_ABSENT</code>，Windows VM 与真实浏览器隔离仍需单独验收。</li>
+            <li><strong>Local 不做任意代码生成</strong>：能力检查会拒绝不支持的步骤。</li>
+          </ul>
+        </article>
+      </div>
+
+      <div class="breaker-row" data-reveal>
+        <span class="breaker-label">会真正阻断的两条熔断</span>
+        <code>ADVISOR_QUOTA_CIRCUIT_OPEN</code>
+        <code>REWORK_CIRCUIT_BREAKER</code>
+        <span class="breaker-note">前者需显式 <code>force_override</code> 才放行，后者在返工第 3 轮交回人工。</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 06 验收证据 ===== -->
+  <section class="section section-alt" id="evidence">
+    <div class="wrap">
+      <div class="section-head" data-reveal>
+        <p class="eyebrow"><span class="num">06</span>Evidence</p>
+        <h2>工程验收证据</h2>
+        <p class="lede">可以自己复现的证据，比任何一句「已完成」都有用。下面是本轮 Preview 里可以直接核对的东西。</p>
+      </div>
+
+      <ul class="stat-grid" data-reveal>
+        <li><span class="stat-num">8</span><span class="stat-label">视图本机控制台</span><span class="stat-note">一级导航与后端一一对应</span></li>
+        <li><span class="stat-num">9</span><span class="stat-label">Worker MCP 工具</span><span class="stat-note">5 个 0-Token + 4 个模型工具</span></li>
+        <li><span class="stat-num">21</span><span class="stat-label">Controller MCP 工具</span><span class="stat-note">项目 / 任务 / 产物回读</span></li>
+        <li><span class="stat-num">21/21</span><span class="stat-label">数据根迁移用例</span><span class="stat-note">inspect → apply → rollback</span></li>
+      </ul>
+
+      <div class="evidence-grid">
+        <div class="evidence-list" data-reveal>
+          <h3>证据口径</h3>
+          <ul>
+            <li><strong>账本是唯一登记权威</strong>：每次尝试写历史表，登记口径不因结果文档多出文件而改写。</li>
+            <li><strong>产物按 SHA-256 校验</strong>：缺文件、哈希错误、冲突、部分提交都会回滚或 quarantine。</li>
+            <li><strong>三态分栏</strong>：<code>REAL</code> / <code>SYNTHETIC</code> / <code>NOT_RUN</code>，<code>NOT_RUN</code> 不会被包装成 <code>PASS</code>。</li>
+            <li><strong>审批证据不结转</strong>：每个候选只由本次真实终端记录决定。</li>
+            <li><strong>自检入口</strong>：<code>status</code> / <code>runtime-doctor</code> / <code>where</code> 三条命令可随时复核本机状态。</li>
+          </ul>
+          <a class="text-link" href="https://github.com/mamorrozer/AgentHub/blob/main/docs/TEST_EVIDENCE.md" target="_blank" rel="noopener">
+            查看完整证据索引 TEST_EVIDENCE.md →
+          </a>
+        </div>
+
+        <div class="code-card" data-reveal>
+          <div class="code-head">
+            <span>本机自检</span>
+            <button class="copy-btn" type="button" data-copy=".\agenthub-admin.cmd status&#10;.\agenthub-admin.cmd runtime-doctor&#10;.\agenthub.cmd where">复制</button>
+          </div>
+          <pre><code>.\agenthub-admin.cmd status
+.\agenthub-admin.cmd runtime-doctor
+.\agenthub.cmd where</code></pre>
+          <div class="code-head code-head-sub">
+            <span>MCP 侧建议顺序（0 成本优先）</span>
+          </div>
+          <ol class="code-steps">
+            <li><code>ah_status</code><span>只看门控与额度姿态</span></li>
+            <li><code>ah_authorize_check</code><span>核验工程 / provider / model</span></li>
+            <li><code>ah_run_local_check</code><span>取 0-Token 基线</span></li>
+            <li><code>ah_dispatch_task</code><span>默认 <code>dry_run</code> 预检</span></li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="shots" data-reveal>
+        <figure>
+          <img src="assets/img/agenthub-workbench.jpg" data-fallback="../docs/assets/agenthub-workbench.jpg"
+               alt="AgentHub 任务中心界面截图：项目任务、执行状态与结果证据">
+          <figcaption>任务中心：项目任务、执行状态与结果证据的工作区。</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/img/agenthub-testing.jpg" data-fallback="../docs/assets/agenthub-testing.jpg"
+               alt="AgentHub 测试工作台界面与合成回环示例">
+          <figcaption>测试工作台：合成回环示例，不代表在线模型或真实 Provider 执行。</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 07 Roadmap ===== -->
+  <section class="section" id="roadmap">
+    <div class="wrap">
+      <div class="section-head" data-reveal>
+        <p class="eyebrow"><span class="num">07</span>Roadmap</p>
+        <h2>Roadmap：先补齐证据，再扩大执行面</h2>
+        <p class="lede">每一项在进入下一阶段前都必须先有可复现的证据，而不是先改文档口径。路线图是方向，不是承诺。</p>
+      </div>
+
+      <div class="table-wrap" data-reveal>
+        <table class="matrix roadmap">
+          <caption class="sr-only">AgentHub Roadmap</caption>
+          <thead>
+            <tr><th scope="col">阶段</th><th scope="col">主题</th><th scope="col">内容</th><th scope="col">进入条件</th></tr>
+          </thead>
+          <tbody>
+            <tr class="is-current">
+              <th scope="row">当前 · 0.6.1-preview</th>
+              <td data-label="主题">能力口径统一</td>
+              <td data-label="内容">9 工具 MCP 矩阵、成本感知路由、worktree 并行派单、真实额度观测与两条熔断。</td>
+              <td data-label="进入条件">文档与首页表述一致，且不越过已验证边界。</td>
+            </tr>
+            <tr>
+              <th scope="row">下一步 · 候选轮</th>
+              <td data-label="主题">真实模型链路</td>
+              <td data-label="内容">在授权预算与真实 TTY 下跑通 Worker 派单 → 回归 → 候选分支的完整链路。</td>
+              <td data-label="进入条件">用户逐项批准预算并在真实终端确认；失败与截断路径同时留证。</td>
+            </tr>
+            <tr>
+              <th scope="row">之后 · 候选轮</th>
+              <td data-label="主题">宿主与隔离</td>
+              <td data-label="内容">部署 Production Host（独立 SID / AppContainer / 签名 launch fact），跑通 canary 资格。</td>
+              <td data-label="进入条件"><code>PRODUCTION_HOST_BROKER_ABSENT</code> 消除，<code>REAL_LOW_PRIVILEGE</code> 由 <code>BLOCKED</code> 转为实测 PASS。</td>
+            </tr>
+            <tr>
+              <th scope="row">再评估</th>
+              <td data-label="主题">多客户端编排</td>
+              <td data-label="内容">自动派单、异步回调、跨会话协作等编排能力。</td>
+              <td data-label="进入条件">先有客户端侧回调通道与权限模型，再谈无人值守。</td>
+            </tr>
+            <tr>
+              <th scope="row">长期</th>
+              <td data-label="主题">公开发行</td>
+              <td data-label="内容">生产级认证与稳定版发布节奏。</td>
+              <td data-label="进入条件">上述证据齐备，且权属与许可条件全部确认。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="cta-band" data-reveal>
+        <div>
+          <h3>从仓库开始，而不是从营销页开始</h3>
+          <p>安装、向导、审批与证据回读都在仓库文档里；本站只做入口与状态说明。</p>
+        </div>
+        <div class="cta-actions">
+          <a class="btn btn-primary" href="https://github.com/mamorrozer/AgentHub" target="_blank" rel="noopener">GitHub 仓库</a>
+          <a class="btn btn-ghost" href="https://github.com/mamorrozer/AgentHub/blob/main/START_HERE.md" target="_blank" rel="noopener">快速开始</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <div class="footer-brand">
+      <span class="brand-name">AgentHub</span>
+      <p>可由任意主控驱动的多 Agent 执行与治理平台。当前为 Windows 本地 Preview 候选。</p>
+    </div>
+    <nav class="footer-links" aria-label="页脚链接">
+      <div>
+        <h4>仓库</h4>
+        <a href="https://github.com/mamorrozer/AgentHub" target="_blank" rel="noopener">源码</a>
+        <a href="https://github.com/mamorrozer/AgentHub/releases" target="_blank" rel="noopener">版本与下载</a>
+        <a href="https://github.com/mamorrozer/AgentHub/blob/main/LICENSE" target="_blank" rel="noopener">MIT 许可证</a>
+      </div>
+      <div>
+        <h4>文档</h4>
+        <a href="https://github.com/mamorrozer/AgentHub/blob/main/START_HERE.md" target="_blank" rel="noopener">快速开始</a>
+        <a href="https://github.com/mamorrozer/AgentHub/blob/main/AGENTHUB_CAPABILITIES.md" target="_blank" rel="noopener">能力总览</a>
+        <a href="https://github.com/mamorrozer/AgentHub/blob/main/docs/INSTALL_AND_USAGE_zh.md" target="_blank" rel="noopener">安装与使用</a>
+      </div>
+      <div>
+        <h4>口径</h4>
+        <a href="#capabilities">能力矩阵</a>
+        <a href="#boundaries">权限边界</a>
+        <a href="https://github.com/mamorrozer/AgentHub/blob/main/docs/KNOWN_LIMITATIONS.md" target="_blank" rel="noopener">已知限制</a>
+      </div>
+    </nav>
+  </div>
+  <div class="wrap footer-bottom">
+    <p>版本身份以 <code>VERSION.json</code> 的 <code>version</code> / <code>channel</code> / <code>build_id</code> 为准；本页为静态展示站点，未完成能力均标注 Preview / Planned。</p>
+  </div>
+</footer>
+
+<div class="lightbox" id="lightbox" hidden>
+  <button class="lightbox-close" type="button" aria-label="关闭全屏预览">✕</button>
+  <img id="lightboxImg" src="" alt="">
+</div>
+
+<script src="assets/js/site.js" defer></script>
+</body>
+</html>
