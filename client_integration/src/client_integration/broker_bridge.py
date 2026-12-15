@@ -87,6 +87,18 @@ class CancellableHostBroker(HostBroker):
         # handle would surface as "GetExitCodeProcess: invalid handle" instead
         # of a clean CANCELLED observation.  The handle is released with the
         # process object after poll observes the terminal state.
+        # Windows Job accounting reaches zero before the pipe threads finish
+        # flushing their output. Join them without closing the poller's handles.
+        if empty:
+            deadline = time.monotonic() + 5.0
+            for attr in ("_stdout_reader", "_stderr_reader"):
+                reader = getattr(control, attr, None)
+                if reader is not None and reader.is_alive():
+                    reader.join(timeout=max(0.0, deadline - time.monotonic()))
+                    if reader.is_alive():
+                        return {"status": "UNKNOWN", "state": "UNKNOWN",
+                                "launch_id": launch_id, "tree_empty": True,
+                                "reason_code": "OUTPUT_DRAIN_TIMEOUT"}
         self._controls.pop(launch_id, None)
         return {"status": "CANCELLED", "state": "CANCELLED",
                 "launch_id": launch_id, "started": True,

@@ -152,6 +152,23 @@ class CodexCancelTests(unittest.TestCase):
             finally:
                 os.environ.pop("AGENTHUB_PERSONAL_WORKERS_STATE", None)
 
+    def test_cancel_drains_capture_before_returning(self):
+        from client_integration.broker_bridge import CancellableHostBroker
+        from types import SimpleNamespace
+
+        # A process can be gone while its pipe readers still own the log files.
+        readers = [mock.Mock(), mock.Mock()]
+        for reader in readers:
+            reader.is_alive.return_value = True
+            reader.join.side_effect = lambda timeout, r=reader: setattr(r.is_alive, "return_value", False)
+        control = SimpleNamespace(terminate_tree=mock.Mock(), tree_state=lambda: (0, True, "test"),
+                                  _stdout_reader=readers[0], _stderr_reader=readers[1])
+        host = SimpleNamespace(_controls={"run": control}, store=mock.Mock())
+        host.store.get_launch.return_value = {"started": True}
+        result = CancellableHostBroker.cancel(host, "run")
+        self.assertEqual(result["state"], "CANCELLED")
+        self.assertFalse(any(r.is_alive() for r in readers))
+
     def test_cancel_unknown_run_is_not_found(self):
         agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory(prefix="ah-b2-") as tmp:
