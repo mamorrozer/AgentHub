@@ -10,6 +10,7 @@ from .contracts import (CONTRACT_VERSION, REASON_CODES, TASK_CONTRACT_SCHEMA,
 from .control_plane import OrchestrationRouter, SharedControlPlane
 from .execution_resources import MODEL_ONLY, resolve_execution_resource
 from .model_only import ModelOnlyExecutor
+from .host_profile import ProductHostProfile
 from .runtime import HostAttempt, WorkerExecutor
 
 
@@ -40,10 +41,13 @@ def host_test_only(provider):
     return False
 
 
+_PRODUCT_PROFILE = ProductHostProfile()
+
+
 class Invocation:
     def __init__(self, provider, model, authorized, *, kind="coding", prompt="Check authorization",
                  inputs=None, outputs=None, timeout=180, execution_class=None,
-                 service_id=None, output_schema=None):
+                 service_id=None, output_schema=None, profile=None):
         token = secrets.token_hex(12)
         self.run_id = "mcp-" + token
         # Host-minted epoch for this attempt. It is never parsed from caller
@@ -51,7 +55,10 @@ class Invocation:
         self.epoch = "mcp-epoch-" + token
         self.plane = SharedControlPlane()
         self.router = OrchestrationRouter(self.plane)
-        self.test = host_test_only(provider)
+        # The profile is chosen when the host process is constructed. MCP
+        # request arguments never reach this attribute.
+        self.profile = profile if profile is not None else _PRODUCT_PROFILE
+        self.test = self.profile.test_only(provider)
         self.expected_class = execution_class
         self.service_id = service_id
         self.resource = None
@@ -83,7 +90,7 @@ class Invocation:
         try:
             if self.task["authority"]["permission_state"] == "VERIFIED":
                 binding = resolve_execution_resource(
-                    host_bindings(), target, test_only=self.test,
+                    self.profile.bindings(), target, test_only=self.test,
                     expected_artifacts=self.task["payload"]["expected_artifacts"])
                 target["service_id"] = binding["binding_key"]
                 self.resource = binding
@@ -137,11 +144,12 @@ class Invocation:
                             artifacts=result.get("evidence") or [])
             self.plane.executor = ModelOnlyExecutor(
                 project, lookup=lambda key: grant if key == self.run_id else None,
-                bindings=host_bindings, port=port, control_plane=self.plane)
+                bindings=self.profile.bindings, port=port, control_plane=self.plane)
         else:
             self.plane.executor = WorkerExecutor(
                 project, lookup=lambda key: grant if key == self.run_id else None,
-                bindings=host_bindings, control_plane=self.plane)
+                bindings=self.profile.bindings, control_plane=self.plane,
+                test_owner_admission=self.profile.test_owner_admission)
         result = self.router.execute(self.run_id, caller_id="mcp-host", layer=task["layer"])
         count = receipt.get("model_requests")
         if count is None:

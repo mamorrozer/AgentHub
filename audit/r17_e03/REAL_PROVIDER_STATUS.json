@@ -1,0 +1,15 @@
+{
+  "schema": "agenthub.r17.e03-real-provider-status/1",
+  "task": "R17-E03",
+  "status": "NOT_RUN",
+  "reason": "This task exercises only the isolated synthetic TEST_ONLY host. No real provider binary, model endpoint, subscription, or account is used.",
+  "real_model_requests": 0,
+  "real_account_access": "NONE",
+  "real_provider_evidence_tier": "NOT_RUN",
+  "synthetic_acceptance": "D07 19/19 PASS on isolated host",
+  "checked_at": "2026-12-15",
+  "notes": [
+    "Receipts from the isolated host carry test_only=true and evidence_tier=SYNTHETIC.",
+    "A real-provider acceptance must be run separately with real authorization and is not claimed here."
+  ]
+}

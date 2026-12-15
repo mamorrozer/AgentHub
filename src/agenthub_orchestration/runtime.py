@@ -42,10 +42,12 @@ class WorkerExecutor:
     """
 
     def __init__(self, project: Path, *, lookup: Callable[[str], HostAttempt | None],
-                 bindings: Callable[[], dict], control_plane: SharedControlPlane):
+                 bindings: Callable[[], dict], control_plane: SharedControlPlane,
+                 test_owner_admission: bool = False):
         self.project = Path(project).resolve(strict=True)
         self.lookup = lookup
         self.bindings = bindings
+        self.test_owner_admission = bool(test_owner_admission)
         self.router = OrchestrationRouter(control_plane)
 
     def execute(self, task_id: str, *, caller_id: str, layer: str = "LIGHTWEIGHT_INVOKE") -> dict:
@@ -134,10 +136,15 @@ class WorkerExecutor:
                 if grant.effort:
                     request["reasoning_effort"] = grant.effort
                 kwargs = {"delivery_tree": grant.delivery_tree} if grant.delivery_tree else {}
-                if test:
+                if test and not self.test_owner_admission:
+                    # Product TEST_ONLY unit fixtures keep the direct bridge
+                    # path: they never charge an owner daily budget.
                     from l01 import bridge
                     worker = bridge.execute_step(request, **kwargs)
                 else:
+                    # Owner admissions and the E03 synthetic host share the
+                    # real daily-admission path so budget, refunds, and the
+                    # launch ledger are exercised end to end.
                     from .dispatch import execute_owner_step
                     worker = execute_owner_step(request, **kwargs)
                 projected = _project_result(worker, request, result, grant.service_id)
