@@ -2,7 +2,7 @@
    AgentHub showcase · 原生脚本，无依赖
    0) 状态注入     1) 顶栏滚动态   2) 移动导航    3) 锚点高亮   4) 滚动出现
    5) 架构图全屏   6) 命令复制     7) 本地预览兜底  8) 中英文切换  9) 演示视频
-   状态数字来自 website/status.json（经 showcase_sync.py 生成 assets/data/status.js），
+   状态数字来自 docs/website/status.json（经 showcase_sync.py 生成 assets/data/status.js），
    页面里的静态数字只是无脚本时的回退值。
    ========================================================================== */
 (function () {
@@ -313,8 +313,8 @@
   });
 
   /* ---------------- 7. 本地预览兜底 ----------------
-     站点资源在部署时由 workflow 从 docs/assets 复制到 assets/img（见 website/README.md）。
-     直接用 file:// 打开分支时没有这一步，这里回退到仓库内的原始路径。 */
+     站点资源在部署时由 workflow 从 docs/assets 复制到 assets/img（见 docs/website/README.md）。
+     直接用 file:// 打开分支时没有这一步，这里回退到仓库内的原始路径（docs/assets = ../assets）。 */
   Array.prototype.forEach.call(document.querySelectorAll('img[data-fallback]'), function (img) {
     img.addEventListener('error', function handleError() {
       var fallback = img.getAttribute('data-fallback');

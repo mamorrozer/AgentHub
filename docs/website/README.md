@@ -6,10 +6,20 @@ GitHub 仓库首页只能先显示文件列表；这个目录提供一份独立�
 - 线上地址（启用 Pages 后）：<https://mamorrozer.github.io/AgentHub/>
 - 英文：同址加 `?lang=en`，或点右上角语言按钮（选择会记在 `localStorage`）
 
+## 为什么放在 `docs/website/`
+
+站点原来是仓库根的 `website/`（A09-R2）。R17-D06 把它整体移进 `docs/website/`：
+
+- 仓库根只留 `README.md` 这类第一眼要看的入口，展示站属于文档资产，跟 `docs/assets/` 同级更自然；
+- 站点引用的架构图/截图本来就在 `docs/assets/`，两者相邻，部署时的复制关系一眼可读；
+- 部署不依赖目录位置：Pages 由 `.github/workflows/pages.yml` 组装 artifact（源设 `GitHub Actions`），站点内全部是相对路径，`/AgentHub/` 子路径无需改写。
+
+如果以后要改成「Deploy from branch → `/docs`」这种传统方式，就得把站点退回 `docs/` 根或改用 `docs/` 作为站点根——**当前方案不依赖那种设置**。
+
 ## 目录
 
 ```text
-website/
+docs/website/
 ├── index.html                 # 单页站点：首屏 / 双层架构 / 资源池 / 设计取向 / 能力矩阵 / 边界 / 证据 / Roadmap
 ├── status.json                # 展示状态单一来源：版本、发布、阶段、数量、站点地址
 ├── scripts/showcase_sync.py   # 把 status.json 下发到 status.js / index.html / README 状态块
@@ -27,11 +37,11 @@ website/
 
 ## 状态只有一处来源
 
-版本号、发布状态、控制台视图数、Worker / Controller 工具数、迁移用例、测试函数数都写在 `website/status.json`，由脚本下发：
+版本号、发布状态、控制台视图数、Worker / Controller 工具数、迁移用例、测试函数数都写在 `docs/website/status.json`，由脚本下发：
 
 ```powershell
-python website/scripts/showcase_sync.py           # 写入 status.js、index.html 的 data-status 文本、README 状态块
-python website/scripts/showcase_sync.py --check   # 只校验，漂移则 exit 1（workflow 里会跑这一步）
+python docs/website/scripts/showcase_sync.py           # 写入 status.js、index.html 的 data-status 文本、README 状态块
+python docs/website/scripts/showcase_sync.py --check   # 只校验，漂移则 exit 1（workflow 里会跑这一步）
 ```
 
 脚本会同时核对 `VERSION.json` 的 `version` / `channel`：两者不一致直接失败，避免把旧版本号发到线上。
@@ -54,13 +64,13 @@ python website/scripts/showcase_sync.py --check   # 只校验，漂移则 exit 1
 ## 本地预览
 
 ```powershell
-pwsh website/preview.ps1              # http://127.0.0.1:8080/AgentHub/
-pwsh website/preview.ps1 -Port 8090   # 换端口
-pwsh website/preview.ps1 -Root        # 不加子路径，直接看站点根
+pwsh docs/website/preview.ps1              # http://127.0.0.1:8080/AgentHub/
+pwsh docs/website/preview.ps1 -Port 8090   # 换端口
+pwsh docs/website/preview.ps1 -Root        # 不加子路径，直接看站点根
 ```
 
 脚本依次做四件事：跑状态同步 → 从 `docs/assets/` 复制图片（和存在的演示录像）→ 组装到 `.preview/AgentHub/` → 起静态服务。
-直接用 `file://` 打开 `website/index.html` 也能看，图片会回退到 `../docs/assets/`，但**不要**用这种方式验收子路径。
+直接用 `file://` 打开 `docs/website/index.html` 也能看，图片会回退到 `../assets/`（即 `docs/assets/`），但**不要**用这种方式验收子路径。
 
 ## 部署（GitHub Pages，项目子路径）
 
@@ -79,7 +89,7 @@ pwsh website/preview.ps1 -Root        # 不加子路径，直接看站点根
 - 站点内所有内部链接都是相对路径（`assets/...`、`#anchor`），没有以 `/` 开头的站点根绝对路径；workflow 的 grep 会拒绝这类写法。
 - `canonical` / `og:url` / `hreflang` 写的是完整项目地址 `https://mamorrozer.github.io/AgentHub/`，不是站点根。
 - 文档类链接指向 GitHub 上的 `blob/main/`，不依赖 Pages 站点根。
-- artifact 由 `website/` 组装而成，`scripts/`、`preview.ps1`、本 README 都不会随站点发布。
+- artifact 由 `docs/website/` 组装而成，`scripts/`、`preview.ps1`、本 README 都不会随站点发布。
 
 ### 构建期资源复制
 
@@ -90,7 +100,7 @@ docs/assets/agenthub-testing.jpg      → _site/assets/img/
 docs/assets/agenthub-demo.mp4         → _site/assets/media/（存在时才复制）
 ```
 
-架构图由 A08 提交到 `docs/assets/agenthub-architecture.png`，本分支只引用该路径，不在 `website/` 里另存一份。
+架构图由 A08 提交到 `docs/assets/agenthub-architecture.png`，本分支只引用该路径，不在 `docs/website/` 里另存一份。
 
 ## 内容口径
 
@@ -104,6 +114,8 @@ docs/assets/agenthub-demo.mp4         → _site/assets/media/（存在时才复�
 | Planned | 只有路线图条目 | 规划阶段 |
 
 没有实现的能力不会写成能力：自动派单、异步回调、跨会话无人值守、生产宿主部署、生产级认证都明确标为 Planned / 未部署。
+
+能力阶段的**唯一权威**是 `docs/AGENTHUB_CAPABILITIES.md`，版本号与构建号的**唯一权威**是 `VERSION.json`；`status.json` 只做下发，不自己发明口径。最终对外发布前，能力阶段要以总控（D01）的真实验收证据为准：`showcase_sync.py --check` 只能证明三处文字一致，证明不了能力真的跑通，两者不能互相替代。
 
 ## 自检清单
 

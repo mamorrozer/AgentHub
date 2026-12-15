@@ -36,6 +36,10 @@ DIGEST_EXCLUDE_DIRS = {
     # three from the package; the digest must agree, otherwise a stock
     # install reports SOURCE_MODIFIED right after install.cmd.
     ".af04_state", ".af04_backup", ".ahmig",
+    # D06: docs/website 的本地预览产物与验收截图是站点工具自己生成的，
+    # 不是源码。不排除的话，任何人跑过一次 preview.ps1 都会在 doctor 里
+    # 看到「源码已漂移」，而真正的源码根本没动过。
+    ".preview", ".shots",
 }
 DIGEST_EXCLUDE_FILES = {MANIFEST_NAME, "INSTALL_MANIFEST.json",
                         # V08: wizard/install receipts are user or installer

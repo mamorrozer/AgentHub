@@ -182,7 +182,7 @@
       "version_source": "src/personal/panel/server.py:APP_VERSION"
     },
     "runtime": {
-      "digest": "sha256:e9283effd87a0dda8d425eb593b650bac0efd0c74455fd028c9505ae03ac0390",
+      "digest": "sha256:ec71ebdfe45590088a5fc4e354c889b17b3ac61f2695e5105baea2372772556d",
       "entry": "src/agenthub_runtime/doctor.py",
       "files": 11,
       "kind": "python",
@@ -220,8 +220,8 @@
   "python_requires": ">=3.12,<3.13",
   "python_tested": "3.12.10",
   "schema": "agenthub.release/1",
-  "source_digest": "sha256:57e595e48b7113b8d19d09fa7427985345cdfb4e119bdae648688a2f4e309a8e",
-  "source_file_count": 1568,
+  "source_digest": "sha256:ce52be6ba4ceb4bd55ea5eef12d38271eee09a2b852f814603131950300f0129",
+  "source_file_count": 1584,
   "source_origin": "AgentHub_v0.3.0-dev",
   "version": "0.6.1-preview-candidate"
 }

@@ -56,6 +56,9 @@ EXCLUDE_DIR_NAMES = {
     # virtualenv and a checkpoint/log tree next to it.  Both carry the build
     # machine's absolute paths and must never reach a package.
     ".af04_state", ".af04_backup", ".ahmig", ".venv.previous",
+    # D06: local site staging and acceptance screenshots belong to the
+    # showcase tooling (docs/website/preview.ps1), never to a package.
+    ".preview", ".shots",
 }
 
 # Root-relative directories that hold runtime state.

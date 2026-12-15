@@ -1,5 +1,5 @@
-/* 本文件由 website/scripts/showcase_sync.py 生成，请勿手改。
-   状态源：website/status.json */
+/* 本文件由 docs/website/scripts/showcase_sync.py 生成，请勿手改。
+   状态源：docs/website/status.json */
 window.AGENTHUB_STATUS = {
   "counts": {
     "console_views": 8,

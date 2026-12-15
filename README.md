@@ -25,7 +25,7 @@
 </div>
 
 <!-- SHOWCASE:STATUS:BEGIN -->
-**展示状态**（由 `website/status.json` 自动同步，请勿手改）
+**展示状态**（由 `docs/website/status.json` 自动同步，请勿手改）
 
 - 当前开发：`0.6.1-preview-candidate`（preview，构建 `v061-r17-a07-r2`）
 - 最近发布：`0.4.2-preview+ad04`（2026-12-07）——0.5.0 及之后均为本地候选，未发布

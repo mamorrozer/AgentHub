@@ -1,17 +1,17 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""展示状态单一来源同步器（R17-A09-R2）。
+"""展示状态单一来源同步器（R17-D06：站点位于 docs/website/）。
 
-状态只写在 `website/status.json` 一处，本脚本把它下发到：
+状态只写在 `docs/website/status.json` 一处，本脚本把它下发到：
 
-1. `website/assets/data/status.js`——站点运行时读取的 `window.AGENTHUB_STATUS`；
-2. `website/index.html` 里 `<span data-status="key">…</span>` 的静态回退文本；
+1. `docs/website/assets/data/status.js`——站点运行时读取的 `window.AGENTHUB_STATUS`；
+2. `docs/website/index.html` 里 `<span data-status="key">…</span>` 的静态回退文本；
 3. `README.md` / `README.en.md` 中 `SHOWCASE:STATUS` 标记块。
 
 用法（在仓库根目录执行）：
 
-    python website/scripts/showcase_sync.py            # 写入全部产物
-    python website/scripts/showcase_sync.py --check    # 只校验，不写；有漂移则 exit 1
+    python docs/website/scripts/showcase_sync.py            # 写入全部产物
+    python docs/website/scripts/showcase_sync.py --check    # 只校验，不写；有漂移则 exit 1
 
 `--check` 供 GitHub Pages workflow 与发布前检查使用：文档、首页、运行时
 数据三处口径不一致时直接失败，而不是把旧数字发出去。
@@ -25,8 +25,22 @@ import re
 import sys
 from pathlib import Path
 
-WEB_ROOT = Path(__file__).resolve().parents[1]
-REPO_ROOT = WEB_ROOT.parent
+WEB_ROOT = Path(__file__).resolve().parents[1]  # docs/website
+
+
+def find_repo_root(start: Path) -> Path:
+    """向上找到含 VERSION.json 的目录。
+
+    站点原在仓库根的 website/，D06 迁到 docs/website/；用 VERSION.json 定位
+    仓库根，层级再变也不会悄悄读写错文件。
+    """
+    for candidate in (start, *start.parents):
+        if (candidate / "VERSION.json").is_file():
+            return candidate
+    raise SystemExit(f"[REPO_ROOT_NOT_FOUND] 未找到 VERSION.json：{start}")
+
+
+REPO_ROOT = find_repo_root(WEB_ROOT)
 STATUS_PATH = WEB_ROOT / "status.json"
 DATA_JS_PATH = WEB_ROOT / "assets" / "data" / "status.js"
 INDEX_PATH = WEB_ROOT / "index.html"
@@ -59,8 +73,8 @@ def flatten(data: dict, prefix: str = "") -> dict:
 def render_status_js(status: dict) -> str:
     payload = json.dumps(status, ensure_ascii=False, indent=2, sort_keys=True)
     return (
-        "/* 本文件由 website/scripts/showcase_sync.py 生成，请勿手改。\n"
-        "   状态源：website/status.json */\n"
+        "/* 本文件由 docs/website/scripts/showcase_sync.py 生成，请勿手改。\n"
+        "   状态源：docs/website/status.json */\n"
         "window.AGENTHUB_STATUS = "
         + payload
         + ";\n"
@@ -91,7 +105,7 @@ def readme_block(status: dict, lang: str) -> str:
 
     if lang == "en":
         body = [
-            "**Showcase status** (auto-synced from `website/status.json`, "
+            "**Showcase status** (auto-synced from `docs/website/status.json`, "
             "do not edit by hand)",
             "",
             f"- In development: `{version['current']}` ({version['channel']}, "
@@ -107,7 +121,7 @@ def readme_block(status: dict, lang: str) -> str:
         ]
     else:
         body = [
-            "**展示状态**（由 `website/status.json` 自动同步，请勿手改）",
+            "**展示状态**（由 `docs/website/status.json` 自动同步，请勿手改）",
             "",
             f"- 当前开发：`{version['current']}`（{version['channel']}，构建 `{version['build_id']}`）",
             f"- 最近发布：`{release['latest_published']}`（{release['published_at']}）——"
@@ -200,7 +214,7 @@ def main() -> int:
         if blocking or drift:
             print(f"[FAIL] 展示状态存在 {len(blocking) + len(drift)} 处不一致")
             return 1
-        print("[OK] 展示状态一致：index.html / status.js / README 均与 website/status.json 对齐")
+        print("[OK] 展示状态一致：index.html / status.js / README 均与 docs/website/status.json 对齐")
         return 0
 
     DATA_JS_PATH.parent.mkdir(parents=True, exist_ok=True)
