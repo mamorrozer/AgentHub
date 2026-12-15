@@ -508,32 +508,137 @@ class A12AcceptanceTests(A12CaseMixin, unittest.TestCase):
         self.a12_detail({"unknown_fields": sorted(k for k, v in usage.items() if k != "state" and v is None),
                          "rejection": ctx.exception.reason_code})
 
-    # ------------------------------------------------------------------ pending
-    @case("A12-012", "B01 共享控制平面统一派单入口",
-          "b01.dispatch (PENDING at 6a506de)")
-    def test_012_b01_dispatch_pending(self):
-        contracts.require(self, "b01.dispatch")
+    # --------------------------------------------- integrated B01/B03/B06 cases
+    @case("A12-012", "B01 共享控制平面统一派单入口", "b01.dispatch")
+    def test_012_b01_dispatch_shared_entry(self):
+        dispatch = contracts.require(self, "b01.dispatch")
+        from unittest.mock import patch
+
+        from agenthub_workers import trust_policy
+
+        project = self.isolation.work / "project"
+        project.mkdir(parents=True, exist_ok=True)
+        request = {
+            "project": str(project),
+            "client_id": "codex",
+            "model": "gpt-6.1-sol",
+            "operation_kind": "fix",
+            "inputs": [],
+            "expected_artifacts": ["result.json"],
+            "attempt_id": "ATT-A12-012",
+        }
+        with patch.object(trust_policy, "daily_admission",
+                          side_effect=trust_policy.DailyAdmissionDenied("LIMIT")) as admission:
+            result = dispatch(request)
+        admission.assert_called_once()
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["reason_code"], "LIMIT")
+        self.assertEqual(result["model_requests"], 0)
+        self.assertFalse(result["launch_started"])
+        self.a12_detail({"status": result["status"], "reason_code": result["reason_code"],
+                         "model_requests": result["model_requests"]})
 
     @case("A12-013", "B03 异步执行提交与生命周期事件",
-          "b03.async_submit (PENDING at 6a506de)")
+          "b03.async_submit (general model job API not exposed)")
     def test_013_b03_async_submit_pending(self):
         contracts.require(self, "b03.async_submit")
 
     @case("A12-014", "轻量/完整 MCP 入口共用授权决策",
-          "mcp.entry_parity (PENDING at 6a506de)")
+          "mcp.entry_parity (shared host matrix still pending)")
     def test_014_mcp_entry_parity_pending(self):
         contracts.require(self, "mcp.entry_parity")
 
-    @case("A12-015", "B01 ExecutorPort / WorkerExecutor / resolve_binding",
-          "b01.executor (PENDING at 6a506de)")
-    def test_015_b01_executor_pending(self):
-        contracts.require(self, "b01.executor")
+    @case("A12-015", "B01 ExecutorPort / WorkerExecutor / resolve_binding", "b01.executor")
+    def test_015_b01_executor_binding_failures(self):
+        executor_cls = contracts.require(self, "b01.executor")
+        plane_cls = contracts.require(self, "orchestration.plane")
+        from agenthub_orchestration import ContractValidationError, HostAttempt
+
+        project = self.isolation.work / "project"
+        project.mkdir(parents=True, exist_ok=True)
+        executor = executor_cls(project, lookup=lambda _: None,
+                                bindings=lambda: {}, control_plane=plane_cls())
+        with self.assertRaises(ContractValidationError) as missing:
+            executor.execute("TASK-001", caller_id="leader-a12")
+        self.assertEqual(missing.exception.reason_code, "PERMISSION_DENIED")
+
+        task = fakes.make_task(operation="start")
+        wrong = HostAttempt(dict(task, identity=dict(task["identity"], task_id="TASK-OTHER")),
+                            "codex/gpt-6.1-sol", None)
+        executor = executor_cls(project, lookup=lambda _: wrong,
+                                bindings=lambda: {}, control_plane=plane_cls())
+        with self.assertRaises(ContractValidationError) as mismatch:
+            executor.execute("TASK-001", caller_id="leader-a12")
+        self.assertEqual(mismatch.exception.reason_code, "HOST_ATTEMPT_MISMATCH")
+        self.a12_detail({"lookup_miss": missing.exception.reason_code,
+                         "identity_mismatch": mismatch.exception.reason_code})
 
     @case("A12-016", "B03/B06 监督循环与 workflow UNCERTAIN 投影",
-          "b03.supervisor + b06.workflow_uncertain (PENDING at 6a506de)")
-    def test_016_b03_b06_supervisor_pending(self):
-        contracts.require(self, "b03.supervisor")
-        contracts.require(self, "b06.workflow_uncertain")
+          "b03.supervisor + b06.workflow_uncertain")
+    def test_016_b03_b06_supervisor_projection(self):
+        import sys
+        import tempfile
+        from unittest.mock import patch
+
+        from agenthub_workers import agenthub_mcp
+
+        quarantine_expired = contracts.require(self, "b03.supervisor")
+        persist = contracts.require(self, "b06.workflow_uncertain")
+        root = Path(__file__).resolve().parents[1]
+        engine = next(p for p in (root / "src" / "engine", root / "engine") if p.is_dir())
+        sys.path.insert(0, str(engine))
+        try:
+            import plan_store as store
+            tmp = tempfile.TemporaryDirectory()
+            self.addCleanup(tmp.cleanup)
+            conn = store.connect(store.init_plan_db(str(Path(tmp.name) / "plan.sqlite")))
+            self.addCleanup(conn.close)
+            with conn:
+                conn.execute(
+                    """INSERT INTO plans
+                       (plan_id,plan_version,plan_sha256,plan_md_sha256,total_launches,
+                        status,owner_token,lease_expires_at,lease_epoch)
+                       VALUES ('p','1','fake','fake',2,'RUNNING','old',1,'1')""")
+                conn.execute(
+                    """INSERT INTO plan_steps
+                       (plan_id,step_id,seq,route_level,execution_mode,task_type,
+                        contract_json,status,launches_cap)
+                       VALUES ('p','s1',0,'L0','LOCAL_DETERMINISTIC','fixture',
+                               '{"dependencies":[]}','PENDING',1)""")
+            quarantined = quarantine_expired(conn, "p", 1)
+            statuses = {r["step_id"]: r["status"] for r in store.all_steps(conn, "p")}
+            plan = store.get_plan(conn, "p")
+            self.assertEqual(statuses["s1"], "BLOCKED")
+            self.assertEqual(plan["status"], store.QUARANTINED_PLAN_STATUS)
+            self.assertEqual(quarantined, [])
+        finally:
+            sys.path.remove(str(engine))
+
+        sdir_tmp = tempfile.TemporaryDirectory(prefix="a12-wf-")
+        self.addCleanup(sdir_tmp.cleanup)
+        sdir = Path(sdir_tmp.name)
+        record = {"run_id": "wf-a12", "status": "RUNNING"}
+        with patch.object(agenthub_mcp, "_workflow_state_dir", return_value=sdir), \
+                patch.object(agenthub_mcp, "atomic_write_json", side_effect=OSError("disk full")):
+            saved = persist(record, sdir)
+        self.assertFalse(saved)
+        with patch.object(agenthub_mcp, "_workflow_state_dir", return_value=sdir):
+            projected = agenthub_mcp._load_workflow_record("wf-a12")
+        self.assertEqual(projected["status"], "UNCERTAIN")
+        self.assertEqual(projected["reason_code"], "WORKFLOW_STATE_WRITE_FAILED")
+        self.assertFalse(projected["replay_allowed"])
+
+        # Disk JSON is a historical observation: a live-looking RUNNING row with
+        # no host owner is projected UNCERTAIN, never treated as live work.
+        disk_only = {"run_id": "wf-a12-disk", "status": "RUNNING", "host_pid": 1}
+        (sdir / "wf-a12-disk.json").write_text(json.dumps(disk_only), encoding="utf-8")
+        with patch.object(agenthub_mcp, "_workflow_state_dir", return_value=sdir):
+            historical = agenthub_mcp._load_workflow_record("wf-a12-disk")
+        self.assertEqual(historical["status"], "UNCERTAIN")
+        self.assertEqual(historical["reason_code"], "WORKFLOW_OWNER_UNVERIFIED")
+        self.a12_detail({"quarantined_step": statuses["s1"], "plan": plan["status"],
+                         "workflow_projection": projected["reason_code"],
+                         "disk_projection": historical["reason_code"]})
 
 
 if __name__ == "__main__":

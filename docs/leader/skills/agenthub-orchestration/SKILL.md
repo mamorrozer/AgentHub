@@ -12,21 +12,29 @@ description: >-
 
 适用：Codex / AGY / Claude 等兼容主控接到用户**目标**（非逐步指令）后，主动决定怎么派活、派给谁、何时继续、如何验收。
 
-本文件是**决策与规则**入口，保持精简。完整逐步示例见同目录 `examples.md`（按需读，不要每次预加载）。术语与工具序列继承 `leader/SKILL.md`、`leader/workflows/WORKFLOWS.md`、`leader/contracts/CONTROLLER_CONTRACT.md`；本文件不替代它们，也不新增调度器。
+本文件是**决策与规则**入口，保持精简。完整逐步示例见同目录 `examples.md`（按需读，不要每次预加载）。术语与工具序列继承 `docs/leader/SKILL.md`、`docs/leader/workflows/WORKFLOWS.md`、`docs/leader/contracts/CONTROLLER_CONTRACT.md`；本文件不替代它们，也不新增调度器。
 
 ## 1. 工具白名单（只用真实存在的名字）
 
-current = `r17/b05-integration` 集成分支实际存在的工具。任何不在下表的能力只能写成「目标接口」，不得当作可调用工具。
+current = `r17/e01-convergence` 基线（产品基线 `c2edd6d` + 汇聚修复）实际存在的工具。任何不在下表的能力只能写成「目标接口」，不得当作可调用工具。
 
 | 层 | 真实工具 | 源码依据 |
 |---|---|---|
-| Worker MCP `ah_*`（9） | `ah_status`, `ah_authorize_check`, `ah_review_git_diff`, `ah_read_review_report`, `ah_run_local_check`, `ah_dispatch_task`, `ah_workflow_run`, `ah_task_status` | `agenthub_workers/agenthub_mcp.py` `TOOL_DEFINITIONS` |
-| Worker MCP `ah_*`（续） | `ah_parallel_dispatch` | `agenthub_workers/parallel_dispatch.py` |
-| Controller MCP `agenthub_*`（源码 21） | `agenthub_list_projects`, `agenthub_project_locate`, `agenthub_project_init`, `agenthub_project_identity`, `agenthub_project_register`, `agenthub_project_migrate`, `agenthub_read_project`, `agenthub_read_memory`, `agenthub_create_task`, `agenthub_dispatch_batch`, `agenthub_get_status`, `agenthub_get_status_batch`, `agenthub_get_artifacts`, `agenthub_get_execution_evidence`, `agenthub_cancel`, `agenthub_resume`, `agenthub_reconcile`, `agenthub_summarize`, `agenthub_sessions`, `agenthub_memory_handoff`, `agenthub_client_capabilities` | `personal/controller/mcp_server.py` `TOOL_DEFINITIONS`(13) + `personal/controller/task45_tools.py` `EXTRA_TOOLS`(8)；`readonly` 具名 13 |
+| Worker MCP `ah_*`（9） | `ah_status`, `ah_authorize_check`, `ah_review_git_diff`, `ah_read_review_report`, `ah_run_local_check`, `ah_dispatch_task`, `ah_workflow_run`, `ah_task_status`, `ah_parallel_dispatch` | `src/agenthub_workers/agenthub_mcp.py` `TOOL_DEFINITIONS`(9，含 `ah_parallel_dispatch`) |
+| Controller MCP `agenthub_*`（27 = 13 核心 + 8 扩展 + 6 治理作业） | 13 核心：`agenthub_list_projects`, `agenthub_read_project`, `agenthub_create_task`, `agenthub_dispatch_batch`, `agenthub_get_status`, `agenthub_get_artifacts`, `agenthub_cancel`, `agenthub_resume`, `agenthub_reconcile`, `agenthub_summarize`, `agenthub_sessions`, `agenthub_memory_handoff`, `agenthub_client_capabilities`；8 扩展（`task45_tools.EXTRA_TOOLS`）：`agenthub_project_init`, `agenthub_project_locate`, `agenthub_project_identity`, `agenthub_project_register`, `agenthub_project_migrate`, `agenthub_get_status_batch`, `agenthub_read_memory`, `agenthub_get_execution_evidence`；6 治理作业：`agenthub_job_submit`, `agenthub_job_status`, `agenthub_job_collect`, `agenthub_job_verify`, `agenthub_job_cancel`, `agenthub_job_reconcile` | `src/personal/controller/mcp_server.py` `TOOL_DEFINITIONS`(27) = 13 核心 + `src/personal/controller/task45_tools.py` `EXTRA_TOOLS`(8) + `src/personal/controller/jobs.py` `definitions()`(6) |
 
-注意：`leader/contracts/controller_mcp_contract.json` 只列 18 个（缺 `agenthub_project_identity` / `agenthub_project_register` / `agenthub_project_migrate`）。**以源码 21 个为准**，派单只用上表名字。
+注意：`docs/leader/contracts/controller_mcp_contract.json` 只列 18 个（缺 `agenthub_project_identity` / `agenthub_project_register` / `agenthub_project_migrate`）。**以源码 27 个为准（`agenthub_*` 21 个 + 治理作业 6 个）**，派单只用上表名字。
 
-**目标接口（尚未接通，禁止当成当前工具）**：B02/B03/B06 的能力仍在独立分支（`r17/b02-mcp`、`r17/b03-design`、`r17/b06-supervisor`），未合入 `r17/b05-integration`，**均无新增对外 MCP 工具名**。目标接口名（仅标注，不可调用）：B02 `host_bindings` / `host_test_only`；B03 `quarantine_expired` / `reconcile_launch_budget` / `attach_plan` / outbox `claim`；B06 `submit` / `status` / `cancel` / `once` / `serve`。`OrchestrationRouter`、`Agent Task Contract` 同为**目标接口**，当前只能写"目标：…"，不得写进派单步骤。
+**双层执行入口（已接通，不是目标接口）**：
+
+| 形态 | 入口 | 真实约束 |
+|---|---|---|
+| 轻量调用 | Worker MCP `ah_dispatch_task` / `ah_parallel_dispatch` | 宿主为每次调用铸造 `mcp-epoch-*`，经 `OrchestrationRouter` + `WorkerExecutor` 派发；非 `TEST_ONLY` 要求 task 与 HostAttempt 的 epoch 均非空且相等；调用方不能自带授权/epoch |
+| 完整治理 | Controller MCP 治理作业（上表 6 个 `agenthub_job_submit` … `agenthub_job_reconcile`） | 仅 `AGENTHUB_JOB_MODE=local\|queued` 且配置 `AGENTHUB_N02_CONFIG`（绝对路径）的宿主可用；只接受 `APPROVED`、`L0`、无 workflow/handoff、`max_model_launches=0` 的 N02 任务；`submit` 幂等，`cancel`/`reconcile` 不重放 |
+
+内部接口（可读源码、不可由 Leader JSON 直接调用）：`OrchestrationRouter`、`Agent Task Contract`、`WorkerExecutor`、`HostAttempt`、`resolve_binding`、`src/engine/_orphan_recovery.quarantine_expired`、`src/agenthub_workers/agenthub_mcp._persist_workflow_state`。**仍属目标接口、尚无对外工具**：通用异步模型作业（`b03.async_submit`）、两个 MCP 入口共用同一宿主矩阵的端到端证明（`mcp.entry_parity`）。
+
+历史分支能力现已并入本基线，但仍是**内部接口/目标接口，均无对外 MCP 工具名**，不得写进派单步骤：B02 `host_bindings` / `host_test_only`；B03 `quarantine_expired` / `reconcile_launch_budget` / `attach_plan` / outbox `claim`；B06 `submit` / `status` / `cancel` / `once` / `serve`。"未合入"只适用于旧分支口径，本基线一律按已接通但不可直呼处理。
 
 ## 2. 首次探查（一次，且只做必要项）
 

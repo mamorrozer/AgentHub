@@ -12,10 +12,19 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-ROOT = Path(__file__).resolve().parents[3]
-CLIENT_SRC = ROOT / "client_integration" / "src"
-CLIENT_TESTS = ROOT / "client_integration" / "tests"
-for path in (str(ROOT), str(CLIENT_SRC), str(CLIENT_TESTS)):
+def _repo_root(start: Path) -> Path:
+    for parent in (start, *start.parents):
+        if (parent / "src" / "agenthub_workers").is_dir() or (parent / "agenthub_workers").is_dir():
+            return parent
+    return start
+
+
+ROOT = _repo_root(Path(__file__).resolve())
+_CLIENT = next((p for p in (ROOT / "client_integration", ROOT / "adapters" / "client_integration")
+                if p.is_dir()), ROOT / "client_integration")
+CLIENT_SRC = _CLIENT / "src"
+CLIENT_TESTS = _CLIENT / "tests"
+for path in (str(ROOT), str(ROOT / "src"), str(CLIENT_SRC), str(CLIENT_TESTS)):
     if path not in sys.path:
         sys.path.insert(0, path)
 

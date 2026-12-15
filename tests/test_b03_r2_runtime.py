@@ -4,7 +4,7 @@ from unittest.mock import patch
 import unittest
 
 from agenthub_orchestration.jobs import Runtime
-from src.n02 import controller, store
+from n02 import controller, store
 from tests import test_r17_b01_local as fixture
 
 TASK = fixture.TASK

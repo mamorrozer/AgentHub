@@ -8,7 +8,7 @@ from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-from src.n02 import approval, config, controller, epoch_gate, intake, protocol, store
+from n02 import approval, config, controller, epoch_gate, intake, protocol, store
 from agenthub_orchestration import OrchestrationRouter, SharedControlPlane
 from agenthub_orchestration.local import N02LocalExecutor
 

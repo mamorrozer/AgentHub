@@ -14,14 +14,20 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-TARGET = Path(os.environ.get("R17_B07_A10_REPO")
-              or Path(__file__).resolve().parents[3]).resolve()
-for _p in (str(TARGET), str(TARGET / "client_integration" / "src"),
-           str(TARGET / "client_integration" / "tests")):
+def _repo_root(start: Path) -> Path:
+    for parent in (start, *start.parents):
+        if (parent / "src" / "agenthub_workers").is_dir() or (parent / "agenthub_workers").is_dir():
+            return parent
+    return start
+
+
+TARGET = Path(os.environ.get("R17_B07_A10_REPO") or _repo_root(Path(__file__).resolve())).resolve()
+_CLIENT_DIRS = [TARGET / "client_integration", TARGET / "adapters" / "client_integration"]
+for _p in (str(TARGET), str(TARGET / "src"),
+           *[str(d / sub) for d in _CLIENT_DIRS for sub in ("src", "tests")]):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-for _name in ("AGENTHUB_DATA_ROOT_MODE", "AGENTHUB_TEST_DATA_ROOT", "AGENTHUB_DATA_DIR"):
-    os.environ.pop(_name, None)
+_ENV_KEYS = ("AGENTHUB_DATA_ROOT_MODE", "AGENTHUB_TEST_DATA_ROOT", "AGENTHUB_DATA_DIR")
 
 FAKE_A_OK = '''\
 import json
@@ -38,6 +44,16 @@ def _base():
 
 
 class A10AuditRegressions(unittest.TestCase):
+    def setUp(self):
+        # Isolate this module's canary fixtures from any ambient data root without
+        # poisoning the rest of the process (other audit modules still need theirs).
+        self._saved_env = {k: os.environ.pop(k, None) for k in _ENV_KEYS}
+
+    def tearDown(self):
+        for key, value in self._saved_env.items():
+            if value is not None:
+                os.environ[key] = value
+
     def test_canary_b_requires_authenticated_canary_a_evidence(self):
         from agenthub_workers.adapters.workbuddy_cn_canary import (
             CANARY_A_KIND, CANARY_B_KIND, check_canary_preflight,

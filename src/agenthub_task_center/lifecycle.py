@@ -64,7 +64,7 @@ def availability(source, task: dict) -> dict:
     try:
         # This pure product gate accepts the ledger path and a query-only
         # connection. Constructing n02.config.Config would create directories.
-        from src.n02 import epoch_gate
+        from n02 import epoch_gate
         connection, mode = n02_ledger.open_read_only(ledger)
         if mode != "ro":
             return result(False, "AUTHORIZATION_EPOCH_UNVERIFIED", "live ledger unavailable")

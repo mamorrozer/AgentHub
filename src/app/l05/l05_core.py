@@ -27,7 +27,7 @@ def now_iso() -> str:
 
 def current_user() -> str:
     """The real OS account running this process; never a request field."""
-    from src.n02.approval import approver_identity
+    from n02.approval import approver_identity
     return approver_identity().rsplit("@", 1)[0]
 
 

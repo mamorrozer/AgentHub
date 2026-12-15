@@ -102,7 +102,7 @@ class ControllerJobRPC(unittest.TestCase):
     def test_uncertain_reconciliation_over_stdio(self):
         from unittest.mock import patch
         from agenthub_orchestration.jobs import Runtime
-        from src.n02 import controller
+        from n02 import controller
 
         self.approve_fixture()
         runtime = Runtime(self.config, self.store, self.env["AGENTHUB_JOB_CALLER"])

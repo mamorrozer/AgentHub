@@ -33,8 +33,12 @@ import math
 import hashlib
 from datetime import datetime, timezone
 
-from sqlite_init import connect as sqlite_connect
-from sqlite_init import initialize_database
+try:  # imported as engine.plan_store (namespace package: src/engine/ has no __init__.py)
+    from .sqlite_init import connect as sqlite_connect
+    from .sqlite_init import initialize_database
+except ImportError:  # imported with engine/ itself on sys.path (legacy scripts/tests)
+    from sqlite_init import connect as sqlite_connect
+    from sqlite_init import initialize_database
 
 STEP_STATUSES = (
     "PENDING",

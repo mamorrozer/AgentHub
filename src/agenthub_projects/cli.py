@@ -170,12 +170,12 @@ def main(argv=None) -> int:
             phrase = "APPROVE " + args.ticket
             if input("输入 %s 确认授权: " % phrase).strip() != phrase:
                 raise PermissionError("approval confirmation does not match")
-            from src.n02.approval import approver_identity
+            from n02.approval import approver_identity
             return _print(service.grant_approve(args.ticket, approver_identity()), args.json)
         if args.command == "revoke":
             if not sys.stdin.isatty():
                 raise PermissionError("S03 revocation requires a real local TTY")
-            from src.n02.approval import approver_identity
+            from n02.approval import approver_identity
             return _print(service.grant_revoke(args.grant_id, approver_identity(), args.reason), args.json)
         if args.command == "show":
             return _print(service.project_detail(args.project_id), args.json)

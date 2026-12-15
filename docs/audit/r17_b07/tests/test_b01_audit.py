@@ -14,9 +14,17 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-TARGET = Path(os.environ.get("R17_B07_REPO") or Path(__file__).resolve().parents[3]).resolve()
-if str(TARGET) not in sys.path:
-    sys.path.insert(0, str(TARGET))
+def _repo_root(start: Path) -> Path:
+    for parent in (start, *start.parents):
+        if (parent / "src" / "agenthub_workers").is_dir() or (parent / "agenthub_workers").is_dir():
+            return parent
+    return start
+
+
+TARGET = Path(os.environ.get("R17_B07_REPO") or _repo_root(Path(__file__).resolve())).resolve()
+for _p in (str(TARGET), str(TARGET / "src")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 os.environ.setdefault("AGENTHUB_DATA_ROOT_MODE", "test")
 os.environ.setdefault("AGENTHUB_TEST_DATA_ROOT",
                       tempfile.mkdtemp(prefix="r17-b07-b01-test-data-"))
@@ -24,7 +32,8 @@ os.environ.setdefault("AGENTHUB_TEST_DATA_ROOT",
 
 class B01AuditRegressions(unittest.TestCase):
     def test_lightweight_owner_requires_non_empty_epoch(self):
-        from agenthub_orchestration import HostAttempt, SharedControlPlane, WorkerExecutor
+        from agenthub_orchestration import (ContractValidationError, HostAttempt,
+                                            SharedControlPlane, WorkerExecutor)
         from tests.test_r17_orchestration_core import _sample_task
         proj = Path(tempfile.mkdtemp(prefix="r17-b07-b01-proj-"))
         task = _sample_task(operation="start")
@@ -57,11 +66,17 @@ class B01AuditRegressions(unittest.TestCase):
                                  "agent_runtime": {"adapter_id": "codex-deep-adapter"}}), \
                 patch.object(WorkerExecutor, "_request", fake_request), \
                 patch("agenthub_orchestration.dispatch.execute_owner_step", fake_worker):
-            result = runtime.execute("TASK-001", caller_id="leader-main",
-                                     layer="LIGHTWEIGHT_INVOKE")
+            try:
+                result = runtime.execute("TASK-001", caller_id="leader-main",
+                                         layer="LIGHTWEIGHT_INVOKE")
+            except ContractValidationError as exc:
+                # Newer contract layer refuses the epoch-less task at validation
+                # time instead of returning a BLOCKED envelope. Both are fail-closed.
+                self.assertEqual(exc.reason_code, "APPROVAL_EPOCH_REQUIRED")
+            else:
+                self.assertEqual(result["status"], "BLOCKED")
+                self.assertEqual(result["reason_code"], "APPROVAL_EPOCH_REQUIRED")
         self.assertEqual(len(calls), 0, "dispatch must not run without a non-empty epoch")
-        self.assertEqual(result["status"], "BLOCKED")
-        self.assertEqual(result["reason_code"], "APPROVAL_EPOCH_REQUIRED")
 
     def test_distinct_task_ids_do_not_share_history_or_export(self):
         from l01 import history

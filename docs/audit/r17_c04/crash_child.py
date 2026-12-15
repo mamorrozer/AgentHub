@@ -15,8 +15,11 @@ from pathlib import Path
 def main() -> int:
     repo = Path(sys.argv[1]).resolve()
     base = Path(sys.argv[2]).resolve()
-    for path in (str(repo), str(repo / "client_integration" / "src"),
-                 str(repo / "client_integration" / "tests")):
+    client = next((p for p in (repo / "client_integration",
+                               repo / "adapters" / "client_integration") if p.is_dir()),
+                  repo / "client_integration")
+    for path in (str(repo), str(repo / "src"),
+                 str(client / "src"), str(client / "tests")):
         if path not in sys.path:
             sys.path.insert(0, path)
     for name in ("AGENTHUB_DATA_ROOT_MODE", "AGENTHUB_TEST_DATA_ROOT", "AGENTHUB_DATA_DIR"):

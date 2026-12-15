@@ -100,24 +100,26 @@ task C — 资源绑定
 
 ## 示例 3：高难度架构问题升级 + 独立审查
 
-**用户目标**："评估把 ah_* 与 agenthub_* 两层 MCP 合并为统一 OrchestrationRouter 的影响，给出可行方案，但别改代码。"
+**用户目标**："评估已合并的双层 MCP 在统一 OrchestrationRouter 下还剩哪些风险，以及通用异步模型作业能否开放。"
 
-**判定链路**：跨模块架构权衡 + 一致性 + 目标接口尚未接通 → 命中 §3 第 5 类 → 高能力档升级；且结论需独立审查（第 5 条验收门槛）。
+**判定链路**：跨模块架构权衡 + 一致性 + 仍存在未证明接口（`b03.async_submit` / `mcp.entry_parity`）→ 命中 §3 第 5 类 → 高能力档升级；且结论需独立审查（第 5 条验收门槛）。
 
 **关键边界（先钉死，防止高能力模型越界）**：
 ```
-goal: 评估两层 MCP 合并为统一 OrchestrationRouter 的可行性，输出决策报告
+goal: 评估双层 MCP 合并后的剩余风险与通用异步作业开放条件，输出决策报告
 boundaries:
   - 只读分析，不改任何代码、不改公共编排契约、不改其他 Leader Skill
-  - OrchestrationRouter / Agent Task Contract 是目标接口（B02/B03/B06 未合入），
-    必须明确标注"当前未接通"，不得写成已存在能力
-  - 必须区分 ah_* 9 个真实工具 与 agenthub_* 源码 21 个真实工具，不得虚构工具名
+  - OrchestrationRouter / Agent Task Contract / WorkerExecutor 已是内部真实接口（r17/e01-convergence），
+    但只能称"内部接口"，不得写成 Leader 可直接调用的 MCP 工具
+  - b03.async_submit（通用异步模型作业）与 mcp.entry_parity（双入口端到端一致）
+    仍未被证明，必须标注"目标接口/未验收"，不得写成已存在能力
+  - 必须区分 ah_* 9 个、agenthub_* 21 个、治理作业 6 个真实工具，不得虚构工具名
   - 必须回答：Neon 默认 / Carbon 显式选择 在统一层如何保持
   - 必须回答：Local-first、UNCERTAIN 不重试、Worker 不递归 Leader 如何保持
 acceptance:
   - 列出当前真实工具清单及源码路径
-  - 给出 ≥2 个合并方案的权衡（兼容性/迁移成本/权限门禁）
-  - 给出推荐方案 + 明确的前置条件（target interface 何时可用）
+  - 给出 ≥2 个开放通用异步作业方案的权衡（兼容性/迁移成本/权限门禁）
+  - 给出推荐方案 + 明确的前置条件
   - 报告 UTF-8，结构化，标注 REAL/SYNTHETIC/NOT_RUN
 model: gpt-6.1-sol        # 高能力档真实 ID；用户口语"GPT Extra"落到此真实 ID
 upgrade_approval: 需用户显式批准（除非用户已指定高能力档）

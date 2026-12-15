@@ -15,7 +15,10 @@ operation -- lifts the fence and restores the never-started steps.
 """
 import time
 
-import plan_store as store
+try:  # imported as engine._orphan_recovery (namespace package)
+    from . import plan_store as store
+except ImportError:  # imported with engine/ itself on sys.path
+    import plan_store as store
 
 
 _UNSTARTED_STATUSES = ("PENDING", "BLOCKED_BY_DEPENDENCY")

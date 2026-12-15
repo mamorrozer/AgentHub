@@ -27,7 +27,7 @@ def definitions():
 
 def call(name, args):
     from agenthub_workers.ids import require_id
-    from src.n02 import config, store
+    from n02 import config, store
     from agenthub_orchestration.jobs import Runtime
 
     op = name[len(PREFIX):]

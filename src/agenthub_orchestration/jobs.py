@@ -4,7 +4,7 @@ from pathlib import Path
 
 from agenthub_task_center import n02_history
 from agenthub_workers.ids import require_id
-from src.n02 import approval, controller, epoch_gate
+from n02 import approval, controller, epoch_gate
 from . import OrchestrationRouter, SharedControlPlane
 from .local import N02LocalExecutor
 

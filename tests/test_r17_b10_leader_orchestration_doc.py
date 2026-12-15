@@ -44,15 +44,22 @@ def _real_worker_tools() -> set[str]:
 
 
 def _real_controller_tools() -> set[str]:
-    # 源码审计确认：13 个在 mcp_server.py TOOL_DEFINITIONS，8 个在
-    # task45_tools.py EXTRA_TOOLS，合并共 21 个真实工具。
+    # 源码审计确认：13 个核心 + 8 个 task45 扩展 = 21 个 agenthub_*，
+    # 另有 6 个 agenthub_job_* 治理作业，合并共 27 个真实工具。治理作业名由
+    # ``PREFIX + op`` 拼出，纯文本扫描看不见，因此以真实 definitions() 为准。
     names: set[str] = set()
     for rel in ("src/personal/controller/mcp_server.py",
-                "src/personal/controller/task45_tools.py"):
+                "src/personal/controller/task45_tools.py",
+                "src/personal/controller/jobs.py"):
         p = ROOT / rel
         if p.exists():
             names.update(TOOL_RE.findall(_read(p)))
     names -= NON_TOOL_IDENTIFIERS
+    try:
+        from personal.controller import mcp_server
+        names.update(t["name"] for t in mcp_server.TOOL_DEFINITIONS)
+    except Exception:  # pragma: no cover - the regex scan above is the fallback
+        pass
     return {n for n in names if n.startswith("agenthub_")}
 
 

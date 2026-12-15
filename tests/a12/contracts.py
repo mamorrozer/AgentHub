@@ -116,15 +116,14 @@ CONTRACTS = {
         "git.fingerprint", "Stable repo_head_sha + diff_hash fingerprint",
         "agenthub_workers.git_context", "compute_diff_fingerprint"),
 
-    # Explicitly pending: no fake PASS is allowed for these.
+    # Integrated B01/B02/B03/B06 contracts (executable) plus the contracts that
+    # stay PENDING. A PENDING contract must never produce a PASS.
     "b01.dispatch": _c(
         "b01.dispatch", "B01 shared control-plane dispatch entry used by both governance layers",
-        status=PENDING,
-        expected="OrchestrationRouter.execute / execute_owner_step on r17/b01-core, not in 6a506de"),
+        "agenthub_orchestration.dispatch", "execute_owner_step"),
     "b01.executor": _c(
         "b01.executor", "B01 ExecutorPort, WorkerExecutor, HostAttempt and resolve_binding",
-        status=PENDING,
-        expected="r17/b01-core adds ExecutorPort/execute/runtime.py/resources.py; not merged at baseline"),
+        "agenthub_orchestration.runtime", "WorkerExecutor"),
     "b01.authority_snapshot": _c(
         "b01.authority_snapshot", "Trusted authority snapshot that cannot be forged by the caller",
         status=PENDING,
@@ -132,23 +131,22 @@ CONTRACTS = {
     "b03.async_submit": _c(
         "b03.async_submit", "B03 asynchronous execution submission and lifecycle events",
         status=PENDING,
-        expected="submit(task) -> run_id with terminal or UNCERTAIN lifecycle event stream"),
+        expected="general async model job API not exposed; controller jobs are local-deterministic only"),
     "b03.session_disconnect": _c(
         "b03.session_disconnect", "B03 session-disconnect signal and reconciliation hook",
         status=PENDING,
         expected="disconnect run -> UNCERTAIN state, no replay, explicit reconcile receipt"),
     "b03.supervisor": _c(
         "b03.supervisor", "Durable execution supervisor and orphan quarantine",
-        status=PENDING,
-        expected="r17/b03-r2 + r17/b06-supervisor add execution_supervisor/quarantine_expired; not merged"),
+        "engine._orphan_recovery", "quarantine_expired"),
     "b06.workflow_uncertain": _c(
         "b06.workflow_uncertain", "Workflow state write failure maps to UNCERTAIN with historical projection",
-        status=PENDING,
-        expected="r17/b06-supervisor changes _persist_workflow_state/_historical_workflow; baseline silently ignores"),
+        "agenthub_workers.agenthub_mcp", "_persist_workflow_state"),
     "mcp.entry_parity": _c(
         "mcp.entry_parity", "Worker MCP ah_* and Controller MCP agenthub_* share one authorization decision",
         status=PENDING,
-        expected="both MCP entrypoints route through the B01 shared control plane"),
+        expected="worker MCP routes through OrchestrationRouter; controller jobs are local-only; "
+                 "shared host matrix parity still not end-to-end proven"),
 }
 
 _CACHE: dict[str, Contract | object] = {}

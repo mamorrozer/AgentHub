@@ -55,6 +55,11 @@ DIGEST_EXCLUDE_FILES = {MANIFEST_NAME, "INSTALL_MANIFEST.json",
 DIGEST_EXCLUDE_REL = {
     "MANIFEST.json", "SHA256SUMS", "SHA256SUMS.txt",
     "config.json", "config.local.json", "first_run.receipt.json",
+    # R17-E01: release_guard.DENY_PREFIXES already keeps these out of the
+    # shipped package.  Hashing them made a source checkout's identity differ
+    # from the package built out of it, and every audit-record commit flipped
+    # the digest of code that did not change.
+    "docs/audit", "docs/internal", "docs/archive",
     "workspace/runtime",
     "src/workspace/runtime",
     "panel/state",
@@ -230,12 +235,40 @@ def _iter_source_files(root: Path, subdir: Path | None = None):
             yield p, rel
 
 
+_BINARY_PROBE_BYTES = 8192
+
+
 def _hash_file(path: Path) -> str:
-    h = hashlib.sha256()
+    """Hash a source file with checkout-independent line endings.
+
+    ``git`` may materialize the same blob as LF or CRLF depending on
+    ``core.autocrlf``/``.gitattributes``.  Hashing raw bytes made the source
+    digest depend on *how the tree was checked out*: a clean checkout of an
+    unchanged commit reported SOURCE_MODIFIED, and a worktree created on a
+    machine with ``autocrlf=true`` could never match a digest recorded on an
+    LF tree.  Text files are therefore hashed after CRLF -> LF normalization;
+    files that look binary (NUL in the first block) keep byte-exact hashing.
+    """
     with path.open("rb") as fh:
+        probe = fh.read(_BINARY_PROBE_BYTES)
+        fh.seek(0)
+        hasher = hashlib.sha256()
+        if b"\x00" in probe:
+            for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+                hasher.update(chunk)
+            return hasher.hexdigest()
+        pending_cr = False
         for chunk in iter(lambda: fh.read(1024 * 1024), b""):
-            h.update(chunk)
-    return h.hexdigest()
+            if pending_cr:
+                chunk = b"\r" + chunk
+                pending_cr = False
+            if chunk.endswith(b"\r"):
+                pending_cr = True
+                chunk = chunk[:-1]
+            hasher.update(chunk.replace(b"\r\n", b"\n"))
+        if pending_cr:
+            hasher.update(b"\r")
+    return hasher.hexdigest()
 
 
 def digest_files(files) -> dict:

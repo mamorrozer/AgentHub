@@ -3,9 +3,9 @@
 from pathlib import Path
 
 from agenthub_workers.ids import require_id
-from src.n02 import controller, epoch_gate, history
-from src.n02.config import Config
-from src.n02.store import StoreError, TaskStore
+from n02 import controller, epoch_gate, history
+from n02.config import Config
+from n02.store import StoreError, TaskStore
 
 from .contracts import ContractValidationError, ORCHESTRATION_LAYERS, make_result_contract
 

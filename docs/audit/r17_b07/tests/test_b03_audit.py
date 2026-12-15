@@ -17,12 +17,20 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-TARGET = Path(os.environ.get("R17_B07_B03_REPO")
-              or Path(__file__).resolve().parents[3]).resolve()
-if str(TARGET) not in sys.path:
-    sys.path.insert(0, str(TARGET))
-if str(TARGET / "engine") not in sys.path:
-    sys.path.insert(0, str(TARGET / "engine"))
+def _repo_root(start: Path) -> Path:
+    """Locate the worktree root in either the old (engine/) or new (src/engine) layout."""
+    for parent in (start, *start.parents):
+        if (parent / "src" / "agenthub_workers").is_dir() or (parent / "agenthub_workers").is_dir():
+            return parent
+    return start
+
+
+TARGET = Path(os.environ.get("R17_B07_B03_REPO") or _repo_root(Path(__file__).resolve())).resolve()
+ENGINE_DIR = next((p for p in (TARGET / "src" / "engine", TARGET / "engine") if p.is_dir()),
+                  TARGET / "engine")
+for _p in (str(TARGET), str(TARGET / "src"), str(ENGINE_DIR)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 os.environ.setdefault("AGENTHUB_DATA_ROOT_MODE", "test")
 os.environ.setdefault("AGENTHUB_TEST_DATA_ROOT",
                       tempfile.mkdtemp(prefix="r17-b07-b03-test-data-"))

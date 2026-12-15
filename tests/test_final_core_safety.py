@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import agenthub_data_root as roots
 from agenthub_projects import grants
-from src.n02 import protocol
+from n02 import protocol
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 
 
@@ -63,7 +63,7 @@ class CoreSafetyTests(unittest.TestCase):
                 self.assertEqual('PATH_UNSAFE', caught.exception.code)
 
     def test_n02_reject_non_tty_never_opens_ledger(self):
-        from src.n02 import cli
+        from n02 import cli
         with patch.object(cli.sys.stdin, 'isatty', return_value=False), patch.object(cli, 'open_store') as opened:
             with self.assertRaises(PermissionError):
                 cli.cmd_reject(SimpleNamespace(task_id='N02-SAFE1', reason='test'), SimpleNamespace(ledger='unused'))

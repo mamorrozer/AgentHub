@@ -1848,7 +1848,10 @@ def _persist_workflow_state(record: dict[str, Any], data_root: Path | None) -> b
         except (OSError, ValueError, TypeError):
             persisted = False
     if not persisted:
-        saved = dict(record, status="UNCERTAIN", reason_code="WORKFLOW_STATE_WRITE_FAILED")
+        # A lost state write is an UNKNOWN outcome: mark it UNCERTAIN with the
+        # same anti-replay surface as every other uncertain projection, so a
+        # caller can never read "no replay_allowed key" as "replay allowed".
+        saved = _uncertain(saved, "WORKFLOW_STATE_WRITE_FAILED")
     with _ASYNC_TASKS_LOCK:
         _ASYNC_TASKS[(sdir, run_id)] = saved
     return persisted

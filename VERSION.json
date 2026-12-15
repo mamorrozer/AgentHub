@@ -1,8 +1,8 @@
 {
-  "baseline_id": "723eb9e",
-  "baseline_label": "v0.6.1 preview candidate R17-D01 integration candidate",
-  "build_id": "v061-r17-d01-integration-rc",
-  "built_at": "2026-12-15T11:27:52Z",
+  "baseline_id": "c2edd6d",
+  "baseline_label": "v0.6.1 preview candidate R17-E01 convergence baseline",
+  "build_id": "v061-r17-e01-convergence",
+  "built_at": "2026-12-15T12:24:28Z",
   "channel": "preview",
   "compatibility": {
     "peer_rule": "release 渠道要求 build_id 完全一致；dev/preview 允许同版本不同构建并给出 WARN",
@@ -14,7 +14,7 @@
   },
   "components": {
     "controller": {
-      "digest": "sha256:e803b49bfc081ffb02e9808cdf46882857830a47b17ce53dff29429729737693",
+      "digest": "sha256:55c17fb05f6250c94b1ac3a525b390457cbab878a4bde396ccb84a2266500991",
       "entry": "src/personal/controller/mcp_server.py",
       "files": 13,
       "kind": "python",
@@ -26,7 +26,7 @@
       "version_source": "src/personal/controller/__init__.py:VERSION"
     },
     "engine": {
-      "digest": "sha256:71386a07e560e476f5b2fd06fd809ef600d1e48b73983e27f8aed62ba447d537",
+      "digest": "sha256:b9c67d59d4727dfa169f824ad302523a3eafd35d4ae6747d68149342667569b6",
       "entry": "src/engine/agenthub.py",
       "files": 110,
       "kind": "python",
@@ -38,7 +38,7 @@
       "version_source": "src/engine/agenthub.py:VERSION"
     },
     "gateway": {
-      "digest": "sha256:c7a25a04411bb20036222160ce056591e0d54c755e565213ea52165f1271e787",
+      "digest": "sha256:642e6f9ff181aef6637237e99e9aee60a15ef393730ab353a20320b9a68ed651",
       "entry": "src/personal/mcp/gateway.py",
       "files": 6,
       "kind": "python",
@@ -50,7 +50,7 @@
       "version_source": null
     },
     "l01": {
-      "digest": "sha256:054148a655fabd016dc8ae4c25651ee1e23cf7ce1f38c85bfbca2b5f7d3fd508",
+      "digest": "sha256:14c14a9801d090438037f72be297a530f406e8c200d798b49f1d28fc8a9512fb",
       "entry": "src/l01/bootstrap.py",
       "files": 18,
       "kind": "python",
@@ -62,7 +62,7 @@
       "version_source": "src/l01/__init__.py:__version__"
     },
     "l02": {
-      "digest": "sha256:0bf477fc1f6d8ad7b1253051e1db57d53c5d1079d3b9f665452a9947e21829c4",
+      "digest": "sha256:4be4ea3a030d46c0fa4414370f106ae0909d6e72461a0439d40f0dfc30ab4290",
       "entry": "src/workspace/l02_bridge/gateway.py",
       "files": 15,
       "kind": "python",
@@ -74,7 +74,7 @@
       "version_source": "src/workspace/l02_bridge/__init__.py:__version__"
     },
     "l03": {
-      "digest": "sha256:04bd3fcbfcf2294ddaa1bd4490cdba02bd08d3adb118233e82e770d807589151",
+      "digest": "sha256:be4373e8fe4dad84e78cee505055707da75a18e1803806d4642c57f8d392111c",
       "entry": "tools/l03/package.json",
       "files": 58,
       "kind": "node",
@@ -86,7 +86,7 @@
       "version_source": "tools/l03/package.json:version"
     },
     "l04": {
-      "digest": "sha256:86feaf286f2043d018781ef2539c08fd7699a461603e535b6130622807308a7f",
+      "digest": "sha256:ca48ccebb19452ce1df286f58b261899654b21d8855f1838df705a6b434e621d",
       "entry": "src/integration/l04_collab/l04_collab/orchestrator.py",
       "files": 27,
       "kind": "python",
@@ -98,7 +98,7 @@
       "version_source": null
     },
     "l05": {
-      "digest": "sha256:a3364d8710c0b722105bd9ed2dd0fb5aad31f68843a7c6a7edca8a115b0b2a61",
+      "digest": "sha256:4cadc83daac94dfb594d216e22159c80d026ac2dc5e45b8aa0270c8af046e887",
       "entry": "src/app/server/l05_server.py",
       "files": 11,
       "kind": "python",
@@ -110,7 +110,7 @@
       "version_source": "src/app/l05/l05_views.py:APP_VERSION"
     },
     "n02": {
-      "digest": "sha256:4aa9a2ac434e04080cc405709f101729229c3f9478f626dafac82e1853e8021d",
+      "digest": "sha256:c9c411167e258f3a3133948c6e387f4ad5425793e42f8b814e59f3bdccbf1756",
       "entry": "src/n02/cli.py",
       "files": 12,
       "kind": "python",
@@ -122,7 +122,7 @@
       "version_source": "src/n02/__init__.py:__version__"
     },
     "n03": {
-      "digest": "sha256:37eb8331e02c8c4133251a2aaa5378edad38b76da6951c2c40e5c3ba6ea3595d",
+      "digest": "sha256:b593b19fa79cee5f459a17813860818793cc7c203d7b0732d9982530a0eba44f",
       "entry": "src/agenthub_n03/cli.py",
       "files": 14,
       "kind": "python",
@@ -134,7 +134,7 @@
       "version_source": "src/agenthub_n03/__init__.py:__version__"
     },
     "n04": {
-      "digest": "sha256:55997f278ae03622f4fe9dad45f7e3263c4fdf784369ca41c3389d6a6e6cda27",
+      "digest": "sha256:4d9dfa1a57a968ea750026b0cb614075b47558264313b5c2c7e7153ffb2106bd",
       "entry": "src/n04_workflows/cli.py",
       "files": 18,
       "kind": "python",
@@ -146,7 +146,7 @@
       "version_source": "src/n04_workflows/__init__.py:__version__"
     },
     "n04b": {
-      "digest": "sha256:a961e5244569767995478b0b24501ca2e302b9fbe737f7938456bd2c70586762",
+      "digest": "sha256:ad34e777e1bed1fed38d6db8fd70ea3a88f8f647201ef0cbcd8c76082f9417b3",
       "entry": "src/n041_bridge/adapter.py",
       "files": 9,
       "kind": "python",
@@ -158,7 +158,7 @@
       "version_source": "src/n041_bridge/__init__.py:__version__"
     },
     "n05": {
-      "digest": "sha256:36becbda1a63ccd8af2f1b7acd70e28932e25aac3a65d41500be8bf898114321",
+      "digest": "sha256:ebdf85755fe18d49dba1bbde1c64d33b018b17a22312b68aaf22cf69c7e77a85",
       "entry": "src/agenthub_cost/cli.py",
       "files": 13,
       "kind": "python",
@@ -170,7 +170,7 @@
       "version_source": "src/agenthub_cost/__init__.py:__version__"
     },
     "panel": {
-      "digest": "sha256:e15c3c27863897d94485497c42a69080e4b070aa1cd43ebf94242697ff401545",
+      "digest": "sha256:1dc1486bd8d5aca42a3f260d5aa8e74b9d3b3ca63f44fbdd9ab5b815392d3ddf",
       "entry": "src/personal/panel/server.py",
       "files": 11,
       "kind": "python",
@@ -182,7 +182,7 @@
       "version_source": "src/personal/panel/server.py:APP_VERSION"
     },
     "runtime": {
-      "digest": "sha256:ec71ebdfe45590088a5fc4e354c889b17b3ac61f2695e5105baea2372772556d",
+      "digest": "sha256:568df34ceda1237a553d2d8941edd223599b4a8997eb84bdaecd55dccddaca14",
       "entry": "src/agenthub_runtime/doctor.py",
       "files": 11,
       "kind": "python",
@@ -194,7 +194,7 @@
       "version_source": "src/agenthub_runtime/__init__.py:__version__"
     },
     "ux": {
-      "digest": "sha256:e4e3afe41b46955aaa197eb8f7f9346d3baa88e42c67ee6b2fc6b7560359f9c2",
+      "digest": "sha256:0d7d658524f90dd7ecfe6736f11111256c6c283121526285e906effe26010133",
       "entry": "src/agenthub_ux/panel_api.py",
       "files": 17,
       "kind": "python",
@@ -220,8 +220,8 @@
   "python_requires": ">=3.12,<3.13",
   "python_tested": "3.12.10",
   "schema": "agenthub.release/1",
-  "source_digest": "sha256:37ba6adaba648cebfccda730ef071e5ed19ecc287d6c22ec0ed56d73d259b048",
-  "source_file_count": 1695,
+  "source_digest": "sha256:ae70f85cb76d28ad44a57e264e9b6dec5ee398bb3950bfc1ced674ec4c2fbdaf",
+  "source_file_count": 1634,
   "source_origin": "release-package",
   "version": "0.6.1-preview-candidate"
 }
