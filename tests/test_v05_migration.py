@@ -55,12 +55,12 @@ class ProductVersionMigrationTests(unittest.TestCase):
                 self.assertTrue(verified['ok'], verified)
             self.assertEqual(fsutil.read_json(root / '.ahmig/data_epoch.json')['epoch'], 402)
 
-    def test_v060_candidate_fresh_root_only(self):
+    def test_v060_candidate_same_schema_and_unknown_product_refusal(self):
         version = '0.6.0-preview-candidate'
         self.assertEqual(versions.normalize(version), versions.TARGET)
         for raw in ('0.6.1-preview-candidate', '0.6.0-preview-candidate-extra', '0.6.0'):
             self.assertIsNone(versions.normalize(raw), raw)
-        for source in (version, '0.5.1-preview-candidate', '0.4.2-preview'):
+        for source in (version, '0.5.1-preview-candidate', '0.4.2-preview', '0.5.2-preview-candidate'):
             with self.subTest(source=source), tempfile.TemporaryDirectory() as tmp:
                 root, app = Path(tmp) / 'data', Path(tmp) / 'app'
                 root.mkdir()
@@ -73,9 +73,9 @@ class ProductVersionMigrationTests(unittest.TestCase):
                 with patch.dict(os.environ, {'AGENTHUB_DATA_DIR': str(root)}):
                     request = {'data_root': str(root), 'app_root': str(app)}
                     result = api.upgrade(dict(request, mode='apply'))
-                    if source != version:
+                    if source == '0.5.2-preview-candidate':
                         self.assertFalse(result['ok'], result)
-                        self.assertEqual(result['code'], 'E_VERSION_UNSUPPORTED')
+                        self.assertEqual(result['code'], 'E_VERSION_UNKNOWN')
                         self.assertEqual(fsutil.tree_manifest(root)['tree_digest'], before)
                         continue
                     self.assertTrue(result['ok'], result)
@@ -136,6 +136,16 @@ class ProductVersionMigrationTests(unittest.TestCase):
                 self.assertTrue(again['ok'], again)
                 self.assertEqual(again['status'], 'ALREADY_CURRENT')
                 self.assertEqual((root / '.ahmig/authorization_epoch.json').read_bytes(), marker_after)
+                for version in ('0.5.1-preview-candidate', '0.6.0-preview-candidate'):
+                    fsutil.atomic_write_json(app / 'VERSION.json', {'version':version, 'build_id':version})
+                    result = api.upgrade({'data_root':str(root),'app_root':str(app),'mode':'apply'})
+                    self.assertTrue(result['ok'], result)
+                    updated = (root / '.ahmig/authorization_epoch.json').read_bytes()
+                    self.assertNotEqual(updated, marker_after)
+                    self.assertEqual(authorize.read_tasks(ledger), approvals_before)
+                    for task in approvals_before:
+                        self.assertEqual(authorize.decide(task, json.loads(updated))['decision'], 'DENY')
+                    marker_after = updated
 
 
 if __name__ == '__main__':

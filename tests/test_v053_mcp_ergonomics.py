@@ -459,7 +459,15 @@ class V053McpErgonomicsTests(unittest.TestCase):
         self.assertEqual(state["spdx"], "MIT")
         self.assertEqual(state["status"], "DECLARED")
 
-        rep = release_guard.guard(ROOT, mode="tree", require_license=True)
+        # The developer checkout can contain the interpreter used by run_tests.
+        # Check the actual staged package, including the no-shipped-venv rule.
+        import build_release
+        with tempfile.TemporaryDirectory() as tmp:
+            stage = Path(tmp) / "candidate"
+            build_release.build(ROOT, stage, "0.6.0-preview-candidate",
+                                edition="candidate", build_id="test-mit", channel="preview")
+            self.assertFalse((stage / ".venv").exists())
+            rep = release_guard.guard(stage, mode="package", require_license=True)
         self.assertTrue(rep["ok"], rep.get("findings"))
         self.assertEqual(rep["blocking_total"], 0)
         codes = {f["code"] for f in rep["findings"]}
