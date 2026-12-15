@@ -1,0 +1,3319 @@
+{
+  "schema": "agenthub.r17.e02.domestic-resource-descriptor/1",
+  "generated_at": "2026-12-15T00:00:00+08:00",
+  "baseline": "c2edd6de5f4a09859710035ccd803cec22b6710c",
+  "source_schema": "agenthub.r17.e06.domestic-resources/1",
+  "resources": [
+    {
+      "descriptor_id": "deepseek-official-api#deepseek-flash",
+      "resource_id": "deepseek-official-api",
+      "display_name": "DeepSeek 官方 API",
+      "vendor": "DeepSeek",
+      "resource_class": "MODEL_SERVICE",
+      "eligibility": "ELIGIBLE_MODEL_SERVICE",
+      "channel_kind": "DIRECT_API",
+      "transports": [
+        "HTTP_OPENAI",
+        "HTTP_ANTHROPIC",
+        "HTTP_RESPONSES"
+      ],
+      "client_id": "deepseek",
+      "execution_agent": null,
+      "model_id": "deepseek-flash",
+      "model_display_name": "DeepSeek V4.1 Flash",
+      "model_source": "official_pricing_and_list_models",
+      "capabilities": {
+        "text": true,
+        "vision": "FLASH_ONLY",
+        "tool_calls": true,
+        "structured_output": "JSON_OBJECT",
+        "json_schema": "UNKNOWN",
+        "file_edit": false,
+        "shell": false,
+        "mcp": false,
+        "acp": false,
+        "session_resume": false,
+        "async": "UNKNOWN",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "API_KEY",
+        "probe": "NOT_RUN_CREDENTIAL_BOUNDARY",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "PAYG",
+        "sharing": "INDEPENDENT",
+        "query_support": "YES_OFFICIAL_BALANCE_API",
+        "query_channel": "GET /user/balance",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "unit": "per_1m_tokens",
+        "pricing_verified": true,
+        "off_peak_multiplier": 0.5,
+        "deepseek-flash": {
+          "input_cache_hit_peak": 0.04,
+          "input_cache_hit_off_peak": 0.02,
+          "input_cache_miss_peak": 2.0,
+          "input_cache_miss_off_peak": 1.0,
+          "output_peak": 8.0,
+          "output_off_peak": 4.0
+        },
+        "deepseek-v4-pro": {
+          "input_cache_hit_peak": 0.3,
+          "input_cache_hit_off_peak": 0.15,
+          "input_cache_miss_peak": 9.0,
+          "input_cache_miss_off_peak": 4.5,
+          "output_peak": 27.0,
+          "output_off_peak": 13.5
+        },
+        "notes": "Peak hours are 09:00-12:00 and 14:00-18:00 Asia/Shanghai on weekdays excluding Chinese public holidays; all other hours are off-peak."
+      },
+      "readiness": "MODEL_ONLY_READY",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Owner supplies DEEPSEEK_API_KEY through a secret store; it must never appear in argv, logs or artifacts",
+        "GET /models succeeds and returns deepseek-flash before any generation request",
+        "GET /user/balance succeeds; remaining balance is recorded in the manual quota ledger",
+        "Exactly one bounded chat request with max_tokens <= 256 is sent; the usage block and request id are recorded",
+        "A CNY budget cap is set and automatic retry is disabled",
+        "JSON schema strict mode is verified separately before it is declared supported"
+      ],
+      "unknowns": [
+        "AUTH",
+        "REMAINING_QUOTA",
+        "JSON_SCHEMA_STRICT",
+        "ASYNC_BATCH",
+        "ACCOUNT_RATE_LIMIT_TIER"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#deepseek-official-api"
+    },
+    {
+      "descriptor_id": "deepseek-official-api#deepseek-v4-pro",
+      "resource_id": "deepseek-official-api",
+      "display_name": "DeepSeek 官方 API",
+      "vendor": "DeepSeek",
+      "resource_class": "MODEL_SERVICE",
+      "eligibility": "ELIGIBLE_MODEL_SERVICE",
+      "channel_kind": "DIRECT_API",
+      "transports": [
+        "HTTP_OPENAI",
+        "HTTP_ANTHROPIC",
+        "HTTP_RESPONSES"
+      ],
+      "client_id": "deepseek",
+      "execution_agent": null,
+      "model_id": "deepseek-v4-pro",
+      "model_display_name": "DeepSeek V4 Pro",
+      "model_source": "official_pricing",
+      "capabilities": {
+        "text": true,
+        "vision": "FLASH_ONLY",
+        "tool_calls": true,
+        "structured_output": "JSON_OBJECT",
+        "json_schema": "UNKNOWN",
+        "file_edit": false,
+        "shell": false,
+        "mcp": false,
+        "acp": false,
+        "session_resume": false,
+        "async": "UNKNOWN",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "API_KEY",
+        "probe": "NOT_RUN_CREDENTIAL_BOUNDARY",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "PAYG",
+        "sharing": "INDEPENDENT",
+        "query_support": "YES_OFFICIAL_BALANCE_API",
+        "query_channel": "GET /user/balance",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "unit": "per_1m_tokens",
+        "pricing_verified": true,
+        "off_peak_multiplier": 0.5,
+        "deepseek-flash": {
+          "input_cache_hit_peak": 0.04,
+          "input_cache_hit_off_peak": 0.02,
+          "input_cache_miss_peak": 2.0,
+          "input_cache_miss_off_peak": 1.0,
+          "output_peak": 8.0,
+          "output_off_peak": 4.0
+        },
+        "deepseek-v4-pro": {
+          "input_cache_hit_peak": 0.3,
+          "input_cache_hit_off_peak": 0.15,
+          "input_cache_miss_peak": 9.0,
+          "input_cache_miss_off_peak": 4.5,
+          "output_peak": 27.0,
+          "output_off_peak": 13.5
+        },
+        "notes": "Peak hours are 09:00-12:00 and 14:00-18:00 Asia/Shanghai on weekdays excluding Chinese public holidays; all other hours are off-peak."
+      },
+      "readiness": "MODEL_ONLY_READY",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Owner supplies DEEPSEEK_API_KEY through a secret store; it must never appear in argv, logs or artifacts",
+        "GET /models succeeds and returns deepseek-flash before any generation request",
+        "GET /user/balance succeeds; remaining balance is recorded in the manual quota ledger",
+        "Exactly one bounded chat request with max_tokens <= 256 is sent; the usage block and request id are recorded",
+        "A CNY budget cap is set and automatic retry is disabled",
+        "JSON schema strict mode is verified separately before it is declared supported"
+      ],
+      "unknowns": [
+        "AUTH",
+        "REMAINING_QUOTA",
+        "JSON_SCHEMA_STRICT",
+        "ASYNC_BATCH",
+        "ACCOUNT_RATE_LIMIT_TIER"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#deepseek-official-api"
+    },
+    {
+      "descriptor_id": "deepseek-via-claude-code#deepseek-flash",
+      "resource_id": "deepseek-via-claude-code",
+      "display_name": "DeepSeek Anthropic 端点 + Claude Code 宿主",
+      "vendor": "DeepSeek / Anthropic-compatible host",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "NOT_CONFIGURED",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "MCP_CLIENT"
+      ],
+      "client_id": "deepseek-claude",
+      "execution_agent": "claude-code",
+      "model_id": "deepseek-flash",
+      "model_display_name": "DeepSeek V4.1 Flash",
+      "model_source": "official_deepseek_anthropic_endpoint",
+      "capabilities": {
+        "text": true,
+        "vision": "FLASH_ONLY",
+        "tool_calls": true,
+        "structured_output": "HOST_JSON_OUTPUT",
+        "file_edit": true,
+        "shell": true,
+        "mcp": true,
+        "acp": false,
+        "session_resume": true,
+        "async": "UNKNOWN",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "ANTHROPIC_COMPATIBLE_API_KEY",
+        "probe": "NOT_RUN_CREDENTIAL_BOUNDARY",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "PAYG",
+        "sharing": "INDEPENDENT",
+        "query_support": "YES_OFFICIAL_BALANCE_API",
+        "query_channel": "DeepSeek GET /user/balance",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": false,
+        "notes": "Host adds no separate model fee, but DeepSeek token pricing applies. No configured host endpoint was observed in this round."
+      },
+      "readiness": "NOT_CONFIGURED",
+      "eligible_for_e02": false,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Set ANTHROPIC_BASE_URL and the API key through a secret store, never through a committed file",
+        "Verify with one read-only prompt that the served model version is DeepSeek, not an Anthropic model",
+        "Record token usage and cost; no retry",
+        "Run only in an isolated workspace with a tool allowlist"
+      ],
+      "unknowns": [
+        "HOST_CONFIGURATION",
+        "AUTH",
+        "REMAINING_QUOTA",
+        "TOOL_PERMISSION_POLICY"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#deepseek-via-claude-code"
+    },
+    {
+      "descriptor_id": "deepseek-via-claude-code#deepseek-v4-pro",
+      "resource_id": "deepseek-via-claude-code",
+      "display_name": "DeepSeek Anthropic 端点 + Claude Code 宿主",
+      "vendor": "DeepSeek / Anthropic-compatible host",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "NOT_CONFIGURED",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "MCP_CLIENT"
+      ],
+      "client_id": "deepseek-claude",
+      "execution_agent": "claude-code",
+      "model_id": "deepseek-v4-pro",
+      "model_display_name": "DeepSeek V4 Pro",
+      "model_source": "official_deepseek_anthropic_endpoint",
+      "capabilities": {
+        "text": true,
+        "vision": "FLASH_ONLY",
+        "tool_calls": true,
+        "structured_output": "HOST_JSON_OUTPUT",
+        "file_edit": true,
+        "shell": true,
+        "mcp": true,
+        "acp": false,
+        "session_resume": true,
+        "async": "UNKNOWN",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "ANTHROPIC_COMPATIBLE_API_KEY",
+        "probe": "NOT_RUN_CREDENTIAL_BOUNDARY",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "PAYG",
+        "sharing": "INDEPENDENT",
+        "query_support": "YES_OFFICIAL_BALANCE_API",
+        "query_channel": "DeepSeek GET /user/balance",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": false,
+        "notes": "Host adds no separate model fee, but DeepSeek token pricing applies. No configured host endpoint was observed in this round."
+      },
+      "readiness": "NOT_CONFIGURED",
+      "eligible_for_e02": false,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Set ANTHROPIC_BASE_URL and the API key through a secret store, never through a committed file",
+        "Verify with one read-only prompt that the served model version is DeepSeek, not an Anthropic model",
+        "Record token usage and cost; no retry",
+        "Run only in an isolated workspace with a tool allowlist"
+      ],
+      "unknowns": [
+        "HOST_CONFIGURATION",
+        "AUTH",
+        "REMAINING_QUOTA",
+        "TOOL_PERMISSION_POLICY"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#deepseek-via-claude-code"
+    },
+    {
+      "descriptor_id": "doubao-ark#doubao-seed-2-0-lite-260428",
+      "resource_id": "doubao-ark",
+      "display_name": "火山方舟豆包 Seed API",
+      "vendor": "ByteDance / Volcengine",
+      "resource_class": "MODEL_SERVICE",
+      "eligibility": "ELIGIBLE_MODEL_SERVICE",
+      "channel_kind": "DIRECT_API",
+      "transports": [
+        "HTTP_OPENAI"
+      ],
+      "client_id": "doubao-ark",
+      "execution_agent": null,
+      "model_id": "doubao-seed-2-0-lite-260428",
+      "model_display_name": "Doubao Seed 2.0 Lite",
+      "model_source": "official_ark_model_list",
+      "capabilities": {
+        "text": true,
+        "vision": true,
+        "tool_calls": true,
+        "structured_output": "JSON_SCHEMA",
+        "json_schema": true,
+        "file_edit": false,
+        "shell": false,
+        "mcp": "PLATFORM_MCP_PLUGINS",
+        "acp": false,
+        "session_resume": false,
+        "async": "BATCH_JOBS",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "API_KEY",
+        "probe": "NOT_RUN_CREDENTIAL_BOUNDARY",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "PAYG",
+        "sharing": "UNKNOWN",
+        "query_support": "YES_ARKCLI_USAGE",
+        "query_channel": "arkcli usage balance / usage plan; console",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "unit": "per_1m_tokens",
+        "pricing_verified": true,
+        "doubao-seed-2-1-pro-260915": {
+          "input": 6.0,
+          "output": 30.0,
+          "batch_input": 3.0,
+          "batch_output": 15.0
+        },
+        "doubao-seed-2-1-turbo-260628": {
+          "input": 3.0,
+          "output": 15.0
+        },
+        "doubao-seed-evolving": {
+          "input": 6.0,
+          "output": 30.0
+        },
+        "doubao-seed-2-1-lite-260915": {
+          "input": "UNKNOWN",
+          "output": "UNKNOWN"
+        },
+        "doubao-seed-2-0-lite-260428": {
+          "input_range": [
+            0.6,
+            1.8
+          ],
+          "output_range": [
+            3.6,
+            10.8
+          ]
+        },
+        "notes": "Batch inference is 50% of list price for supported models; doubao-seed-evolving does not support batch."
+      },
+      "readiness": "MODEL_ONLY_READY",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Owner supplies an Ark API key through a secret store",
+        "Confirm the exact model ID and region endpoint; one bounded chat request is sent",
+        "Record usage and request id; no retry",
+        "Install or authorize arkcli separately before claiming quota observability",
+        "Batch acceptance is separate: create one small batch job and verify the output manifest"
+      ],
+      "unknowns": [
+        "AUTH",
+        "REMAINING_QUOTA",
+        "ARKCLI_INSTALL",
+        "BATCH_ENDPOINT_DETAILS",
+        "EVOLVING_CONTEXT",
+        "LITE_260915_PRICE"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#doubao-ark"
+    },
+    {
+      "descriptor_id": "doubao-ark#doubao-seed-2-1-lite-260915",
+      "resource_id": "doubao-ark",
+      "display_name": "火山方舟豆包 Seed API",
+      "vendor": "ByteDance / Volcengine",
+      "resource_class": "MODEL_SERVICE",
+      "eligibility": "ELIGIBLE_MODEL_SERVICE",
+      "channel_kind": "DIRECT_API",
+      "transports": [
+        "HTTP_OPENAI"
+      ],
+      "client_id": "doubao-ark",
+      "execution_agent": null,
+      "model_id": "doubao-seed-2-1-lite-260915",
+      "model_display_name": "Doubao Seed 2.1 Lite",
+      "model_source": "official_ark_model_list",
+      "capabilities": {
+        "text": true,
+        "vision": true,
+        "tool_calls": true,
+        "structured_output": "JSON_SCHEMA",
+        "json_schema": true,
+        "file_edit": false,
+        "shell": false,
+        "mcp": "PLATFORM_MCP_PLUGINS",
+        "acp": false,
+        "session_resume": false,
+        "async": "BATCH_JOBS",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "API_KEY",
+        "probe": "NOT_RUN_CREDENTIAL_BOUNDARY",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "PAYG",
+        "sharing": "UNKNOWN",
+        "query_support": "YES_ARKCLI_USAGE",
+        "query_channel": "arkcli usage balance / usage plan; console",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "unit": "per_1m_tokens",
+        "pricing_verified": true,
+        "doubao-seed-2-1-pro-260915": {
+          "input": 6.0,
+          "output": 30.0,
+          "batch_input": 3.0,
+          "batch_output": 15.0
+        },
+        "doubao-seed-2-1-turbo-260628": {
+          "input": 3.0,
+          "output": 15.0
+        },
+        "doubao-seed-evolving": {
+          "input": 6.0,
+          "output": 30.0
+        },
+        "doubao-seed-2-1-lite-260915": {
+          "input": "UNKNOWN",
+          "output": "UNKNOWN"
+        },
+        "doubao-seed-2-0-lite-260428": {
+          "input_range": [
+            0.6,
+            1.8
+          ],
+          "output_range": [
+            3.6,
+            10.8
+          ]
+        },
+        "notes": "Batch inference is 50% of list price for supported models; doubao-seed-evolving does not support batch."
+      },
+      "readiness": "MODEL_ONLY_READY",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Owner supplies an Ark API key through a secret store",
+        "Confirm the exact model ID and region endpoint; one bounded chat request is sent",
+        "Record usage and request id; no retry",
+        "Install or authorize arkcli separately before claiming quota observability",
+        "Batch acceptance is separate: create one small batch job and verify the output manifest"
+      ],
+      "unknowns": [
+        "AUTH",
+        "REMAINING_QUOTA",
+        "ARKCLI_INSTALL",
+        "BATCH_ENDPOINT_DETAILS",
+        "EVOLVING_CONTEXT",
+        "LITE_260915_PRICE"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#doubao-ark"
+    },
+    {
+      "descriptor_id": "doubao-ark#doubao-seed-2-1-pro-260915",
+      "resource_id": "doubao-ark",
+      "display_name": "火山方舟豆包 Seed API",
+      "vendor": "ByteDance / Volcengine",
+      "resource_class": "MODEL_SERVICE",
+      "eligibility": "ELIGIBLE_MODEL_SERVICE",
+      "channel_kind": "DIRECT_API",
+      "transports": [
+        "HTTP_OPENAI"
+      ],
+      "client_id": "doubao-ark",
+      "execution_agent": null,
+      "model_id": "doubao-seed-2-1-pro-260915",
+      "model_display_name": "Doubao Seed 2.1 Pro",
+      "model_source": "official_ark_model_list",
+      "capabilities": {
+        "text": true,
+        "vision": true,
+        "tool_calls": true,
+        "structured_output": "JSON_SCHEMA",
+        "json_schema": true,
+        "file_edit": false,
+        "shell": false,
+        "mcp": "PLATFORM_MCP_PLUGINS",
+        "acp": false,
+        "session_resume": false,
+        "async": "BATCH_JOBS",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "API_KEY",
+        "probe": "NOT_RUN_CREDENTIAL_BOUNDARY",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "PAYG",
+        "sharing": "UNKNOWN",
+        "query_support": "YES_ARKCLI_USAGE",
+        "query_channel": "arkcli usage balance / usage plan; console",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "unit": "per_1m_tokens",
+        "pricing_verified": true,
+        "doubao-seed-2-1-pro-260915": {
+          "input": 6.0,
+          "output": 30.0,
+          "batch_input": 3.0,
+          "batch_output": 15.0
+        },
+        "doubao-seed-2-1-turbo-260628": {
+          "input": 3.0,
+          "output": 15.0
+        },
+        "doubao-seed-evolving": {
+          "input": 6.0,
+          "output": 30.0
+        },
+        "doubao-seed-2-1-lite-260915": {
+          "input": "UNKNOWN",
+          "output": "UNKNOWN"
+        },
+        "doubao-seed-2-0-lite-260428": {
+          "input_range": [
+            0.6,
+            1.8
+          ],
+          "output_range": [
+            3.6,
+            10.8
+          ]
+        },
+        "notes": "Batch inference is 50% of list price for supported models; doubao-seed-evolving does not support batch."
+      },
+      "readiness": "MODEL_ONLY_READY",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Owner supplies an Ark API key through a secret store",
+        "Confirm the exact model ID and region endpoint; one bounded chat request is sent",
+        "Record usage and request id; no retry",
+        "Install or authorize arkcli separately before claiming quota observability",
+        "Batch acceptance is separate: create one small batch job and verify the output manifest"
+      ],
+      "unknowns": [
+        "AUTH",
+        "REMAINING_QUOTA",
+        "ARKCLI_INSTALL",
+        "BATCH_ENDPOINT_DETAILS",
+        "EVOLVING_CONTEXT",
+        "LITE_260915_PRICE"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#doubao-ark"
+    },
+    {
+      "descriptor_id": "doubao-ark#doubao-seed-2-1-turbo-260628",
+      "resource_id": "doubao-ark",
+      "display_name": "火山方舟豆包 Seed API",
+      "vendor": "ByteDance / Volcengine",
+      "resource_class": "MODEL_SERVICE",
+      "eligibility": "ELIGIBLE_MODEL_SERVICE",
+      "channel_kind": "DIRECT_API",
+      "transports": [
+        "HTTP_OPENAI"
+      ],
+      "client_id": "doubao-ark",
+      "execution_agent": null,
+      "model_id": "doubao-seed-2-1-turbo-260628",
+      "model_display_name": "Doubao Seed 2.1 Turbo",
+      "model_source": "official_ark_model_list",
+      "capabilities": {
+        "text": true,
+        "vision": true,
+        "tool_calls": true,
+        "structured_output": "JSON_SCHEMA",
+        "json_schema": true,
+        "file_edit": false,
+        "shell": false,
+        "mcp": "PLATFORM_MCP_PLUGINS",
+        "acp": false,
+        "session_resume": false,
+        "async": "BATCH_JOBS",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "API_KEY",
+        "probe": "NOT_RUN_CREDENTIAL_BOUNDARY",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "PAYG",
+        "sharing": "UNKNOWN",
+        "query_support": "YES_ARKCLI_USAGE",
+        "query_channel": "arkcli usage balance / usage plan; console",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "unit": "per_1m_tokens",
+        "pricing_verified": true,
+        "doubao-seed-2-1-pro-260915": {
+          "input": 6.0,
+          "output": 30.0,
+          "batch_input": 3.0,
+          "batch_output": 15.0
+        },
+        "doubao-seed-2-1-turbo-260628": {
+          "input": 3.0,
+          "output": 15.0
+        },
+        "doubao-seed-evolving": {
+          "input": 6.0,
+          "output": 30.0
+        },
+        "doubao-seed-2-1-lite-260915": {
+          "input": "UNKNOWN",
+          "output": "UNKNOWN"
+        },
+        "doubao-seed-2-0-lite-260428": {
+          "input_range": [
+            0.6,
+            1.8
+          ],
+          "output_range": [
+            3.6,
+            10.8
+          ]
+        },
+        "notes": "Batch inference is 50% of list price for supported models; doubao-seed-evolving does not support batch."
+      },
+      "readiness": "MODEL_ONLY_READY",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Owner supplies an Ark API key through a secret store",
+        "Confirm the exact model ID and region endpoint; one bounded chat request is sent",
+        "Record usage and request id; no retry",
+        "Install or authorize arkcli separately before claiming quota observability",
+        "Batch acceptance is separate: create one small batch job and verify the output manifest"
+      ],
+      "unknowns": [
+        "AUTH",
+        "REMAINING_QUOTA",
+        "ARKCLI_INSTALL",
+        "BATCH_ENDPOINT_DETAILS",
+        "EVOLVING_CONTEXT",
+        "LITE_260915_PRICE"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#doubao-ark"
+    },
+    {
+      "descriptor_id": "doubao-ark#doubao-seed-evolving",
+      "resource_id": "doubao-ark",
+      "display_name": "火山方舟豆包 Seed API",
+      "vendor": "ByteDance / Volcengine",
+      "resource_class": "MODEL_SERVICE",
+      "eligibility": "ELIGIBLE_MODEL_SERVICE",
+      "channel_kind": "DIRECT_API",
+      "transports": [
+        "HTTP_OPENAI"
+      ],
+      "client_id": "doubao-ark",
+      "execution_agent": null,
+      "model_id": "doubao-seed-evolving",
+      "model_display_name": "Doubao Seed Evolving",
+      "model_source": "official_ark_model_list",
+      "capabilities": {
+        "text": true,
+        "vision": true,
+        "tool_calls": true,
+        "structured_output": "JSON_SCHEMA",
+        "json_schema": true,
+        "file_edit": false,
+        "shell": false,
+        "mcp": "PLATFORM_MCP_PLUGINS",
+        "acp": false,
+        "session_resume": false,
+        "async": "BATCH_JOBS",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "API_KEY",
+        "probe": "NOT_RUN_CREDENTIAL_BOUNDARY",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "PAYG",
+        "sharing": "UNKNOWN",
+        "query_support": "YES_ARKCLI_USAGE",
+        "query_channel": "arkcli usage balance / usage plan; console",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "unit": "per_1m_tokens",
+        "pricing_verified": true,
+        "doubao-seed-2-1-pro-260915": {
+          "input": 6.0,
+          "output": 30.0,
+          "batch_input": 3.0,
+          "batch_output": 15.0
+        },
+        "doubao-seed-2-1-turbo-260628": {
+          "input": 3.0,
+          "output": 15.0
+        },
+        "doubao-seed-evolving": {
+          "input": 6.0,
+          "output": 30.0
+        },
+        "doubao-seed-2-1-lite-260915": {
+          "input": "UNKNOWN",
+          "output": "UNKNOWN"
+        },
+        "doubao-seed-2-0-lite-260428": {
+          "input_range": [
+            0.6,
+            1.8
+          ],
+          "output_range": [
+            3.6,
+            10.8
+          ]
+        },
+        "notes": "Batch inference is 50% of list price for supported models; doubao-seed-evolving does not support batch."
+      },
+      "readiness": "MODEL_ONLY_READY",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Owner supplies an Ark API key through a secret store",
+        "Confirm the exact model ID and region endpoint; one bounded chat request is sent",
+        "Record usage and request id; no retry",
+        "Install or authorize arkcli separately before claiming quota observability",
+        "Batch acceptance is separate: create one small batch job and verify the output manifest"
+      ],
+      "unknowns": [
+        "AUTH",
+        "REMAINING_QUOTA",
+        "ARKCLI_INSTALL",
+        "BATCH_ENDPOINT_DETAILS",
+        "EVOLVING_CONTEXT",
+        "LITE_260915_PRICE"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#doubao-ark"
+    },
+    {
+      "descriptor_id": "doubao-cli#4",
+      "resource_id": "doubao-cli",
+      "display_name": "豆包 CLI",
+      "vendor": "ByteDance",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO"
+      ],
+      "client_id": "doubao",
+      "execution_agent": "doubao",
+      "model_id": "4",
+      "model_display_name": "Doubao 2.1 Turbo",
+      "model_source": "doubao_model_list_2.38.2",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_ENVELOPE_ONLY",
+        "file_edit": "UNKNOWN",
+        "shell": "UNKNOWN",
+        "mcp": false,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SERVICE",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "DOUBAO_ACCOUNT_LOGIN",
+        "probe": "doubao auth status (local status only; --verify not run)",
+        "login_status": "LOGGED_IN_LOCAL_STATUS",
+        "login_status_confirmable": true
+      },
+      "quota": {
+        "source": "UNKNOWN",
+        "sharing": "UNKNOWN",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "UNKNOWN",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": false,
+        "notes": "No public per-model CLI price was observed; the account plan and whether usage consumes a paid quota are UNKNOWN."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Run doubao auth status --verify once and record only the pass/fail, not account identifiers",
+        "Pin the executable SHA-256 and version 2.38.2; no client install changes",
+        "Run one text-only -p prompt with --permission-mode ask_always and --output-format json; record the result envelope and usage",
+        "For ACP, initialize one session, send one read-only prompt, and verify that side-effecting tools require approval",
+        "Test file editing only in an isolated temp workspace with explicit per-action approval; no retry",
+        "Record credits/usage before and after; stop if the billing source is still UNKNOWN"
+      ],
+      "unknowns": [
+        "REAL_REQUEST_VERIFICATION",
+        "FILE_EDIT",
+        "SHELL",
+        "REMAINING_QUOTA",
+        "BILLING_SOURCE",
+        "MODEL_CONTEXT_WINDOWS",
+        "ACP_METHOD_SET"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#doubao-cli"
+    },
+    {
+      "descriptor_id": "doubao-cli#9",
+      "resource_id": "doubao-cli",
+      "display_name": "豆包 CLI",
+      "vendor": "ByteDance",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO"
+      ],
+      "client_id": "doubao",
+      "execution_agent": "doubao",
+      "model_id": "9",
+      "model_display_name": "Auto",
+      "model_source": "doubao_model_list_2.38.2",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_ENVELOPE_ONLY",
+        "file_edit": "UNKNOWN",
+        "shell": "UNKNOWN",
+        "mcp": false,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SERVICE",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "DOUBAO_ACCOUNT_LOGIN",
+        "probe": "doubao auth status (local status only; --verify not run)",
+        "login_status": "LOGGED_IN_LOCAL_STATUS",
+        "login_status_confirmable": true
+      },
+      "quota": {
+        "source": "UNKNOWN",
+        "sharing": "UNKNOWN",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "UNKNOWN",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": false,
+        "notes": "No public per-model CLI price was observed; the account plan and whether usage consumes a paid quota are UNKNOWN."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Run doubao auth status --verify once and record only the pass/fail, not account identifiers",
+        "Pin the executable SHA-256 and version 2.38.2; no client install changes",
+        "Run one text-only -p prompt with --permission-mode ask_always and --output-format json; record the result envelope and usage",
+        "For ACP, initialize one session, send one read-only prompt, and verify that side-effecting tools require approval",
+        "Test file editing only in an isolated temp workspace with explicit per-action approval; no retry",
+        "Record credits/usage before and after; stop if the billing source is still UNKNOWN"
+      ],
+      "unknowns": [
+        "REAL_REQUEST_VERIFICATION",
+        "FILE_EDIT",
+        "SHELL",
+        "REMAINING_QUOTA",
+        "BILLING_SOURCE",
+        "MODEL_CONTEXT_WINDOWS",
+        "ACP_METHOD_SET"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#doubao-cli"
+    },
+    {
+      "descriptor_id": "doubao-cli#person-deepseek-v4-1-flash-261017",
+      "resource_id": "doubao-cli",
+      "display_name": "豆包 CLI",
+      "vendor": "ByteDance",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO"
+      ],
+      "client_id": "doubao",
+      "execution_agent": "doubao",
+      "model_id": "person-deepseek-v4-1-flash-261017",
+      "model_display_name": "DeepSeek V4.1 Flash",
+      "model_source": "doubao_model_list_2.38.2",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_ENVELOPE_ONLY",
+        "file_edit": "UNKNOWN",
+        "shell": "UNKNOWN",
+        "mcp": false,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SERVICE",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "DOUBAO_ACCOUNT_LOGIN",
+        "probe": "doubao auth status (local status only; --verify not run)",
+        "login_status": "LOGGED_IN_LOCAL_STATUS",
+        "login_status_confirmable": true
+      },
+      "quota": {
+        "source": "UNKNOWN",
+        "sharing": "UNKNOWN",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "UNKNOWN",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": false,
+        "notes": "No public per-model CLI price was observed; the account plan and whether usage consumes a paid quota are UNKNOWN."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Run doubao auth status --verify once and record only the pass/fail, not account identifiers",
+        "Pin the executable SHA-256 and version 2.38.2; no client install changes",
+        "Run one text-only -p prompt with --permission-mode ask_always and --output-format json; record the result envelope and usage",
+        "For ACP, initialize one session, send one read-only prompt, and verify that side-effecting tools require approval",
+        "Test file editing only in an isolated temp workspace with explicit per-action approval; no retry",
+        "Record credits/usage before and after; stop if the billing source is still UNKNOWN"
+      ],
+      "unknowns": [
+        "REAL_REQUEST_VERIFICATION",
+        "FILE_EDIT",
+        "SHELL",
+        "REMAINING_QUOTA",
+        "BILLING_SOURCE",
+        "MODEL_CONTEXT_WINDOWS",
+        "ACP_METHOD_SET"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#doubao-cli"
+    },
+    {
+      "descriptor_id": "doubao-cli#person-deepseek-v4-pro-ga-260813",
+      "resource_id": "doubao-cli",
+      "display_name": "豆包 CLI",
+      "vendor": "ByteDance",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO"
+      ],
+      "client_id": "doubao",
+      "execution_agent": "doubao",
+      "model_id": "person-deepseek-v4-pro-ga-260813",
+      "model_display_name": "DeepSeek V4 Pro",
+      "model_source": "doubao_model_list_2.38.2",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_ENVELOPE_ONLY",
+        "file_edit": "UNKNOWN",
+        "shell": "UNKNOWN",
+        "mcp": false,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SERVICE",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "DOUBAO_ACCOUNT_LOGIN",
+        "probe": "doubao auth status (local status only; --verify not run)",
+        "login_status": "LOGGED_IN_LOCAL_STATUS",
+        "login_status_confirmable": true
+      },
+      "quota": {
+        "source": "UNKNOWN",
+        "sharing": "UNKNOWN",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "UNKNOWN",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": false,
+        "notes": "No public per-model CLI price was observed; the account plan and whether usage consumes a paid quota are UNKNOWN."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Run doubao auth status --verify once and record only the pass/fail, not account identifiers",
+        "Pin the executable SHA-256 and version 2.38.2; no client install changes",
+        "Run one text-only -p prompt with --permission-mode ask_always and --output-format json; record the result envelope and usage",
+        "For ACP, initialize one session, send one read-only prompt, and verify that side-effecting tools require approval",
+        "Test file editing only in an isolated temp workspace with explicit per-action approval; no retry",
+        "Record credits/usage before and after; stop if the billing source is still UNKNOWN"
+      ],
+      "unknowns": [
+        "REAL_REQUEST_VERIFICATION",
+        "FILE_EDIT",
+        "SHELL",
+        "REMAINING_QUOTA",
+        "BILLING_SOURCE",
+        "MODEL_CONTEXT_WINDOWS",
+        "ACP_METHOD_SET"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#doubao-cli"
+    },
+    {
+      "descriptor_id": "doubao-cli#person-glm-5-3-261111",
+      "resource_id": "doubao-cli",
+      "display_name": "豆包 CLI",
+      "vendor": "ByteDance",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO"
+      ],
+      "client_id": "doubao",
+      "execution_agent": "doubao",
+      "model_id": "person-glm-5-3-261111",
+      "model_display_name": "GLM 5.3",
+      "model_source": "doubao_model_list_2.38.2",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_ENVELOPE_ONLY",
+        "file_edit": "UNKNOWN",
+        "shell": "UNKNOWN",
+        "mcp": false,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SERVICE",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "DOUBAO_ACCOUNT_LOGIN",
+        "probe": "doubao auth status (local status only; --verify not run)",
+        "login_status": "LOGGED_IN_LOCAL_STATUS",
+        "login_status_confirmable": true
+      },
+      "quota": {
+        "source": "UNKNOWN",
+        "sharing": "UNKNOWN",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "UNKNOWN",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": false,
+        "notes": "No public per-model CLI price was observed; the account plan and whether usage consumes a paid quota are UNKNOWN."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Run doubao auth status --verify once and record only the pass/fail, not account identifiers",
+        "Pin the executable SHA-256 and version 2.38.2; no client install changes",
+        "Run one text-only -p prompt with --permission-mode ask_always and --output-format json; record the result envelope and usage",
+        "For ACP, initialize one session, send one read-only prompt, and verify that side-effecting tools require approval",
+        "Test file editing only in an isolated temp workspace with explicit per-action approval; no retry",
+        "Record credits/usage before and after; stop if the billing source is still UNKNOWN"
+      ],
+      "unknowns": [
+        "REAL_REQUEST_VERIFICATION",
+        "FILE_EDIT",
+        "SHELL",
+        "REMAINING_QUOTA",
+        "BILLING_SOURCE",
+        "MODEL_CONTEXT_WINDOWS",
+        "ACP_METHOD_SET"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#doubao-cli"
+    },
+    {
+      "descriptor_id": "doubao-cli#person-glm-5-3-flash-261111",
+      "resource_id": "doubao-cli",
+      "display_name": "豆包 CLI",
+      "vendor": "ByteDance",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO"
+      ],
+      "client_id": "doubao",
+      "execution_agent": "doubao",
+      "model_id": "person-glm-5-3-flash-261111",
+      "model_display_name": "GLM 5.3 Flash",
+      "model_source": "doubao_model_list_2.38.2",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_ENVELOPE_ONLY",
+        "file_edit": "UNKNOWN",
+        "shell": "UNKNOWN",
+        "mcp": false,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SERVICE",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "DOUBAO_ACCOUNT_LOGIN",
+        "probe": "doubao auth status (local status only; --verify not run)",
+        "login_status": "LOGGED_IN_LOCAL_STATUS",
+        "login_status_confirmable": true
+      },
+      "quota": {
+        "source": "UNKNOWN",
+        "sharing": "UNKNOWN",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "UNKNOWN",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": false,
+        "notes": "No public per-model CLI price was observed; the account plan and whether usage consumes a paid quota are UNKNOWN."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Run doubao auth status --verify once and record only the pass/fail, not account identifiers",
+        "Pin the executable SHA-256 and version 2.38.2; no client install changes",
+        "Run one text-only -p prompt with --permission-mode ask_always and --output-format json; record the result envelope and usage",
+        "For ACP, initialize one session, send one read-only prompt, and verify that side-effecting tools require approval",
+        "Test file editing only in an isolated temp workspace with explicit per-action approval; no retry",
+        "Record credits/usage before and after; stop if the billing source is still UNKNOWN"
+      ],
+      "unknowns": [
+        "REAL_REQUEST_VERIFICATION",
+        "FILE_EDIT",
+        "SHELL",
+        "REMAINING_QUOTA",
+        "BILLING_SOURCE",
+        "MODEL_CONTEXT_WINDOWS",
+        "ACP_METHOD_SET"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#doubao-cli"
+    },
+    {
+      "descriptor_id": "doubao-cli#person-glm-5-4",
+      "resource_id": "doubao-cli",
+      "display_name": "豆包 CLI",
+      "vendor": "ByteDance",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO"
+      ],
+      "client_id": "doubao",
+      "execution_agent": "doubao",
+      "model_id": "person-glm-5-4",
+      "model_display_name": "GLM 5.4",
+      "model_source": "doubao_model_list_2.38.2",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_ENVELOPE_ONLY",
+        "file_edit": "UNKNOWN",
+        "shell": "UNKNOWN",
+        "mcp": false,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SERVICE",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "DOUBAO_ACCOUNT_LOGIN",
+        "probe": "doubao auth status (local status only; --verify not run)",
+        "login_status": "LOGGED_IN_LOCAL_STATUS",
+        "login_status_confirmable": true
+      },
+      "quota": {
+        "source": "UNKNOWN",
+        "sharing": "UNKNOWN",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "UNKNOWN",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": false,
+        "notes": "No public per-model CLI price was observed; the account plan and whether usage consumes a paid quota are UNKNOWN."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Run doubao auth status --verify once and record only the pass/fail, not account identifiers",
+        "Pin the executable SHA-256 and version 2.38.2; no client install changes",
+        "Run one text-only -p prompt with --permission-mode ask_always and --output-format json; record the result envelope and usage",
+        "For ACP, initialize one session, send one read-only prompt, and verify that side-effecting tools require approval",
+        "Test file editing only in an isolated temp workspace with explicit per-action approval; no retry",
+        "Record credits/usage before and after; stop if the billing source is still UNKNOWN"
+      ],
+      "unknowns": [
+        "REAL_REQUEST_VERIFICATION",
+        "FILE_EDIT",
+        "SHELL",
+        "REMAINING_QUOTA",
+        "BILLING_SOURCE",
+        "MODEL_CONTEXT_WINDOWS",
+        "ACP_METHOD_SET"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#doubao-cli"
+    },
+    {
+      "descriptor_id": "doubao-cli#person-kimi-k3-1-pro-261111",
+      "resource_id": "doubao-cli",
+      "display_name": "豆包 CLI",
+      "vendor": "ByteDance",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO"
+      ],
+      "client_id": "doubao",
+      "execution_agent": "doubao",
+      "model_id": "person-kimi-k3-1-pro-261111",
+      "model_display_name": "Kimi K3.1 Pro",
+      "model_source": "doubao_model_list_2.38.2",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_ENVELOPE_ONLY",
+        "file_edit": "UNKNOWN",
+        "shell": "UNKNOWN",
+        "mcp": false,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SERVICE",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "DOUBAO_ACCOUNT_LOGIN",
+        "probe": "doubao auth status (local status only; --verify not run)",
+        "login_status": "LOGGED_IN_LOCAL_STATUS",
+        "login_status_confirmable": true
+      },
+      "quota": {
+        "source": "UNKNOWN",
+        "sharing": "UNKNOWN",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "UNKNOWN",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": false,
+        "notes": "No public per-model CLI price was observed; the account plan and whether usage consumes a paid quota are UNKNOWN."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Run doubao auth status --verify once and record only the pass/fail, not account identifiers",
+        "Pin the executable SHA-256 and version 2.38.2; no client install changes",
+        "Run one text-only -p prompt with --permission-mode ask_always and --output-format json; record the result envelope and usage",
+        "For ACP, initialize one session, send one read-only prompt, and verify that side-effecting tools require approval",
+        "Test file editing only in an isolated temp workspace with explicit per-action approval; no retry",
+        "Record credits/usage before and after; stop if the billing source is still UNKNOWN"
+      ],
+      "unknowns": [
+        "REAL_REQUEST_VERIFICATION",
+        "FILE_EDIT",
+        "SHELL",
+        "REMAINING_QUOTA",
+        "BILLING_SOURCE",
+        "MODEL_CONTEXT_WINDOWS",
+        "ACP_METHOD_SET"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#doubao-cli"
+    },
+    {
+      "descriptor_id": "doubao-cli#person-kimi-k3-1-pro-highspeed-261111",
+      "resource_id": "doubao-cli",
+      "display_name": "豆包 CLI",
+      "vendor": "ByteDance",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO"
+      ],
+      "client_id": "doubao",
+      "execution_agent": "doubao",
+      "model_id": "person-kimi-k3-1-pro-highspeed-261111",
+      "model_display_name": "Kimi K3.1 Pro 高速",
+      "model_source": "doubao_model_list_2.38.2",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_ENVELOPE_ONLY",
+        "file_edit": "UNKNOWN",
+        "shell": "UNKNOWN",
+        "mcp": false,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SERVICE",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "DOUBAO_ACCOUNT_LOGIN",
+        "probe": "doubao auth status (local status only; --verify not run)",
+        "login_status": "LOGGED_IN_LOCAL_STATUS",
+        "login_status_confirmable": true
+      },
+      "quota": {
+        "source": "UNKNOWN",
+        "sharing": "UNKNOWN",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "UNKNOWN",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": false,
+        "notes": "No public per-model CLI price was observed; the account plan and whether usage consumes a paid quota are UNKNOWN."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Run doubao auth status --verify once and record only the pass/fail, not account identifiers",
+        "Pin the executable SHA-256 and version 2.38.2; no client install changes",
+        "Run one text-only -p prompt with --permission-mode ask_always and --output-format json; record the result envelope and usage",
+        "For ACP, initialize one session, send one read-only prompt, and verify that side-effecting tools require approval",
+        "Test file editing only in an isolated temp workspace with explicit per-action approval; no retry",
+        "Record credits/usage before and after; stop if the billing source is still UNKNOWN"
+      ],
+      "unknowns": [
+        "REAL_REQUEST_VERIFICATION",
+        "FILE_EDIT",
+        "SHELL",
+        "REMAINING_QUOTA",
+        "BILLING_SOURCE",
+        "MODEL_CONTEXT_WINDOWS",
+        "ACP_METHOD_SET"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#doubao-cli"
+    },
+    {
+      "descriptor_id": "doubao-cli#person-kimi-k3-261111",
+      "resource_id": "doubao-cli",
+      "display_name": "豆包 CLI",
+      "vendor": "ByteDance",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO"
+      ],
+      "client_id": "doubao",
+      "execution_agent": "doubao",
+      "model_id": "person-kimi-k3-261111",
+      "model_display_name": "Kimi K3",
+      "model_source": "doubao_model_list_2.38.2",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_ENVELOPE_ONLY",
+        "file_edit": "UNKNOWN",
+        "shell": "UNKNOWN",
+        "mcp": false,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SERVICE",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "DOUBAO_ACCOUNT_LOGIN",
+        "probe": "doubao auth status (local status only; --verify not run)",
+        "login_status": "LOGGED_IN_LOCAL_STATUS",
+        "login_status_confirmable": true
+      },
+      "quota": {
+        "source": "UNKNOWN",
+        "sharing": "UNKNOWN",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "UNKNOWN",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": false,
+        "notes": "No public per-model CLI price was observed; the account plan and whether usage consumes a paid quota are UNKNOWN."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Run doubao auth status --verify once and record only the pass/fail, not account identifiers",
+        "Pin the executable SHA-256 and version 2.38.2; no client install changes",
+        "Run one text-only -p prompt with --permission-mode ask_always and --output-format json; record the result envelope and usage",
+        "For ACP, initialize one session, send one read-only prompt, and verify that side-effecting tools require approval",
+        "Test file editing only in an isolated temp workspace with explicit per-action approval; no retry",
+        "Record credits/usage before and after; stop if the billing source is still UNKNOWN"
+      ],
+      "unknowns": [
+        "REAL_REQUEST_VERIFICATION",
+        "FILE_EDIT",
+        "SHELL",
+        "REMAINING_QUOTA",
+        "BILLING_SOURCE",
+        "MODEL_CONTEXT_WINDOWS",
+        "ACP_METHOD_SET"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#doubao-cli"
+    },
+    {
+      "descriptor_id": "doubao-cli#person-mimo-v2-6-flash",
+      "resource_id": "doubao-cli",
+      "display_name": "豆包 CLI",
+      "vendor": "ByteDance",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO"
+      ],
+      "client_id": "doubao",
+      "execution_agent": "doubao",
+      "model_id": "person-mimo-v2-6-flash",
+      "model_display_name": "MiMo V2.6 Flash",
+      "model_source": "doubao_model_list_2.38.2",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_ENVELOPE_ONLY",
+        "file_edit": "UNKNOWN",
+        "shell": "UNKNOWN",
+        "mcp": false,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SERVICE",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "DOUBAO_ACCOUNT_LOGIN",
+        "probe": "doubao auth status (local status only; --verify not run)",
+        "login_status": "LOGGED_IN_LOCAL_STATUS",
+        "login_status_confirmable": true
+      },
+      "quota": {
+        "source": "UNKNOWN",
+        "sharing": "UNKNOWN",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "UNKNOWN",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": false,
+        "notes": "No public per-model CLI price was observed; the account plan and whether usage consumes a paid quota are UNKNOWN."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Run doubao auth status --verify once and record only the pass/fail, not account identifiers",
+        "Pin the executable SHA-256 and version 2.38.2; no client install changes",
+        "Run one text-only -p prompt with --permission-mode ask_always and --output-format json; record the result envelope and usage",
+        "For ACP, initialize one session, send one read-only prompt, and verify that side-effecting tools require approval",
+        "Test file editing only in an isolated temp workspace with explicit per-action approval; no retry",
+        "Record credits/usage before and after; stop if the billing source is still UNKNOWN"
+      ],
+      "unknowns": [
+        "REAL_REQUEST_VERIFICATION",
+        "FILE_EDIT",
+        "SHELL",
+        "REMAINING_QUOTA",
+        "BILLING_SOURCE",
+        "MODEL_CONTEXT_WINDOWS",
+        "ACP_METHOD_SET"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#doubao-cli"
+    },
+    {
+      "descriptor_id": "doubao-cli#person-mimo-v2-6-pro",
+      "resource_id": "doubao-cli",
+      "display_name": "豆包 CLI",
+      "vendor": "ByteDance",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO"
+      ],
+      "client_id": "doubao",
+      "execution_agent": "doubao",
+      "model_id": "person-mimo-v2-6-pro",
+      "model_display_name": "MiMo V2.6 Pro",
+      "model_source": "doubao_model_list_2.38.2",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_ENVELOPE_ONLY",
+        "file_edit": "UNKNOWN",
+        "shell": "UNKNOWN",
+        "mcp": false,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SERVICE",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "DOUBAO_ACCOUNT_LOGIN",
+        "probe": "doubao auth status (local status only; --verify not run)",
+        "login_status": "LOGGED_IN_LOCAL_STATUS",
+        "login_status_confirmable": true
+      },
+      "quota": {
+        "source": "UNKNOWN",
+        "sharing": "UNKNOWN",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "UNKNOWN",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": false,
+        "notes": "No public per-model CLI price was observed; the account plan and whether usage consumes a paid quota are UNKNOWN."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Run doubao auth status --verify once and record only the pass/fail, not account identifiers",
+        "Pin the executable SHA-256 and version 2.38.2; no client install changes",
+        "Run one text-only -p prompt with --permission-mode ask_always and --output-format json; record the result envelope and usage",
+        "For ACP, initialize one session, send one read-only prompt, and verify that side-effecting tools require approval",
+        "Test file editing only in an isolated temp workspace with explicit per-action approval; no retry",
+        "Record credits/usage before and after; stop if the billing source is still UNKNOWN"
+      ],
+      "unknowns": [
+        "REAL_REQUEST_VERIFICATION",
+        "FILE_EDIT",
+        "SHELL",
+        "REMAINING_QUOTA",
+        "BILLING_SOURCE",
+        "MODEL_CONTEXT_WINDOWS",
+        "ACP_METHOD_SET"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#doubao-cli"
+    },
+    {
+      "descriptor_id": "doubao-cli#person-minimax-m4",
+      "resource_id": "doubao-cli",
+      "display_name": "豆包 CLI",
+      "vendor": "ByteDance",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO"
+      ],
+      "client_id": "doubao",
+      "execution_agent": "doubao",
+      "model_id": "person-minimax-m4",
+      "model_display_name": "MiniMax M4",
+      "model_source": "doubao_model_list_2.38.2",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_ENVELOPE_ONLY",
+        "file_edit": "UNKNOWN",
+        "shell": "UNKNOWN",
+        "mcp": false,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SERVICE",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "DOUBAO_ACCOUNT_LOGIN",
+        "probe": "doubao auth status (local status only; --verify not run)",
+        "login_status": "LOGGED_IN_LOCAL_STATUS",
+        "login_status_confirmable": true
+      },
+      "quota": {
+        "source": "UNKNOWN",
+        "sharing": "UNKNOWN",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "UNKNOWN",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": false,
+        "notes": "No public per-model CLI price was observed; the account plan and whether usage consumes a paid quota are UNKNOWN."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Run doubao auth status --verify once and record only the pass/fail, not account identifiers",
+        "Pin the executable SHA-256 and version 2.38.2; no client install changes",
+        "Run one text-only -p prompt with --permission-mode ask_always and --output-format json; record the result envelope and usage",
+        "For ACP, initialize one session, send one read-only prompt, and verify that side-effecting tools require approval",
+        "Test file editing only in an isolated temp workspace with explicit per-action approval; no retry",
+        "Record credits/usage before and after; stop if the billing source is still UNKNOWN"
+      ],
+      "unknowns": [
+        "REAL_REQUEST_VERIFICATION",
+        "FILE_EDIT",
+        "SHELL",
+        "REMAINING_QUOTA",
+        "BILLING_SOURCE",
+        "MODEL_CONTEXT_WINDOWS",
+        "ACP_METHOD_SET"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#doubao-cli"
+    },
+    {
+      "descriptor_id": "doubao-cli#person-qwen3-8-flash",
+      "resource_id": "doubao-cli",
+      "display_name": "豆包 CLI",
+      "vendor": "ByteDance",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO"
+      ],
+      "client_id": "doubao",
+      "execution_agent": "doubao",
+      "model_id": "person-qwen3-8-flash",
+      "model_display_name": "Qwen 3.8 Flash",
+      "model_source": "doubao_model_list_2.38.2",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_ENVELOPE_ONLY",
+        "file_edit": "UNKNOWN",
+        "shell": "UNKNOWN",
+        "mcp": false,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SERVICE",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "DOUBAO_ACCOUNT_LOGIN",
+        "probe": "doubao auth status (local status only; --verify not run)",
+        "login_status": "LOGGED_IN_LOCAL_STATUS",
+        "login_status_confirmable": true
+      },
+      "quota": {
+        "source": "UNKNOWN",
+        "sharing": "UNKNOWN",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "UNKNOWN",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": false,
+        "notes": "No public per-model CLI price was observed; the account plan and whether usage consumes a paid quota are UNKNOWN."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Run doubao auth status --verify once and record only the pass/fail, not account identifiers",
+        "Pin the executable SHA-256 and version 2.38.2; no client install changes",
+        "Run one text-only -p prompt with --permission-mode ask_always and --output-format json; record the result envelope and usage",
+        "For ACP, initialize one session, send one read-only prompt, and verify that side-effecting tools require approval",
+        "Test file editing only in an isolated temp workspace with explicit per-action approval; no retry",
+        "Record credits/usage before and after; stop if the billing source is still UNKNOWN"
+      ],
+      "unknowns": [
+        "REAL_REQUEST_VERIFICATION",
+        "FILE_EDIT",
+        "SHELL",
+        "REMAINING_QUOTA",
+        "BILLING_SOURCE",
+        "MODEL_CONTEXT_WINDOWS",
+        "ACP_METHOD_SET"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#doubao-cli"
+    },
+    {
+      "descriptor_id": "doubao-cli#person-qwen3-8-max",
+      "resource_id": "doubao-cli",
+      "display_name": "豆包 CLI",
+      "vendor": "ByteDance",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO"
+      ],
+      "client_id": "doubao",
+      "execution_agent": "doubao",
+      "model_id": "person-qwen3-8-max",
+      "model_display_name": "Qwen 3.8 Max",
+      "model_source": "doubao_model_list_2.38.2",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_ENVELOPE_ONLY",
+        "file_edit": "UNKNOWN",
+        "shell": "UNKNOWN",
+        "mcp": false,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SERVICE",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "DOUBAO_ACCOUNT_LOGIN",
+        "probe": "doubao auth status (local status only; --verify not run)",
+        "login_status": "LOGGED_IN_LOCAL_STATUS",
+        "login_status_confirmable": true
+      },
+      "quota": {
+        "source": "UNKNOWN",
+        "sharing": "UNKNOWN",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "UNKNOWN",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": false,
+        "notes": "No public per-model CLI price was observed; the account plan and whether usage consumes a paid quota are UNKNOWN."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Run doubao auth status --verify once and record only the pass/fail, not account identifiers",
+        "Pin the executable SHA-256 and version 2.38.2; no client install changes",
+        "Run one text-only -p prompt with --permission-mode ask_always and --output-format json; record the result envelope and usage",
+        "For ACP, initialize one session, send one read-only prompt, and verify that side-effecting tools require approval",
+        "Test file editing only in an isolated temp workspace with explicit per-action approval; no retry",
+        "Record credits/usage before and after; stop if the billing source is still UNKNOWN"
+      ],
+      "unknowns": [
+        "REAL_REQUEST_VERIFICATION",
+        "FILE_EDIT",
+        "SHELL",
+        "REMAINING_QUOTA",
+        "BILLING_SOURCE",
+        "MODEL_CONTEXT_WINDOWS",
+        "ACP_METHOD_SET"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#doubao-cli"
+    },
+    {
+      "descriptor_id": "doubao-cli#person-qwen4-max",
+      "resource_id": "doubao-cli",
+      "display_name": "豆包 CLI",
+      "vendor": "ByteDance",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO"
+      ],
+      "client_id": "doubao",
+      "execution_agent": "doubao",
+      "model_id": "person-qwen4-max",
+      "model_display_name": "Qwen 4 Max",
+      "model_source": "doubao_model_list_2.38.2",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_ENVELOPE_ONLY",
+        "file_edit": "UNKNOWN",
+        "shell": "UNKNOWN",
+        "mcp": false,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SERVICE",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "DOUBAO_ACCOUNT_LOGIN",
+        "probe": "doubao auth status (local status only; --verify not run)",
+        "login_status": "LOGGED_IN_LOCAL_STATUS",
+        "login_status_confirmable": true
+      },
+      "quota": {
+        "source": "UNKNOWN",
+        "sharing": "UNKNOWN",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "UNKNOWN",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": false,
+        "notes": "No public per-model CLI price was observed; the account plan and whether usage consumes a paid quota are UNKNOWN."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Run doubao auth status --verify once and record only the pass/fail, not account identifiers",
+        "Pin the executable SHA-256 and version 2.38.2; no client install changes",
+        "Run one text-only -p prompt with --permission-mode ask_always and --output-format json; record the result envelope and usage",
+        "For ACP, initialize one session, send one read-only prompt, and verify that side-effecting tools require approval",
+        "Test file editing only in an isolated temp workspace with explicit per-action approval; no retry",
+        "Record credits/usage before and after; stop if the billing source is still UNKNOWN"
+      ],
+      "unknowns": [
+        "REAL_REQUEST_VERIFICATION",
+        "FILE_EDIT",
+        "SHELL",
+        "REMAINING_QUOTA",
+        "BILLING_SOURCE",
+        "MODEL_CONTEXT_WINDOWS",
+        "ACP_METHOD_SET"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#doubao-cli"
+    },
+    {
+      "descriptor_id": "doubao-cli#person-step-5",
+      "resource_id": "doubao-cli",
+      "display_name": "豆包 CLI",
+      "vendor": "ByteDance",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO"
+      ],
+      "client_id": "doubao",
+      "execution_agent": "doubao",
+      "model_id": "person-step-5",
+      "model_display_name": "Step 5",
+      "model_source": "doubao_model_list_2.38.2",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_ENVELOPE_ONLY",
+        "file_edit": "UNKNOWN",
+        "shell": "UNKNOWN",
+        "mcp": false,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SERVICE",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "DOUBAO_ACCOUNT_LOGIN",
+        "probe": "doubao auth status (local status only; --verify not run)",
+        "login_status": "LOGGED_IN_LOCAL_STATUS",
+        "login_status_confirmable": true
+      },
+      "quota": {
+        "source": "UNKNOWN",
+        "sharing": "UNKNOWN",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "UNKNOWN",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": false,
+        "notes": "No public per-model CLI price was observed; the account plan and whether usage consumes a paid quota are UNKNOWN."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Run doubao auth status --verify once and record only the pass/fail, not account identifiers",
+        "Pin the executable SHA-256 and version 2.38.2; no client install changes",
+        "Run one text-only -p prompt with --permission-mode ask_always and --output-format json; record the result envelope and usage",
+        "For ACP, initialize one session, send one read-only prompt, and verify that side-effecting tools require approval",
+        "Test file editing only in an isolated temp workspace with explicit per-action approval; no retry",
+        "Record credits/usage before and after; stop if the billing source is still UNKNOWN"
+      ],
+      "unknowns": [
+        "REAL_REQUEST_VERIFICATION",
+        "FILE_EDIT",
+        "SHELL",
+        "REMAINING_QUOTA",
+        "BILLING_SOURCE",
+        "MODEL_CONTEXT_WINDOWS",
+        "ACP_METHOD_SET"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#doubao-cli"
+    },
+    {
+      "descriptor_id": "doubao-cli#seed-2-2-preview",
+      "resource_id": "doubao-cli",
+      "display_name": "豆包 CLI",
+      "vendor": "ByteDance",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO"
+      ],
+      "client_id": "doubao",
+      "execution_agent": "doubao",
+      "model_id": "seed-2-2-preview",
+      "model_display_name": "豆包 2.2 Preview",
+      "model_source": "doubao_model_list_2.38.2",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_ENVELOPE_ONLY",
+        "file_edit": "UNKNOWN",
+        "shell": "UNKNOWN",
+        "mcp": false,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SERVICE",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "DOUBAO_ACCOUNT_LOGIN",
+        "probe": "doubao auth status (local status only; --verify not run)",
+        "login_status": "LOGGED_IN_LOCAL_STATUS",
+        "login_status_confirmable": true
+      },
+      "quota": {
+        "source": "UNKNOWN",
+        "sharing": "UNKNOWN",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "UNKNOWN",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": false,
+        "notes": "No public per-model CLI price was observed; the account plan and whether usage consumes a paid quota are UNKNOWN."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Run doubao auth status --verify once and record only the pass/fail, not account identifiers",
+        "Pin the executable SHA-256 and version 2.38.2; no client install changes",
+        "Run one text-only -p prompt with --permission-mode ask_always and --output-format json; record the result envelope and usage",
+        "For ACP, initialize one session, send one read-only prompt, and verify that side-effecting tools require approval",
+        "Test file editing only in an isolated temp workspace with explicit per-action approval; no retry",
+        "Record credits/usage before and after; stop if the billing source is still UNKNOWN"
+      ],
+      "unknowns": [
+        "REAL_REQUEST_VERIFICATION",
+        "FILE_EDIT",
+        "SHELL",
+        "REMAINING_QUOTA",
+        "BILLING_SOURCE",
+        "MODEL_CONTEXT_WINDOWS",
+        "ACP_METHOD_SET"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#doubao-cli"
+    },
+    {
+      "descriptor_id": "doubao-cli#seed-lite-7b",
+      "resource_id": "doubao-cli",
+      "display_name": "豆包 CLI",
+      "vendor": "ByteDance",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO"
+      ],
+      "client_id": "doubao",
+      "execution_agent": "doubao",
+      "model_id": "seed-lite-7b",
+      "model_display_name": "豆包 2.1 Lite",
+      "model_source": "doubao_model_list_2.38.2",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_ENVELOPE_ONLY",
+        "file_edit": "UNKNOWN",
+        "shell": "UNKNOWN",
+        "mcp": false,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SERVICE",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "DOUBAO_ACCOUNT_LOGIN",
+        "probe": "doubao auth status (local status only; --verify not run)",
+        "login_status": "LOGGED_IN_LOCAL_STATUS",
+        "login_status_confirmable": true
+      },
+      "quota": {
+        "source": "UNKNOWN",
+        "sharing": "UNKNOWN",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "UNKNOWN",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": false,
+        "notes": "No public per-model CLI price was observed; the account plan and whether usage consumes a paid quota are UNKNOWN."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Run doubao auth status --verify once and record only the pass/fail, not account identifiers",
+        "Pin the executable SHA-256 and version 2.38.2; no client install changes",
+        "Run one text-only -p prompt with --permission-mode ask_always and --output-format json; record the result envelope and usage",
+        "For ACP, initialize one session, send one read-only prompt, and verify that side-effecting tools require approval",
+        "Test file editing only in an isolated temp workspace with explicit per-action approval; no retry",
+        "Record credits/usage before and after; stop if the billing source is still UNKNOWN"
+      ],
+      "unknowns": [
+        "REAL_REQUEST_VERIFICATION",
+        "FILE_EDIT",
+        "SHELL",
+        "REMAINING_QUOTA",
+        "BILLING_SOURCE",
+        "MODEL_CONTEXT_WINDOWS",
+        "ACP_METHOD_SET"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#doubao-cli"
+    },
+    {
+      "descriptor_id": "hunyuan-tokenhub#hy3",
+      "resource_id": "hunyuan-tokenhub",
+      "display_name": "腾讯混元 TokenHub API",
+      "vendor": "Tencent",
+      "resource_class": "MODEL_SERVICE",
+      "eligibility": "ELIGIBLE_MODEL_SERVICE",
+      "channel_kind": "DIRECT_API",
+      "transports": [
+        "HTTP_OPENAI",
+        "HTTP_ANTHROPIC",
+        "HTTP_RESPONSES"
+      ],
+      "client_id": "hunyuan",
+      "execution_agent": null,
+      "model_id": "hy3",
+      "model_display_name": "Hunyuan Hy3",
+      "model_source": "official_hy_api_guide",
+      "capabilities": {
+        "text": true,
+        "vision": true,
+        "tool_calls": true,
+        "structured_output": "JSON_SCHEMA",
+        "json_schema": true,
+        "file_edit": false,
+        "shell": false,
+        "mcp": false,
+        "acp": false,
+        "session_resume": false,
+        "async": "UNKNOWN",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "API_KEY",
+        "probe": "NOT_RUN_CREDENTIAL_BOUNDARY",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "PAYG",
+        "sharing": "UNKNOWN",
+        "query_support": "CONSOLE_ONLY",
+        "query_channel": "TokenHub console usage/billing",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "unit": "per_1m_tokens",
+        "pricing_verified": true,
+        "hy4-flash": {
+          "input_cache_hit": 0.02,
+          "input_cache_miss": 0.5,
+          "output": 2.0
+        },
+        "hy4": {
+          "input_cache_hit": 0.3,
+          "input_cache_miss": 6.0,
+          "output": 18.0
+        },
+        "hy4-preview": {
+          "input": "UNKNOWN",
+          "output": "UNKNOWN"
+        },
+        "hy3": {
+          "input": "UNKNOWN",
+          "output": "UNKNOWN"
+        },
+        "notes": "Hy4 Flash launch price observed 2026-11-16; list prices can change."
+      },
+      "readiness": "MODEL_ONLY_READY",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Owner supplies a TokenHub API key through a secret store",
+        "GET /v1/models succeeds and returns hy4-flash before generation",
+        "One bounded chat completion with response_format json_schema is sent; usage and request id are recorded",
+        "Record the console balance before and after; no auto top-up",
+        "Verify whether the account has a free trial package and when it expires"
+      ],
+      "unknowns": [
+        "AUTH",
+        "REMAINING_QUOTA",
+        "BATCH_ASYNC",
+        "PRICE_HY4_PREVIEW",
+        "PRICE_HY3",
+        "RATE_LIMIT_TIER"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#hunyuan-tokenhub"
+    },
+    {
+      "descriptor_id": "hunyuan-tokenhub#hy4",
+      "resource_id": "hunyuan-tokenhub",
+      "display_name": "腾讯混元 TokenHub API",
+      "vendor": "Tencent",
+      "resource_class": "MODEL_SERVICE",
+      "eligibility": "ELIGIBLE_MODEL_SERVICE",
+      "channel_kind": "DIRECT_API",
+      "transports": [
+        "HTTP_OPENAI",
+        "HTTP_ANTHROPIC",
+        "HTTP_RESPONSES"
+      ],
+      "client_id": "hunyuan",
+      "execution_agent": null,
+      "model_id": "hy4",
+      "model_display_name": "Hunyuan Hy4",
+      "model_source": "official_hy_api_guide",
+      "capabilities": {
+        "text": true,
+        "vision": true,
+        "tool_calls": true,
+        "structured_output": "JSON_SCHEMA",
+        "json_schema": true,
+        "file_edit": false,
+        "shell": false,
+        "mcp": false,
+        "acp": false,
+        "session_resume": false,
+        "async": "UNKNOWN",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "API_KEY",
+        "probe": "NOT_RUN_CREDENTIAL_BOUNDARY",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "PAYG",
+        "sharing": "UNKNOWN",
+        "query_support": "CONSOLE_ONLY",
+        "query_channel": "TokenHub console usage/billing",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "unit": "per_1m_tokens",
+        "pricing_verified": true,
+        "hy4-flash": {
+          "input_cache_hit": 0.02,
+          "input_cache_miss": 0.5,
+          "output": 2.0
+        },
+        "hy4": {
+          "input_cache_hit": 0.3,
+          "input_cache_miss": 6.0,
+          "output": 18.0
+        },
+        "hy4-preview": {
+          "input": "UNKNOWN",
+          "output": "UNKNOWN"
+        },
+        "hy3": {
+          "input": "UNKNOWN",
+          "output": "UNKNOWN"
+        },
+        "notes": "Hy4 Flash launch price observed 2026-11-16; list prices can change."
+      },
+      "readiness": "MODEL_ONLY_READY",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Owner supplies a TokenHub API key through a secret store",
+        "GET /v1/models succeeds and returns hy4-flash before generation",
+        "One bounded chat completion with response_format json_schema is sent; usage and request id are recorded",
+        "Record the console balance before and after; no auto top-up",
+        "Verify whether the account has a free trial package and when it expires"
+      ],
+      "unknowns": [
+        "AUTH",
+        "REMAINING_QUOTA",
+        "BATCH_ASYNC",
+        "PRICE_HY4_PREVIEW",
+        "PRICE_HY3",
+        "RATE_LIMIT_TIER"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#hunyuan-tokenhub"
+    },
+    {
+      "descriptor_id": "hunyuan-tokenhub#hy4-flash",
+      "resource_id": "hunyuan-tokenhub",
+      "display_name": "腾讯混元 TokenHub API",
+      "vendor": "Tencent",
+      "resource_class": "MODEL_SERVICE",
+      "eligibility": "ELIGIBLE_MODEL_SERVICE",
+      "channel_kind": "DIRECT_API",
+      "transports": [
+        "HTTP_OPENAI",
+        "HTTP_ANTHROPIC",
+        "HTTP_RESPONSES"
+      ],
+      "client_id": "hunyuan",
+      "execution_agent": null,
+      "model_id": "hy4-flash",
+      "model_display_name": "Hunyuan Hy4 Flash",
+      "model_source": "official_hy_api_guide",
+      "capabilities": {
+        "text": true,
+        "vision": true,
+        "tool_calls": true,
+        "structured_output": "JSON_SCHEMA",
+        "json_schema": true,
+        "file_edit": false,
+        "shell": false,
+        "mcp": false,
+        "acp": false,
+        "session_resume": false,
+        "async": "UNKNOWN",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "API_KEY",
+        "probe": "NOT_RUN_CREDENTIAL_BOUNDARY",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "PAYG",
+        "sharing": "UNKNOWN",
+        "query_support": "CONSOLE_ONLY",
+        "query_channel": "TokenHub console usage/billing",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "unit": "per_1m_tokens",
+        "pricing_verified": true,
+        "hy4-flash": {
+          "input_cache_hit": 0.02,
+          "input_cache_miss": 0.5,
+          "output": 2.0
+        },
+        "hy4": {
+          "input_cache_hit": 0.3,
+          "input_cache_miss": 6.0,
+          "output": 18.0
+        },
+        "hy4-preview": {
+          "input": "UNKNOWN",
+          "output": "UNKNOWN"
+        },
+        "hy3": {
+          "input": "UNKNOWN",
+          "output": "UNKNOWN"
+        },
+        "notes": "Hy4 Flash launch price observed 2026-11-16; list prices can change."
+      },
+      "readiness": "MODEL_ONLY_READY",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Owner supplies a TokenHub API key through a secret store",
+        "GET /v1/models succeeds and returns hy4-flash before generation",
+        "One bounded chat completion with response_format json_schema is sent; usage and request id are recorded",
+        "Record the console balance before and after; no auto top-up",
+        "Verify whether the account has a free trial package and when it expires"
+      ],
+      "unknowns": [
+        "AUTH",
+        "REMAINING_QUOTA",
+        "BATCH_ASYNC",
+        "PRICE_HY4_PREVIEW",
+        "PRICE_HY3",
+        "RATE_LIMIT_TIER"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#hunyuan-tokenhub"
+    },
+    {
+      "descriptor_id": "hunyuan-tokenhub#hy4-preview",
+      "resource_id": "hunyuan-tokenhub",
+      "display_name": "腾讯混元 TokenHub API",
+      "vendor": "Tencent",
+      "resource_class": "MODEL_SERVICE",
+      "eligibility": "ELIGIBLE_MODEL_SERVICE",
+      "channel_kind": "DIRECT_API",
+      "transports": [
+        "HTTP_OPENAI",
+        "HTTP_ANTHROPIC",
+        "HTTP_RESPONSES"
+      ],
+      "client_id": "hunyuan",
+      "execution_agent": null,
+      "model_id": "hy4-preview",
+      "model_display_name": "Hunyuan Hy4 Preview",
+      "model_source": "official_hy_api_guide",
+      "capabilities": {
+        "text": true,
+        "vision": true,
+        "tool_calls": true,
+        "structured_output": "JSON_SCHEMA",
+        "json_schema": true,
+        "file_edit": false,
+        "shell": false,
+        "mcp": false,
+        "acp": false,
+        "session_resume": false,
+        "async": "UNKNOWN",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "API_KEY",
+        "probe": "NOT_RUN_CREDENTIAL_BOUNDARY",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "PAYG",
+        "sharing": "UNKNOWN",
+        "query_support": "CONSOLE_ONLY",
+        "query_channel": "TokenHub console usage/billing",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "unit": "per_1m_tokens",
+        "pricing_verified": true,
+        "hy4-flash": {
+          "input_cache_hit": 0.02,
+          "input_cache_miss": 0.5,
+          "output": 2.0
+        },
+        "hy4": {
+          "input_cache_hit": 0.3,
+          "input_cache_miss": 6.0,
+          "output": 18.0
+        },
+        "hy4-preview": {
+          "input": "UNKNOWN",
+          "output": "UNKNOWN"
+        },
+        "hy3": {
+          "input": "UNKNOWN",
+          "output": "UNKNOWN"
+        },
+        "notes": "Hy4 Flash launch price observed 2026-11-16; list prices can change."
+      },
+      "readiness": "MODEL_ONLY_READY",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Owner supplies a TokenHub API key through a secret store",
+        "GET /v1/models succeeds and returns hy4-flash before generation",
+        "One bounded chat completion with response_format json_schema is sent; usage and request id are recorded",
+        "Record the console balance before and after; no auto top-up",
+        "Verify whether the account has a free trial package and when it expires"
+      ],
+      "unknowns": [
+        "AUTH",
+        "REMAINING_QUOTA",
+        "BATCH_ASYNC",
+        "PRICE_HY4_PREVIEW",
+        "PRICE_HY3",
+        "RATE_LIMIT_TIER"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#hunyuan-tokenhub"
+    },
+    {
+      "descriptor_id": "workbuddy-cn-desktop-handoff",
+      "resource_id": "workbuddy-cn-desktop-handoff",
+      "display_name": "WorkBuddy CN 桌面端（人工交接）",
+      "vendor": "Tencent",
+      "resource_class": "HUMAN_HANDOFF",
+      "eligibility": "MANUAL_ONLY",
+      "channel_kind": "DESKTOP_BUNDLE",
+      "transports": [
+        "GUI"
+      ],
+      "client_id": "workbuddy-desktop",
+      "execution_agent": "human",
+      "model_id": null,
+      "model_display_name": null,
+      "model_source": null,
+      "capabilities": {
+        "text": true,
+        "vision": true,
+        "tool_calls": true,
+        "structured_output": "UNKNOWN",
+        "file_edit": true,
+        "shell": true,
+        "mcp": true,
+        "acp": false,
+        "session_resume": true,
+        "async": "BACKGROUND_TASKS",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "BROWSER_LOGIN",
+        "probe": "NOT_PERFORMED",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "SUBSCRIPTION",
+        "sharing": "SHARED_BUDDY_ONE",
+        "query_support": "UI_ONLY",
+        "query_channel": "WorkBuddy personal center",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": true,
+        "notes": "Same shared credit pool as the CLI; the UI is the only supported place to inspect remaining credits in this round."
+      },
+      "readiness": "MANUAL_HANDOFF",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "A human confirms login and records only the account tier, never the account identifier",
+        "A human records the credit balance before and after the first run",
+        "No automated credential entry or GUI automation"
+      ],
+      "unknowns": [
+        "LOGIN_STATUS",
+        "REMAINING_CREDITS",
+        "MODEL_SELECTION",
+        "PER_TASK_CREDIT_COST"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#workbuddy-cn-desktop-handoff"
+    },
+    {
+      "descriptor_id": "workbuddy-cn-headless#auto",
+      "resource_id": "workbuddy-cn-headless",
+      "display_name": "WorkBuddy CN / CodeBuddy Code Headless CLI",
+      "vendor": "Tencent",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO",
+        "MCP_CLIENT"
+      ],
+      "client_id": "workbuddy",
+      "execution_agent": "codebuddy-code",
+      "model_id": "auto",
+      "model_display_name": "Auto",
+      "model_source": "cli_help_2.185.0",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_SCHEMA_CLI",
+        "file_edit": "UNVERIFIED_REQUIRES_PERMISSION",
+        "shell": "UNVERIFIED_REQUIRES_PERMISSION",
+        "mcp": true,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SESSIONS",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "BROWSER_LOGIN_OR_API_KEY",
+        "probe": "NO_NONINVASIVE_AUTH_STATUS_COMMAND",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "SUBSCRIPTION",
+        "sharing": "SHARED_BUDDY_ONE",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "WorkBuddy personal center only",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": true,
+        "free_credits_per_month": 500,
+        "plans_cny_per_month": {
+          "standard": 99,
+          "advanced": 199,
+          "flagship": 999
+        },
+        "notes": "Credits are shared by WorkBuddy, Tencent Docs, ima and Tencent Weiyun. Per-task credit cost is model- and task-dependent and is not exposed by the CLI."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "User manually confirms login in the client or provides an API key through a secret store",
+        "Pin the CLI executable by version and SHA-256; disable auto-update",
+        "Run one text-only headless prompt with --output-format json and no -y; record whether tools are blocked",
+        "If file or shell tools are required, verify a non-bypass permission mode and an explicit tool allowlist in an isolated workspace",
+        "Record credits before and after in the client UI; no CLI quota query exists",
+        "Never use --auth none with --serve"
+      ],
+      "unknowns": [
+        "LOGIN_STATUS",
+        "REMAINING_CREDITS",
+        "MODEL_ID_MAPPING_FOR_2.188.0",
+        "FILE_EDIT_PERMISSION_PATH",
+        "SERVE_AUTH_BEHAVIOR",
+        "PER_TASK_CREDIT_COST"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#workbuddy-cn-headless"
+    },
+    {
+      "descriptor_id": "workbuddy-cn-headless#deepseek-v3-2-volc",
+      "resource_id": "workbuddy-cn-headless",
+      "display_name": "WorkBuddy CN / CodeBuddy Code Headless CLI",
+      "vendor": "Tencent",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO",
+        "MCP_CLIENT"
+      ],
+      "client_id": "workbuddy",
+      "execution_agent": "codebuddy-code",
+      "model_id": "deepseek-v3-2-volc",
+      "model_display_name": "DeepSeek V3.2 (Volcengine)",
+      "model_source": "cli_help_2.185.0",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_SCHEMA_CLI",
+        "file_edit": "UNVERIFIED_REQUIRES_PERMISSION",
+        "shell": "UNVERIFIED_REQUIRES_PERMISSION",
+        "mcp": true,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SESSIONS",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "BROWSER_LOGIN_OR_API_KEY",
+        "probe": "NO_NONINVASIVE_AUTH_STATUS_COMMAND",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "SUBSCRIPTION",
+        "sharing": "SHARED_BUDDY_ONE",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "WorkBuddy personal center only",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": true,
+        "free_credits_per_month": 500,
+        "plans_cny_per_month": {
+          "standard": 99,
+          "advanced": 199,
+          "flagship": 999
+        },
+        "notes": "Credits are shared by WorkBuddy, Tencent Docs, ima and Tencent Weiyun. Per-task credit cost is model- and task-dependent and is not exposed by the CLI."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "User manually confirms login in the client or provides an API key through a secret store",
+        "Pin the CLI executable by version and SHA-256; disable auto-update",
+        "Run one text-only headless prompt with --output-format json and no -y; record whether tools are blocked",
+        "If file or shell tools are required, verify a non-bypass permission mode and an explicit tool allowlist in an isolated workspace",
+        "Record credits before and after in the client UI; no CLI quota query exists",
+        "Never use --auth none with --serve"
+      ],
+      "unknowns": [
+        "LOGIN_STATUS",
+        "REMAINING_CREDITS",
+        "MODEL_ID_MAPPING_FOR_2.188.0",
+        "FILE_EDIT_PERMISSION_PATH",
+        "SERVE_AUTH_BEHAVIOR",
+        "PER_TASK_CREDIT_COST"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#workbuddy-cn-headless"
+    },
+    {
+      "descriptor_id": "workbuddy-cn-headless#glm-4.7",
+      "resource_id": "workbuddy-cn-headless",
+      "display_name": "WorkBuddy CN / CodeBuddy Code Headless CLI",
+      "vendor": "Tencent",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO",
+        "MCP_CLIENT"
+      ],
+      "client_id": "workbuddy",
+      "execution_agent": "codebuddy-code",
+      "model_id": "glm-4.7",
+      "model_display_name": "GLM-4.7",
+      "model_source": "cli_help_2.185.0",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_SCHEMA_CLI",
+        "file_edit": "UNVERIFIED_REQUIRES_PERMISSION",
+        "shell": "UNVERIFIED_REQUIRES_PERMISSION",
+        "mcp": true,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SESSIONS",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "BROWSER_LOGIN_OR_API_KEY",
+        "probe": "NO_NONINVASIVE_AUTH_STATUS_COMMAND",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "SUBSCRIPTION",
+        "sharing": "SHARED_BUDDY_ONE",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "WorkBuddy personal center only",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": true,
+        "free_credits_per_month": 500,
+        "plans_cny_per_month": {
+          "standard": 99,
+          "advanced": 199,
+          "flagship": 999
+        },
+        "notes": "Credits are shared by WorkBuddy, Tencent Docs, ima and Tencent Weiyun. Per-task credit cost is model- and task-dependent and is not exposed by the CLI."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "User manually confirms login in the client or provides an API key through a secret store",
+        "Pin the CLI executable by version and SHA-256; disable auto-update",
+        "Run one text-only headless prompt with --output-format json and no -y; record whether tools are blocked",
+        "If file or shell tools are required, verify a non-bypass permission mode and an explicit tool allowlist in an isolated workspace",
+        "Record credits before and after in the client UI; no CLI quota query exists",
+        "Never use --auth none with --serve"
+      ],
+      "unknowns": [
+        "LOGIN_STATUS",
+        "REMAINING_CREDITS",
+        "MODEL_ID_MAPPING_FOR_2.188.0",
+        "FILE_EDIT_PERMISSION_PATH",
+        "SERVE_AUTH_BEHAVIOR",
+        "PER_TASK_CREDIT_COST"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#workbuddy-cn-headless"
+    },
+    {
+      "descriptor_id": "workbuddy-cn-headless#glm-5.0",
+      "resource_id": "workbuddy-cn-headless",
+      "display_name": "WorkBuddy CN / CodeBuddy Code Headless CLI",
+      "vendor": "Tencent",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO",
+        "MCP_CLIENT"
+      ],
+      "client_id": "workbuddy",
+      "execution_agent": "codebuddy-code",
+      "model_id": "glm-5.0",
+      "model_display_name": "GLM-5.0",
+      "model_source": "cli_help_2.185.0",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_SCHEMA_CLI",
+        "file_edit": "UNVERIFIED_REQUIRES_PERMISSION",
+        "shell": "UNVERIFIED_REQUIRES_PERMISSION",
+        "mcp": true,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SESSIONS",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "BROWSER_LOGIN_OR_API_KEY",
+        "probe": "NO_NONINVASIVE_AUTH_STATUS_COMMAND",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "SUBSCRIPTION",
+        "sharing": "SHARED_BUDDY_ONE",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "WorkBuddy personal center only",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": true,
+        "free_credits_per_month": 500,
+        "plans_cny_per_month": {
+          "standard": 99,
+          "advanced": 199,
+          "flagship": 999
+        },
+        "notes": "Credits are shared by WorkBuddy, Tencent Docs, ima and Tencent Weiyun. Per-task credit cost is model- and task-dependent and is not exposed by the CLI."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "User manually confirms login in the client or provides an API key through a secret store",
+        "Pin the CLI executable by version and SHA-256; disable auto-update",
+        "Run one text-only headless prompt with --output-format json and no -y; record whether tools are blocked",
+        "If file or shell tools are required, verify a non-bypass permission mode and an explicit tool allowlist in an isolated workspace",
+        "Record credits before and after in the client UI; no CLI quota query exists",
+        "Never use --auth none with --serve"
+      ],
+      "unknowns": [
+        "LOGIN_STATUS",
+        "REMAINING_CREDITS",
+        "MODEL_ID_MAPPING_FOR_2.188.0",
+        "FILE_EDIT_PERMISSION_PATH",
+        "SERVE_AUTH_BEHAVIOR",
+        "PER_TASK_CREDIT_COST"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#workbuddy-cn-headless"
+    },
+    {
+      "descriptor_id": "workbuddy-cn-headless#glm-5.0-turbo",
+      "resource_id": "workbuddy-cn-headless",
+      "display_name": "WorkBuddy CN / CodeBuddy Code Headless CLI",
+      "vendor": "Tencent",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO",
+        "MCP_CLIENT"
+      ],
+      "client_id": "workbuddy",
+      "execution_agent": "codebuddy-code",
+      "model_id": "glm-5.0-turbo",
+      "model_display_name": "GLM-5.0 Turbo",
+      "model_source": "cli_help_2.185.0",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_SCHEMA_CLI",
+        "file_edit": "UNVERIFIED_REQUIRES_PERMISSION",
+        "shell": "UNVERIFIED_REQUIRES_PERMISSION",
+        "mcp": true,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SESSIONS",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "BROWSER_LOGIN_OR_API_KEY",
+        "probe": "NO_NONINVASIVE_AUTH_STATUS_COMMAND",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "SUBSCRIPTION",
+        "sharing": "SHARED_BUDDY_ONE",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "WorkBuddy personal center only",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": true,
+        "free_credits_per_month": 500,
+        "plans_cny_per_month": {
+          "standard": 99,
+          "advanced": 199,
+          "flagship": 999
+        },
+        "notes": "Credits are shared by WorkBuddy, Tencent Docs, ima and Tencent Weiyun. Per-task credit cost is model- and task-dependent and is not exposed by the CLI."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "User manually confirms login in the client or provides an API key through a secret store",
+        "Pin the CLI executable by version and SHA-256; disable auto-update",
+        "Run one text-only headless prompt with --output-format json and no -y; record whether tools are blocked",
+        "If file or shell tools are required, verify a non-bypass permission mode and an explicit tool allowlist in an isolated workspace",
+        "Record credits before and after in the client UI; no CLI quota query exists",
+        "Never use --auth none with --serve"
+      ],
+      "unknowns": [
+        "LOGIN_STATUS",
+        "REMAINING_CREDITS",
+        "MODEL_ID_MAPPING_FOR_2.188.0",
+        "FILE_EDIT_PERMISSION_PATH",
+        "SERVE_AUTH_BEHAVIOR",
+        "PER_TASK_CREDIT_COST"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#workbuddy-cn-headless"
+    },
+    {
+      "descriptor_id": "workbuddy-cn-headless#glm-5.1",
+      "resource_id": "workbuddy-cn-headless",
+      "display_name": "WorkBuddy CN / CodeBuddy Code Headless CLI",
+      "vendor": "Tencent",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO",
+        "MCP_CLIENT"
+      ],
+      "client_id": "workbuddy",
+      "execution_agent": "codebuddy-code",
+      "model_id": "glm-5.1",
+      "model_display_name": "GLM-5.1",
+      "model_source": "cli_help_2.185.0",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_SCHEMA_CLI",
+        "file_edit": "UNVERIFIED_REQUIRES_PERMISSION",
+        "shell": "UNVERIFIED_REQUIRES_PERMISSION",
+        "mcp": true,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SESSIONS",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "BROWSER_LOGIN_OR_API_KEY",
+        "probe": "NO_NONINVASIVE_AUTH_STATUS_COMMAND",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "SUBSCRIPTION",
+        "sharing": "SHARED_BUDDY_ONE",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "WorkBuddy personal center only",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": true,
+        "free_credits_per_month": 500,
+        "plans_cny_per_month": {
+          "standard": 99,
+          "advanced": 199,
+          "flagship": 999
+        },
+        "notes": "Credits are shared by WorkBuddy, Tencent Docs, ima and Tencent Weiyun. Per-task credit cost is model- and task-dependent and is not exposed by the CLI."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "User manually confirms login in the client or provides an API key through a secret store",
+        "Pin the CLI executable by version and SHA-256; disable auto-update",
+        "Run one text-only headless prompt with --output-format json and no -y; record whether tools are blocked",
+        "If file or shell tools are required, verify a non-bypass permission mode and an explicit tool allowlist in an isolated workspace",
+        "Record credits before and after in the client UI; no CLI quota query exists",
+        "Never use --auth none with --serve"
+      ],
+      "unknowns": [
+        "LOGIN_STATUS",
+        "REMAINING_CREDITS",
+        "MODEL_ID_MAPPING_FOR_2.188.0",
+        "FILE_EDIT_PERMISSION_PATH",
+        "SERVE_AUTH_BEHAVIOR",
+        "PER_TASK_CREDIT_COST"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#workbuddy-cn-headless"
+    },
+    {
+      "descriptor_id": "workbuddy-cn-headless#glm-5v-turbo",
+      "resource_id": "workbuddy-cn-headless",
+      "display_name": "WorkBuddy CN / CodeBuddy Code Headless CLI",
+      "vendor": "Tencent",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO",
+        "MCP_CLIENT"
+      ],
+      "client_id": "workbuddy",
+      "execution_agent": "codebuddy-code",
+      "model_id": "glm-5v-turbo",
+      "model_display_name": "GLM-5V Turbo",
+      "model_source": "cli_help_2.185.0",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_SCHEMA_CLI",
+        "file_edit": "UNVERIFIED_REQUIRES_PERMISSION",
+        "shell": "UNVERIFIED_REQUIRES_PERMISSION",
+        "mcp": true,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SESSIONS",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "BROWSER_LOGIN_OR_API_KEY",
+        "probe": "NO_NONINVASIVE_AUTH_STATUS_COMMAND",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "SUBSCRIPTION",
+        "sharing": "SHARED_BUDDY_ONE",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "WorkBuddy personal center only",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": true,
+        "free_credits_per_month": 500,
+        "plans_cny_per_month": {
+          "standard": 99,
+          "advanced": 199,
+          "flagship": 999
+        },
+        "notes": "Credits are shared by WorkBuddy, Tencent Docs, ima and Tencent Weiyun. Per-task credit cost is model- and task-dependent and is not exposed by the CLI."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "User manually confirms login in the client or provides an API key through a secret store",
+        "Pin the CLI executable by version and SHA-256; disable auto-update",
+        "Run one text-only headless prompt with --output-format json and no -y; record whether tools are blocked",
+        "If file or shell tools are required, verify a non-bypass permission mode and an explicit tool allowlist in an isolated workspace",
+        "Record credits before and after in the client UI; no CLI quota query exists",
+        "Never use --auth none with --serve"
+      ],
+      "unknowns": [
+        "LOGIN_STATUS",
+        "REMAINING_CREDITS",
+        "MODEL_ID_MAPPING_FOR_2.188.0",
+        "FILE_EDIT_PERMISSION_PATH",
+        "SERVE_AUTH_BEHAVIOR",
+        "PER_TASK_CREDIT_COST"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#workbuddy-cn-headless"
+    },
+    {
+      "descriptor_id": "workbuddy-cn-headless#kimi-k2.5",
+      "resource_id": "workbuddy-cn-headless",
+      "display_name": "WorkBuddy CN / CodeBuddy Code Headless CLI",
+      "vendor": "Tencent",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO",
+        "MCP_CLIENT"
+      ],
+      "client_id": "workbuddy",
+      "execution_agent": "codebuddy-code",
+      "model_id": "kimi-k2.5",
+      "model_display_name": "Kimi K2.5",
+      "model_source": "cli_help_2.185.0",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_SCHEMA_CLI",
+        "file_edit": "UNVERIFIED_REQUIRES_PERMISSION",
+        "shell": "UNVERIFIED_REQUIRES_PERMISSION",
+        "mcp": true,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SESSIONS",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "BROWSER_LOGIN_OR_API_KEY",
+        "probe": "NO_NONINVASIVE_AUTH_STATUS_COMMAND",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "SUBSCRIPTION",
+        "sharing": "SHARED_BUDDY_ONE",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "WorkBuddy personal center only",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": true,
+        "free_credits_per_month": 500,
+        "plans_cny_per_month": {
+          "standard": 99,
+          "advanced": 199,
+          "flagship": 999
+        },
+        "notes": "Credits are shared by WorkBuddy, Tencent Docs, ima and Tencent Weiyun. Per-task credit cost is model- and task-dependent and is not exposed by the CLI."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "User manually confirms login in the client or provides an API key through a secret store",
+        "Pin the CLI executable by version and SHA-256; disable auto-update",
+        "Run one text-only headless prompt with --output-format json and no -y; record whether tools are blocked",
+        "If file or shell tools are required, verify a non-bypass permission mode and an explicit tool allowlist in an isolated workspace",
+        "Record credits before and after in the client UI; no CLI quota query exists",
+        "Never use --auth none with --serve"
+      ],
+      "unknowns": [
+        "LOGIN_STATUS",
+        "REMAINING_CREDITS",
+        "MODEL_ID_MAPPING_FOR_2.188.0",
+        "FILE_EDIT_PERMISSION_PATH",
+        "SERVE_AUTH_BEHAVIOR",
+        "PER_TASK_CREDIT_COST"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#workbuddy-cn-headless"
+    },
+    {
+      "descriptor_id": "workbuddy-cn-headless#minimax-m2.7",
+      "resource_id": "workbuddy-cn-headless",
+      "display_name": "WorkBuddy CN / CodeBuddy Code Headless CLI",
+      "vendor": "Tencent",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "RUNTIME_CANDIDATE",
+      "channel_kind": "CLI",
+      "transports": [
+        "CLI_HEADLESS",
+        "ACP_STDIO",
+        "MCP_CLIENT"
+      ],
+      "client_id": "workbuddy",
+      "execution_agent": "codebuddy-code",
+      "model_id": "minimax-m2.7",
+      "model_display_name": "MiniMax M2.7",
+      "model_source": "cli_help_2.185.0",
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_SCHEMA_CLI",
+        "file_edit": "UNVERIFIED_REQUIRES_PERMISSION",
+        "shell": "UNVERIFIED_REQUIRES_PERMISSION",
+        "mcp": true,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SESSIONS",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "BROWSER_LOGIN_OR_API_KEY",
+        "probe": "NO_NONINVASIVE_AUTH_STATUS_COMMAND",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "SUBSCRIPTION",
+        "sharing": "SHARED_BUDDY_ONE",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "WorkBuddy personal center only",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": true,
+        "free_credits_per_month": 500,
+        "plans_cny_per_month": {
+          "standard": 99,
+          "advanced": 199,
+          "flagship": 999
+        },
+        "notes": "Credits are shared by WorkBuddy, Tencent Docs, ima and Tencent Weiyun. Per-task credit cost is model- and task-dependent and is not exposed by the CLI."
+      },
+      "readiness": "RUNTIME_CANDIDATE",
+      "eligible_for_e02": true,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "User manually confirms login in the client or provides an API key through a secret store",
+        "Pin the CLI executable by version and SHA-256; disable auto-update",
+        "Run one text-only headless prompt with --output-format json and no -y; record whether tools are blocked",
+        "If file or shell tools are required, verify a non-bypass permission mode and an explicit tool allowlist in an isolated workspace",
+        "Record credits before and after in the client UI; no CLI quota query exists",
+        "Never use --auth none with --serve"
+      ],
+      "unknowns": [
+        "LOGIN_STATUS",
+        "REMAINING_CREDITS",
+        "MODEL_ID_MAPPING_FOR_2.188.0",
+        "FILE_EDIT_PERMISSION_PATH",
+        "SERVE_AUTH_BEHAVIOR",
+        "PER_TASK_CREDIT_COST"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#workbuddy-cn-headless"
+    },
+    {
+      "descriptor_id": "workbuddy-cn-http-serve",
+      "resource_id": "workbuddy-cn-http-serve",
+      "display_name": "WorkBuddy CN HTTP Serve (REST / ACP over SSE)",
+      "vendor": "Tencent",
+      "resource_class": "AGENT_RUNTIME",
+      "eligibility": "UNVERIFIED_CHANNEL",
+      "channel_kind": "LOCAL",
+      "transports": [
+        "HTTP_REST",
+        "HTTP_ACP_SSE",
+        "WEB_UI"
+      ],
+      "client_id": "workbuddy-http",
+      "execution_agent": "codebuddy-code",
+      "model_id": null,
+      "model_display_name": null,
+      "model_source": null,
+      "capabilities": {
+        "text": true,
+        "vision": "MODEL_DEPENDENT",
+        "tool_calls": true,
+        "structured_output": "JSON_SCHEMA_CLI",
+        "file_edit": "UNVERIFIED_REQUIRES_PERMISSION",
+        "shell": "UNVERIFIED_REQUIRES_PERMISSION",
+        "mcp": true,
+        "acp": true,
+        "session_resume": true,
+        "async": "BACKGROUND_SESSIONS",
+        "streaming": true
+      },
+      "auth": {
+        "state": "UNVERIFIED",
+        "method": "SERVER_PASSWORD",
+        "probe": "NOT_STARTED",
+        "login_status_confirmable": false
+      },
+      "quota": {
+        "source": "SUBSCRIPTION",
+        "sharing": "SHARED_BUDDY_ONE",
+        "query_support": "NO_CLI_OR_API",
+        "query_channel": "WorkBuddy personal center only",
+        "remaining": "UNKNOWN"
+      },
+      "cost": {
+        "currency": "CNY",
+        "pricing_verified": false,
+        "notes": "Same shared credit pool as the headless CLI; HTTP overhead is not separately priced."
+      },
+      "readiness": "UNVERIFIED_CHANNEL",
+      "eligible_for_e02": false,
+      "requires_manual_step": true,
+      "acceptance_preconditions": [
+        "Start on loopback with --auth password; capture the generated password without logging it",
+        "Verify that an unauthenticated request is rejected",
+        "Run one read-only ACP prompt; record the session id and tool approvals",
+        "Verify file/shell tools remain blocked until explicitly approved",
+        "Stop the server after the test; no persistent service"
+      ],
+      "unknowns": [
+        "PORT_ALLOCATION",
+        "SERVER_AUTH_BEHAVIOR",
+        "ACP_METHOD_SET",
+        "FILE_EDIT_PERMISSION_PATH",
+        "REMAINING_CREDITS"
+      ],
+      "evidence_ref": "config/r17_e06_domestic_resources.json#workbuddy-cn-http-serve"
+    }
+  ]
+}
