@@ -27,6 +27,9 @@ class HostAttempt:
     task: dict
     service_id: str
     current_epoch: str | None = None
+    delivery_tree: Path | None = None
+    effort: str | None = None
+    on_receipt: Callable[[dict], None] | None = None
 
 
 class WorkerExecutor:
@@ -116,13 +119,19 @@ class WorkerExecutor:
             except (ValueError, OSError) as exc:
                 return result("BLOCKED", "DISPATCH_BLOCKED", data={"code": type(exc).__name__})
             try:
+                if grant.effort:
+                    request["reasoning_effort"] = grant.effort
+                kwargs = {"delivery_tree": grant.delivery_tree} if grant.delivery_tree else {}
                 if test:
                     from l01 import bridge
-                    worker = bridge.execute_step(request)
+                    worker = bridge.execute_step(request, **kwargs)
                 else:
                     from .dispatch import execute_owner_step
-                    worker = execute_owner_step(request)
-                return _project_result(worker, request, result, grant.service_id)
+                    worker = execute_owner_step(request, **kwargs)
+                projected = _project_result(worker, request, result, grant.service_id)
+                if grant.on_receipt:
+                    grant.on_receipt(worker)
+                return projected
             except Exception as exc:
                 # A lost acknowledgement or invalid receipt is never retried.
                 return result("UNCERTAIN", "UNKNOWN_REQUIRES_RECONCILE",

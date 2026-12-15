@@ -64,6 +64,8 @@ def _setup_trusted_env(root: Path):
 
 class V060CostRouterTests(unittest.TestCase):
     def test_auto_three_tier_model_selection_mcp_and_cli(self):
+        from tests.b02_owner import bind_owner
+        self.enterContext(bind_owner())
         from l01 import bridge, runtime_probe
 
         with tempfile.TemporaryDirectory() as td:
@@ -462,6 +464,8 @@ class V060CostRouterTests(unittest.TestCase):
                 self.assertNotIn("gemini-4-hydrogen-high", [m for _, m in calls_b])
 
     def test_precheck_command_short_circuit_and_failure_injection(self):
+        from tests.b02_owner import bind_owner, receipt_fields
+        self.enterContext(bind_owner())
         from l01 import bridge, runtime_probe
 
         with tempfile.TemporaryDirectory() as td:
@@ -529,6 +533,7 @@ class V060CostRouterTests(unittest.TestCase):
                 def fake_exec(req):
                     captured.update(req)
                     return {
+                        **receipt_fields(req),
                         "status": "RESULT_READY",
                         "reason_code": "OK",
                         "reported_model": req["model"],
