@@ -94,6 +94,40 @@ class B05CoreIntegrationTests(unittest.TestCase):
             self.assertEqual(row["status"], "UNCERTAIN")
             self.assertEqual(row["reason_code"], "WORKFLOW_OWNER_UNVERIFIED")
 
+    def test_a11_quota_posture_rejects_nonfinite_and_out_of_range_values(self):
+        from agenthub_workers import agy_quota
+
+        for bad in (float("nan"), float("inf"), float("-inf"), -1, -0.1, 100.1, True, False, "10"):
+            with self.subTest(bad=bad):
+                posture = agy_quota.evaluate_quota_posture({
+                    "gemini": {"remaining_pct": bad},
+                    "claude_gpt": {"remaining_pct": bad},
+                })
+                self.assertEqual(posture, {
+                    "mode": "NORMAL",
+                    "thin_hub_recommended": False,
+                    "advisor_circuit_open": False,
+                })
+
+        with tempfile.TemporaryDirectory() as tmp:
+            data_root = Path(tmp)
+            cache = agy_quota._resolve_cache_path(data_root)
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_text(
+                json.dumps({
+                    "status": "ok",
+                    "gemini": {"remaining_pct": -5},
+                    "claude_gpt": {"remaining_pct": 50},
+                }),
+                encoding="utf-8",
+            )
+            fresh = agy_quota._unknown_result("refetched")
+            with patch.object(agy_quota, "fetch_agy_usage", return_value=fresh) as fetch:
+                got = agy_quota.get_live_quota(data_root=data_root, ttl_seconds=60.0)
+            fetch.assert_called_once()
+            self.assertEqual(got["status"], "UNKNOWN")
+            self.assertIsNone(got["gemini"]["remaining_pct"])
+
 
 if __name__ == "__main__":
     unittest.main()
