@@ -186,7 +186,22 @@ def main(argv: list[str]) -> int:
     if mode == "fail":
         return fail(request, "SYNTHETIC_WORKER_FAILED", "requested failure mode", 3)
 
-    repair = None
+    generated = None
+    if mode == "host_team":
+        helper = Path(__file__).resolve().with_name("team_runner.py")
+        spec = json.loads(request["prompt"])
+        if spec["worker_sha256"] != expected_self or sha256_file(helper) != spec["runner_sha256"]:
+            return fail(request, "TEAM_REJECTED", "host changed")
+        sys.path.insert(0, str(helper.parent))
+        import team_runner
+        try:
+            generated = team_runner.execute(request, cwd)
+            if sorted(generated) != sorted(request["expected_artifacts"]):
+                return fail(request, "TEAM_REJECTED", "artifact set mismatch")
+        except team_runner.Rejected as exc:
+            return fail(request, "TEAM_REJECTED", str(exc))
+        except Exception as exc:
+            return fail(request, "TEAM_REJECTED", type(exc).__name__)
     if mode.startswith("repair_"):
         # -I -S excludes the working directory. Load only the pinned host module.
         helper = Path(__file__).resolve().with_name("repair_goal.py")
@@ -197,8 +212,8 @@ def main(argv: list[str]) -> int:
         sys.path.insert(0, str(helper.parent))
         import repair_goal
         try:
-            repair = repair_goal.execute(request, cwd)
-            if sorted(repair) != sorted(request["expected_artifacts"]):
+            generated = repair_goal.execute(request, cwd)
+            if sorted(generated) != sorted(request["expected_artifacts"]):
                 raise ValueError("artifact set mismatch")
         except (OSError, ValueError, SyntaxError, RecursionError) as exc:
             return fail(request, "REPAIR_REJECTED", str(exc))
@@ -211,8 +226,8 @@ def main(argv: list[str]) -> int:
     for rel in written:
         target = outputs / rel
         target.parent.mkdir(parents=True, exist_ok=True)
-        if repair is not None:
-            payload = repair[rel]
+        if generated is not None:
+            payload = generated[rel]
         elif mode.startswith("python_"):
             try:
                 payload = package_output(request)

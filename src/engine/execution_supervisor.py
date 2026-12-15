@@ -545,6 +545,13 @@ def execute_async_plan(c, key, owner, admission, root, lease, checkpoint,
             spec = dict(job_id=admission["job_id"], unit=unit, dependencies=dependencies,
                         timeout_ms=timeout_ms,
                         sleep_ms=admission.get("sleep_ms") or 0)
+            if unit["runner_mode"] == "host_team":
+                from agenthub_orchestration import engineering_team
+                try:
+                    spec["team_script"] = str(engineering_team.live(cfg, admission).role(unit).script)
+                except (ValueError, OSError):
+                    _mark_unit_not_started(conn, key, unit_id, "BLOCKED", "TEAM_CHANGED")
+                    return
             evidence = {"dependencies": dependencies}
             inputs = dict(schema="agenthub.async-unit-spec/1", **spec)
             execute_step(

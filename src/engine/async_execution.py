@@ -40,15 +40,22 @@ def _job_work(root: Path, job_id: str, unit_id: str, run_id: str) -> Path:
 
 def synthetic_scope(task, cfg, admission):
     from agenthub_orchestration.async_jobs import job_admission, SYNTHETIC_APPROVER
+    if any(unit["runner_mode"] == "host_team" for unit in admission["units"]):
+        from agenthub_orchestration import engineering_team
+        try:
+            engineering_team.live(cfg, admission)
+        except (ValueError, OSError):
+            return False
+    elif not all(u["worker"] == "synthetic" and u["model"] == "synthetic/echo-v1"
+                 for u in admission["units"]):
+        return False
     return (os.environ.get("AGENTHUB_ASYNC_EXECUTION") == "synthetic"
             and os.environ.get("AGENTHUB_DATA_ROOT_MODE") == "test"
             and not os.environ.get("AGENTHUB_DATA_DIR")
             and task.get("approved_by") == SYNTHETIC_APPROVER
             and admission.get("test_only") is True
             and admission["execution_tier"] == "SYNTHETIC"
-            and admission == job_admission(task, cfg)
-            and all(u["worker"] == "synthetic" and u["model"] == "synthetic/echo-v1"
-                    for u in admission["units"]))
+            and admission == job_admission(task, cfg))
 
 
 def start_unit(port, prepared, scope, cfg, admission, unit, evidence, check_fence):
@@ -75,9 +82,21 @@ def start_unit(port, prepared, scope, cfg, admission, unit, evidence, check_fenc
         gate = approval.check_running_unit(cfg, ledger, task["task_id"])
         if not gate.get("ok"):
             return None
-        service = SyntheticService("synthetic", "synthetic/echo-v1",
-                                   "synthetic.async", WORKER, worker_sha256())
-        bindings = SyntheticHostProfile.discovery_snapshot([service])
+        if unit["runner_mode"] == "host_team":
+            from agenthub_orchestration import engineering_team
+            try:
+                team = engineering_team.live(cfg, admission)
+            except (ValueError, OSError):
+                return None
+            service = team.role(unit)
+            bindings = team.profile.bindings()
+            evidence["team"] = dict(role=unit["unit_id"], service_id=service.service_id,
+                                    script_sha256=service.script_sha256,
+                                    manifest_sha256=json.loads(unit["prompt"])["manifest_sha256"])
+        else:
+            service = SyntheticService("synthetic", "synthetic/echo-v1",
+                                       "synthetic.async", WORKER, worker_sha256())
+            bindings = SyntheticHostProfile.discovery_snapshot([service])
         target = dict(client_id=unit["worker"], model_id=unit["model"],
                       service_id=service.service_id)
         snapshot = build_authority_snapshot(
@@ -210,6 +229,8 @@ def request_for(scope, spec, *, root: Path):
         "execution_tier": "SYNTHETIC",
         "test_only": True,
     }
+    if mode == "host_team":
+        request["team_script"] = spec["team_script"]
     if mode.startswith("repair_"):
         request["repair_sha256"] = protocol.sha256_file(WORKER.with_name("repair_goal.py"))
     request_path = attempt / "request.json"
@@ -301,15 +322,17 @@ def _verify_outputs(outcome, result, prepared, run, *, root, admission, unit, ev
     }
     if outcome != "COMPLETED":
         # A child diagnostic may explain failure but never change the Broker outcome.
-        if outcome == "FAILED" and unit["runner_mode"].startswith("repair_"):
+        if outcome == "FAILED" and (unit["runner_mode"].startswith("repair_")
+                                    or unit["runner_mode"] == "host_team"):
             path = _job_work(root, admission["job_id"], unit["unit_id"], run) / "result.json"
             try:
                 diagnostic = json.loads(path.read_bytes())
                 if (diagnostic["run_id"] == run and diagnostic["attempt_id"] == evidence["attempt_id"]
                         and diagnostic["status"] == "FAILED"
-                        and diagnostic["reason_code"] == "REPAIR_REJECTED"):
-                    proof["reason_code"] = "REPAIR_REJECTED"
-                    evidence["repair_rejection"] = diagnostic["detail"][:240]
+                        and diagnostic["reason_code"] in ("REPAIR_REJECTED", "TEAM_REJECTED")):
+                    proof["reason_code"] = diagnostic["reason_code"]
+                    reason = "team_rejection" if unit["runner_mode"] == "host_team" else "repair_rejection"
+                    evidence[reason] = diagnostic["detail"][:240]
             except (KeyError, OSError, TypeError, ValueError):
                 pass
         return outcome, proof

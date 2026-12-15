@@ -430,6 +430,17 @@ class AsyncJobService:
         if job.get("expires_at"):
             raw["expires_at"] = job["expires_at"]
         try:
+            from . import engineering_team
+            if "synthetic_team" in job:
+                raise AsyncJobError("TEAM_HOST_ONLY", "team configuration belongs to the host")
+            if engineering_team.enrolled(self.cfg, project_id):
+                self._synthetic_gate()
+                if "units" in job or job.get("constraints"):
+                    raise AsyncJobError("TEAM_HOST_ONLY", "only a goal is allowed for host teams")
+                goal = protocol._require_str(job.get("goal"), "goal", 1, 2000)
+                team = engineering_team.load(self.cfg, project_id, goal)
+                marker = dict(marker, host_units=team.units)
+                async_block["units"] = team.units
             payload = protocol.normalize_draft(
                 raw, project_root=root, project=marker, moment=protocol.now_utc())
         except protocol.DraftError as exc:

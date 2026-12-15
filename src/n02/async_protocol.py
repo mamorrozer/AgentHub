@@ -43,7 +43,7 @@ JOB_ID_RE = re.compile(r"^N02-[A-Z0-9][A-Z0-9-]{3,40}$")
 
 RUNNER_MODES = ("ok", "sleep", "fail", "partial", "mismatch", "tree", "crash",
                 "python_bundle", "python_check", "python_review",
-                "repair_diagnose", "repair_propose", "repair_refine", "repair_accept")
+                "repair_diagnose", "repair_propose", "repair_refine", "repair_accept", "host_team")
 
 MAX_UNITS = 4
 MAX_UNIT_INPUTS = 12
@@ -264,7 +264,8 @@ def normalize(raw: dict, *, project_root, project, moment):
         raise p.DraftError("ASYNC_SCHEMA", "async.schema must be %r" % SCHEMA)
 
     units_raw = spec.get("units")
-    plan = plan_goal(goal, project_root / project["content_root"])
+    host_units = project.get("host_units")
+    plan = host_units or plan_goal(goal, project_root / project["content_root"])
     if plan is not None:
         if ("units" in spec and units_raw != plan) or constraints:
             raise p.DraftError("PACKAGE_PLAN", "goal requires its complete review plan")
@@ -286,6 +287,8 @@ def normalize(raw: dict, *, project_root, project, moment):
     resolved = {}
     for index, item in enumerate(units_raw):
         unit = _normalize_unit(item, index, content_root, seen_units)
+        if unit["runner_mode"] == "host_team" and not host_units:
+            raise p.DraftError("TEAM_HOST_ONLY", "role selection requires a host plan")
         if plan is None and unit["runner_mode"].startswith(("python_", "repair_")):
             raise p.DraftError("PACKAGE_PLAN", "reserved modes require a complete goal plan")
         seen_units.add(unit["unit_id"])
@@ -302,7 +305,8 @@ def normalize(raw: dict, *, project_root, project, moment):
         raise p.DraftError("ASYNC_INPUTS_SIZE",
                            "job inputs exceed %d bytes total" % p.MAX_TOTAL_BYTES)
 
-    workers = {unit["worker"] for unit in units}
+    # Only the host supplied E03 roster can use role-specific synthetic identities.
+    workers = {"synthetic"} if host_units else {unit["worker"] for unit in units}
     tier = spec.get("execution_tier")
     if tier is None:
         tier = TIER_SYNTHETIC if workers == {"synthetic"} else TIER_ONLINE
@@ -361,7 +365,7 @@ def normalize(raw: dict, *, project_root, project, moment):
         raise p.DraftError("IDEMPOTENCY_KEY_INVALID",
                            "idempotency_key must be 8-128 characters of [A-Za-z0-9._:-]")
 
-    online_units = [unit for unit in units if unit["worker"] != "synthetic"]
+    online_units = units if tier == TIER_ONLINE else []
     capabilities = ["async", "file_write"]
     if online_units:
         capabilities.append("online_model")
