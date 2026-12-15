@@ -92,13 +92,11 @@ def _launch_counter(receipt: dict[str, Any] | None) -> dict[str, Any]:
         return unknown_counter("worker_receipt_without_launch_evidence")
     launched = receipt.get("launch_started")
     outcome = str(receipt.get("start_outcome") or "").strip().upper()
+    if outcome in ("STARTED_UNVERIFIED", "UNKNOWN"):
+        return unknown_counter("broker_launch_unverified")
     if launched is True or outcome == "STARTED":
         return counter(MEASURED, 1, evidence="worker_receipt.launch_started",
                        source="host_process_table")
-    if outcome == "STARTED_UNVERIFIED":
-        # The broker asserted a start but no host receipt proves the process
-        # actually exists.  Do not turn that assertion into a measured 1.
-        return unknown_counter("broker_launch_unverified")
     if launched is False or outcome == "NOT_STARTED":
         return counter(MEASURED, 0, evidence="worker_receipt.start_outcome=NOT_STARTED",
                        source="host_process_table")

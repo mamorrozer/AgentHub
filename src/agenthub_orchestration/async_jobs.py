@@ -621,6 +621,9 @@ class AsyncJobService:
 
         plan_status = plan["status"] if plan else None
         state = self._overall_state(task, units, plan_status)
+        if terminal and task["state"] == store.RUNNING:
+            # Engine marker persisted but the N02 terminal write is unconfirmed.
+            state = "UNCERTAIN"
         cancel_requested = bool(cancel) or task["state"] == store.REJECTED
         test_only = bool(admission.get("test_only"))
         usage = ({"state": "MEASURED", "model_requests": 0, "provider_requests": 0,
@@ -921,6 +924,8 @@ class AsyncJobService:
 
     def rework(self, task_id: str, job: dict) -> dict:
         old = self.status(task_id)
+        if old["state"] == "UNCERTAIN":
+            raise AsyncJobError("UNCERTAIN_REPLAY_FORBIDDEN", "resolve the outstanding attempt first")
         if old["state"] not in TERMINAL_STATES and old["state"] not in ("FAILED", "BLOCKED"):
             raise AsyncJobError("JOB_NOT_TERMINAL",
                                 "rework requires a terminal job (current: %s)" % old["state"])

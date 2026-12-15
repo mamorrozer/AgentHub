@@ -410,8 +410,8 @@ def finalize_job(c, plan_id: str, n02_store, cfg) -> dict | None:
                        "active_processes": unit["active_processes"]}
                       for unit in units],
             "all_trees_empty": all(unit["tree_empty"] is True for unit in units),
-            "started_units": sum(1 for unit in units
-                                 if unit["status"] in ("COMPLETED", "FAILED", "TIMEOUT")),
+            "started_units": (None if overall == "UNCERTAIN" else
+                              sum(step["launch_phase"] == "CONFIRMED" for step in steps)),
         },
         "replay": "FORBIDDEN",
         "at": protocol.now_utc().isoformat(timespec="milliseconds").replace("+00:00", "Z"),
@@ -430,8 +430,6 @@ def finalize_job(c, plan_id: str, n02_store, cfg) -> dict | None:
         raise
 
     task = n02_store.task(job_id)
-    if not synthetic_scope(task, cfg, admission):
-        return {"ok": False, "code": "ASYNC_SCOPE_REFUSED", "blocked": True}
     if task["state"] in ("SUCCEEDED", "FAILED", "UNCERTAIN", "REJECTED", "INVALIDATED"):
         return terminal
     result = {

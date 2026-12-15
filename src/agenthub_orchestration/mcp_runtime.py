@@ -36,6 +36,9 @@ def host_bindings():
     if isinstance(matrix, dict) and matrix.get("schema") == registry.SCHEMA:
         inputs["registry"] = matrix
     snapshot = resource_binding.build_bindings(**inputs, policy=policy.load())
+    from agenthub_ext import domestic_resources
+    snapshot["domestic_catalog"] = domestic_resources.to_e02_descriptors(
+        domestic_resources.load())["resources"]
     snapshot["host_authorization"] = host_authorization()
     return snapshot
 

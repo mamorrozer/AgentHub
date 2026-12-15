@@ -134,6 +134,18 @@ class ExecutionResourceTests(unittest.TestCase):
         self.assertEqual(caught.exception.reason_code,
                          "EXECUTION_CLASS_MISMATCH")
 
+    def test_domestic_catalog_never_confers_execution(self):
+        from agenthub_orchestration.mcp_runtime import host_bindings
+        rows = er.discover(host_bindings())["resources"]
+        candidates = [r for r in rows if r["model_binding"] == "DISCOVERY_ONLY"]
+        self.assertTrue(candidates)
+        self.assertFalse(any(r["executable"] or r["selectable"] for r in candidates))
+        for provider in ("deepseek", "hunyuan", "doubao-ark"):
+            services = [r for r in candidates if r["client_id"] == provider]
+            self.assertTrue(services)
+            self.assertTrue(all(r["execution_class"] == er.MODEL_ONLY and
+                                not r["supports_agent_file_edit"] for r in services))
+
     def test_manual_handoff_never_launches(self):
         snapshot = _public_snapshot()
         rows = er.discover(snapshot)["resources"]

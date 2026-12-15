@@ -784,6 +784,11 @@ def _authorize_unified(proj: Path, snapshot: dict, target: dict, args: dict[str,
             "test_only": test_only,
         }
     cls = binding["execution_class"]
+    claimed = str(args.get("execution_class") or "").strip().upper()
+    if claimed and claimed != cls:
+        return dict(authorized=False, status="BLOCKED", reason_code="EXECUTION_CLASS_MISMATCH",
+                    blockers=["EXECUTION_CLASS_MISMATCH"], binding=binding,
+                    execution_class=cls, test_only=test_only)
     if cls == "AGENT_RUNTIME":
         if test_only:
             from l01 import bridge

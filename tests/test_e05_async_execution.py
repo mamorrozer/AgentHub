@@ -120,6 +120,30 @@ class AsyncExecutionTests(unittest.TestCase, E05Case):
         # would need at least ten, while two independent units overlap.
         self.assertLess(elapsed, 9.5)
 
+    def test_approval_changed_between_waves_prevents_second_start(self):
+        service = self.service()
+        job = self.job([self.unit("first", mode="sleep", artifacts=("a.txt",)),
+                        self.unit("second", depends_on=["first"])], "live-gate")
+        key = service.submit(job)["job_id"]
+        proc = self.supervisor(serve=True)
+        self.addCleanup(self.stop, proc)
+        deadline = time.monotonic() + 30
+        while service.status(key)["units"][0]["launch_phase"] != "CONFIRMED":
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(.05)
+        (self.project / "files/input.txt").write_text("changed after approval")
+        view = self.wait(key, {"BLOCKED"})
+        self.assertEqual([u["state"] for u in view["units"]], ["COMPLETED", "BLOCKED"])
+        self.assertIsNone(view["units"][1]["launch_id"])
+        self.assertFalse(view["units"][1]["artifacts"])
+
+    def test_model_only_cannot_be_submitted_as_synthetic_worker(self):
+        from agenthub_orchestration.async_jobs import AsyncJobError
+        with self.assertRaises(AsyncJobError) as caught:
+            self.service().submit(self.job([self.unit(model="deepseek-flash")], "model-only"))
+        self.assertEqual(caught.exception.code, "ASYNC_MODEL_INVALID")
+        self.assertIsNone(self.store.find_by_idempotency("model-only"))
+
     def test_queued_cancel_has_no_process_evidence_claim(self):
         service = self.service()
         submitted = service.submit(self.job([self.unit("u1")], "cancel-queued"))

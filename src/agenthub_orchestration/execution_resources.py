@@ -161,6 +161,19 @@ def discover(snapshot: dict) -> dict:
     bound_adapters = {(row.get("adapter_id") or "") for row in rows}
     bound_adapters.discard("")
     rows.extend(_runtime_resources(snapshot, bound_clients, bound_adapters))
+    # E06 describes candidate channels, never signed A02 execution bindings.
+    classes = {"MODEL_SERVICE": MODEL_ONLY, "AGENT_RUNTIME": AGENT_RUNTIME,
+               "HUMAN_HANDOFF": MANUAL_HANDOFF}
+    for item in snapshot.get("domestic_catalog", ()):
+        cls = classes[item["resource_class"]]
+        rows.append(dict(resource_id=item["descriptor_id"], service_id=item["descriptor_id"],
+                         client_id=item["client_id"], model_id=item["model_id"],
+                         execution_class=cls, model_binding="DISCOVERY_ONLY",
+                         supports_agent_file_edit=(cls == AGENT_RUNTIME and
+                                                   item["capabilities"].get("file_edit") is True),
+                         readiness={name: rb.UNKNOWN for name in rb.LEVELS},
+                         selectable=False, executable=False, execution_verified=False,
+                         reasons=["NOT_PROVEN"], cost_boundary={"status": "UNKNOWN"}))
     rows.sort(key=lambda item: (item["execution_class"], str(item["resource_id"])))
     counts = {name: 0 for name in EXECUTION_CLASSES}
     for row in rows:
@@ -229,6 +242,10 @@ def resolve_execution_resource(snapshot: dict, target: dict, *, test_only: bool,
         raise ContractValidationError(
             "MANUAL_ONLY", "resource requires a human handoff and cannot be launched")
 
+    adapter = runtime.get("adapter_config") or {}
+    if (adapter.get("execution_form") and execution_class(adapter) != cls
+            or cls == AGENT_RUNTIME and adapter.get("supports_agent_file_edit") is False):
+        raise ContractValidationError("EXECUTION_CLASS_MISMATCH", "adapter capability conflict")
     outputs = list(expected_artifacts or [])
     if cls == MODEL_ONLY:
         if runtime.get("supports_agent_file_edit") is not False:
