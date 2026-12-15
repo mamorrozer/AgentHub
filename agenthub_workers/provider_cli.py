@@ -1104,14 +1104,13 @@ def _execute_single_run(
         for k in ("input_tokens", "output_tokens", "total_tokens")
     )
     from tools.engineering_ops.quota_state import ZERO_TOKEN_NON_BILLABLE_REASONS
-    non_billable = (
-        res_status in ("BLOCKED", "REJECTED")
-        or (res_reason in ZERO_TOKEN_NON_BILLABLE_REASONS and not has_positive_tokens)
-        or (
-            res_status in ("FAILED", "UNCERTAIN")
-            and not has_positive_tokens
-            and res_reason in (ZERO_TOKEN_NON_BILLABLE_REASONS | {"START_FAILED", "TIMEOUT", "UNKNOWN_REQUIRES_RECONCILE", "NO_TERMINAL_RESULT", "POLL_FAILED"})
-        )
+    # A rejected artifact can follow a billable launch. Lost responses
+    # must retain the daily debit even when no usage was reported.
+    non_billable = res_status in ("BLOCKED", "REJECTED", "FAILED") and (
+        res_reason in ZERO_TOKEN_NON_BILLABLE_REASONS
+        or (result.get("launch") is None and (
+            res_status in ("BLOCKED", "REJECTED") or res_reason == "START_FAILED"
+        ))
     )
     if non_billable and not has_positive_tokens and debit is not None:
         trust_policy.refund_daily_debit(debit)

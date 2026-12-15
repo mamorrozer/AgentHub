@@ -919,19 +919,25 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
             gate_result=gate_result, requested_model=model,
             host_broker_proof=broker_report.get("proof"), test_only=test_only,
         )
-    started = adapter.start(task)
-    launched = _envelope_status(started) in {"STARTED", "RUNNING"}
-    if launched:
-        gate.confirm_started()
-    if not launched:
-        gate.settle(status="UNCERTAIN", launched=False, evidence="start refused")
-        return _public_result(
-            task, status="FAILED",
-            reason=(started or {}).get("reason_code") or "START_FAILED",
+    # The send boundary has been crossed. A missing acknowledgement cannot
+    # authorize a retry or a refund, even when there is no token report.
+    try:
+        started = adapter.start(task)
+    except Exception:
+        started = {"status": "UNCERTAIN", "reason_code": "START_ACK_LOST"}
+    if _envelope_status(started) not in {"STARTED", "RUNNING"}:
+        settlement = gate.settle(status="UNCERTAIN", launched=False,
+                                 evidence="start not confirmed")
+        result = _public_result(
+            task, status="UNCERTAIN",
+            reason=(started or {}).get("reason_code") or "START_UNCONFIRMED",
             detail=(started or {}).get("reason_detail") or "",
             gate_result=gate_result, launch=started, requested_model=model,
             host_broker_proof=broker_report.get("proof"), test_only=test_only,
         )
+        result["quota_settlement"] = settlement
+        return result
+    gate.confirm_started()
 
     deadline = time.monotonic() + timeout
     polled = started
@@ -957,8 +963,9 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
 
     status = _envelope_status(polled)
     if timed_out:
-        status = "TIMEOUT"
-    if status == "UNCERTAIN":
+        # A deadline is not evidence that the worker tree stopped.
+        status = "TIMEOUT" if status in {"CANCELLED", "TIMEOUT"} else "UNCERTAIN"
+    elif status == "UNCERTAIN":
         try:
             reconciled = adapter.reconcile(
                 task,
@@ -1014,33 +1021,6 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
     settle = gate.settle(status=status, launched=True, usage=usage,
                          session_id=session_id, observed_model=reported_model,
                          evidence="l01 bridge terminal", reason_code=reason)
-    has_positive_tokens = isinstance(usage, dict) and any(
-        isinstance(usage.get(k), (int, float)) and usage.get(k) > 0
-        for k in ("input_tokens", "output_tokens", "total_tokens")
-    )
-    if (
-        status == "UNCERTAIN"
-        and tier is ExecutionTier.LOCAL_TRUSTED_OWNER
-        and not has_positive_tokens
-        and (
-            timed_out
-            or (
-                state_document.get("status") in {"TIMEOUT", "CANCELLED", "FAILED", "UNCERTAIN", None}
-                and (polled or {}).get("reason_code") in {"TIMEOUT", "UNKNOWN_REQUIRES_RECONCILE", "NO_TERMINAL_RESULT", "POLL_FAILED", None}
-            )
-        )
-    ):
-        from personal import quota
-        rec = quota.reconcile_uncertain(
-            project,
-            client=spec.client_id,
-            reservation_id=gate_result.get("reservation_id") or -1,
-            outcome="released",
-            evidence=f"auto-release terminated {reason} with 0 tokens",
-        )
-        if isinstance(settle, dict):
-            settle["auto_reconciled"] = True
-            settle["reconcile_result"] = rec
     if session_id:
         sessions.record(project, client=spec.client_id, session_id=str(session_id),
                         task=task, status="ACTIVE" if status in TERMINAL_OK else status,
@@ -1097,7 +1077,7 @@ def execute_step(request: dict, *, broker=None, auto_cleanup: bool = False,
     )
     result["evidence_dir"] = str(_evidence_dir(project, task))
 
-    if auto_cleanup and status in TERMINAL_OK | TERMINAL_FAIL:
+    if auto_cleanup and status != "UNCERTAIN" and status in TERMINAL_OK | TERMINAL_FAIL:
         try:
             result["cleanup"] = adapter.cleanup(task)
         except Exception as exc:  # noqa: BLE001
