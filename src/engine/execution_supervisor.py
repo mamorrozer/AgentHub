@@ -301,7 +301,9 @@ def execute_step(c, key, owner, inputs, lease, checkpoint, port, *,
                     if start_unit is None:
                         started = port.start(prepared)
                     else:
-                        started = start_unit(port, prepared, scope)
+                        started = start_unit(
+                            port, prepared, scope,
+                            lambda: store._assert_step_fence(c, key, step_id, f))
                         allowed = started is not None
         if not allowed:
             port.close(prepared)
@@ -545,8 +547,8 @@ def execute_async_plan(c, key, owner, admission, root, lease, checkpoint,
                 step_id=unit_id, cancel_event=ASYNC_CANCEL,
                 permit_event=ASYNC_PERMIT,
                 terminal_event=ASYNC_UNIT_TERMINAL,
-                start_unit=lambda port, prepared, scope: async_execution.start_unit(
-                    port, prepared, scope, cfg, admission, unit, evidence),
+                start_unit=lambda port, prepared, scope, check_fence: async_execution.start_unit(
+                    port, prepared, scope, cfg, admission, unit, evidence, check_fence),
                 plan_status="RUNNING",
                 on_reserved=(reserved.set if reserved is not None else None),
                 settle=lambda outcome, result, prepared, run, unit=unit:

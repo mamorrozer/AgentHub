@@ -220,6 +220,14 @@ class AuthoritySnapshotTrustRootTests(unittest.TestCase):
                 _verify(missing, project)
             self.assertEqual(caught.exception.reason_code, "APPROVAL_EPOCH_REQUIRED")
 
+    def test_caller_cannot_supply_authority_fields(self):
+        from agenthub_workers.agenthub_mcp import call_tool
+        for field in ("verified", "approval_epoch", "authority_snapshot", "permission_state"):
+            for name in ("ah_dispatch_task", "ah_authorize_check"):
+                result = call_tool(name, {field: True})
+                self.assertTrue(result["isError"])
+                self.assertEqual(result["structuredContent"]["error"]["code"], "INPUT_INVALID")
+
     def test_epoch_from_another_host_process_is_refused(self):
         with TrustSandbox() as box:
             project = box.project("alpha")
@@ -401,6 +409,18 @@ class UsageAccountingTests(unittest.TestCase):
                                                         "start_outcome": outcome})
                 self.assertIsNone(process_launch_count(usage))
                 self.assertIsNone(provider_request_count(usage))
+
+    def test_local_and_upstream_http_observations_are_independent(self):
+        accounting = build_usage_accounting(receipt={"http_observation": {
+            "local_http_requests": 1, "actual_model_requests": 2}})
+        self.assertEqual(accounting["counters"]["local_http_requests"]["value"], 1)
+        self.assertEqual(provider_request_count(accounting), 2)
+
+    def test_legacy_ambiguous_start_does_not_refund(self):
+        from agenthub_orchestration.dispatch import _daily_refund_decision
+        for outcome in ("UNKNOWN", "STARTED_UNVERIFIED"):
+            self.assertFalse(_daily_refund_decision(
+                dict(status="FAILED", start_outcome=outcome, launch_started=False))[0])
 
     def test_provider_observation_counts_requests(self):
         accounting = build_usage_accounting(

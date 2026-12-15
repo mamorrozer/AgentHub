@@ -60,7 +60,8 @@ class WorkerExecutor:
         """Only the isolated supervisor owns a prepared synthetic Broker launch."""
         binding = resolve_execution_resource(bindings, target, test_only=True,
                                              expected_artifacts=outputs)
-        if (binding["execution_class"] != AGENT_RUNTIME or not binding.get("synthetic")
+        if (port.evidence_tier != "LOCAL_PROCESS_ONLY"
+                or binding["execution_class"] != AGENT_RUNTIME or not binding.get("synthetic")
                 or snapshot.get("execution_tier") != "TEST_ONLY"
                 or snapshot.get("permission_state") != "VERIFIED"
                 or snapshot.get("attempt_id") != attempt_id

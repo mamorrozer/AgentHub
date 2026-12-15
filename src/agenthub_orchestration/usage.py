@@ -107,7 +107,7 @@ def _http_counter(receipt: dict[str, Any] | None, adapter_kind: str | None) -> d
     if isinstance(receipt, dict):
         observation = receipt.get("http_observation")
         if isinstance(observation, dict):
-            value = _int_or_none(observation.get("actual_model_requests"))
+            value = _int_or_none(observation.get("local_http_requests"))
             if value is None:
                 value = _int_or_none(observation.get("http_requests"))
             if value is not None:
@@ -215,13 +215,14 @@ def build_usage_accounting(
 ) -> dict[str, Any]:
     """Build the per-attempt accounting document.  Never guesses."""
     if test_only:
-        # A synthetic adapter has no provider transport and does not perform
-        # host HTTP itself.  Zero launches/requests are therefore *measured*
-        # facts of the test adapter, not inferences from a process launch.
+        # A synthetic adapter has no upstream transport. A loopback HTTP
+        # fixture can still have a separate, observable local request count.
+        local = _http_counter(receipt, adapter_kind)
+        if local["state"] == UNKNOWN and adapter_kind != "model_only":
+            local = counter(MEASURED, 0, evidence="test_only_adapter", source="host_http_client")
         counters = {
             "process_launches": _launch_counter(receipt),
-            "local_http_requests": counter(MEASURED, 0, evidence="test_only_adapter",
-                                           source="host_http_client"),
+            "local_http_requests": local,
             "provider_requests": counter(MEASURED, 0, evidence="test_only_adapter",
                                          source="test_adapter_no_transport"),
             "input_tokens": _token_counter(receipt, "input_tokens", "prompt_tokens"),

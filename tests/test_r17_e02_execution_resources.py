@@ -134,6 +134,16 @@ class ExecutionResourceTests(unittest.TestCase):
         self.assertEqual(caught.exception.reason_code,
                          "EXECUTION_CLASS_MISMATCH")
 
+    def test_auto_does_not_pick_first_of_two_channels(self):
+        snapshot = copy.deepcopy(_workbuddy_snapshot())
+        row = copy.deepcopy(_bound_row(snapshot, "workbuddy-cn-http"))
+        row["binding_key"] = row["model_service"]["service_id"] = "other-service"
+        snapshot["bindings"].append(row)
+        with self.assertRaises(ContractValidationError) as caught:
+            er.select(snapshot, client_id="workbuddy-cn-http", model_id="client-default",
+                      execution_class=er.MODEL_ONLY, allow_auto=True)
+        self.assertEqual(caught.exception.reason_code, "RESOURCE_AMBIGUOUS")
+
     def test_domestic_catalog_never_confers_execution(self):
         from agenthub_orchestration.mcp_runtime import host_bindings
         rows = er.discover(host_bindings())["resources"]

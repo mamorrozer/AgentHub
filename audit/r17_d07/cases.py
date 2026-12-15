@@ -58,12 +58,15 @@ def case_p01_protocol(ctx):
     names = {t.get("name") for t in tools}
     expected = {"ah_status", "ah_authorize_check", "ah_review_git_diff", "ah_read_review_report",
                 "ah_run_local_check", "ah_dispatch_task", "ah_workflow_run", "ah_task_status",
-                "ah_parallel_dispatch"}
+                "ah_parallel_dispatch", "ah_execution_resources",
+                "ah_job_submit", "ah_job_status", "ah_job_list", "ah_job_collect",
+                "ah_job_verify", "ah_job_disconnect", "ah_job_cancel", "ah_job_reconcile",
+                "ah_job_rework"}
     checks = _checks([
         ("protocol_version", info.get("protocolVersion") == "2025-06-18", info.get("protocolVersion")),
         ("server_identity", (info.get("serverInfo") or {}).get("name") == "agenthub-mcp",
          info.get("serverInfo")),
-        ("tool_count", len(tools) == 9, len(tools)),
+        ("tool_count", len(tools) == 19, len(tools)),
         ("tool_names", names == expected, sorted(names ^ expected)),
         ("ping", ping.get("result") == {}, ping.get("result")),
         ("transport", True, f"real child process, line-delimited JSON-RPC, pid={mcp.proc.pid if mcp.proc else None}"),

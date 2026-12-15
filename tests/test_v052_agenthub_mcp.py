@@ -62,7 +62,7 @@ def _provision_local_trust(data_root: Path) -> None:
 
 
 class AgentHubMcpTests(unittest.TestCase):
-    def test_tool_surface_is_ten_cohesive_tools(self):
+    def test_tool_surface_is_nineteen_cohesive_tools(self):
         names = [t["name"] for t in mcp.TOOL_DEFINITIONS]
         self.assertEqual(
             names,
@@ -77,6 +77,9 @@ class AgentHubMcpTests(unittest.TestCase):
                 "ah_workflow_run",
                 "ah_task_status",
                 "ah_parallel_dispatch",
+                "ah_job_submit", "ah_job_status", "ah_job_list", "ah_job_collect",
+                "ah_job_verify", "ah_job_cancel", "ah_job_reconcile", "ah_job_rework",
+                "ah_job_disconnect",
             ],
         )
 
@@ -284,7 +287,7 @@ class AgentHubMcpTests(unittest.TestCase):
             self.assertEqual(len(resps), 9)  # notification has no response
             self.assertEqual(resps[0]["result"]["serverInfo"]["name"], "agenthub-mcp")
             tools = [t["name"] for t in resps[2]["result"]["tools"]]
-            self.assertEqual(len(tools), 10)
+            self.assertEqual(len(tools), 19)
             self.assertIn("ah_execution_resources", tools)
             self.assertTrue(resps[3]["result"]["structuredContent"]["ok"])
             self.assertFalse(resps[4]["result"]["structuredContent"]["authorized"])

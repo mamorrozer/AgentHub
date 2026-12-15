@@ -179,7 +179,9 @@ class Invocation:
         return self.router.evaluate(self.task)
 
     def execute(self, project, effort, delivery_tree):
-        if self.snapshot is None:
+        if Path(project).resolve() != self.project:
+            raise ContractValidationError("HOST_ATTEMPT_MISMATCH", "invocation project changed")
+        if self.snapshot is None or self.snapshot.get("permission_state") != "VERIFIED":
             prepared = self.prepare()
             if prepared.get("status") != "PREPARED":
                 return dict(prepared, status=prepared.get("status"), orchestration=prepared,
@@ -220,7 +222,8 @@ class Invocation:
         accounting = ((result.get("ext") or {}).get("usage_accounting")
                       or build_usage_accounting(
                           receipt=receipt or None, test_only=self.test,
-                          adapter_kind=self.task["identity"]["client_id"],
+                          adapter_kind=("model_only" if self.execution_class == MODEL_ONLY
+                                        else self.task["identity"]["client_id"]),
                           settlement=(receipt or {}).get("quota_settlement")))
         count = provider_request_count(accounting)
         return dict(receipt, status=result["status"], orchestration=result,

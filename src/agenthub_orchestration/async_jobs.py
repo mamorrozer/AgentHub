@@ -722,7 +722,7 @@ class AsyncJobService:
         if state == "RUNNING":
             return "poll; cancel is an intent until the supervisor proves termination"
         if state == "UNCERTAIN":
-            return "reconcile (HELD, no replay) or submit a new rework job"
+            return "reconcile (HELD, no replay)"
         if state == "COMPLETED":
             return "collect / verify artifacts"
         if cancel_requested and state in ("RUNNING", "QUEUED"):

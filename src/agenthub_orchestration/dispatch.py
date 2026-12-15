@@ -36,6 +36,10 @@ def _daily_refund_decision(result: dict) -> tuple[bool, str]:
     """
     if _positive_usage_reported(result):
         return False, "POSITIVE_USAGE_REPORTED"
+    # An ambiguous launch is never a pre-gate refusal, even on a legacy receipt.
+    outcome = str(result.get("start_outcome") or "").strip().upper()
+    if outcome in {"UNKNOWN", "STARTED_UNVERIFIED"}:
+        return False, outcome
     settlement = result.get("quota_settlement")
     if isinstance(settlement, dict):
         disposition = str(settlement.get("billing_disposition") or "").strip().upper()

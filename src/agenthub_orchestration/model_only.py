@@ -165,15 +165,17 @@ def _verified_artifacts(items, *, project: Path | None = None) -> list:
     return out
 
 
-def _measured_usage(report_usage, evidence_ref):
+def _reported_usage(report_usage, evidence_ref):
     if not isinstance(report_usage, dict):
         return unknown_usage()
-    keys = ("input_tokens", "output_tokens", "total_tokens")
-    values = {k: report_usage.get(k) for k in keys}
-    if not any(type(v) is int and v >= 0 for v in values.values()):
+    values = {"input_tokens": report_usage.get("input_tokens", report_usage.get("prompt_tokens")),
+              "output_tokens": report_usage.get("output_tokens", report_usage.get("completion_tokens")),
+              "total_tokens": report_usage.get("total_tokens")}
+    if not any(v is not None for v in values.values()) or any(
+            type(v) is not int or v < 0 for v in values.values() if v is not None):
         return unknown_usage()
     return {
-        "state": "MEASURED",
+        "state": "REPORTED",
         "input_tokens": values["input_tokens"] if type(values["input_tokens"]) is int else None,
         "output_tokens": values["output_tokens"] if type(values["output_tokens"]) is int else None,
         "total_tokens": values["total_tokens"] if type(values["total_tokens"]) is int else None,
@@ -192,7 +194,7 @@ def _project_envelope(envelope, task, binding, result):
         return result("UNCERTAIN", "UNKNOWN_REQUIRES_RECONCILE")
     if envelope.get("client_id") != task["identity"]["client_id"]:
         return result("REJECTED", "CLIENT_RESULT_TASK_MISMATCH")
-    if bool(envelope.get("test_only")) is not (task["authority"]["execution_tier"] == "TEST_ONLY"):
+    if envelope.get("test_only") is not (task["authority"]["execution_tier"] == "TEST_ONLY"):
         return result("REJECTED", "UNVERIFIED_CLAIM_FORBIDDEN")
     requested = task["target"]["model_id"]
     reported = str(envelope.get("reported_model") or "UNKNOWN")
@@ -208,7 +210,7 @@ def _project_envelope(envelope, task, binding, result):
                       data={"service_id": binding["binding_key"],
                             "execution_class": binding["execution_class"],
                             "model_requests": envelope.get("model_requests")})
-    if model_match is False:
+    if model_match is not True:
         return result("REJECTED", "MODEL_MISMATCH")
     artifacts = _verified_artifacts(envelope.get("artifacts"))
     if not artifacts:
@@ -217,7 +219,7 @@ def _project_envelope(envelope, task, binding, result):
     text = envelope.get("text")
     if structured is None and not (isinstance(text, str) and text.strip()):
         return result("FAILED", "MODEL_ONLY_RESULT_INVALID")
-    usage = _measured_usage(envelope.get("usage"), artifacts[0]["path"])
+    usage = _reported_usage(envelope.get("usage"), artifacts[0]["path"])
     return result("RESULT_READY", "OK", evidence=artifacts,
                   session_id=envelope.get("session_id"), usage=usage,
                   data={"service_id": binding["binding_key"],

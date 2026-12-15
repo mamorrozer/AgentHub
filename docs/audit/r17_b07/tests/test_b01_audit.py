@@ -61,8 +61,9 @@ class B01AuditRegressions(unittest.TestCase):
                     "test_only": False, "requested_model": request["model"],
                     "launch_started": None, "artifacts": [], "usage": None}
 
-        with patch("agenthub_orchestration.runtime.resolve_binding",
+        with patch("agenthub_orchestration.runtime.resolve_execution_resource",
                    return_value={"binding_key": "codex/gpt-6.1-sol",
+                                 "execution_class": "AGENT_RUNTIME",
                                  "agent_runtime": {"adapter_id": "codex-deep-adapter"}}), \
                 patch.object(WorkerExecutor, "_request", fake_request), \
                 patch("agenthub_orchestration.dispatch.execute_owner_step", fake_worker):

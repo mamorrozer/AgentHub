@@ -258,6 +258,11 @@ class AsyncExecutionTests(unittest.TestCase, E05Case):
         self.assertEqual(same["units"][0]["attempt_id"], plan_step["attempt_id"])
         self.assertEqual(same["state"], "UNCERTAIN")
         self.assertFalse(service.verify(submitted["job_id"])["verified"])
+        from agenthub_orchestration.async_jobs import AsyncJobError
+        with self.assertRaises(AsyncJobError) as caught:
+            service.rework(submitted["job_id"], self.job([self.unit()], "no-replay"))
+        self.assertEqual(caught.exception.code, "UNCERTAIN_REPLAY_FORBIDDEN")
+        self.assertIsNone(self.store.find_by_idempotency("no-replay"))
 
     def test_worker_recursion_and_parent_binding(self):
         service = self.service()

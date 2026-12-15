@@ -166,6 +166,7 @@ class WorkBuddyHttpModelOnlyPort:
             "reported_model": report.get("model_id") or "UNKNOWN",
             "session_id": report.get("session_id"),
             "usage": _usage(report.get("usage")),
+            "http_observation": (poll.get("data") or {}).get("http_observation"),
             "text": text,
             "structured_output": structured,
             "artifacts": artifacts,

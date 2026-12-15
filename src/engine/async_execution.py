@@ -51,7 +51,7 @@ def synthetic_scope(task, cfg, admission):
                     for u in admission["units"]))
 
 
-def start_unit(port, prepared, scope, cfg, admission, unit, evidence):
+def start_unit(port, prepared, scope, cfg, admission, unit, evidence, check_fence):
     """Called inside the existing fenced start transaction, once per unit."""
     from contextlib import closing
     from n02.store import TaskStore
@@ -82,6 +82,7 @@ def start_unit(port, prepared, scope, cfg, admission, unit, evidence):
             decision={"authorized": True, "budget": {"max_launches": 1}})
         evidence.update(authority=authority_block(snapshot), approval_digest=task["approval_digest"],
                         attempt_id=scope.attempt_id)
+        check_fence()
         return WorkerExecutor.start_admitted_unit(
             port, prepared, bindings=bindings, target=target, snapshot=snapshot,
             attempt_id=scope.attempt_id, outputs=unit["expected_artifacts"])

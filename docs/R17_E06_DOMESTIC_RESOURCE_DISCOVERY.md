@@ -1,7 +1,6 @@
 # R17-E06 国内模型与 Agent Runtime 资源调查
 
-- 项目：`D:\AgentHub`
-- 独立 worktree：`D:\AgentHub\dev\r17-e06-domestic-discovery`
+- 项目为 AgentHub，调查使用独立的 `r17-e06-domestic-discovery` 工作树。
 - 分支：`r17/e06-domestic-discovery`
 - 基线：`c2edd6de5f4a09859710035ccd803cec22b6710c`
 - 调查时间：2026-12-15（Asia/Shanghai）

@@ -31,7 +31,7 @@ ORCHESTRATION_LAYERS = ("LIGHTWEIGHT_INVOKE", "FULL_GOVERNANCE")
 CALLER_ROLES = ("LEADER", "OPERATOR", "WORKER")
 MODEL_SELECTION_MODES = ("AUTO", "EXPLICIT")
 VERIFICATION_STATES = ("VERIFIED", "UNVERIFIED", "UNKNOWN", "DENIED")
-USAGE_STATES = ("MEASURED", "UNKNOWN")
+USAGE_STATES = ("MEASURED", "REPORTED", "UNKNOWN")
 EVIDENCE_TIERS = ("NONE", "SYNTHETIC", "REAL_VERIFIED")
 EXECUTION_TIERS = tuple(tier.value for tier in ExecutionTier)
 
@@ -400,14 +400,14 @@ def _validate_usage(raw: Any, *, strict_unknown_fields: bool) -> dict[str, Any]:
             "evidence_ref": None,
         }
 
-    # MEASURED usage requires evidence_ref and valid non-negative numbers.
+    # MEASURED and REPORTED usage require evidence_ref and valid non-negative numbers.
     evidence_ref = raw.get("evidence_ref")
     if not isinstance(evidence_ref, str) or not evidence_ref.strip():
         raise ContractValidationError(
             "INPUT_INVALID",
-            "usage.evidence_ref is required when usage.state is MEASURED",
+            "usage.evidence_ref is required when usage.state is MEASURED or REPORTED",
         )
-    out = {"state": "MEASURED", "currency": raw.get("currency"), "evidence_ref": evidence_ref.strip()}
+    out = {"state": state, "currency": raw.get("currency"), "evidence_ref": evidence_ref.strip()}
     for key in numeric_keys:
         val = raw.get(key)
         if val is None:

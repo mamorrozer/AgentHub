@@ -209,12 +209,9 @@ def select(snapshot: dict, *, execution_class=None, client_id=None,
     if not matches:
         raise ContractValidationError("RESOURCE_NOT_FOUND", "no matching bound resource")
     if len(matches) > 1:
-        if allow_auto and len({(row["client_id"], row["model_id"]) for row in matches}) == 1:
-            matches = matches[:1]
-        else:
-            raise ContractValidationError(
-                "RESOURCE_AMBIGUOUS",
-                "multiple resources match; specify client_id/model_id/service_id")
+        raise ContractValidationError(
+            "RESOURCE_AMBIGUOUS",
+            "multiple resources match; specify client_id/model_id/service_id")
     return matches[0]
 
 
