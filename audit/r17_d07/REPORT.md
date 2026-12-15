@@ -16,8 +16,8 @@
 | 资源发现与绑定 | 通过 | A02 `resolve_binding` 精确匹配、缺失/歧义/碳路由拒绝 |
 | 轻量派发（合成 Worker） | **无法在 dfc1551 建立** | MCP 入口已强制走真实资源绑定，合成 provider 被 `RESOURCE_NOT_READY` 拒绝；真实 provider 调用未获授权 |
 | 治理/隔离/一次性授权/UNKNOWN | 通过 | B07 F1–F10 全部复核为已修复；A12 15/18 PASS，3 项 PENDING |
-| 发行包安装与运行时 | 部分通过 | 源码快照构建被拒；去掉 2 个违规文档后可构建、可安装、Doctor/CLI/MCP/Skill 均可用 |
-| 候选冻结 | **失败** | 验收期间 HEAD 从 `723eb9e` 漂移到 `dfc1551`，另有 2 个文档修改未提交 |
+| 发行包安装与运行时 | 通过（材料齐备后） | `50638ee` + 已安装 vendor 依赖可构建；安装、Doctor、CLI、MCP、Skill 均可用 |
+| 候选冻结 | **失败** | 验收期间 HEAD 两次漂移 `723eb9e → dfc1551 → 50638ee`，无冻结 SHA |
 
 发行阻断项见第 5 节；缺陷与最小复现见 `FAILURES.md`。
 
@@ -56,8 +56,30 @@ a7a24cc merge(r17/final-core): integrate C05 quota numeric edge hardening (98112
 处置：不修改候选，改为在**冻结快照**上判定。
 
 - `D:\AgentHub\dev\r17-d07-final`：`git worktree add --detach dfc1551`，只额外放入测试侧 `audit/r17_d07`（未提交进产品）
+- `D:\AgentHub\dev\r17-d07-latest`：`git worktree add --detach 50638ee`，用于漂移后的最终复跑
 - `D:\AgentHub\dev\r17-d07-acceptance`：分支 `r17/d07-acceptance`，基于 `723eb9e`，承载验收框架本身
-- 两轮证据分别保存：`723eb9e` 与 `dfc1551`。**矩阵以 `dfc1551` 为准**，`723eb9e` 作为漂移前后对照。
+- 证据：`723eb9e`、`dfc1551`、`50638ee` 三套。**矩阵以 `dfc1551` 为准，`50638ee` 复跑结果一致**。
+
+### 1.1 漂移后的最终状态（50638ee）
+
+验收结束时 HEAD 再次前移到 `50638ee fix(r17-final): align workflow ownership, launch facts and release hygiene`，工作树干净。相对 `dfc1551` 的差异：
+
+```
+R17-A10-R5.md                            | 2 +-
+agenthub_orchestration/dispatch.py       | 3 +++
+agenthub_workers/agenthub_mcp.py         | 14 ++++++--------
+docs/R17_B08_DOUBAO_WORKER_READINESS.md  | 6 +++---
+l01/bridge.py                            | 3 +++
+tests/test_a12_cross_layer_acceptance.py | 2 +-
+tests/test_ae05_n03_mcp_clients.py       | 6 +++++-
+tests/test_r17_b05_core_integration.py   | 15 ++++++++++++++-
+```
+
+- 文档机器路径已修正 → 发行卫生门禁的 `MACHINE_PATH` 消除
+- 在该工作树安装 `tools/browser` 依赖后，发行构建通过：1740 文件，SHA256 `93aa5c16…428c0e52`
+- D07 验收集在 `50638ee` 复跑结果与 `dfc1551` 完全一致（12 PASS / 1 FAIL / 6 BLOCKED），差异提交未改变本轮结论
+
+结论仍受“候选持续移动”制约：本轮**没有**一个被冻结、可签发的 SHA。
 
 ## 2. 方法与证据等级
 
@@ -160,8 +182,8 @@ B07 回归测试合计：B01 2/2、B03 3/3、A10 6/6 全部通过。
 
 ## 5. 发行阻断
 
-1. **候选未冻结**：HEAD 在验收期间漂移 `723eb9e → dfc1551`，另有 2 个未提交文档修改。冻结前无法签发任何发行结论。
-2. **发行卫生门禁失败**：`R17-A10-R5.md`（第 50–51 行）与 `docs/R17_B08_DOUBAO_WORKER_READINESS.md` 含 `D:/AgentHub/...`、`%LOCALAPPDATA%` 等机器路径；工作树中的修复未提交。
+1. **候选未冻结**：HEAD 在验收期间两次漂移 `723eb9e → dfc1551 → 50638ee`。冻结前无法签发任何发行结论；需要 tag/RC 引用并冻结验收窗口。
+2. **发行卫生（已在 50638ee 修复）**：`dfc1551` 因 `R17-A10-R5.md`、`docs/R17_B08_DOUBAO_WORKER_READINESS.md` 的机器路径被拒；`50638ee` 已修正。构建前置仍需安装 `tools/browser` 依赖（`VENDOR_MISSING`），CI 需显式执行 `npm ci --prefix tools/browser`。
 3. **D07-F01（中危）**：`ah_status` 对“产品自己写出的”项目策略抛 `ConfigError: unknown project: agenthub`，是外部 Agent 的第一个只读调用。
 4. **A12 套件不可在合规数据根下直接运行**（D07-F03）：测试沙箱默认在应用目录内，被产品守卫拒绝。
 5. **端到端真实 Agent 验收缺口**：无授权的真实模型调用不执行；合成 provider 已被资源绑定拒绝。要完成真实验收，需要 owner 明确授权一次有界真实调用。

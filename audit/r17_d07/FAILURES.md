@@ -99,15 +99,17 @@ REFUSE: release hygiene gate failed: MACHINE_PATH, VENDOR_MISSING
 
 **处置**：提交文档修正；CI 在构建前执行 `npm ci --prefix tools/browser`（或把 vendored 依赖纳入构建前置检查）。
 
+**状态更新**：`50638ee` 已提交文档修正；在该提交上安装 vendor 依赖后构建通过（1740 文件，`93aa5c16…428c0e52`）。本项降级为“已修复，需保留 CI 前置”。
+
 **证据**：`release/build-refusal-pristine.txt`
 
 ---
 
 ## D07-F05（BLOCKER）候选在验收期间未冻结
 
-**现象**：验收开始时 `723eb9e`（联合候选不完整），结束时 `dfc1551`（17 个新提交）+ 2 个未提交文档修改。
+**现象**：验收开始时 `723eb9e`（联合候选不完整）；中段 `dfc1551`（17 个新提交）；结束时 `50638ee`（发行卫生修正），且中途存在 2 个未提交文档修改。
 
-**后果**：任何“通过/不通过”都必须绑定具体 SHA；本轮已改为在 detached `dfc1551` 快照上判定，但仍无法签发发行结论。
+**后果**：任何“通过/不通过”都必须绑定具体 SHA；本轮在 detached `dfc1551` 与 `50638ee` 两份快照上分别复跑（结果一致），但仍无法签发发行结论。
 
 **建议**：发布流程引入 `RELEASE_CANDIDATE` 冻结（tag 或 `refs/r17/rc-*`），验收期间禁止移动；验收报告只接受冻结 SHA。
 
