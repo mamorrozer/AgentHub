@@ -7,6 +7,20 @@
 `version = 0.6.0-preview-candidate`、`build_id = v060-r14-parallel`、`python_tested = 3.12.10`，用
 `start.cmd --version` 或 `agenthub-admin.cmd status` 读到的才是你这份包的真实值。
 
+## 0. 当前状态（先读）
+
+**本版不能写成“全新安装已验收”。** R15 已记录一个**未关闭的阻断**：AF05 数据根初始化对 0.6.1 存在阻断，
+表现在全新数据根在初始化阶段被 AF05 相关检查拒绝/中断。该问题由 **A07 独立修复中**，本文件不修改任何业务代码，
+也不提供绕过手段。
+
+因此：
+
+- 下面第 1–6 节是**已按公开 CLI 帮助与 dry-run 核对过的设计行为与命令用法**，不是“0.6.1 全新安装通过”的证据；
+- 在 A07 修复合入并重新验收之前，不要把本版部署给只能接受全新安装的用户；
+- 已经装好、正在使用的旧数据根**保持原状**，不要用本版重新初始化；
+- 遇到 AF05 相关拒绝时**不要**手改/删除 epoch 文件、不要清空或重建数据根、不要加参数强行跳过；
+  保留 `wizard.cmd --dry-run` 与 `doctor.cmd --explain` 的输出，交给 A07。
+
 ## 1. 准备
 
 1. 安装**官方 CPython 3.12.x**（python.org 安装包），安装时勾选 “Add python.exe to PATH”，
@@ -89,12 +103,43 @@ doctor.cmd
 ```
 
 - `--mode offline` 是默认值：只有本地执行器，不请求在线模型。
-- 向导会先打印安装路径、解释器、数据根类别、端口和客户端原因，最后才写 `config\data_root.json`
-  与 `config\panel_port.json`；不写任何凭据。
+- 向导会先打印安装路径、解释器、数据根类别、端口和客户端原因，最后才写 `config.json`、
+  `config\data_root.json` 与 `config\panel_port.json`；不写任何凭据。
 - 全新空数据根会创建 AF05 数据纪元与授权纪元并回读校验；已有数据但缺授权纪元会返回
-  `DATA_ROOT_MIGRATION_REQUIRED`，**不会自动迁移或清空**。
+  `DATA_ROOT_MIGRATION_REQUIRED`，**不会自动迁移或清空**（见 4.2.2 的实测行为）。
 - 改端口用 `wizard.cmd --port 8781`（写入 `config\panel_port.json`）；只想看不动手用 `--dry-run`；
   换到一个**全新的空数据根**用 `--allow-data-root-change`（旧数据不迁移）。
+- 向导卡片会显示端口归属（`FREE` / `ADJACENT_INSTANCE` / `FOREIGN_APP` 等）并给备选端口，但**向导阶段不因端口冲突中断**；
+  真正阻断发生在 `start.cmd`（见第 6 节）。
+
+#### 4.2.1 两个 `wizard` 入口不要混用
+
+| 入口 | 实际实现 | 参数 | 用途 |
+| --- | --- | --- | --- |
+| **根目录 `wizard.cmd`**（本文默认） | `-m agenthub_onboarding … wizard`，AF04 首启向导层 | `--client` `--mode` `--workspace` `--data-root` `--port` `--yes` `--dry-run` `--force` `--allow-data-root-change` `--python` `--json` | 当前首启配置：展示卡片、记录数据根与端口、写 `config.json` |
+| `scripts\wizard.cmd` | `-m agenthub_install.cli wizard`（v0.4.x 遗留安装向导） | 只有 `--root` `--client` `--mode` `--workspace` `--data-root` `--force-data-root` `--keep-data-root` `--force` | 历史流程；写同一个 `config.json`，但**没有** `--yes`/`--port`/`--allow-data-root-change`/`--dry-run` |
+
+已验证结论：把 `--yes`、`--port`、`--allow-data-root-change` 传给 `scripts\wizard.cmd` 会被 argparse 拒绝
+（`unrecognized arguments`，退出码 2）。所以本文出现的 `--yes` / `--port` / `--force` / `--allow-data-root-change`
+**都属于根目录 `wizard.cmd`**，不要换成 `scripts\wizard.cmd` 执行。
+
+根入口 `wizard.cmd --help` 的原文要点（实测）：`--yes` = 非交互接受卡片显示的默认值；`--port` = 记录控制台端口；
+`--dry-run` = 只显示卡片与将写入的内容、不写任何文件；`--allow-data-root-change` = 允许换到一个**新的空**数据根，
+旧数据永不迁移。
+
+#### 4.2.2 `--force --yes` 的真实行为与安全边界
+
+`--force --yes` 不是一个“更保险的重试”，而是**立即写配置**：
+
+- 实测（`--client local --mode offline --data-root <目标> --yes --force`）：直接写 `config.json` 与
+  `config\data_root.json`，并记录端口；同时返回数据根回执（`schema = agenthub.data-root-selection/1`）。
+- 它**不做数据迁移**，也不清空数据根：在一个只放了普通文件的非空数据根上实测，命令以退出码 1 结束并打印
+  `[STOP] DATA_ROOT_MIGRATION_REQUIRED  Existing data was preserved.`，用户文件仍在原处。
+- 注意副作用：即使随后因 `DATA_ROOT_MIGRATION_REQUIRED` 中断，`config.json` / `config\data_root.json`
+  也已经写入并指向该数据根。要继续就必须先按 4.4 完成 inspect → preflight → apply → verify；
+  想放弃则删除这两个文件（或改指一个全新空根），**不要**用 `--force` 反复重试。
+- 只想要预览就用 `--dry-run`（实测：打印“将写入”卡片后输出 `[DRY-RUN] 未写入任何文件。`，退出码 0）。
+- `--yes` 只是“接受卡片上的默认值”，不绕过任何数据安全检查；`--allow-data-root-change` 也只在目标根是**空目录**时才有意义。
 
 `doctor.cmd` 输出纯 JSON（进度横幅在 stderr），重点看：
 
@@ -167,6 +212,11 @@ wizard.cmd --client local --mode offline --data-root "%DATA_ROOT%" --force --yes
 
 `apply` 会按预检计划先建快照并核验；`verify.json` 里 `ok: true` 之后才能重跑向导。任何一步拒绝或报错，
 都不要删除、手改数据根或 epoch 文件，保留快照与输出用于判断恢复。
+
+上面的最后一条是根目录 `wizard.cmd` 的 `--force --yes`：它会在通过数据根检查时立即写 `config.json` 与
+`config\data_root.json`。所以**必须**在 `verify.json` 已经 `ok: true` 之后再执行；如果在数据根尚未迁移成功时执行，
+它会以 `DATA_ROOT_MIGRATION_REQUIRED`（退出码 1）停下、数据保持不动，但配置已指向该数据根——此时先回到
+inspect/preflight 补完迁移，不要反复加 `--force` 重试，也不要换成 `scripts\wizard.cmd`。
 
 ## 5. 三分钟离线 Demo
 
@@ -242,7 +292,17 @@ agenthub-admin.cmd task-result <task-id>
 
 ## 7. 接入 AI 客户端（MCP）
 
-AgentHub 对外只暴露**9 个 MCP 工具**，完整参数与示例见 [MCP_GUIDE.md](MCP_GUIDE.md)：
+本版有**两个互不相同的 MCP 入口**，不要混为一谈：
+
+| 入口 | 服务名（`SERVER_INFO`） | 工具面 | 用途 |
+| --- | --- | --- | --- |
+| `agenthub-mcp.cmd` | `agenthub-mcp` | **9 个** `ah_*` 工具 | 当前 Worker/编排面：状态、授权判定、本地检查、审查、派单、并行派单、工作流、任务状态 |
+| `personal\controller\mcp_server.py` | `agenthub-controller-mcp` | **21 个** `agenthub_*` 工具（`AGENTHUB_MCP_PROFILE=readonly` 时 **13 个**） | 旧 Controller 面：项目/任务/会话/产物/交接等，参数与授权模型都不同 |
+
+所以“9 个工具”只是 **Worker MCP** 的数量，不是全产品 MCP 工具总数。两套可以同时挂到同一个客户端，
+但工具名、语义、授权要求各自独立；`MCP_GUIDE.md` 只讲第一套。
+
+Worker MCP 的接法：
 
 ```bat
 set "AGENTHUB_DATA_DIR=%LOCALAPPDATA%\AgentHub\data"
@@ -298,6 +358,8 @@ uninstall.cmd
 | `start.cmd` 返回 6 | 本程序根的控制台已在运行 | 直接访问该端口；要重启用 `stop.cmd` 再 `start.cmd` |
 | `start.cmd` 返回 7 | 端口上的残留监听未通过健康检查 | 先 `stop.cmd` 再 `start.cmd`；仍失败看 `diagnose.cmd` |
 | `[STOP] E_DATA_ROOT_UNSET` | 没声明数据根 | `wizard.cmd --data-root <绝对路径>` |
+| `[STOP] DATA_ROOT_MIGRATION_REQUIRED`（退出 1） | 数据根已有数据但缺 AF05 授权纪元；建库前会先写 `config.json` 与 `config\data_root.json` | 按 4.4 走完 inspect → preflight → apply → verify 再重跑向导；不要用 `--force` 反复重试，也不要清空数据根 |
+| AF05 数据根初始化被拒（R15 阻断，未关闭） | 0.6.1 上 AF05 初始化存在已知阻断，修复由 A07 进行中 | 不要绕过、不要手改 epoch；保留 `wizard.cmd --dry-run` 与 `doctor.cmd --explain` 输出上报，等修复后再验收 |
 | `runtime_doctor.cmd` 退出 9 | 未声明数据根 | 设 `AGENTHUB_DATA_DIR` 或跑 `wizard.cmd` |
 | 资源页大量 `UNKNOWN` | 客户端未提供版本/额度 | 正常；看 `doctor.cmd` 的必检项 |
 | `agy` 相关失败 | 未安装/未登录官方 CLI | 安装登录，或设 `AGENTHUB_AGY_EXE` |

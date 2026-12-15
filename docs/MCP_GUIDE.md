@@ -1,4 +1,4 @@
-# AgentHub MCP 工具指南（v0.6.1-preview / 9 工具矩阵）
+# AgentHub MCP 工具指南（Worker MCP `agenthub-mcp` / 9 工具）
 
 本文件只描述**当前源码真实实现**的 MCP 服务：`agenthub-mcp`（`SERVER_INFO.version = 0.6.0-cost-router`），
 协议版本 `2025-06-18`，同时接受 `2024-11-05` / `2025-03-26` / `2025-11-25` 的 `initialize`。
@@ -13,6 +13,19 @@
 
 本文的参数与返回值标注为 **REAL** 的部分，来自 2026-12-15 在 CPython 3.12 上对该源码树执行的本地
 stdio JSON-RPC 调用（`initialize` → `tools/list` → `tools/call`），**没有发起任何付费模型请求**。
+
+## 0. 工具面边界：本文只讲 Worker MCP 的 9 个工具
+
+产品里有**两套互不相同的 MCP 服务**，工具数量不能互相替代，也不能把全产品 MCP 工具总数说成 9：
+
+| 入口 | 服务名（`SERVER_INFO`） | 工具面（实测） | 说明 |
+| --- | --- | --- | --- |
+| `agenthub-mcp.cmd`（本文） | `agenthub-mcp` / `0.6.0-cost-router` | **9 个** `ah_*` | Worker / 编排面：状态、授权、本地检查、审查、派单、并行派单、工作流、任务状态 |
+| `python -m personal.controller.mcp_server` | `agenthub-controller-mcp` | **21 个** `agenthub_*`；`AGENTHUB_MCP_PROFILE=readonly` 时 **13 个** | 旧 Controller 面：`agenthub_list_projects`、`agenthub_create_task`、`agenthub_dispatch_batch`、`agenthub_sessions`、`agenthub_memory_handoff`、`agenthub_project_*`、`agenthub_get_execution_evidence` 等 |
+
+实测（2026-12-15，本地 stdio `tools/list`）：Worker MCP = 9，Controller MCP 默认 = 21，`readonly` 配置 = 13。
+两套可以同时挂到同一个客户端，但工具名、参数、授权模型各自独立；**本文不描述 `agenthub_*` 那一套**，
+也不代表它的工具数量。
 
 ## 1. 启动与连接
 
@@ -73,7 +86,11 @@ agenthub-mcp.cmd
 
 正确顺序：`install.cmd` → `wizard.cmd --data-root <绝对路径>` → 再让客户端接入 MCP。
 
-## 2. 9 个工具总览
+注意：全新数据根在 0.6.1 上当前受 R15 记录的 **AF05 初始化阻断**影响（修复由 A07 进行中，见
+`INSTALL_AND_USAGE_zh.md` 第 0 节）。因此本版接入 MCP 应使用**已存在且可用的数据根**；
+`wizard.cmd` 报 AF05 相关拒绝时不要绕过，也不要用空目录反复重试。
+
+## 2. 9 个工具总览（仅 `agenthub-mcp`）
 
 | 工具 | 作用 | 是否写状态 | 模型请求（典型） |
 | --- | --- | --- | --- |
@@ -310,6 +327,8 @@ AgentHub 无法也从不宣称替客户端省掉这些。同理，`ah_status`、
 
 ## 7. 明确边界
 
+- 本文的“9 个工具”只指 Worker MCP `agenthub-mcp`；旧 Controller MCP（`agenthub-controller-mcp`，
+  默认 21 个 / `readonly` 13 个 `agenthub_*` 工具）是另一套矩阵，见第 0 节。
 - 没有“默认就在线跑模型”的路径：默认离线，预算为 0，信任根与租约都要业主显式签发。
 - 不代签授权、不绕开额度、不自动购买额度、不推送远端、不做系统级隔离。
 - Tier 2 审批只能在真实交互式终端完成；网页、管道、重定向输入都不算审批。

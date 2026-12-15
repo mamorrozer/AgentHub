@@ -8,6 +8,21 @@ out of this document. The source tree currently records `version = 0.6.0-preview
 `build_id = v060-r14-parallel`, `python_tested = 3.12.10`; `start.cmd --version` or
 `agenthub-admin.cmd status` shows the truth for your package.
 
+## 0. Current status — read this first
+
+**This build must not be described as “fresh install accepted”.** R15 recorded an **open blocker**: AF05 data-root
+initialization is blocked on 0.6.1, so a brand-new data root is refused/interrupted during AF05 initialization.
+The fix is owned by **A07** and is in progress; this document changes no product code and offers no workaround.
+
+Consequently:
+
+- Sections 1–6 below describe **design behaviour and command usage verified against the public CLI help and
+  dry-run**; they are not evidence that a 0.6.1 fresh install passed acceptance;
+- until A07 lands and a re-acceptance runs, do not hand this build to users who require a working fresh install;
+- an already installed, working data root should be **left as is** — do not re-initialize it with this build;
+- when AF05 refuses, **do not** edit or delete epoch files, do not wipe or rebuild the data root, and do not add
+  flags to force past it. Keep the `wizard.cmd --dry-run` and `doctor.cmd --explain` output and hand it to A07.
+
 ## 1. Prerequisites
 
 1. Install **official CPython 3.12.x** (python.org) with “Add python.exe to PATH”; `python -V` must print `3.12.x`.
@@ -88,12 +103,46 @@ doctor.cmd
 
 - `--mode offline` is the default: local executor only, no online model request.
 - The wizard prints install path, interpreter, data-root class, port and client reasons first, and only then
-  writes `config\data_root.json` and `config\panel_port.json`. It never stores credentials.
+  writes `config.json`, `config\data_root.json` and `config\panel_port.json`. It never stores credentials.
 - A brand-new empty data root gets AF05 data and authorization epochs, then read-back verification. A root
   that already has data but no authorization epoch returns `DATA_ROOT_MIGRATION_REQUIRED`; nothing is
-  migrated or cleared automatically.
+  migrated or cleared automatically (see the measured behaviour in 4.2.2).
 - `wizard.cmd --port 8781` records the port; `--dry-run` only shows the card; `--allow-data-root-change`
   lets you pick a **new empty** root (old data is never migrated).
+- The card reports the port owner (`FREE` / `ADJACENT_INSTANCE` / `FOREIGN_APP` …) plus an alternative port, but the
+  wizard does **not** abort on a port conflict; the actual gate runs in `start.cmd` (section 6).
+
+#### 4.2.1 The two `wizard` entry points are not interchangeable
+
+| Entry | Real implementation | Flags | Purpose |
+| --- | --- | --- | --- |
+| **root `wizard.cmd`** (used throughout this document) | `-m agenthub_onboarding … wizard`, AF04 first-run layer | `--client` `--mode` `--workspace` `--data-root` `--port` `--yes` `--dry-run` `--force` `--allow-data-root-change` `--python` `--json` | current first-run setup: shows the card, records data root and port, writes `config.json` |
+| `scripts\wizard.cmd` | `-m agenthub_install.cli wizard` (v0.4.x legacy installer wizard) | only `--root` `--client` `--mode` `--workspace` `--data-root` `--force-data-root` `--keep-data-root` `--force` | historical flow; writes the same `config.json` but has **no** `--yes` / `--port` / `--allow-data-root-change` / `--dry-run` |
+
+Verified: passing `--yes`, `--port` or `--allow-data-root-change` to `scripts\wizard.cmd` is rejected by argparse
+(`unrecognized arguments`, exit code 2). Every `--yes` / `--port` / `--force` / `--allow-data-root-change` in this
+document belongs to the **root** `wizard.cmd`.
+
+Root `wizard.cmd --help` (measured): `--yes` = accept the displayed defaults non-interactively; `--port` = record the
+console port; `--dry-run` = show the card and what would be written, write nothing; `--allow-data-root-change` = allow a
+**new empty** data root, old data is never migrated.
+
+#### 4.2.2 What `--force --yes` actually does
+
+`--force --yes` is not a “safer retry” — it writes configuration immediately:
+
+- Measured (`--client local --mode offline --data-root <target> --yes --force`): it writes `config.json` and
+  `config\data_root.json` and records the port, then returns the data-root receipt
+  (`schema = agenthub.data-root-selection/1`).
+- It performs **no migration** and never clears the data root: on a non-empty root that only held a plain user file,
+  the command exited 1 with `[STOP] DATA_ROOT_MIGRATION_REQUIRED  Existing data was preserved.` and the file was intact.
+- Side effect to plan for: even when it then stops with `DATA_ROOT_MIGRATION_REQUIRED`, `config.json` and
+  `config\data_root.json` are already written and point at that data root. Continue through 4.4
+  (inspect → preflight → apply → verify), or delete those two files (or point at a brand-new empty root);
+  **do not** retry with `--force`.
+- For a preview use `--dry-run` (measured: prints the “将写入” card, then `[DRY-RUN] 未写入任何文件。`, exit 0).
+- `--yes` only accepts defaults; it bypasses no data-safety check. `--allow-data-root-change` is meaningful only
+  when the target root is empty.
 
 `doctor.cmd` stdout is pure JSON (the banner goes to stderr):
 
@@ -168,6 +217,12 @@ wizard.cmd --client local --mode offline --data-root "%DATA_ROOT%" --force --yes
 
 `apply` creates and verifies the snapshot described by preflight. Confirm `verify.json` reports `ok: true`
 before rerunning the wizard. If any step refuses or errors, keep the data, snapshot and epoch files intact.
+
+The last command above is the **root** `wizard.cmd` with `--force --yes`, and it writes `config.json` and
+`config\data_root.json` immediately once the data-root checks pass. Run it only after `verify.json` reports
+`ok: true`. If the data root has not been migrated it stops with `DATA_ROOT_MIGRATION_REQUIRED` (exit 1) and leaves the
+data untouched, but the configuration already points at that root — go back to inspect/preflight, never retry with
+`--force`, and never substitute `scripts\wizard.cmd`.
 
 ## 5. Offline demo (about 3 minutes)
 
@@ -246,7 +301,18 @@ against arbitrary code running under the same account.
 
 ## 7. Connect an AI client (MCP)
 
-AgentHub exposes exactly **9 MCP tools**; parameters and examples are in [MCP_GUIDE.md](MCP_GUIDE.md).
+This build ships **two different MCP entry points**. Keep them apart:
+
+| Entry | Server name (`SERVER_INFO`) | Tool surface | Purpose |
+| --- | --- | --- | --- |
+| `agenthub-mcp.cmd` | `agenthub-mcp` | **9** `ah_*` tools | current worker/orchestration surface: status, authorization check, local check, review, dispatch, parallel dispatch, workflow, task status |
+| `personal\controller\mcp_server.py` | `agenthub-controller-mcp` | **21** `agenthub_*` tools (**13** with `AGENTHUB_MCP_PROFILE=readonly`) | legacy controller surface: projects, tasks, sessions, artifacts, handoff — different parameters and authorization model |
+
+So “9 tools” is the size of the **worker MCP** only, not the total number of MCP tools in the product. Both can be
+attached to the same client; the names, semantics and authorization requirements are independent, and
+`MCP_GUIDE.md` covers the first set only.
+
+Worker MCP setup:
 
 ```bat
 set "AGENTHUB_DATA_DIR=%LOCALAPPDATA%\AgentHub\data"
@@ -301,6 +367,8 @@ output stay; delete the folder manually when you no longer need it.
 | `start.cmd` exit 6 | this root's panel already runs | open that port; to restart use `stop.cmd` then `start.cmd` |
 | `start.cmd` exit 7 | stale listener failed the health check | `stop.cmd` then `start.cmd`; otherwise `diagnose.cmd` |
 | `[STOP] E_DATA_ROOT_UNSET` | no data root declared | `wizard.cmd --data-root <absolute path>` |
+| `[STOP] DATA_ROOT_MIGRATION_REQUIRED` (exit 1) | the data root holds data but no AF05 authorization epoch; `config.json` and `config\data_root.json` are already written before the stop | complete 4.4 (inspect → preflight → apply → verify) and rerun the wizard; do not retry with `--force`, do not clear the data root |
+| AF05 data-root initialization refused (R15 blocker, open) | known 0.6.1 blocker in AF05 initialization; fix owned by A07 | do not work around it or edit epochs; keep `wizard.cmd --dry-run` and `doctor.cmd --explain` output for the report and wait for the fix |
 | `runtime_doctor.cmd` exit 9 | no data root declared | set `AGENTHUB_DATA_DIR` or run `wizard.cmd` |
 | Resource page shows `UNKNOWN` | clients expose no version/quota | expected; check `doctor.cmd` required items |
 | `agy` failures | official CLI missing or not logged in | install/login, or set `AGENTHUB_AGY_EXE` |
