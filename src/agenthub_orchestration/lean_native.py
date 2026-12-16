@@ -142,13 +142,15 @@ def turn(pool, work, role, prompt, timeout, invoke, idx):
         invoke = partial(workbuddy, channel)
     if (channel, model) not in catalog.candidates(role, [(channel, model)], pool.allowed):
         raise RuntimeError("native worker disabled")
-    with path_lock(pool.folder.parent / (channel+"-native")):
+    lane = "-single" if getattr(pool,"single",False) and channel=="doubao" else ""
+    with path_lock(pool.folder.parent / (channel+"-native"+lane)):
         return charged(pool, work, role, model, prompt, timeout, invoke, idx)
 
 
 def charged(pool, work, role, model, prompt, timeout, invoke, idx):
     channel = pool.native_routes[role][0]
-    ticket = pool.schedule.claim(channel, model, role)
+    ticket = (pool.schedule.claim(channel, model, role, second_lane=True)
+              if getattr(pool,"single",False) else pool.schedule.claim(channel,model,role))
     if not ticket:
         raise RuntimeError("native worker busy or quota unavailable")
     task = dict(task_id=pool.folder.name, plan_id="native", step_id=str(len(pool.events)),
@@ -323,7 +325,13 @@ def execute(job, pool, files, hidden, invoke=None):
                 or not all(isinstance(a, str) and a for a in spec["check"])
                 or any(n.lower() == "acceptance.cpp" for n in [*files, *job.get("inputs", {})])):
             raise ValueError("invalid worker_acceptance or reserved acceptance.cpp")
-    roles = {"complex", "review"} | ({"plan"} if job.get("inspect") or spec else set())
+    single = job.get("mode") == "SINGLE"
+    if single and (spec or job.get("inspect") or job.get("regression") or
+                   not job.get("baseline_test") or job.get("workers") != ["doubao-dsflash"]):
+        raise ValueError("single requires local DS Flash with original tests and no independent roles")
+    pool.single = single
+    slots = 1 if single else 2
+    roles = ({"complex"} if single else {"complex", "review"}) | ({"plan"} if job.get("inspect") or spec else set())
     selection = job.get("native_roles", {})
     if (not isinstance(selection, dict) or not set(selection) <= roles or
             not set(selection.values()) <= {"wb-cn-native", "wb-intl-native", "doubao-dsflash"}):
@@ -393,7 +401,7 @@ def execute(job, pool, files, hidden, invoke=None):
     while state["round"] <= job.get("max_repairs", 1):
         idx = state["round"]
         if state["phase"] == "build":
-            if len(pool.events) + 2 > pool.limit:
+            if len(pool.events) + slots > pool.limit:
                 raise RuntimeError("native budget requires implementation and independent review")
             original = visible.copy()
             if idx:
@@ -428,7 +436,7 @@ def execute(job, pool, files, hidden, invoke=None):
                     atomic_write_json(partial, saved)
                     timed_out = [e for e in pool.events if e.get("round") == idx
                                  and e["role"] == "complex" and e["status"] == "timeout"]
-                    if len(timed_out) == 1 and len(pool.events) + 2 <= pool.limit:
+                    if len(timed_out) == 1 and len(pool.events) + slots <= pool.limit:
                         # Respect the shared scheduler cooldown and keep a review slot.
                         time.sleep(DELAYS["timeout"])
                         continue
@@ -510,7 +518,9 @@ def execute(job, pool, files, hidden, invoke=None):
                 problem += " " + hints[str(info["exit_code"])]
         else:
             review_file = folder/f"review-{idx}.json"
-            if review_file.exists():
+            if single:
+                answer = "PASS"  # Gate passed. The lead still owns review.
+            elif review_file.exists():
                 answer = read_json(review_file)["verdict"]
             else:
                 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
@@ -524,10 +534,10 @@ def execute(job, pool, files, hidden, invoke=None):
             if answer.strip().upper() == "PASS":
                 compact = review_files(folder, visible, data)
                 atomic_write_json(folder/"module-evidence.json", dict(check=info, sha256=digest(data),
-                                  inspected=bool(inspection), reviewed=True, repairs=idx, routes=pool.native_routes,
+                                  inspected=bool(inspection), reviewed=not single, repairs=idx, routes=pool.native_routes,
                                   harness=job["harness"], differential=differential, compatibility=extra, matrix=matrix,
                                   lessons=list(experience)))
-                report = dict(status="CHECK_EXIT_ZERO", outputs=files, reviewed=True, repairs=idx)
+                report = dict(status="CHECK_EXIT_ZERO", outputs=files, reviewed=not single, repairs=idx)
                 if matrix:
                     report.update(matrix_passed=matrix["total"], check_exit=info["exit_code"], **compact)
                 return report

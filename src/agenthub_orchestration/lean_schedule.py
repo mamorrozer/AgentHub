@@ -115,7 +115,7 @@ class Schedule:
             return bool(conn.execute("""SELECT 1 FROM lean_attempt WHERE ticket=?
                                     AND role='plan' AND status='interrupted'""",(ticket,)).fetchone())
 
-    def claim(self, channel, model, role):
+    def claim(self, channel, model, role, *, second_lane=False):
         """Atomically reserve one attempt. Crashes release concurrency after 180s, not quota."""
         name = channel + "/" + model
         with closing(sqlite3.connect(self.db)) as conn, conn:
@@ -126,7 +126,7 @@ class Schedule:
                 return None
             active = conn.execute("""SELECT count(*) FROM lean_attempt
                 WHERE channel=? AND status IS NULL AND started>?""", (channel, now - 180)).fetchone()[0]
-            if active >= (2 if channel == "cn" else 1) or not self._debit(conn, channel, now):
+            if active >= (2 if channel == "cn" or (channel=="doubao" and second_lane) else 1) or not self._debit(conn, channel, now):
                 return None
             ticket = uuid4().hex
             conn.execute("INSERT INTO lean_attempt VALUES (?,?,?,?,?,NULL,NULL)",

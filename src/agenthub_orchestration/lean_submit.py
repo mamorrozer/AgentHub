@@ -90,11 +90,17 @@ def receipt(folder, summary):
     job = read_json(folder/"request.json")["job"]
     data = {k:(folder/"candidate"/k).read_bytes().decode() for k in job["tasks"]}
     matrix = proof["matrix"]
-    if (digest(data)!=proof["sha256"] or not proof["reviewed"] or proof["check"]["exit_code"]
-            or matrix["status"]!="PASS" or matrix["exit_code"] or matrix["failed"]
-            or matrix["total"] < job["worker_acceptance"]["min_cases"]):
+    single = job.get("mode") == "SINGLE"
+    if digest(data)!=proof["sha256"] or proof["check"]["exit_code"]:
         raise ValueError("invalid delivery evidence")
-    result.update(matrix=matrix["total"], reviewed=True, verified_files=len(data),
+    if single:
+        if proof["reviewed"] or matrix or not job.get("baseline_test"):
+            raise ValueError("unexpected single-worker evidence")
+    elif (not proof["reviewed"] or matrix["status"]!="PASS" or matrix["exit_code"]
+          or matrix["failed"] or matrix["total"] < job["worker_acceptance"]["min_cases"]):
+        raise ValueError("invalid delivery evidence")
+    result.update(matrix=None if single else matrix["total"], reviewed=not single,
+                  verified_files=len(data),mode="SINGLE" if single else "TEAM",
                   gates="Werror+UBSan"+("+original" if job.get("baseline_test") else ""))
     patch = (folder/"production.patch").read_text(encoding="utf8")
     result["production"] = patch if len(patch)<=1800 else "see production.patch"
@@ -115,20 +121,27 @@ def main(argv):
     parser=argparse.ArgumentParser()
     parser.add_argument("brief", type=Path)
     parser.add_argument("--strategy",default="")
+    parser.add_argument("--mode",choices=["auto","single","team"],default="auto")
     parser.add_argument("--wait",action="store_true")
     args=parser.parse_args(argv)
     try:
         spec=json.loads(args.brief.read_text(encoding="utf-8-sig"))
-        if route(spec)=="DIRECT":
+        decision=route(spec)
+        if args.mode == "single" and (spec.get("independent") or not spec.get("regression")):
+            raise ValueError("single requires original regression and no independent requirement")
+        if args.mode=="auto" and decision=="DIRECT":
             print('{"status":"DIRECT","attempts":0,"reason":"small local scope"}')
             return 0
         job=prepare(spec,args.strategy,Path.cwd())
+        if args.mode=="single":
+            job.pop("worker_acceptance")
+            job.update(mode="SINGLE",max_repairs=1)
     except (ValueError,OSError) as exc:
         parser.error(str(exc))
     root=Path.home()/".agenthub-lean"
     root.mkdir(exist_ok=True)
     folder=Path(tempfile.mkdtemp(prefix="run-",dir=root))
-    atomic_write_json(folder/"request.json",dict(job=job,limit=5,agy=None))
+    atomic_write_json(folder/"request.json",dict(job=job,limit=2 if job.get("mode")=="SINGLE" else 5,agy=None))
     env=dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1]))
     flags=(subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP) if os.name=="nt" else 0
     with (folder/"controller.log").open("wb") as log:
