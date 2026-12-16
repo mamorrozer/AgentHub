@@ -17,6 +17,10 @@ description: 当前聊天主导工程开发、调试、测试、压缩长日志�
 
 允许委派的完整工程模块默认使用本机豆包原生模式。指定 "harness":"doubao"、"workers":["doubao-dsflash"]、"max_repairs":1，调用时 --limit 4。主模型定接口、风险、独立验收，tasks 列出允许写的文件和功能要求，read_files 提供最小相关文件，leader_plan.acceptance 给出 Worker 可独立运行的公开构建测试命令。不要加 edit_ranges。修缺陷优先开启 regression，例如 {"tests":["tests/test.cpp"],"assertion_exit":41}，check 必须能在旧实现叠加新测试时仅对目标断言失败返回 41，编译失败、超时和其他故障使用不同退出码。要求候选全过。豆包 DS Flash 在临时副本自主读写编译调试，另开全新 DS Flash 会话在独立副本审查。check 在独立副本复验，private_inputs 只对本地检查可见。可用 exit_hints 将非零退出码映射到脱敏提示。单次 native_timeout 默认 300 秒，可配 1–900 秒。预算按 CLI 启动计，内部模型轮数及积分未知。不要轮询。只在重大歧义、方案变更、预算耗尽、不可恢复故障或不可逆决策时上报。正常完成后核验 module-evidence.json、候选差异，合入并复测。该模式使用本地临时目录，非系统沙箱。仅限已允许的本地任务。
 
+自主巡检现有模块默认用 "harness":"native"、"inspect":true、"workers":["doubao-dsflash"]、"max_repairs":1，配 regression 和 --limit 5。只给范围、契约、公开命令、输出文件，勿提前指明缺陷。先确认原版全绿，随后独立 DS Flash 巡检会话只交付回归测试，旧版必须命中约定断言。如有独立兼容性用例，提供 compatibility_check 命令数组，按用例验证候选并用 exit_hints 返回脱敏故障类型，不只比较通过总数。另开 DS Flash 会话修复，冻结巡检测试，再次验证新旧版本并另开会话审查。NO_FINDING 表示未找到可证实问题，不代表模块无缺陷。仅返回一次摘要，终审优先看 review.patch，不能把阶段 Token 下降当成实际扣费降幅。
+
+需要显式混用原生客户端时，native_roles 按 plan（巡检）、complex（修复）、review（独立审查）指定 worker，workers 也须包含相应 ID。wb-cn-native、wb-intl-native 是 WorkBuddy 本地 CLI，与 cn-deepseek、intl-deepseek 文本通道独立。两端尚未通过原生登录实测，不默认启用。仅在重新验证成功后分配工程任务。禁止绕过登录或借用其他客户端身份。
+
 旧的文本输出路径可选 module=true。主模型定接口、反例和验收，工作模型负责实现与对应测试。提供 tasks、leader_plan、可信 check、private_inputs 和 repair_targets。旧文件必须标明 edit_ranges。每次最多两个输出，按依赖顺序传递实现，预留独立审查，累计两次截断终止。此模式尚未通过真实整单验收，不要扩大预算或反复派单。检查 module-evidence.json 和候选实际差异后再合入。大型模块先按接口拆小。
 
 本地每批 1–12 个输出，默认总尝试 8 次，量力拆分，不自动加预算。已有文件默认精确替换，长文件用 edit_ranges 指定路径到起止行数组（从 1 开始，含两端），只回传所选段落。为可能失败的检查提供 repair_targets 和脱敏的验收约束。已有文件用 read_files 数组指定相对路径。已有测试同时列入 read_files 和 private_inputs，仅在本地检查，其他输入仅选允许外发的内容。check 在候选副本运行，只用可信命令，无系统隔离。若需受管授权，使用 managed=true 和 verify_cmd，禁止改道绕开授权。不要再启动高级模型规划。获准使用反重力时，简单后备用 Hydrogen，复杂后备用 Neon，只有明确需要的难题复核才用 Opus。

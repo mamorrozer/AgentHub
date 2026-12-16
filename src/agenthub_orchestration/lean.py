@@ -233,7 +233,7 @@ def execute(job, pool):
     check = job.get("check")
     if check and (not isinstance(check, list) or not all(isinstance(x, str) for x in check)):
         raise ValueError("check must be argv")
-    if job.get("harness") == "doubao":
+    if job.get("harness") in ("doubao", "native"):
         from . import lean_native
         return lean_native.execute(job, pool, files, hidden)
     if job.get("harness"):

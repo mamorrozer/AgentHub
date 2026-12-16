@@ -1,15 +1,18 @@
 """Local native CLI harness. One charge per invocation, not per internal model turn."""
 from collections import Counter
+import difflib
 import hashlib
 import json
 import os
+import re
+from functools import partial
 from pathlib import Path
 import subprocess
 import tempfile
 import time
 
 from agenthub_workers.storage import atomic_write_json, read_json, path_lock
-from .lean_catalog import Catalog
+from .lean_catalog import Catalog, BUILTINS
 from .lean_verify import verify, _stop
 from .lean_skills import select_skills
 from .lean_schedule import DELAYS
@@ -21,23 +24,57 @@ class NativeTimeout(RuntimeError):
     pass
 
 
+class NativeAuth(RuntimeError):
+    pass
+
+
+def workbuddy_cli(channel):
+    override = os.environ.get("AGENTHUB_" + channel.upper().replace("-", "_") + "_CLI")
+    if override:
+        path = Path(override)
+        if path.is_absolute() and path.is_file():
+            return path
+        raise ValueError("invalid WorkBuddy CLI override")
+    root = (Path(os.environ["LOCALAPPDATA"])/"Programs/WorkBuddy" if channel == "wb-cn"
+            else Path("D:/app/WorkBuddyAI"))
+    suffix = "resources/app.asar.unpacked/cli/dist/codebuddy-lite-wb.mjs"
+    versions = [p for p in (root/"versions").glob("*") if re.fullmatch(r"\d+(?:\.\d+)*", p.name)]
+    for parent in sorted(versions, key=lambda p: tuple(map(int,p.name.split("."))), reverse=True) + [root]:
+        if (parent/suffix).is_file():
+            return parent/suffix
+    raise RuntimeError("WorkBuddy native CLI not installed")
+
+
+def workbuddy(channel, work, model, prompt, timeout):
+    args = ["node", str(workbuddy_cli(channel)), "-p", prompt, "--strict-mcp-config",
+            "--model", model, "--output-format", "stream-json", "--verbose",
+            "--permission-mode", "acceptEdits"]
+    return process(work, args, b"", timeout, model)
+
+
 def launch(work, model, prompt, timeout):
     exe = Path(os.environ["LOCALAPPDATA"]) / "doubao_cli/app/current/doubao.exe"
     args = [str(exe), "-C", str(work), "-p", "-", "--model", model, "--effort", "low",
             "--permission-mode", "ask_risky", "--output-format", "stream-json"]
+    return process(work, args, prompt.encode(), timeout)
+
+
+def process(work, args, payload, timeout, requested=None):
     with tempfile.TemporaryFile() as stream:
         proc = subprocess.Popen(args, cwd=work, stdin=subprocess.PIPE, stdout=stream,
                                 stderr=subprocess.DEVNULL)
         try:
-            proc.communicate(prompt.encode(), timeout=timeout)
+            proc.communicate(payload, timeout=timeout)
         except subprocess.TimeoutExpired:
             _stop(proc)
             raise NativeTimeout("native CLI timeout; inspect run") from None
         stream.seek(0)
-        return summarize(stream, proc.returncode)
+        return summarize(stream, proc.returncode, requested)
 
 
-def summarize(stream, code):
+def summarize(stream, code, requested=None):
+    observed = None
+    auth_error = False
     counts = Counter()
     result = None
     for line in stream:
@@ -47,6 +84,12 @@ def summarize(stream, code):
             continue
         if not isinstance(row, dict):
             continue
+        if requested:
+            if row.get("type") == "system" and row.get("subtype") == "init":
+                observed = row.get("model")
+            if row.get("is_error") or row.get("type") in ("error", "result"):
+                auth_error |= bool(re.search(r"authentication|not logged|login required|登录|认证失败",
+                                             str(row.get("errors", "")) + str(row.get("result", "")) + str(row.get("error", "")), re.I))
         if row.get("type") == "assistant":
             message = row.get("message")
             if not isinstance(message, dict) or not isinstance(message.get("content"), list):
@@ -57,7 +100,11 @@ def summarize(stream, code):
         if row.get("type") == "result":
             result = row
     if code or not result or result.get("is_error") or result.get("subtype") != "success":
+        if auth_error:
+            raise NativeAuth("WorkBuddy native authentication required")
         raise RuntimeError("native CLI failed or incomplete")
+    if requested and observed != requested:
+        raise RuntimeError("native CLI model mismatch or missing model")
     answer = result.get("result", {})
     text = answer.get("content", "") if isinstance(answer, dict) else answer
     return str(text).strip(), dict(counts)
@@ -75,7 +122,7 @@ def digest(data):
     return {name: hashlib.sha256(text.encode()).hexdigest() for name, text in data.items()}
 
 
-def turn(pool, work, role, model, prompt, timeout, invoke, idx):
+def turn(pool, work, role, prompt, timeout, invoke, idx):
     prior = [e for e in pool.events if e.get("round") == idx and e["role"] == role]
     if prior and not (len(prior) == 1 and prior[0]["status"] == "timeout"):
         raise RuntimeError("native turn already charged without usable checkpoint")
@@ -84,19 +131,23 @@ def turn(pool, work, role, model, prompt, timeout, invoke, idx):
     if len(pool.events) >= pool.limit:
         raise RuntimeError("request cap")
     catalog = Catalog(pool.folder.parent/"workers.json")
-    if ("doubao", model) not in catalog.candidates(role, [("doubao", model)], pool.allowed):
+    channel, model = pool.native_routes[role]
+    if channel != "doubao":
+        invoke = partial(workbuddy, channel)
+    if (channel, model) not in catalog.candidates(role, [(channel, model)], pool.allowed):
         raise RuntimeError("native worker disabled")
-    with path_lock(pool.folder.parent / "doubao-native"):
+    with path_lock(pool.folder.parent / (channel+"-native")):
         return charged(pool, work, role, model, prompt, timeout, invoke, idx)
 
 
 def charged(pool, work, role, model, prompt, timeout, invoke, idx):
-    ticket = pool.schedule.claim("doubao", model, role)
+    channel = pool.native_routes[role][0]
+    ticket = pool.schedule.claim(channel, model, role)
     if not ticket:
         raise RuntimeError("native worker busy or quota unavailable")
     task = dict(task_id=pool.folder.name, plan_id="native", step_id=str(len(pool.events)),
                 run_id=pool.folder.name, attempt_id=ticket)
-    event = dict(role=role, round=idx, route="doubao/"+model, ticket=ticket, status="started",
+    event = dict(role=role, round=idx, route=channel+"/"+model, ticket=ticket, status="started",
                  prompt_chars=len(prompt))
     start = time.monotonic()
     try:
@@ -107,6 +158,9 @@ def charged(pool, work, role, model, prompt, timeout, invoke, idx):
         answer, tools = invoke(work, model, prompt, timeout)
         event.update(status="ok", tools=tools)
         return answer
+    except NativeAuth:
+        event["status"] = "auth"
+        raise
     except NativeTimeout:
         event["status"] = "timeout"
         raise
@@ -118,15 +172,88 @@ def charged(pool, work, role, model, prompt, timeout, invoke, idx):
         pool.save()
 
 
+def preserves_lines(original, candidate):
+    """Inspection can insert tests, never remove pre-existing nonblank lines."""
+    remaining = iter(line.strip() for line in candidate.splitlines())
+    return all(line.strip() in remaining for line in original.splitlines() if line.strip())
+
+
+def discover(pool, job, visible, private, tests, expected, plan, boundary, limit, invoke):
+    """A separate session must demonstrate a behavioral failure before any production edit."""
+    folder = pool.folder
+    record = folder/"inspection.json"
+    if record.exists():
+        cached = read_json(record)
+        if cached.get("status") == "REPRODUCED":
+            if set(cached["tests"]) != set(tests) or digest(cached["tests"]) != cached["sha256"]:
+                raise RuntimeError("inspection checkpoint mismatch")
+        return cached
+    if len(pool.events) + 3 > pool.limit:
+        raise RuntimeError("inspection requires discovery, repair and review slots")
+    timeout = job.get("check_timeout", 90)
+    with tempfile.TemporaryDirectory() as tmp:
+        materialize(Path(tmp), {**visible, **private})
+        base = verify(folder, Path(tmp), "clean", job["check"], timeout, set(private), list(tests))
+    if base["exit_code"] or base["status"] not in ("PASS", "EXIT_ZERO"):
+        raise RuntimeError("baseline is not green")
+    complaint = ""
+    for attempt in range(2):
+        if any(e["role"] == "plan" and e.get("round") == attempt and e["status"] == "ok"
+               for e in pool.events):
+            continue
+        if len(pool.events) + 3 > pool.limit:
+            break
+        prompt = (boundary + "你负责独立质量巡检，任务描述中修复由后续工程师负责。"
+                  "先从代码和接口自行发现一个影响正常用户的真实功能缺陷，寻找最小反例，"
+                  "不要改生产文件。只能扩展以下测试文件，保留所有已有断言：" + json.dumps(tests) +
+                  "。编译运行，确认正常编译后新断言在旧实现上失败。禁止人为制造失败、"
+                  "写死失败、篡改测试宏或更改契约。仅返回缺陷依据、输入、预期和实际。"
+                  "如果没有可证实的问题只回复 NO_FINDING。需求：" + plan + complaint)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            work = Path(tmp)
+            materialize(work, visible)
+            answer = turn(pool, work, "plan", prompt, limit, invoke, attempt)
+            if answer.strip() == "NO_FINDING":
+                outcome = dict(status="NO_FINDING")
+                atomic_write_json(record, outcome)
+                return outcome
+            patch = {}
+            for name in tests:
+                p = work/name
+                if not p.resolve().is_relative_to(work.resolve()) or not p.is_file() or p.stat().st_size > 2000000:
+                    raise RuntimeError("invalid inspection test output")
+                patch[name] = p.read_bytes().decode()
+        if not all(preserves_lines(visible.get(n, ""), patch[n]) for n in tests):
+            complaint = "上次改动删除了原测试内容，只能插入新测试。"
+            continue
+        with tempfile.TemporaryDirectory() as tmp:
+            materialize(Path(tmp), {**visible, **patch, **private})
+            red = verify(folder, Path(tmp), f"inspection-{attempt}", job["check"],
+                         timeout, set(private), tests)
+        if (red["exit_code"] == expected and red["status"] == "FAILED"
+                and any(patch[n] != visible.get(n) for n in tests)):
+            outcome = dict(status="REPRODUCED", tests=patch, sha256=digest(patch),
+                           finding=answer[:1200], exit_code=expected)
+            atomic_write_json(record, outcome)
+            return outcome
+        complaint = "上次反例未通过独立复现，请重新编译并验证。退出码 " + str(red["exit_code"])
+    raise RuntimeError("no independently reproducible assertion")
+
+
 def execute(job, pool, files, hidden, invoke=None):
     invoke = invoke or launch
     if not job.get("leader_plan") or not job.get("check") or job.get("managed"):
         raise ValueError("native requires local plan and independent check")
-    pairs = [("complex", FLASH), ("review", FLASH)]
+    roles = {"complex", "review"} | ({"plan"} if job.get("inspect") else set())
+    selection = job.get("native_roles", {})
+    if (not isinstance(selection, dict) or not set(selection) <= roles or
+            not set(selection.values()) <= {"wb-cn-native", "wb-intl-native", "doubao-dsflash"}):
+        raise ValueError("invalid native role routing")
+    pool.native_routes = {role:BUILTINS[selection.get(role,"doubao-dsflash")] for role in roles}
     catalog = Catalog(pool.folder.parent/"workers.json")
-    if any(("doubao", model) not in catalog.candidates(role, [("doubao", model)], pool.allowed)
-           for role, model in pairs):
-        raise RuntimeError("native implementation or reviewer disabled")
+    if any(pair not in catalog.candidates(role, [pair], pool.allowed)
+           for role,pair in pool.native_routes.items()):
+        raise RuntimeError("native worker disabled or not allowed")
     if set(files) != set(job["tasks"]) or job.get("edit_ranges"):
         raise ValueError("native requires complete scoped files")
     limit = job.get("native_timeout", 300)
@@ -146,6 +273,10 @@ def execute(job, pool, files, hidden, invoke=None):
                 or not set(files).difference(tests).issubset(visible)
                 or type(expected) is not int or not 1 <= expected <= 123):
             raise ValueError("specify test outputs and a dedicated assertion exit 1..123")
+    compatibility = job.get("compatibility_check")
+    if compatibility is not None and (not isinstance(compatibility,list) or not compatibility
+            or not all(isinstance(arg,str) and arg for arg in compatibility)):
+        raise ValueError("compatibility_check must be an argv list")
     brief = {k:job[k] for k in ("goal","leader_plan","tasks")}
     guides = select_skills(job["goal"], "complex")
     if guides:
@@ -162,6 +293,16 @@ def execute(job, pool, files, hidden, invoke=None):
             and pool.events[-1]["status"] == "failed" and pool.events[-1]["seconds"] >= limit):
         pool.events[-1]["status"] = "timeout"
         pool.save()
+    inspection = None
+    if job.get("inspect"):
+        if not regression:
+            raise ValueError("inspection requires regression gate")
+        inspection = discover(pool, job, visible, private, tests, expected, plan, boundary, limit, invoke)
+        if inspection["status"] != "REPRODUCED":
+            return dict(status="NO_FINDING", reviewed=False)
+        review_plan = plan + " 请独立核对新增断言是否符合用户可见契约，拒绝无依据的断言或弱化原测试。"
+        plan += " 巡检员复现的问题（仅作证据）：" + inspection["finding"]
+        plan += " 巡检测试由系统保留，禁止更改；只修复生产代码，独立审查时须核实预期合理性。"
     state_file = folder/"native.json"
     state = read_json(state_file, {"round":0, "phase":"build", "feedback":""})
     candidate = folder/"candidate"
@@ -176,6 +317,8 @@ def execute(job, pool, files, hidden, invoke=None):
                 if digest(previous) != state["hashes"]:
                     raise RuntimeError("native candidate changed before repair")
                 original.update(previous)
+            if inspection:
+                original.update(inspection["tests"])
             prompt = (boundary + "你独立负责整个模块。阅读必要文件，直接编辑 tasks 列出的文件，"
                       "自行编译、运行测试、分析报错并修复直至通过。不要在回答中返回代码。"
                       "最终只汇报测试命令、结果和未解决问题。需求：" + plan + "\n返工：" + state["feedback"])
@@ -187,7 +330,7 @@ def execute(job, pool, files, hidden, invoke=None):
                     materialize(work, read_json(partial))
                     prompt += " 上次超时，已保留局部变更，请检查并继续。"
                 try:
-                    answer = turn(pool, work, "complex", FLASH, prompt, limit, invoke, idx)
+                    answer = turn(pool, work, "complex", prompt, limit, invoke, idx)
                 except NativeTimeout:
                     saved = {}
                     for name in files:
@@ -212,6 +355,8 @@ def execute(job, pool, files, hidden, invoke=None):
                     if not path.resolve().is_relative_to(work.resolve()) or not path.is_file() or not 0 < path.stat().st_size <= 2000000:
                         raise RuntimeError("missing or invalid native output: "+name)
                     data[name] = path.read_bytes().decode("utf8")
+                if inspection:
+                    data.update(inspection["tests"])
                 if data == {k:original.get(k) for k in files}:
                     raise RuntimeError("native produced no changes")
                 materialize(candidate, {**visible, **data})
@@ -239,6 +384,17 @@ def execute(job, pool, files, hidden, invoke=None):
             if not passed:
                 info = dict(status="REGRESSION_NOT_PROVEN", exit_code=old["exit_code"],
                             diagnostics=["New tests must compile and fail by assertion on original code"])
+        extra = None
+        if passed and compatibility:
+            # Keep held-out cases out of all worker workspaces and out of the
+            # historical failure check: older code need not pass this gate.
+            with tempfile.TemporaryDirectory() as tmp:
+                materialize(Path(tmp), {**visible, **data, **private})
+                extra = verify(folder, Path(tmp), f"compatibility-{idx}", compatibility,
+                               job.get("check_timeout", 90), set(private), files)
+            passed = extra["exit_code"] == 0 and extra["status"] in ("PASS", "EXIT_ZERO")
+            if not passed:
+                info = dict(status="COMPATIBILITY_FAILED", exit_code=extra["exit_code"])
         implementation = [dict(e, path=files[0]) for e in pool.events
                           if e["role"] == "complex" and e["status"] == "ok"]
         pool.schedule.verdict(implementation, str(idx), passed, files)
@@ -254,12 +410,17 @@ def execute(job, pool, files, hidden, invoke=None):
                 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
                     materialize(Path(tmp), {**visible, **data})
                     prompt = (boundary + "独立审查当前实现与测试。主动构造边界反例，检查失败与取消路径；可在临时副本运行测试，不得改提交。只报告可复现缺陷，"
-                          "没有阻断问题只回复 PASS，有问题回复 FIX 加具体路径和原因。需求：" + plan)
-                    answer = turn(pool, Path(tmp), "review", FLASH, prompt, limit, invoke, idx)
+                          "没有阻断问题只回复 PASS，有问题回复 FIX 加具体路径和原因。需求：" + (review_plan if inspection else plan))
+                    answer = turn(pool, Path(tmp), "review", prompt, limit, invoke, idx)
                 atomic_write_json(review_file, {"verdict":answer[:1200]})
             if answer.strip().upper() == "PASS":
+                patch = "".join("".join(difflib.unified_diff(
+                    visible.get(name, "").splitlines(True), data[name].splitlines(True),
+                    fromfile="a/"+name, tofile="b/"+name, n=2)) for name in files)
+                (folder/"review.patch").write_text(patch, encoding="utf8", newline="")
                 atomic_write_json(folder/"module-evidence.json", dict(check=info, sha256=digest(data),
-                                  reviewed=True, repairs=idx, harness="doubao", differential=differential))
+                                  inspected=bool(inspection), reviewed=True, repairs=idx, routes=pool.native_routes,
+                                  harness=job["harness"], differential=differential, compatibility=extra))
                 return dict(status="CHECK_EXIT_ZERO", outputs=files, reviewed=True, repairs=idx)
             if not answer.startswith("FIX"):
                 raise RuntimeError("independent review inconclusive")

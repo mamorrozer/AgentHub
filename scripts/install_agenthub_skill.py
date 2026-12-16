@@ -20,6 +20,8 @@ def install(home):
                 if name != "SKILL.md" or hashlib.sha256(dest.read_bytes()).hexdigest() not in (
                     "48a6dbd3bdb0a375aa620ec8f3fd38f2dfc467f99e04300f9695d13f9c5cfd36",
                     "32208011f7120e606beaeec193ed93983d66ff45c6de3a6b97785517e1baea9d",
+                    "44e8708fee5472a708fd05e56834655eab10a8e3d4b0c601d8018241313652de",
+                    "21050a302a08f6e7096bda20c4de1f839a2619b04599fbc4bf0b7429e50b12a1",
                     PREVIOUS, "8bc01907a060de26a779e708b4f400002712a65ca61c9ebd9830b3595c833ae4",
                     "cd56693808684b9105d02fc668d5eb20dcb84d7b54607a8f9095ab8b1e9d1fc5",
                 ):

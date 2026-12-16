@@ -122,7 +122,7 @@ def main(argv=None):
     parser.add_argument("--project-result", type=Path, help="leader closeout JSON, run in project root")
     args = parser.parse_args(argv)
     report = measure(args.folder, _read(args.usage) if args.usage else None)
-    if any((w.get("route") or "").startswith("doubao/") for w in report["workers"]):
+    if any((w.get("route") or "").startswith(("doubao/","wb-cn/","wb-intl/")) for w in report["workers"]):
         events = _read(args.folder / "attempts.json")
         report["native"] = dict(unit="CLI launches, not internal API calls",
                                 cli_launches=len(events), tool_calls=sum(

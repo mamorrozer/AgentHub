@@ -164,3 +164,100 @@ class NativeTest(unittest.TestCase):
         self.assertEqual(row["status"],"CHECK_EXIT_ZERO",row)
         self.assertEqual(row["repairs"],1)
         self.assertEqual(row["attempts"],3)
+
+    def inspection_job(self):
+        self.job["inputs"]["unit"]="old"
+        self.job.update(harness="native",inspect=True,regression=dict(tests=["unit"],assertion_exit=41),
+                        check=[sys.executable,"-c","import pathlib,sys;p=pathlib.Path;sys.exit(41 if p('mod').read_text()=='original' and p('unit').read_text().endswith('strong') else 0)"])
+        return self.job
+
+    def inspect_fake(self,work,model,prompt,timeout):
+        self.assertFalse((work/"private").exists())
+        if "你负责独立质量巡检" in prompt:
+            self.assertEqual((work/"mod").read_text(),"original")
+            (work/"unit").write_text("old\nstrong")
+            (work/"mod").write_text("not accepted")
+            return "scout evidence",{"Edit":2}
+        if "独立审查当前" in prompt:
+            self.assertNotIn("scout evidence",prompt)
+            self.assertEqual((work/"unit").read_text(),"old\nstrong")
+            self.assertEqual((work/"mod").read_text(),"good")
+            return "PASS",{"Read":1}
+        self.assertIn("scout evidence",prompt)
+        self.assertEqual((work/"mod").read_text(),"original")
+        (work/"unit").write_text("weakened")
+        (work/"mod").write_text("good")
+        return "done",{"Edit":1}
+
+    def test_discover_then_fix_frozen_test_then_fresh_review(self):
+        with patch.object(native,"launch",self.inspect_fake):
+            row=run(self.folder,self.inspection_job(),limit=3)
+        self.assertEqual(row["status"],"CHECK_EXIT_ZERO",row)
+        self.assertEqual((self.folder/"candidate/unit").read_text(),"old\nstrong")
+        review = (self.folder/"review.patch").read_text()
+        self.assertIn("+strong", review)
+        self.assertNotIn("not shared", review)
+        self.assertEqual(row["attempts"],3)
+        self.assertEqual(json.loads((self.folder/"inspection.json").read_text())["exit_code"],41)
+
+    def test_no_finding_has_no_edit(self):
+        with patch.object(native,"launch",return_value=("NO_FINDING",{})):
+            row=run(self.folder,self.inspection_job(),limit=3)
+        self.assertEqual(row["status"],"NO_FINDING")
+        self.assertEqual(row["attempts"],1)
+        self.assertFalse((self.folder/"candidate").exists())
+
+    def test_unproven_claim_never_reaches_repair(self):
+        with patch.object(native,"launch",return_value=("unsupported claim",{})):
+            row=run(self.folder,self.inspection_job(),limit=4)
+        self.assertEqual(row["status"],"BLOCKED")
+        self.assertEqual(row["attempts"],2)
+        self.assertFalse((self.folder/"candidate").exists())
+
+    def test_wb_exit_zero_with_error_is_failure(self):
+        events=[b'{"type":"system","subtype":"init","model":"ds"}',
+                b'{"type":"result","subtype":"error_during_execution","is_error":true,"errors":["Authentication required: login"]}']
+        with self.assertRaises(native.NativeAuth):
+            native.summarize(events,0,"ds")
+        events[-1]=b'{"type":"result","subtype":"success","result":"PASS"}'
+        self.assertEqual(native.summarize(events,0,"ds"),("PASS",{}))
+        with self.assertRaises(RuntimeError):
+            native.summarize(events,0,"other")
+
+    def test_mixed_roles_account_by_runtime(self):
+        job=dict(self.inspection_job(),native_roles={"plan":"wb-cn-native","review":"wb-intl-native"})
+        def route(channel,*args):
+            self.calls.append(channel)
+            return self.inspect_fake(*args)
+        with patch.object(native,"workbuddy",route), patch.object(native,"launch",self.inspect_fake):
+            row=run(self.folder,job,limit=3)
+        self.assertEqual(row["status"],"CHECK_EXIT_ZERO",row)
+        self.assertEqual(self.calls,["wb-cn","wb-intl"])
+        events=json.loads((self.folder/"attempts.json").read_text())
+        self.assertEqual([r["route"].split("/")[0] for r in events],["wb-cn","doubao","wb-intl"])
+
+    def test_private_compatibility_gate_repairs_before_review(self):
+        job=dict(self.inspection_job(),compatibility_check=[sys.executable,"-c",
+                 "from pathlib import Path as P;import sys;sys.exit(0 if P('mod').read_text()=='good' else 63)"],
+                 exit_hints={"63":"prior behavior changed"})
+        def team(work,model,prompt,timeout):
+            if "prior behavior changed" in prompt:
+                self.assertEqual((work/"mod").read_text(),"only new test passes")
+                (work/"mod").write_text("good")
+                return "fixed",{"Edit":1}
+            result=self.inspect_fake(work,model,prompt,timeout)
+            if "scout evidence" in prompt and "prior behavior changed" not in prompt:
+                (work/"mod").write_text("only new test passes")
+            return result
+        with patch.object(native,"launch",team):
+            row=run(self.folder,job,limit=4)
+        self.assertEqual(row["status"],"CHECK_EXIT_ZERO",row)
+        self.assertEqual(row["attempts"],4)
+        self.assertEqual(row["repairs"],1)
+        proof=json.loads((self.folder/"module-evidence.json").read_text())
+        self.assertEqual(proof["compatibility"]["exit_code"],0)
+
+    def test_preserve_scout_original_sequence(self):
+        self.assertTrue(native.preserves_lines("a\nb", "a\nnew\nb"))
+        self.assertFalse(native.preserves_lines("a\nb", "a\nnew"))
+        self.assertFalse(native.preserves_lines("a\nb", "b\na"))
