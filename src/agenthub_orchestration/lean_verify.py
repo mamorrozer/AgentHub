@@ -69,7 +69,7 @@ def _run(check, tmp, stream, timeout):
         return 124, "TIMEOUT"
 
 
-def _diagnose(info, text, hidden, files):
+def _diagnose(info, text, hidden, files, *, root=None):
     info = dict(info)
     info["targets"] = []
     if info["status"] in ("PASS", "EXIT_ZERO"):
@@ -91,18 +91,36 @@ def _diagnose(info, text, hidden, files):
     locations = []
     # Permit only configured output names and numeric source lines. Never
     # forward arbitrary excerpts, hidden filenames, stack frames or values.
-    normalized = text.replace("\\", "/")
-    primary = [line for line in normalized.splitlines()
-               if re.search(r":\s*(?:fatal )?error\b", line, re.I)]
-    if primary:
-        normalized = "\n".join(primary)
+    normalized = re.sub(r"\x1b\[[0-9;]*m", "", text).replace("\\", "/")
+    lines = normalized.splitlines()
+    primary = [line for line in lines if re.search(r":\s*(?:fatal )?error\b", line, re.I)]
+    # Only outputs in this check's disposable copy can be repair targets.
+    known = {n.replace("\\", "/"): n for n in (*hidden, *files)}
+    if root is not None:
+        base = str(root).replace("\\", "/").rstrip("/")
+        prefixes = [base]
+        if re.match(r"^[A-Za-z]:/", base):
+            prefixes.append("/mnt/" + base[0].lower() + base[2:])
+        known.update({prefix + "/" + n.replace("\\", "/"): n
+                      for prefix in prefixes for n in files})
+    found = {}
+    for line in primary or lines:
+        match = re.match(r'^\s*(?:File ")?(.+?)(?::|\(|", line )(\d{1,7})\b', line)
+        if not match:
+            continue
+        path, number = match.groups()
+        name = known.get(path.removeprefix("./"))
+        # Legacy logs lack a copy root. Match the longest known suffix,
+        # including private inputs, rather than every basename sibling.
+        if root is None and name is None and re.match(r"^(?:[A-Za-z]:)?/", path):
+            suffix = max((n for n in known if path.endswith("/" + n)), key=len, default=None)
+            name = known.get(suffix)
+        if name is not None and name not in hidden:
+            found.setdefault(name, number)
     for name in files:
-        pattern = (r'(?<![\w.-])' + re.escape(name.replace("\\", "/"))
-                   + r'(?::|\(|", line )(\d{1,7})\b')
-        match = re.search(pattern, normalized)
-        if match:
+        if name in found:
             info["targets"].append(name)
-            locations.append(f"{name}:{match.group(1)}")
+            locations.append(f"{name}:{found[name]}")
     if hidden:
         info["diagnostics"] = [kind, *locations[:4]]
     return _size(info)
@@ -136,7 +154,7 @@ def verify(folder: Path, work: Path, round_id: int, check: list, timeout: float,
     info = compact(text, code)
     if status:
         info["status"] = status
-    info = _diagnose(info, text, hidden, files)
+    info = _diagnose(info, text, hidden, files, root=tmp)
     atomic_write_json(record, {"state":"done", "info":info, "redacted":bool(hidden),
                                "copy_seconds":round(ready-start,4), "check_seconds":round(checked-ready,4)})
     return info

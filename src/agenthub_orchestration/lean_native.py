@@ -532,10 +532,29 @@ def execute(job, pool, files, hidden, invoke=None):
                     continue
                 if data == {k:original.get(k) for k in files}:
                     raise RuntimeError("native produced no changes")
-                materialize(candidate, {**visible, **data})
-                atomic_write_json(folder/f"worker-{idx}.json", {"summary":answer[:1200], "sha256":digest(data)})
-            state.update(phase="verify", hashes=digest(data))
+                # Commit the complete scoped result before writing individual
+                # candidate files. Copying can then restart without another turn.
+                state.update(phase="publish", pending=data, hashes=digest(data),
+                             ticket=pool.events[-1]["ticket"], summary=answer[:1200])
+                atomic_write_json(state_file, state)
+        if state["phase"] == "publish":
+            event = pool.events[-1] if pool.events else {}
+            data = state["pending"]
+            if (not event.get("ticket") or event["ticket"] != state.get("ticket")
+                    or event.get("role") != "complex" or event.get("round") != idx
+                    or event.get("status") != "ok" or any(e["status"]=="started" for e in pool.events)
+                    or not isinstance(data,dict) or set(data) != set(files)
+                    or not all(isinstance(value,str) for value in data.values())
+                    or digest(data) != state["hashes"]):
+                raise RuntimeError("invalid native publication checkpoint")
+            materialize(candidate, {**visible, **data})
+            atomic_write_json(folder/f"worker-{idx}.json",
+                              {"summary":state.pop("summary"), "sha256":state["hashes"]})
+            del state["pending"]
+            state["phase"] = "verify"
             atomic_write_json(state_file, state)
+        if state["phase"] != "verify":
+            raise RuntimeError("unknown native checkpoint phase")
         data = {name:(candidate/name).read_bytes().decode() for name in files}
         if digest(data) != state["hashes"]:
             raise RuntimeError("native candidate changed after checkpoint")

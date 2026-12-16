@@ -287,3 +287,66 @@ class NativeTest(unittest.TestCase):
         self.assertEqual(len(self.calls),1)
         stats=Schedule(self.folder.parent/"cooldown.sqlite").stats()
         self.assertEqual(sum(row["checked_outputs"] for row in stats),0)
+
+    def interrupt_candidate_copy(self, repair=False):
+        original=native.materialize
+        def interrupted(root,data):
+            if root==self.folder/"candidate" and data["mod"]=="good":
+                original(root,{"mod":"incomplete"})
+                raise KeyboardInterrupt
+            original(root,data)
+        def implement(work,model,prompt,timeout):
+            result=self.fake(work,model,prompt,timeout)
+            if not repair:
+                (work/"mod").write_text("good")
+            return result
+        with patch.object(native,"launch",implement),patch.object(native,"materialize",interrupted):
+            with self.assertRaises(KeyboardInterrupt):
+                run(self.folder,self.job,limit=3 if repair else 2)
+
+    def test_resume_interrupted_candidate_copy(self):
+        self.interrupt_candidate_copy()
+        self.assertFalse((self.folder/"module-evidence.json").exists())
+        with patch.object(native,"launch",self.fake):
+            result=run(self.folder)
+            self.assertEqual(result["status"],"CHECK_EXIT_ZERO",result)
+            self.assertEqual(run(self.folder),result)
+        self.assertEqual((result["repairs"],result["attempts"],len(self.calls)),(0,2,2))
+        self.assertEqual((self.folder/"candidate/mod").read_text(),"good")
+        self.assertTrue((self.folder/"verify-0.json").exists())
+        self.assertTrue((self.folder/"review-0.json").exists())
+        self.assertNotIn("pending",json.loads((self.folder/"native.json").read_bytes()))
+
+    def test_resume_interrupted_repair_copy(self):
+        self.interrupt_candidate_copy(repair=True)
+        with patch.object(native,"launch",self.fake):
+            result=run(self.folder)
+        self.assertEqual(result["status"],"CHECK_EXIT_ZERO",result)
+        self.assertEqual((result["repairs"],result["attempts"],len(self.calls)),(1,3,3))
+        self.assertTrue((self.folder/"review-1.json").exists())
+        self.assertTrue((self.folder/"verify-1.json").exists())
+
+    def test_changed_staged_output_never_runs(self):
+        self.interrupt_candidate_copy()
+        state_file=self.folder/"native.json"
+        state=json.loads(state_file.read_bytes())
+        self.assertNotIn("not shared",json.dumps(state))
+        state["pending"]["mod"]="different"
+        state_file.write_text(json.dumps(state))
+        with patch.object(native,"launch") as worker,patch.object(native,"verify") as check:
+            self.assertEqual(run(self.folder)["status"],"BLOCKED")
+            worker.assert_not_called()
+            check.assert_not_called()
+        self.assertEqual((self.folder/"candidate/mod").read_text(),"incomplete")
+
+    def test_unconfirmed_attempt_never_publishes_staged_output(self):
+        self.interrupt_candidate_copy()
+        path=self.folder/"attempts.json"
+        events=json.loads(path.read_bytes())
+        events[-1]["status"]="started"
+        path.write_text(json.dumps(events))
+        with patch.object(native,"launch") as worker,patch.object(native,"verify") as check:
+            self.assertEqual(run(self.folder)["status"],"BLOCKED")
+            worker.assert_not_called()
+            check.assert_not_called()
+        self.assertEqual((self.folder/"candidate/mod").read_text(),"incomplete")

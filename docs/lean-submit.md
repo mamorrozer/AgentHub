@@ -335,3 +335,26 @@ verification. A known missing host executable blocks dispatch.
 A native check that fails to start blocks delivery without triggering
 a model repair or assigning a failed check to the implementation.
 See `check_environment` under `AH.cmd stats --runs`.
+
+## Recovering completed implementation turns
+
+After validating the scoped outputs of a native implementation turn, the
+controller atomically stages their text, hashes and attempt ticket in
+`native.json`. If writing the candidate is interrupted, resume checks
+the round and the latest completed implementation ticket, rewrites the
+candidate from the staged outputs, then runs normal verification and
+review. The verify checkpoint drops the temporary text. A missing or
+uncertain attempt, changed staged output or unknown phase blocks recovery.
+A crash before staging can still require inspection.
+
+New Python submissions run the original and added unittest suites in
+separate interpreters. Each suite must finish successfully, run at least
+one effective test and leave its own completion marker. The two processes
+share the disposable project directory. This separates interpreter state
+only. Existing saved jobs retain their original commands.
+
+For compiler and traceback diagnostics, the controller resolves relative
+paths and absolute paths inside the check copy, including WSL drive
+mounts. An exact output path takes precedence over a basename match.
+Historical logs without a recorded copy root use the longest known path
+suffix. Private diagnostic text remains local.

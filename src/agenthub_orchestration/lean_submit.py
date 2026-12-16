@@ -34,14 +34,26 @@ def route(spec):
     return "TEAM"
 
 
-# Keep old and new suites separate so a green suite cannot hide zero coverage.
-_UNITTEST = """import sys, unittest
+# Keep the controller process clean. A baseline suite may change module
+# globals, imports or cwd, and neither suite may hide zero coverage.
+_ONE_SUITE = """import sys, unittest
+from pathlib import Path
+completed = Path(sys.argv.pop())
 sys.path[:0] = ['src', '.']
-for name in sys.argv[1:]:
-    suite = unittest.TestLoader().discover('tests',pattern=name)
-    result = unittest.TextTestRunner().run(suite)
-    if not result.wasSuccessful() or result.testsRun <= len(result.skipped)+len(result.expectedFailures):
-        sys.exit(1)
+suite = unittest.TestLoader().discover('tests',pattern=sys.argv[1])
+result = unittest.TextTestRunner().run(suite)
+if not result.wasSuccessful() or result.testsRun <= len(result.skipped)+len(result.expectedFailures):
+    sys.exit(1)
+completed.touch()
+"""
+_UNITTEST = f"""import subprocess, sys, tempfile
+from pathlib import Path
+with tempfile.TemporaryDirectory() as tmp:
+    for index, name in enumerate(sys.argv[1:]):
+        completed = Path(tmp) / str(index)
+        result = subprocess.run([sys.executable, "-I", "-B", "-c", {_ONE_SUITE!r}, name, str(completed)])
+        if result.returncode or not completed.is_file():
+            sys.exit("ERROR: unittest did not pass: " + name)
 """
 
 

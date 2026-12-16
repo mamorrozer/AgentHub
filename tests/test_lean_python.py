@@ -207,3 +207,30 @@ class PythonSubmit(unittest.TestCase):
         self.assertEqual(item["review_index"],[dict(path="src/lib.py",added=161,removed=1,lines=[1])])
         self.assertNotIn("detail",json.dumps(item))
         self.assertLess(len(json.dumps(item)),1100)
+
+    def test_original_suite_cannot_make_broken_code_pass_new_suite(self):
+        # The baseline test leaves a monkey patch active after its last assertion.
+        (self.root/"tests/old.py").write_text(OLD+"\n        lib.f = abs\n")
+        (self.root/"tests/new.py").write_text(NEW)
+        result=subprocess.run(self.job["check"],cwd=self.root,capture_output=True)
+        self.assertNotEqual(result.returncode,0)
+        self.assertIn(b"AssertionError",result.stderr)
+
+    def test_baseline_side_effect_does_not_cause_spurious_repair(self):
+        (self.root/"src/lib.py").write_text("def f(x): return abs(x)\n")
+        (self.root/"tests/old.py").write_text(OLD+"\n        lib.f = lambda x: 100\n")
+        (self.root/"tests/new.py").write_text(NEW)
+        result=subprocess.run(self.job["check"],cwd=self.root,capture_output=True)
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertEqual(result.stderr.count(b"Ran 1 test"),2)
+
+    def test_early_exit_does_not_count_as_a_completed_suite(self):
+        (self.root/"tests/new.py").write_text("raise SystemExit(0)\n")
+        result=subprocess.run(self.job["check"],cwd=self.root,capture_output=True)
+        self.assertNotEqual(result.returncode,0)
+
+    def test_zero_exit_without_suite_completion_is_rejected(self):
+        (self.root/"tests/new.py").write_text("import os\nos._exit(0)\n")
+        result=subprocess.run(self.job["check"],cwd=self.root,capture_output=True)
+        self.assertNotEqual(result.returncode,0)
+        self.assertIn(b"new.py",result.stderr)
