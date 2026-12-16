@@ -99,3 +99,38 @@ class ModuleTest(unittest.TestCase):
         repair = json.loads(calls.call_args_list[1].args[2])
         self.assertEqual(repair["outputs"], ["impl.c"])
         self.assertNotIn("private.c", str(repair))
+
+    def test_two_worker_repair_keeps_independent_reviewer(self):
+        self.job["workers"]=["intl-deepseek","cn-deepseek"]
+        calls=Mock(side_effect=[block("a","x")+block("b","y"),
+                                '{"ok":false,"reason":"bug","targets":["a"]}',
+                                block("a","fixed"),'{"ok":true}'])
+        result=run(self.folder,self.job,limit=4,call=calls)
+        self.assertEqual(result["status"],"CHECK_EXIT_ZERO",result)
+        routes=[c.args[:2] for c in calls.call_args_list]
+        self.assertEqual(routes,[routes[0],routes[1]]*2)
+        self.assertNotEqual(routes[0],routes[1])
+        self.assertEqual(run(self.folder,call=calls),result)
+        self.assertEqual(calls.call_count,4)
+
+    def test_single_eligible_reviewer_never_spent_on_implementation(self):
+        self.job["workers"]=["intl-deepseek","cn-deepseek"]
+        (self.folder.parent/"workers.json").write_text(json.dumps({
+            "cn-deepseek":{"roles":["complex"]}}))
+        calls=Mock(side_effect=[block("a","x")+block("b","y"),'{"ok":true}'])
+        result=run(self.folder,self.job,limit=2,call=calls)
+        self.assertEqual(result["status"],"CHECK_EXIT_ZERO",result)
+        self.assertEqual([c.args[0] for c in calls.call_args_list],["cn","intl"])
+
+    def test_impossible_independent_review_costs_no_launch(self):
+        self.job["workers"]=["cn-deepseek"]
+        calls=Mock(return_value=block("a","x")+block("b","y"))
+        result=run(self.folder,self.job,limit=2,call=calls)
+        self.assertEqual(result["status"],"BLOCKED")
+        calls.assert_not_called()
+
+    def test_split_not_launched_if_second_half_would_consume_review(self):
+        calls=Mock(side_effect=[TransportError("truncated"),block("a","x")])
+        result=run(self.folder,self.job,limit=3,call=calls)
+        self.assertEqual(result["status"],"BLOCKED")
+        self.assertEqual(calls.call_count,1)

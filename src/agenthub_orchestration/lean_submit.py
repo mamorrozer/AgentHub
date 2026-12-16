@@ -85,8 +85,9 @@ def prepare_c(spec, strategy, root):
             if not path.is_file() or path.stat().st_size>32000:
                 raise ValueError("missing or oversized C input")
             inputs[n]=path.read_bytes().decode("utf8")
+    from .lean_native import CASE_GUIDE
     tasks[test]=("独立 main，主动设计边界和错误用例。每项输出 AH_CASE 唯一编号 PASS 或 FAIL，"
-                 "至少 10 个有效检查。任一失败返回非零，禁用 assert 后仍有效。")
+                 "至少 10 个有效检查。任一失败返回非零，禁用 assert 后仍有效。" + CASE_GUIDE)
     # Derive paths with their original spelling on case-sensitive filesystems.
     inc={"."}
     for n in [*inputs,*tasks]:

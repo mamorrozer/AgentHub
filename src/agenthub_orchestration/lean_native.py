@@ -187,6 +187,12 @@ def discover(pool, job, visible, private, tests, expected, plan, boundary, limit
     raise RuntimeError("no independently reproducible assertion")
 
 
+# Only these coarse labels may travel from a blind suite to the implementer.
+_CASE_GROUPS = ("normal", "edge", "state", "invalid", "compat", "numeric")
+CASE_GUIDE = ("编号按主要行为使用 " + "、".join(k+"." for k in _CASE_GROUPS)
+              + " 前缀，分别对应常规、边界、状态转换、非法输入、兼容和数值。")
+
+
 def design_suite(pool, spec, visible, plan, boundary, limit, invoke, reserve):
     """Freeze a blind acceptance suite before the first implementation session."""
     path = pool.folder / "acceptance.json"
@@ -201,7 +207,7 @@ def design_suite(pool, spec, visible, plan, boundary, limit, invoke, reserve):
               "你只看到旧版，新接口尚不存在。依据需求自行设计可复现的多维用例矩阵和独立判据，"
               "覆盖正常、边界、状态转换和旧行为。禁止复制实现作判据或制造空用例。"
               "每个有实际断言的用例在执行后独占一行输出 AH_CASE id PASS 或 AH_CASE id FAIL，"
-              "id 仅用英文数字及 ._- 且全局唯一，长度不超过80，失败也继续。全部通过返回0，"
+              + CASE_GUIDE + "id 仅用英文数字及 ._- 且全局唯一，长度不超过80，失败也继续。全部通过返回0，"
               "否则返回1。不要依赖 assert（关闭断言）。至少 " + str(spec["min_cases"]) +
               " 个用例。可以在临时副本用临时接口桩检查编译，禁止提交桩，禁止修改原文件。"
               "最后只回复测试设计和判据。编译运行命令及需求：" +
@@ -232,8 +238,24 @@ def case_report(log, minimum):
         cases[match[1]] = match[2]
     failures = [k for k, v in cases.items() if v == "FAIL"]
     status = "INVALID_CASES" if len(cases) < minimum else ("FAILED" if failures else "PASS")
-    return dict(status=status, total=len(cases), failed=len(failures),
-                ids_sha256=hashlib.sha256(json.dumps(sorted(cases)).encode()).hexdigest())
+    report = dict(status=status, total=len(cases), failed=len(failures),
+                  ids_sha256=hashlib.sha256(json.dumps(sorted(cases)).encode()).hexdigest())
+    if failures:
+        groups = {}
+        for name in failures:
+            prefix, _, suffix = name.partition(".")
+            key = prefix if suffix and prefix in _CASE_GROUPS else "other"
+            groups[key] = groups.get(key, 0) + 1
+        report["failed_groups"] = groups
+    return report
+
+
+def _matrix_failure(status, code, matrix):
+    info = dict(status=status, exit_code=code, failed=matrix["failed"], total=matrix["total"])
+    if matrix.get("failed_groups"):
+        info["failed_groups"] = matrix["failed_groups"]
+        info["hint"] = "按失败类别独立构造反例，核对契约，保留已有测试。"
+    return info
 
 
 def review_files(folder, visible, data):
@@ -533,14 +555,19 @@ def execute(job, pool, files, hidden, invoke=None):
                 info = dict(status="COMPATIBILITY_FAILED", exit_code=extra["exit_code"])
         matrix = None
         findings = []
-        if passed and c11:
+        if c11 and (passed or info["status"] == "FAILED"):
             log=(folder/f"check-{idx}.txt").read_text(encoding="utf8",errors="replace")
             if job.get("c11_symbol_gate"):
-                log=log.partition("AH_NEW_SUITE\n")[2]
+                # Only a single standalone delimiter separates old and new tests.
+                parts = re.split(r"(?m)^\x00*AH_NEW_SUITE$", log)
+                log = parts[1] if len(parts) == 2 else ""
             matrix=case_report(log,10)
             atomic_write_json(folder/f"matrix-{idx}.json",matrix)
-            passed=matrix["status"]=="PASS"
-            if not passed:
+            if matrix["status"] == "FAILED":
+                passed = False
+                info = _matrix_failure("C11_CASES_FAILED", info["exit_code"], matrix)
+            elif passed and matrix["status"] != "PASS":
+                passed = False
                 info=dict(status="C11_CHECKS_INVALID",exit_code=info["exit_code"],
                           diagnostics=["Report at least 10 distinct AH_CASE <id> PASS lines and fail nonzero on errors"])
         if passed and suite:
@@ -572,8 +599,7 @@ def execute(job, pool, files, hidden, invoke=None):
             passed = (matrix["status"] == "PASS" and result["exit_code"] == 0
                       and result["status"] in ("PASS", "EXIT_ZERO"))
             if not passed:
-                info = dict(status="WORKER_MATRIX_FAILED", exit_code=result["exit_code"],
-                            failed=matrix["failed"], total=matrix["total"])
+                info = _matrix_failure("WORKER_MATRIX_FAILED", result["exit_code"], matrix)
         project_passed=[]
         if passed and job.get("local_checks"):
             project_passed,failure=project_checks(folder,job,visible,data,idx,files)

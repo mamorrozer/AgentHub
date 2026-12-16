@@ -268,3 +268,27 @@ executing on the host. Review the diff before application.
 
 The terminal receipt includes sum_seconds for Worker calls, verification copy
 and local check durations. Parallel times can overlap. Unknown timings are null.
+
+## Worker repair and review
+
+A native C++ acceptance designer can prefix a unique case ID with
+`normal.`, `edge.`, `state.`, `invalid.`, `compat.` or `numeric.`.
+Failed cases are counted by category. Other IDs contribute to `other`.
+The implementation worker receives counts and a fixed repair instruction,
+without blind case IDs, inputs, expected values or test source. Existing
+numeric matrices still work. The independent suite and its ID hash stay
+fixed across normal repairs. Dispute resolution retains its own rules.
+The C11 host gate requires one standalone new-suite delimiter and reports
+grouped failures even when the new test executable exits nonzero.
+
+For text module jobs the controller checks whether a distinct eligible
+review route remains after a proposed implementation call. It reserves
+calls for pending batches and review, including after a truncated batch
+splits. The original implementer can repair when changing workers would
+leave no reviewer. This checks configured routes. Actual availability,
+cooldown and quota are checked at launch.
+
+`AH.cmd stats --runs` includes controller outcomes grouped by execution
+mode. First-pass and repaired checks require a recorded repair count.
+Delivery blocks take precedence. Missing evidence is counted as unknown.
+Operator verdicts are reported separately under `comparisons`.

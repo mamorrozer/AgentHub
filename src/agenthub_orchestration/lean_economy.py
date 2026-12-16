@@ -291,13 +291,43 @@ def blocked_category(reason):
     return "other"
 
 
+def _controller_mode(folder):
+    # Early summaries have no mode. Bound the local manifest read and keep
+    # missing or unfamiliar metadata out of the native TEAM default.
+    path = folder / "request.json"
+    try:
+        if path.stat().st_size > 1024 * 1024:
+            return "UNKNOWN"
+        job = read_json(path)["job"]
+        if not isinstance(job, dict) or not job:
+            return "UNKNOWN"
+        if job.get("harness") not in ("native", "doubao"):
+            return "NON_NATIVE"
+        mode = job.get("mode", "TEAM")
+        return mode if mode in ("TEAM", "SINGLE", "MIXED", "RESOLVE") else "UNKNOWN"
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        return "UNKNOWN"
+
+
+def _controller_outcome(state, repairs):
+    if state in ("BLOCKED", "DELIVERY_BLOCKED"):
+        return "blocked"
+    if state == "FAILED":
+        return "failed"
+    if state == "CHECK_EXIT_ZERO" and type(repairs) is int and repairs >= 0:
+        return "repaired_check_ok" if repairs else "first_check_ok"
+    return "unknown"
+
+
 def run_stats(root):
-    """Read compact local outcomes only. No launched probe or prompt export."""
+    """Local controller outcomes only. Operator verdicts stay in comparisons."""
+    by_mode = {}
     statuses, blocks, outcomes = Counter(),Counter(),Counter()
     attempts = missing = 0
     for folder in root.glob("run-*"):
         if not folder.is_dir() or not any((folder/f).is_file() for f in ("request.json","summary.json","delivery.json")):
             continue
+        counts = by_mode.setdefault(_controller_mode(folder), Counter())
         try:
             row = read_json(folder/"summary.json",{})
             delivery = read_json(folder/"delivery.json",{})
@@ -314,11 +344,14 @@ def run_stats(root):
                 missing+=1
             statuses[state if state in ("CHECK_EXIT_ZERO","BLOCKED","DELIVERY_BLOCKED","FAILED",
                       "CANDIDATE","NO_FINDING","NO_SUMMARY","PLAN_REQUIRED","QUESTION") else "OTHER"]+=1
-        except (OSError,ValueError,TypeError):
+            counts[_controller_outcome(state, row.get("repairs"))] += 1
+        except (OSError,ValueError,TypeError,RecursionError):
             statuses["UNREADABLE"]+=1
+            counts["unknown"] += 1
     for row in read_json(root/"economy.json",{}).values():
         outcomes[row.get("outcome","accepted" if row["accepted"] else "rejected")]+=1
     return dict(runs=sum(statuses.values()),statuses=dict(statuses),blocked=dict(blocks),
+                controller_by_mode={mode:dict(counts) for mode,counts in by_mode.items()},
                 attempts_recorded=attempts,unknown_attempt_counts=missing,comparisons=dict(outcomes))
 
 def shadow(spec, selected):

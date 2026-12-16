@@ -119,7 +119,27 @@ class Pool:
         if module_step or role == "review":
             exhausted = {e["route"] for e in self.events if e["status"] == "truncated"}
             ordered = [r for r in ordered if "/".join(r) not in exhausted]
-        if content.get("feedback"):
+        if module_step:
+            # Reserve an eligible route as well as a call. Admission and
+            # cooldown are still checked by the scheduler at launch time.
+            reviewers = catalog.candidates("review", routes("review", hour, self.cheap, self.agy),
+                                           self.allowed)
+            used = {e["route"] for e in self.events
+                    if e["role"] in ("simple", "complex") and e["status"] == "ok"}
+            agy_used = any(e["route"].startswith("agy/") for e in self.events)
+            free = {p for p in reviewers if "/".join(p) not in used | exhausted
+                    and not (agy_used and p[0] == "agy")}
+            ordered = [p for p in ordered if any(q != p and not (p[0] == q[0] == "agy")
+                                                 for q in free)]
+            if not ordered:
+                raise RuntimeError("no available route preserving independent review")
+            if content.get("feedback"):
+                # Prefer a fresh implementer, but let the author repair if
+                # switching workers would consume the remaining reviewer.
+                previous = {e["route"] for e in self.events if e["status"] == "ok"
+                            and set(e.get("paths", ())).intersection(content["outputs"])}
+                ordered.sort(key=lambda p: "/".join(p) in previous)
+        elif content.get("feedback"):
             failed = {e["route"] for e in self.events if e.get("path") == content.get("path")
                       and e["status"] == "ok"}
             ordered = [r for r in ordered if "/".join(r) not in failed]
@@ -310,16 +330,16 @@ def execute(job, pool):
     module = job.get("module") is True
     review_enabled = module or job.get("review", leader is None)
 
-    def batch(targets, feedback):
+    def batch(targets, feedback, remaining=0):
         try:
             changes = lean_module.implement(pool, goal, leader, plan, inputs, hidden,
-                                            spans, results, targets, feedback)
+                                            spans, results, targets, feedback, reserve=remaining+1)
         except RuntimeError as exc:
             if str(exc) != "truncated output; split scope before retry" or len(targets) < 2:
                 raise
             mid = len(targets) // 2
-            batch(targets[:mid], feedback)
-            batch(targets[mid:], feedback)
+            batch(targets[:mid], feedback, remaining+1)
+            batch(targets[mid:], feedback, remaining)
             return
         for name, text in changes.items():
             write(name, text)
@@ -332,7 +352,7 @@ def execute(job, pool):
         if (len(files) + 1) // 2 + 1 > pool.limit:
             raise ValueError("insufficient module budget for implementation and review")
         for start in range(0, len(files), 2):
-            batch(ordered_files[start:start+2], "")
+            batch(ordered_files[start:start+2], "", (len(files)-start-1)//2)
     else:
         with ThreadPoolExecutor(max_workers=2) as workers:
             for wave in waves:

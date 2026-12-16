@@ -107,3 +107,17 @@ class C11Submit(unittest.TestCase):
         result=compile_host()
         self.assertNotEqual(result.returncode,0)
         self.assertIn(b"heap symbol:",result.stdout)
+
+    def test_old_log_cannot_supply_new_suite_marker(self):
+        self.job.update(max_repairs=0,check=[sys.executable,"-c",
+            "print('old: AH_NEW_SUITE');[print('AH_CASE',i,'PASS') for i in range(12)];print('AH_NEW_SUITE')"])
+        self.assertEqual(self.execute()["status"],"FAILED")
+
+    def test_failed_suite_reports_groups_even_with_nonzero_exit(self):
+        self.job.update(max_repairs=0,check=[sys.executable,"-c",
+            "print('AH_NEW_SUITE');[print('AH_CASE',i,'PASS') for i in range(10)];"
+            "print('AH_CASE edge.private FAIL');exit(1)"])
+        result=self.execute()
+        self.assertEqual(result["status"],"FAILED")
+        self.assertIn('"edge": 1',result["reason"])
+        self.assertNotIn("private",result["reason"])
