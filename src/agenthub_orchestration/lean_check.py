@@ -26,17 +26,27 @@ def compact(text: str, code: int) -> dict:
     tests = skipped = failures = errors = 0
     found = passed = unverified = False
     pending = None
+    ctest_segment_skips = 0
     for body in clean.splitlines():
         summary = re.fullmatch(
             r"[ \t]*(\d+)% tests passed, (\d+) tests failed out of (\d+)[ \t]*", body)
         if summary:
             found = True
             failures += int(summary[2])
-            tests += int(summary[3])
-            passed |= int(summary[3]) > 0
+            total = int(summary[3])
+            tests += total
+            skipped += min(ctest_segment_skips, total)
+            ctest_segment_skips = 0
+            passed |= total > 0
             continue
         if re.fullmatch(r"[ \t]*No tests were found!!![ \t]*", body):
             found = True
+            ctest_segment_skips = 0
+            continue
+        if re.fullmatch(
+                r"[ \t]*\d+/\d+[ \t]+Test[ \t]+#\d+:[ \t]+.*?[ \t.]*\*{3}Skipped"
+                r"(?:[ \t]+\d+(?:\.\d+)?[ \t]+sec)?[ \t]*", body):
+            ctest_segment_skips += 1
             continue
 
         summary = re.match(
