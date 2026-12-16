@@ -336,3 +336,49 @@ class HostTeamTests(unittest.TestCase, E05Case):
         self.assertEqual(view["state"], "BLOCKED")
         self.assertEqual([u["unit_id"] for u in view["units"] if u["launch_id"]], ["plan"])
         self.assertFalse(service.verify(key)["verified"])
+
+    def test_resume_observes_in_progress_publication_without_replay(self):
+        import subprocess
+        import time
+        service, _ = self.migration()
+        key = service.submit({"project_id": self.project_id, "goal": "rename quota to allowance"})["job_id"]
+        argv = self.supervisor_argv()
+        signal = self.root / "publishing"
+        code = f"""
+from n02 import store
+import time,runpy
+from pathlib import Path
+finish = store.TaskStore.finish
+def slow(self,*args,**kw):
+    Path({str(signal)!r}).touch()
+    time.sleep(2)
+    return finish(self,*args,**kw)
+store.TaskStore.finish=slow
+runpy.run_module('engine.execution_supervisor',run_name='__main__')
+"""
+        host = subprocess.Popen([argv[0], "-c", code, *argv[3:]], env=self.env(),
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.addCleanup(self.stop, host)
+        for _ in range(400):
+            if signal.exists() or host.poll() is not None:
+                break
+            time.sleep(.025)
+        self.assertTrue(signal.exists())
+        gap = service.status(key)
+        self.assertEqual(gap["state"], "UNCERTAIN")
+        self.assertFalse(service.verify(key)["verified"])
+        rc, result = self.cli("--resume", key, "--wait", 10, "--out", self.case / "delivered.zip")
+        _, stderr = host.communicate(timeout=15)
+        self.assertEqual(host.returncode, 0, stderr)
+        self.assertEqual(service.status(key)["state"], "COMPLETED")
+        self.assertEqual(rc, 0, result)
+        self.assertEqual(result["state"], "COMPLETED")
+        self.assertEqual(gap["units"], service.status(key)["units"])
+
+    def test_uncertain_execution_does_not_enter_publication_wait(self):
+        from agenthub_orchestration.goal import _publication_pending
+        gap = dict(state="UNCERTAIN", task_state="RUNNING", terminal={"status": "COMPLETED"})
+        self.assertTrue(_publication_pending(gap))
+        for change in ({"terminal": None}, {"task_state": "UNCERTAIN"},
+                       {"terminal": {"status": "UNCERTAIN"}}):
+            self.assertFalse(_publication_pending({**gap, **change}))

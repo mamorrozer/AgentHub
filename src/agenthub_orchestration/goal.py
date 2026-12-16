@@ -57,6 +57,14 @@ def _publish(path, status, collected):
     return {"file": str(path), "sha256": digest}
 
 
+def _publication_pending(view):
+    # Engine writes its terminal marker before N02. Only observe this narrow
+    # handoff; an uncertain *execution* needs reconciliation, never a retry.
+    return (view["state"] == "UNCERTAIN" and view.get("task_state") == "RUNNING"
+            and (view.get("terminal") or {}).get("status")
+            in {"COMPLETED", "FAILED", "BLOCKED", "TIMEOUT", "CANCELLED"})
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("goal", nargs="?")
@@ -85,10 +93,15 @@ def main(argv=None):
         result.update(job_id=key, test_only=True)
         print(json.dumps({"job_id": key, "state": view["state"]}), file=sys.stderr, flush=True)
         deadline = time.monotonic() + args.wait
-        while view["state"] in ("QUEUED", "RUNNING") and time.monotonic() < deadline:
+        while (view["state"] in ("QUEUED", "RUNNING") or _publication_pending(view)):
+            if time.monotonic() >= deadline:
+                break
             time.sleep(min(0.25, max(0, deadline - time.monotonic())))
             view = _call("status", job_id=key)
         result.update(state=view["state"], provider_requests=view["provider_requests"])
+        if _publication_pending(view):
+            result.update(reason_code="PUBLICATION_UNCONFIRMED", resume=key)
+            return 2
         if view["state"] in ("QUEUED", "RUNNING"):
             result.update(reason_code="OBSERVATION_TIMEOUT", resume=key)
             return 2

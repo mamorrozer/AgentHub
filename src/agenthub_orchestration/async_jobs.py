@@ -589,6 +589,9 @@ class AsyncJobService:
         plan_path = plan_db_path(self.cfg)
         conn = _read_only_plan(plan_path)
         try:
+            # Read the Engine events and their step rows from one SQLite snapshot.
+            if conn is not None:
+                conn.execute("BEGIN")
             plan_id = plan_id_for(task_id)
             plan = _plan_row(conn, plan_id)
             admission = (_plan_event(conn, plan_id, ADMITTED)
