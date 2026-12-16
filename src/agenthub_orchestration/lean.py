@@ -233,6 +233,11 @@ def execute(job, pool):
     check = job.get("check")
     if check and (not isinstance(check, list) or not all(isinstance(x, str) for x in check)):
         raise ValueError("check must be argv")
+    if job.get("harness") == "doubao":
+        from . import lean_native
+        return lean_native.execute(job, pool, files, hidden)
+    if job.get("harness"):
+        raise ValueError("unknown worker harness")
     deps = job.get("depends_on", {})
     if not isinstance(deps, dict) or not set(deps) <= set(files) or any(
             not isinstance(d, list) or not set(d) <= set(files) for d in deps.values()):
@@ -474,7 +479,7 @@ def main():
             print(json.dumps(dict(status="PLAN_REQUIRED", attempts=0,
                 reason="Use agenthub skill in the current chat; supply leader_plan and tasks")))
             return 2
-        if not job.get("managed") and len(job.get("tasks") or {}) > args.limit:
+        if not job.get("managed") and not job.get("harness") and len(job.get("tasks") or {}) > args.limit:
             parser.error("insufficient launch cap for requested output count")
         if job.get("tasks") and not job.get("outputs"):
             job["outputs"] = list(job["tasks"])

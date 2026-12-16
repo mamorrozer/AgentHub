@@ -9,6 +9,8 @@ from agenthub_workers.storage import atomic_write_json, path_lock, read_json
 ROLES = ("simple", "complex", "review", "plan")
 DS = "deepseek-v4.1-flash"
 BUILTINS = {
+    "doubao-dsflash": ("doubao", "person-deepseek-v4-1-flash-261017"),
+    "doubao-seed": ("doubao", "seed-2-2-preview"),
     "intl-flash": ("intl", "hy4flash-free"),
     "intl-deepseek": ("intl", DS),
     "cn-flash": ("cn", "hy4flash"),
