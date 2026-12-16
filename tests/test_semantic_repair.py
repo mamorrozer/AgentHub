@@ -68,4 +68,3 @@ class RepairTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 repair.outcomes(good, tests, "pkg.foo")
         self.assertFalse(repair.allowed(good, b"def f(n): return True", 1))
-

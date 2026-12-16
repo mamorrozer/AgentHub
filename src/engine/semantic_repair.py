@@ -242,4 +242,3 @@ def propose(source, tests, module, strategy):
             require(match is None, "ambiguous semantic repair for " + module)
             match = candidate
     return match
-
