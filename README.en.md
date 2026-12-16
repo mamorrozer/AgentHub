@@ -1,5 +1,5 @@
 <div align="center">
-  <a href="https://mamorrozer.github.io/AgentHub/?lang=en"><img width="100%" src="docs/website/assets/img/agenthub-cover.svg" alt="AgentHub · One leader. Many agents. Shared governance."></a>
+  <a href="https://mamorrozer.github.io/AgentHub/?lang=en"><img width="100%" src="docs/website/assets/img/agenthub-cover-en.svg" alt="AgentHub · Many agents. One local workspace."></a>
   <p><strong>Run checks locally, approve model tasks and review diffs, tests and artifacts in one Windows workbench.</strong></p>
   <p>
     <a href="START_HERE.md">Getting started</a> ·
@@ -130,4 +130,4 @@ See [Capabilities](docs/AGENTHUB_CAPABILITIES.md) for the full four-stage matrix
 
 - **Default offline and cost boundaries**: online workers are disabled by default with zero online budget; quota posture (`THIN_HUB` / `RECOVERY`) is advisory only, while `ADVISOR_QUOTA_CIRCUIT_OPEN` and `REWORK_CIRCUIT_BREAKER` perform real blocking.
 - **Local privilege boundary**: Local execution runs as the current Windows user; a local TTY approval is not an OS sandbox, and Windows VM / real-browser isolation still require separate acceptance.
-- **License and docs**: licensed under the [MIT license](LICENSE) (third-party attributions in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). See the [contribution guide](CONTRIBUTING.md), [known limitations](docs/KNOWN_LIMITATIONS.md), and [changelog](CHANGELOG.md).
+- **License and docs**: licensed under the [MIT license](LICENSE) (third-party attributions in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). See the [contribution guide](.github/CONTRIBUTING.md), [known limitations](docs/KNOWN_LIMITATIONS.md), and [changelog](CHANGELOG.md).

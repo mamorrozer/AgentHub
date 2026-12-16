@@ -1,28 +1,23 @@
-# AgentHub Module Map & Deep Repository Layout Governance
+# AgentHub repository map
 
-> Scope: `r17/a07-r2-deep-layout` (based on `r17/integration` `6a506de`, continuing `e6b39ca`, product version `0.6.1-preview-candidate`), extended by `r17/d06-product-layout` (showcase site moved into `docs/website/`).
-> Goal: Converge the GitHub repository root from **95 entries -> 26 entries** (72.6% reduction) so visitors immediately see `README.md` and the product showcase, while preserving 100% runtime stability, `VERSION.json` component contracts, `source_digest` integrity, release hygiene (`release_guard.py`), and AF05 data-root migration compatibility.
-
----
-
-## 1. Converged Root Directory Structure (26 Tracked Entries)
+## 1. Repository root (25 entries)
 
 ### Directories (10)
 | Directory | Purpose |
 |---|---|
-| `.github/` | GitHub Actions CI workflows (`offline.yml`, `release-check.yml`, `pages.yml`) |
+| `.github/` | Contribution guide and GitHub Actions CI workflows (`offline.yml`, `release-check.yml`, `pages.yml`) |
 | `adapters/` | External client & worker adapters (`adapters/antigravity/`, `adapters/client_integration/`) |
 | `config/` | Policies, MCP templates (`config/templates/`), N03 panel template (`config/panel/`), report templates (`config/report_templates/`), L05 fixtures (`config/fixtures/l05/`), N04 assets (`config/n04/{payloads,workflows,task_tools}`), `config/config.example.json` |
 | `docs/` | Active documentation, `docs/MODULE_MAP.md`, `docs/AGENTHUB_CAPABILITIES.md`, `docs/assets/`, `docs/leader/`, `docs/licenses/`, `docs/releases/`, `docs/archive/`, `docs/host_lifecycle_evidence/`, `docs/security_qualification/`, and the GitHub Pages showcase site `docs/website/` |
-| `scripts/` | Build (`build_release.py`), guard (`release_guard.py`), manifest (`build_version_manifest.py`), acceptance (`accept_candidate.py`), and secondary Windows launchers (`scripts/bin/*.cmd`) |
+| `scripts/` | Shared skill sources (`scripts/skills/agenthub/`), build (`build_release.py`), guard (`release_guard.py`), manifest (`build_version_manifest.py`), acceptance (`accept_candidate.py`), and secondary Windows launchers (`scripts/bin/*.cmd`) |
 | `src/` | All 34 core Python packages + `src/agenthub_roots.py` |
-| `tests/` | Core offline & regression test suite (`unittest`, Playwright browser regression) |
+| `tests/` | Acceptance harness (`tests/audit/`), core offline & regression test suite (`unittest`, Playwright browser regression) |
 | `tools/` | Operational bundles (`browser`, `l03`, `local_bridge`, `af05_migration`, `leader_connect`, `g02_benchmark`, `config_lint`, `engineering_ops`) |
 | `ui/` | Unified 8-view console frontend + `ui/devops/` static UI |
 | `wheels/` | Pinned offline Python wheels (`cryptography`, `cffi`, `pycparser`) |
 
-### Root Files (16)
-- **GitHub Landing & Governance**: `README.md`, `README.en.md`, `START_HERE.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `AGENTS.md`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `.gitignore`
+### Root Files (15)
+- **GitHub Landing & Governance**: `README.md`, `README.en.md`, `START_HERE.md`, `CHANGELOG.md`, `AGENTS.md`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `.gitignore`
 - **Identity & Dependencies**: `VERSION.json`, `requirements.lock`
 - **Python Authorities & Bootstrap**: `agenthub_data_root.py` (W06 single data-root authority anchored at install root), `sitecustomize.py` (automatic `sys.path` bootstrap for `src/` and `adapters/*/src`, preserving cross-version shadow detection)
 - **Headline Windows Launchers**: `install.cmd`, `start.cmd`, `agenthub-mcp.cmd` (15 secondary launchers live in `scripts/bin/*.cmd`; `build_release.py` materializes thin root forwarding `.cmd` shims in release ZIPs for 100% installed-copy backward compatibility)

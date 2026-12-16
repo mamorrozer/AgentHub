@@ -5,7 +5,7 @@
 ## 目录
 
 ```
-audit/r17_d07/
+tests/audit/r17_d07/
 ├── REPORT.md               # 验收报告（结论、方法与证据等级、发行阻断）
 ├── ACCEPTANCE_MATRIX.md    # 逐项矩阵（D07 / B07 / A12 / 发行）
 ├── FAILURES.md             # 缺陷：最小复现、严重性、根因
@@ -26,9 +26,9 @@ audit/r17_d07/
 ```powershell
 cd <候选或验收工作树>
 $env:PYTHONPATH="$PWD;$PWD\src"
-python -B -X utf8 -m audit.r17_d07.runner --out <evidence>\<bundle>
+python -B -X utf8 -m tests.audit.r17_d07.runner --out <evidence>\<bundle>
 # 或只跑部分
-python -B -X utf8 -m audit.r17_d07.runner --only P01,R02,D01 --out <dir>
+python -B -X utf8 -m tests.audit.r17_d07.runner --only P01,R02,D01 --out <dir>
 ```
 
 要求：CPython 3.12.x（`cryptography` 必需）；证据目录必须在仓库之外。

@@ -5,13 +5,13 @@ import json
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[4]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from audit.r17_d07.harness.env import CaseWorkspace, test_env  # noqa: E402
-from audit.r17_d07.harness import fixtures  # noqa: E402
-from audit.r17_d07.harness.mcp import MCPProcess  # noqa: E402
+from tests.audit.r17_d07.harness.env import CaseWorkspace, test_env  # noqa: E402
+from tests.audit.r17_d07.harness import fixtures  # noqa: E402
+from tests.audit.r17_d07.harness.mcp import MCPProcess  # noqa: E402
 
 
 def main() -> int:

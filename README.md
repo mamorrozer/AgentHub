@@ -1,5 +1,5 @@
 <div align="center">
-  <a href="https://mamorrozer.github.io/AgentHub/"><img width="100%" src="docs/website/assets/img/agenthub-cover.svg" alt="AgentHub · One leader. Many agents. Shared governance."></a>
+  <a href="https://mamorrozer.github.io/AgentHub/"><img width="100%" src="docs/website/assets/img/agenthub-cover.svg" alt="AgentHub · 本地优先的多 Agent 协作工作台"></a>
   <p><strong>在 Windows 上先跑本地检查，按需授权多个 Agent 执行任务，再逐项核对代码差异、测试和产物。</strong></p>
   <p>
     <a href="START_HERE.md">快速开始</a> ·
@@ -130,4 +130,4 @@ flowchart TB
 
 - **默认离线与成本边界**：在线 Worker 默认关闭且在线预算为零；额度姿态（`THIN_HUB` / `RECOVERY`）仅为建议，真正阻断的是 `ADVISOR_QUOTA_CIRCUIT_OPEN` 与 `REWORK_CIRCUIT_BREAKER`。
 - **本机权限边界**：Local 执行使用当前 Windows 用户权限，本机 TTY 审批不是操作系统沙箱，Windows VM 与真实浏览器隔离仍需单独验收。
-- **许可与文档**：本项目采用 [MIT 许可证](LICENSE)（第三方组件见[第三方声明](THIRD_PARTY_NOTICES.md)）。开发验证见[贡献指南](CONTRIBUTING.md)，已知限制见[已知限制](docs/KNOWN_LIMITATIONS.md)，版本变化见[变更记录](CHANGELOG.md)。
+- **许可与文档**：本项目采用 [MIT 许可证](LICENSE)（第三方组件见[第三方声明](THIRD_PARTY_NOTICES.md)）。开发验证见[贡献指南](.github/CONTRIBUTING.md)，已知限制见[已知限制](docs/KNOWN_LIMITATIONS.md)，版本变化见[变更记录](CHANGELOG.md)。
