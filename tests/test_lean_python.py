@@ -93,3 +93,55 @@ class PythonSubmit(unittest.TestCase):
         stats=econ.run_stats(self.root)
         self.assertEqual(stats["statuses"],dict(DELIVERY_BLOCKED=1,UNREADABLE=1,NO_SUMMARY=1))
         self.assertEqual(stats["blocked"],{"timeout":1})
+
+    def test_missing_new_suite_repaired_with_previous_edits(self):
+        folder=self.root/"run-incomplete"
+        folder.mkdir()
+        prompts=[]
+        def edit(work,model,prompt,timeout):
+            prompts.append(prompt)
+            if len(prompts)==1:
+                (work/"src/lib.py").write_text("def f(x): return abs(x)\n")
+            else:
+                self.assertIn("abs(x)",(work/"src/lib.py").read_text())
+                self.assertIn("缺少",prompt)
+                (work/"tests/new.py").write_text(NEW)
+            return "done",{}
+        with patch.object(lean_native,"launch",side_effect=edit):
+            row=run(folder,self.job,limit=2)
+            self.assertEqual(row["status"],"CHECK_EXIT_ZERO",row)
+            self.assertEqual(row["repairs"],1)
+            self.assertEqual(submit.receipt(folder,row)["tests"],2)
+            self.assertEqual(run(folder)["status"],"CHECK_EXIT_ZERO")
+        self.assertEqual(len(prompts),2)
+        self.assertIn("old.py",prompts[0])
+        self.assertIn("-p new.py",prompts[0])
+
+    def test_missing_suite_never_extends_budget(self):
+        for cap,limit in ((0,2),(1,1),(1,2)):
+            folder=self.root/f"run-incomplete-{cap}-{limit}"
+            folder.mkdir()
+            with patch.object(lean_native,"launch",return_value=("done",{})) as worker:
+                row=run(folder,dict(self.job,max_repairs=cap),limit=limit)
+                self.assertNotEqual(row["status"],"CHECK_EXIT_ZERO")
+                self.assertEqual(worker.call_count,min(limit,cap+1))
+                self.assertFalse((folder/"module-evidence.json").exists())
+
+    def test_interrupted_draft_checked_before_launch(self):
+        folder=self.root/"run-interrupted"
+        folder.mkdir()
+        write=lean_native.atomic_write_json
+        def stop_after_checkpoint(path,data):
+            write(path,data)
+            if path.name=="native.json" and data.get("draft"):
+                raise KeyboardInterrupt
+        with patch.object(lean_native,"launch",return_value=("done",{})), \
+             patch.object(lean_native,"atomic_write_json",side_effect=stop_after_checkpoint):
+            with self.assertRaises(KeyboardInterrupt):
+                run(folder,self.job,limit=2)
+        self.assertFalse((folder/"candidate"/"src/lib.py").exists())
+        (folder/"draft-0.json").write_text("{}")
+        with patch.object(lean_native,"launch") as worker:
+            result=run(folder)
+            worker.assert_not_called()
+            self.assertIn("draft changed",result["reason"])

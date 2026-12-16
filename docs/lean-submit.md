@@ -45,6 +45,21 @@ automatic chat callback. Preserve the run ID. Never submit a second copy on
 timeout. After a controller crash use --resume with that ID and inspect the
 resulting summary.json and module-evidence.json. Resuming a submit job refreshes delivery.json. Unknown launches remain charged.
 
+### Completing an incomplete SINGLE delivery
+
+For a new test under `tests/` omitted by a SINGLE worker, the controller
+saves the valid task edits in a local draft. The next repair starts from
+those edits after a hash check. It runs only if both the original launch
+budget and the repair cap allow it. An incomplete draft cannot become a
+candidate. A missing existing file, invalid output or changed draft still
+blocks delivery. Normal candidate checks and lead review remain required.
+
+Python workers receive the two exact unittest discovery patterns. This
+also covers suites whose filenames do not start with `test`. The controller
+checks each suite separately. The log reader counts standard unittest,
+pytest and CTest summaries together even when the outer command exits
+zero. CTest summary lines alone cannot establish individual skip counts.
+
 ## Shared lessons
 
 lean_lessons.py only includes short reviewed rules. Add a rule after a test can
@@ -95,6 +110,22 @@ unattributed bucket retains the old broad grouping. An unseen type uses the
 normal fallback subject to a recent quality stop. A rejected or taken-over
 task among the last two comparable verdicts prevents automatic delegation.
 Explicit modes still require all applicable checks.
+
+For C++ with a regression and a header/source pair or broader scope,
+compare TEAM and SINGLE separately. A recent comparable rejection in
+either mode stops automatic delegation. Risk-flagged cases keep TEAM or
+DIRECT. Broader scopes need at least two comparable SINGLE verdicts to
+consider SINGLE. A same-stem pair retains its one-match option. Rank
+eligible modes by savings minus their own threshold, preferring TEAM on
+a tie. Below threshold the lead handles the task. Cold starts keep the
+original fallback. These heuristics do not change Python or C11 worker
+counts or allow overriding independent review.
+
+`--explain` shows the evaluated mode and, when both qualify, the margins
+in percentage points. Replay uses the same selection before sweeping the
+base threshold. It excludes rows where the evaluated worker mode differs
+from the recorded one. See `unscored_reasons` for these exclusions,
+missing profiles, short local work, unsupported modes and missing matches.
 
 The primary cost proxy is uncached inputs plus outputs. Also calculate a
 sensitivity estimate by charging each arm the larger of their first

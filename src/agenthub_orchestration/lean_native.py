@@ -422,7 +422,12 @@ def execute(job, pool, files, hidden, invoke=None):
             if len(pool.events) + slots > pool.limit:
                 raise RuntimeError("native budget requires implementation and independent review")
             original = visible.copy()
-            if idx:
+            if state.get("draft"):
+                previous = read_json(folder/f"draft-{idx-1}.json")
+                if not set(previous) <= set(files) or digest(previous) != state["hashes"]:
+                    raise RuntimeError("native draft changed before repair")
+                original.update(previous)
+            elif idx:
                 previous = {name:(candidate/name).read_bytes().decode() for name in files}
                 if digest(previous) != state["hashes"]:
                     raise RuntimeError("native candidate changed before repair")
@@ -464,8 +469,13 @@ def execute(job, pool, files, hidden, invoke=None):
                         continue
                     raise
                 data = {}
+                missing = []
                 for name in files:
                     path = work/name
+                    if (single and name.startswith("tests/") and name not in original
+                            and not path.exists() and not path.is_symlink()):
+                        missing.append(name)
+                        continue
                     if not path.resolve().is_relative_to(work.resolve()) or not path.is_file() or not 0 < path.stat().st_size <= 2000000:
                         raise RuntimeError("missing or invalid native output: "+name)
                     data[name] = path.read_bytes().decode("utf8")
@@ -473,6 +483,16 @@ def execute(job, pool, files, hidden, invoke=None):
                     data.update(inspection["tests"])
                 if state.get("revision") and any(data[k]!=original[k] for k in files if k.startswith("tests/")):
                     raise RuntimeError("implementation repair changed frozen tests")
+                if missing:
+                    problem = "缺少新增测试文件，请保留已有实现并补齐：" + ", ".join(missing)
+                    if idx >= job.get("max_repairs", 1) or len(pool.events) + slots > pool.limit:
+                        raise RuntimeError(problem)
+                    # Never expose an incomplete draft as a candidate or skip verification.
+                    atomic_write_json(folder/f"draft-{idx}.json", data)
+                    state = dict(round=idx+1, phase="build", draft=True,
+                                 feedback=problem, hashes=digest(data))
+                    atomic_write_json(state_file, state)
+                    continue
                 if data == {k:original.get(k) for k in files}:
                     raise RuntimeError("native produced no changes")
                 materialize(candidate, {**visible, **data})

@@ -105,10 +105,46 @@ def _policy(rows, mode, floor=.15):
                 repair_limit=int(selected and saving>=.35))
 
 
-def _automatic_mode(scope):
-    # C11 and Python submit default to SINGLE. Only broad C++ changes
-    # default to TEAM. A required independent review bypasses learning.
-    return "TEAM" if scope=="multi" else "SINGLE"
+def _modes(scope):
+    # Only C++ with an existing regression supports adaptive team sizing.
+    return ("TEAM", "SINGLE") if scope in ("pair", "multi") else ("SINGLE",)
+
+
+def _select(scope, features, history, fallback):
+    """Select evidence before applying a savings floor, also during forward replay."""
+    candidates = {}
+    available = sum(len(rows) for rows in history.values())
+    detail = dict(scope=scope, family=features["family"], available=available)
+    for mode in _modes(scope):
+        rows = history.get(mode, [])
+        matched = _neighbors(rows, features)
+        legacy = rows and not any(r.get("features") for r in rows)
+        if legacy and (mode == fallback or len(_modes(scope)) == 1):
+            matched = rows
+            detail["legacy"] = True
+        if not matched:
+            if (mode == fallback or len(_modes(scope)) == 1) and any(not r["accepted"] for r in rows[-2:]):
+                return dict(detail, route="DIRECT", reason="recent quality rejection"), None
+            continue
+        plan = _policy(matched, mode)
+        if plan.get("reason") == "recent quality rejection":
+            return dict(detail, evaluated_mode=mode, **plan), matched
+        if mode == "SINGLE" and scope in ("pair", "multi"):
+            if features["risk"] or (scope == "multi" and len(matched) < 2):
+                continue
+        candidates[mode] = (plan, matched)
+    if not candidates:
+        reason = "no comparable task" if available else "no accepted comparison"
+        return dict(detail, route=fallback, reason=reason, samples=0), None
+    # Compare margins after sample and runtime penalties. TEAM wins ties.
+    def margin(mode):
+        plan = candidates[mode][0]
+        return round(plan["score_pct"] - plan["threshold_pct"], 2)
+    mode = max(candidates, key=margin)
+    plan, matched = candidates[mode]
+    if len(candidates) > 1:
+        detail["margins_pct"] = {m: margin(m) for m in candidates}
+    return dict(detail, evaluated_mode=mode, **plan), matched
 
 
 def decide(spec, fallback, root, *, gates=False):
@@ -122,24 +158,14 @@ def decide(spec, fallback, root, *, gates=False):
     if group=="no-baseline":
         return dict(route=fallback,reason="no existing regression")
     scope=("py-" if py else "c11-" if test.endswith(".c") else "")+group
-    mode=_automatic_mode(scope)
     features=profile(spec["goal"],len(spec.get("context",[])),spec.get("headers"),gates)
     records=read_json(root/"economy.json",{})
-    same={k:r for k,r in records.items() if r["scope"]==scope and r["mode"]==mode}
-    keys=sorted(same,key=lambda name:same[name]["sequence"])[-12:]
-    recent=list(_history(root,{name:same[name] for name in keys}))
-    detail=dict(scope=scope,family=features["family"],available=len(recent))
-    if not recent:
-        return dict(detail,route=fallback,reason="no accepted comparison")
-    matched=_neighbors(recent,features)
-    if matched:
-        return dict(detail,**_policy(matched,mode))
-    if not any(r.get("features") for r in recent):
-        return dict(detail,legacy=True,**_policy(recent[::-1],mode))
-    # Preserve a recent quality stop even when the task type is unseen.
-    if any(not r["accepted"] for r in recent[-2:]):
-        return dict(detail,route="DIRECT",reason="recent quality rejection")
-    return dict(detail,route=fallback,reason="no comparable task",samples=0)
+    history = {}
+    for mode in _modes(scope):
+        same = {k:r for k,r in records.items() if r["scope"]==scope and r["mode"]==mode}
+        keys = sorted(same,key=lambda name:same[name]["sequence"])[-12:]
+        history[mode] = list(_history(root,{name:same[name] for name in keys}))
+    return _select(scope, features, history, fallback)[0]
 
 
 def routing_stats(root):
@@ -147,19 +173,28 @@ def routing_stats(root):
     history=list(_history(root,read_json(root/"economy.json",{})))
     trials=[]
     buckets={}
+    reasons = Counter()
     for row in history:
-        automatic=_automatic_mode(row["scope"])
-        if row["mode"]!=automatic:
+        scope, mode = row["scope"], row["mode"]
+        if mode not in _modes(scope):
+            reasons["unsupported_mode"] += 1
             continue
-        past=buckets.get(row["scope"],[])
-        buckets[row["scope"]]=past[-11:]+[row]
-        if not row.get("features"):
-            continue
-        if row["features"]["size"]==0 and row["scope"].split("-")[-1] in ("one","pair"):
-            continue
-        neighbors=_neighbors(past,row["features"])
-        if neighbors:
-            trials.append((row,neighbors))
+        past = buckets.setdefault(scope, {})
+        features = row.get("features")
+        if not features:
+            reasons["missing_features"] += 1
+        elif features["size"] == 0 and scope in ("one","pair","py-one","c11-one","c11-pair"):
+            reasons["short_local"] += 1
+        else:
+            fallback = "DIRECT" if scope == "one" else _modes(scope)[0]
+            plan, neighbors = _select(scope, features, past, fallback)
+            if not neighbors:
+                reasons["no_match"] += 1
+            elif plan["evaluated_mode"] != mode:
+                reasons["unobserved_mode"] += 1
+            else:
+                trials.append((row,neighbors))
+        past[mode] = past.get(mode, [])[-11:] + [row]
     sweep=[]
     for floor in (.05,.15,.25):
         delegated=rejected=0
@@ -173,7 +208,7 @@ def routing_stats(root):
         sweep.append(dict(floor_pct=round(100*floor),delegated=delegated,quality_misses=rejected,
                           mean_saved_pct=round(saved*100/len(trials),2) if trials else None))
     return dict(comparisons=len(history),forward_matches=len(trials),unscored=len(history)-len(trials),
-                calibration="observational only",thresholds=sweep)
+                unscored_reasons=dict(reasons), calibration="observational only",thresholds=sweep)
 
 
 def learn(root, run_id, direct, delegated, result, accepted, *, takeover=False):

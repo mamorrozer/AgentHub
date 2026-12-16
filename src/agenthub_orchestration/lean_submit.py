@@ -160,7 +160,9 @@ def prepare(spec, strategy, root, *, resolve=False):
         tasks[test] = "新增独立 unittest 回归，覆盖契约和反例"
         return dict(goal=spec["goal"],language="python",mode="SINGLE",harness="native",
                     leader_plan=dict(strategy=strategy,risks="兼容旧接口，不改旧回归",
-                        acceptance="从副本根目录将 src 加入 Python 搜索路径，运行 python -m unittest discover -s tests"),
+                        acceptance="从副本根目录将 src 加入 Python 搜索路径，分别运行 "
+                        + " 和 ".join("python -m unittest discover -s tests -p "+Path(n).name
+                                     for n in (old,test))+"，每套至少执行一个未跳过的测试"),
                     inputs=inputs,tasks=tasks,baseline_test=old,workers=["doubao-dsflash"],
                     check=[sys.executable,"-I","-B","-c",_UNITTEST,Path(old).name,Path(test).name],
                     max_repairs=1,native_timeout=720)

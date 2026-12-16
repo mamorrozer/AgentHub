@@ -118,3 +118,55 @@ class LocalRouter(unittest.TestCase):
         self.assertEqual(self.choose()["route"], "DIRECT")
         self.assertIsNone(equal_start({},b))
         self.assertEqual(econ._gain(dict(saved=-.3, equal_start_saved=.2, accepted=True)), -.3)
+
+    def cpp(self, mode, gain, *, pair=False, risk=False, accepted=True):
+        goal=("atomic " if risk else "")+self.spec["goal"]
+        row=self.add(gain,goal=goal,accepted=accepted)
+        row.update(scope="pair" if pair else "multi", mode=mode,
+                   features=econ.profile(goal,0,True,False))
+        self.spec.update(headers=["include/a.hpp"],sources=["src/a.cpp" if pair else "src/b.cpp"],
+                         regression="tests/base.cpp",test="tests/new.cpp")
+        (self.root/"economy.json").write_text(json.dumps(self.rows))
+        return econ.decide(dict(self.spec,goal=goal),"TEAM",self.root)
+
+    def test_pair_uses_team_verdict_before_falling_back(self):
+        self.assertEqual(self.cpp("TEAM",.7,pair=True,accepted=False)["route"],"DIRECT")
+
+    def test_multi_requires_repeated_single_evidence(self):
+        self.assertEqual(self.cpp("SINGLE",.45)["route"],"TEAM")
+        self.assertEqual(self.cpp("SINGLE",.45)["route"],"SINGLE")
+        self.assertEqual(self.cpp("TEAM",.60)["route"],"TEAM")
+        self.assertEqual(self.cpp("TEAM",.45)["route"],"TEAM")
+        self.assertEqual(self.choose(independent=True)["route"],"TEAM")
+
+    def test_multi_no_downgrade_for_risk_or_quality_stop(self):
+        for _ in range(2):
+            self.assertEqual(self.cpp("SINGLE",.65,risk=True)["route"],"TEAM")
+        self.cpp("SINGLE",.7)
+        self.cpp("SINGLE",.7)
+        self.assertEqual(self.cpp("TEAM",.5,accepted=False)["route"],"DIRECT")
+
+    def test_replay_never_credits_unobserved_mode(self):
+        self.cpp("SINGLE",.6)
+        self.cpp("SINGLE",.6)
+        self.cpp("TEAM",.4)
+        self.cpp("SINGLE",.6)
+        replay=econ.routing_stats(self.root)
+        self.assertEqual(replay["forward_matches"],1)
+        self.assertEqual(replay["thresholds"][1]["mean_saved_pct"],60)
+        self.assertEqual(sum(replay["unscored_reasons"].values()),3)
+
+    def test_test_output_lesson(self):
+        from agenthub_orchestration.lean_lessons import lessons
+        self.assertIn("test-output",lessons("诊断 CTest 测试摘要"))
+        self.assertNotIn("test-output",lessons("fix queue"))
+
+    def test_risky_pair_keeps_review_and_tie_prefers_team(self):
+        self.assertEqual(self.cpp("SINGLE",.9,pair=True,risk=True)["route"],"TEAM")
+        self.assertEqual(self.cpp("SINGLE",.5,pair=True)["route"],"SINGLE")
+        choice=self.cpp("TEAM",.5,pair=True)
+        self.assertEqual(choice["route"],"TEAM")
+        self.assertEqual(choice["margins_pct"],{"TEAM":25,"SINGLE":25})
+
+    def test_single_rejection_does_not_trigger_unmeasured_team(self):
+        self.assertEqual(self.cpp("SINGLE",.6,accepted=False)["route"],"DIRECT")

@@ -3,6 +3,8 @@ import re
 
 # Only rules with a local reproducer. Do not carry project names or source to other jobs.
 RULES = (
+    ("test-output", r"pytest|unittest|ctest|测试摘要|test summary",
+     "混排多套测试摘要，交换失败与成功的顺序。外层退出码为零时仍核对失败、跳过、零测试及总数。"),
     ("fragment", r"分片|重组|fragment|reassembl",
      "验证乱序、重复和替换。构造校验和正确但元数据错误的帧，随后补齐原消息，核实内容与丢弃计数。"),
     ("state-transition", r"状态|切换|连续性|transition|retarget|调帧",

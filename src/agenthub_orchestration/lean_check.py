@@ -21,79 +21,67 @@ def _size(row):
 
 
 def compact(text: str, code: int) -> dict:
-    """Recognize unittest suites or pytest summaries. Other commands retain exit semantics."""
+    """Aggregate interleaved unittest, pytest and CTest summaries. Other commands retain exit semantics."""
     clean = re.sub(r"\x1b\[[0-9;]*m", "", text).replace("\r", "")
-    ctest_found = False
-    ctest_tests = ctest_failures = 0
-    kept = []
-    for line in clean.splitlines(keepends=True):
-        body = line.rstrip("\n")
+    tests = skipped = failures = errors = 0
+    found = passed = unverified = False
+    pending = None
+    for body in clean.splitlines():
         summary = re.fullmatch(
             r"[ \t]*(\d+)% tests passed, (\d+) tests failed out of (\d+)[ \t]*", body)
         if summary:
-            ctest_found = True
-            ctest_failures += int(summary.group(2))
-            ctest_tests += int(summary.group(3))
-        elif re.fullmatch(r"[ \t]*No tests were found!!![ \t]*", body):
-            ctest_found = True
-        else:
-            kept.append(line)
-    parse_text = "".join(kept)
-    tests = None
-    skipped = failures = errors = 0
-    passed = False
-    unverified = False
-    runs = list(re.finditer(r"(?m)^Ran (\d+) tests? in [\d.]+s\s*$", parse_text))
-    if len(runs) > 1:
-        totals = dict(tests=0, skipped=0, failures=0, errors=0)
-        statuses = set()
-        for i, run in enumerate(runs):
-            end = runs[i+1].start() if i+1 < len(runs) else len(parse_text)
-            part = compact(parse_text[run.start():end], 0)
-            for key in totals:
-                totals[key] += part[key]
-            statuses.add(part["status"])
-            if part["status"] == "UNVERIFIED":
+            found = True
+            failures += int(summary[2])
+            tests += int(summary[3])
+            passed |= int(summary[3]) > 0
+            continue
+        if re.fullmatch(r"[ \t]*No tests were found!!![ \t]*", body):
+            found = True
+            continue
+
+        summary = re.match(
+            r"^=*[ \t]*((?:\d+ (?:passed|failed|skipped|deselected|"
+            r"xfailed|xpassed|errors?|warnings?)(?:, )?)+|no tests ran) in [\d.]+s\b", body)
+        if summary:
+            found = True
+            counts = {k: int(v) for v, k in re.findall(r"(\d+) (\w+)", summary[1])}
+            seg_skipped = counts.get("skipped", 0) + counts.get("xfailed", 0)
+            seg_failures = counts.get("failed", 0)
+            seg_errors = counts.get("errors", 0) + counts.get("error", 0)
+            skipped += seg_skipped
+            failures += seg_failures
+            errors += seg_errors
+            tests += counts.get("passed", 0) + counts.get("xpassed", 0) + seg_skipped + seg_failures + seg_errors
+            passed |= counts.get("passed", 0) > 0
+            if counts.get("xpassed") and not counts.get("passed"):
                 unverified = True
-        tests, skipped = totals["tests"], totals["skipped"]
-        failures, errors = totals["failures"], totals["errors"]
-        passed = statuses <= {"PASS", "NO_TESTS_RAN"}
-    if len(runs) == 1:
-        tests = int(runs[0][1])
-        result = parse_text[runs[0].end():].strip().splitlines()
-        line = result[0] if result else ""
-        counts = dict(re.findall(r"([a-z ]+)=(\d+)", line))
-        counts = {k.strip(): int(v) for k, v in counts.items()}
-        skipped = counts.get("skipped", 0) + counts.get("expected failures", 0)
-        failures = counts.get("failures", 0) + counts.get("unexpected successes", 0)
-        errors = counts.get("errors", 0)
-        passed = bool(re.fullmatch(r"OK(?: \(.*\))?", line))
-        unverified = not passed and tests > skipped
-    elif not runs:
-        matches = re.findall(r"(?m)^=*\s*((?:\d+ (?:passed|failed|skipped|deselected|xfailed|xpassed|errors?|warnings?)(?:, )?)+|no tests ran) in [\d.]+s\b", parse_text)
-        if matches:
-            tests = skipped = failures = errors = 0
-            for summary in matches:
-                counts = {k: int(v) for v, k in re.findall(r"(\d+) (\w+)", summary)}
-                seg_skipped = counts.get("skipped", 0) + counts.get("xfailed", 0)
-                seg_failures = counts.get("failed", 0)
-                seg_errors = counts.get("errors", 0) + counts.get("error", 0)
-                skipped += seg_skipped
-                failures += seg_failures
-                errors += seg_errors
-                tests += counts.get("passed", 0) + counts.get("xpassed", 0) + seg_skipped + seg_failures + seg_errors
-                passed = passed or counts.get("passed", 0) > 0
-            unverified = tests > skipped and not passed and not failures and not errors
+            continue
 
-    ctest_success = ctest_found and ctest_tests > 0 and ctest_failures == 0
-    if ctest_found:
-        if tests is None:
-            tests = 0
-        tests += ctest_tests
-        failures += ctest_failures
-        if ctest_success and not unverified:
-            passed = True
+        # A unittest run needs its own result even if another runner passed.
+        run = re.fullmatch(r"Ran (\d+) tests? in [\d.]+s\s*", body)
+        if run:
+            found = True
+            unverified |= bool(pending)
+            pending = int(run[1])
+            tests += pending
+        elif pending is not None and body.strip():
+            result = body.strip()
+            counts = {k.strip(): int(v) for k, v in re.findall(r"([a-z ]+)=(\d+)", result)}
+            seg_skipped = counts.get("skipped", 0) + counts.get("expected failures", 0)
+            skipped += seg_skipped
+            failures += counts.get("failures", 0) + counts.get("unexpected successes", 0)
+            errors += counts.get("errors", 0)
+            if pending > seg_skipped:
+                if re.fullmatch(r"OK(?: \(.*\))?", result):
+                    passed = True
+                else:
+                    unverified = True
+            pending = None
 
+    if not found:
+        tests = None
+    if pending or unverified:
+        passed = False
     if code or errors or failures:
         status = "FAILED"
     elif tests is None:
