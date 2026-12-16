@@ -496,12 +496,12 @@ def main():
             from .lean_managed import workflow
             summary = workflow(folder)
         else:
-            summary = run(folder)
             request = read_json(folder/"request.json", {})
             if "economy" in request.get("job",{}) or request.get("job",{}).get("mode") in ("MIXED","RESOLVE"):
-                from .lean_submit import receipt
-                summary = receipt(folder,summary)
-                atomic_write_json(folder/"delivery.json",summary)
+                from .lean_submit import finalize
+                summary = finalize(folder)
+            else:
+                summary = run(folder)
     else:
         if args.job and not (args.goal or args.output or args.input):
             job = json.loads(args.job.read_text(encoding="utf-8-sig"))

@@ -265,12 +265,14 @@ def review_files(folder, visible, data):
         lines = difflib.unified_diff(visible.get(name, "").splitlines(True), text.splitlines(True),
                                      fromfile="a/"+name, tofile="b/"+name, n=2)
         parts[name] = "".join(line if line.endswith("\n") else line+"\n" for line in lines)
-    (folder/"review.patch").write_text("".join(parts.values()), encoding="utf8", newline="")
+    full = "".join(parts.values())
+    (folder/"review.patch").write_text(full, encoding="utf8", newline="")
     tests = [n for n in parts if Path(n).parts[0] == "tests"]
     if tests and len(tests) < len(parts):
         patch = "".join(v for k,v in parts.items() if k not in tests)
         (folder/"production.patch").write_text(patch, encoding="utf8", newline="")
-        return dict(first_read="production.patch", test_files=tests)
+        return dict(first_read="production.patch", test_files=tests,
+                    patch_hashes=digest({"production.patch":patch,"review.patch":full}))
     return {}
 
 
@@ -637,7 +639,9 @@ def execute(job, pool, files, hidden, invoke=None):
                 atomic_write_json(review_file, {"verdict":answer[:1200]})
             if answer.strip().upper() == "PASS":
                 compact = review_files(folder, visible, data)
+                patches = compact.pop("patch_hashes", None)
                 atomic_write_json(folder/"module-evidence.json", dict(check=info, sha256=digest(data),
+                                  patch_hashes=patches,
                                   inspected=bool(inspection), reviewed=not single, repairs=idx, routes=pool.native_routes,
                                   harness=job["harness"], differential=differential, compatibility=extra, matrix=matrix,
                                   project_checks=project_passed, lessons=list(experience), external_verification=external,

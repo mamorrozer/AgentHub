@@ -265,6 +265,7 @@ def receipt(folder, summary):
             from .lean_economy import blocked_category
             result["category"]=blocked_category(summary.get("reason"))
         return result
+    result["final_review"] = "REQUIRED"
     from .lean_native import digest
     proof = read_json(folder/"module-evidence.json")
     job = read_json(folder/"request.json")["job"]
@@ -273,6 +274,14 @@ def receipt(folder, summary):
     single = job.get("mode") == "SINGLE"
     if digest(data)!=proof["sha256"] or proof["check"]["exit_code"]:
         raise ValueError("invalid delivery evidence")
+    # Verify the same bytes that the lead will read, including original line endings.
+    patch = (folder/"production.patch").read_bytes().decode("utf8")
+    changes = None
+    if proof.get("patch_hashes") is not None:
+        changes = (folder/"review.patch").read_bytes().decode("utf8")
+        if digest({"production.patch":patch,"review.patch":changes}) != proof["patch_hashes"]:
+            raise ValueError("review patch changed after verification")
+        result["patches_verified"] = True
     c11=job.get("language")=="c11"
     if c11:
         if (not matrix or matrix["status"]!="PASS" or matrix["failed"] or matrix["total"]<10
@@ -317,7 +326,8 @@ def receipt(folder, summary):
         if (dispute["corrected"]!=digest({"acceptance.cpp":data[job["dispute_test"]]})
                 or matrix["ids_sha256"]!=dispute["case_set"]):
             raise ValueError("dispute proof mismatch")
-        changes = (folder/"review.patch").read_text(encoding="utf8")
+        if changes is None:
+            changes = (folder/"review.patch").read_text(encoding="utf8")
         lines = [x for x in changes.splitlines() if x.startswith(("+","-")) and not x.startswith(("+++","---"))]
         result.update(fixes=summary["fixes"],gates="original+matrix UBSan",review="review.patch")
         if len(changes)<=1800 and "CODE" not in summary["fixes"]:
@@ -331,29 +341,51 @@ def receipt(folder, summary):
             before[job["dispute_test"]]=job["dispute_source"]
         changed=[n for n,v in data.items() if v!=before.get(n)]
         counts = Counter()
+        production = []
         for name in changed:
             diff = difflib.unified_diff(before.get(name,"").splitlines(True),
                                         data[name].splitlines(True),n=0)
-            counts.update(line[:1] for line in islice(diff,2,None))
-        result.update(changed=len(changed),added=counts["+"],removed=counts["-"])
+            local = Counter()
+            lines = []
+            for line in islice(diff,2,None):
+                local[line[:1]] += 1
+                if line.startswith("@@ ") and len(lines) < 4:
+                    start = int(line.split("+",1)[1].split()[0].split(",")[0])
+                    lines.append(max(1,start))
+            counts.update(local)
+            if Path(name).parts[0] != "tests":
+                production.append(dict(path=name,added=local["+"],removed=local["-"],lines=lines))
+        result.update(changed=len(changed),added=counts["+"],removed=counts["-"],
+                      production_files=len(production))
+        if len(patch)>1000:
+            # The complete verified patch stays on disk. Bound lead context
+            # even with long paths, many files or hundreds of small hunks.
+            index = []
+            for item in sorted(production,key=lambda r: -(r["added"]+r["removed"])):
+                if len(index)<5 and len(json.dumps(index+[item]))<=720:
+                    index.append(item)
+            result["review_index"] = index
         attempts=read_json(folder/"attempts.json",[])
         if attempts:
             result["calls"]=dict(Counter(e["route"].split("/")[0] for e in attempts))
         if (folder/"decisions.json").is_file():
             result["decisions"]=dict(Counter(v["kind"] for v in read_json(folder/"decisions.json").values()))
-    patch = (folder/"production.patch").read_text(encoding="utf8")
     result["production"] = patch if len(patch)<=1000 else "see production.patch"
     return result
 
 
-def own(folder):
+def finalize(folder):
     from .lean import run
     try:
         result = receipt(folder,run(folder))
     except Exception as exc:
         result = dict(status="BLOCKED",run=folder.name,reason=str(exc)[:180])
     atomic_write_json(folder/"delivery.json",result)
-    return 0 if result["status"]=="CHECK_EXIT_ZERO" else 2
+    return result
+
+
+def own(folder):
+    return 0 if finalize(folder)["status"]=="CHECK_EXIT_ZERO" else 2
 
 
 def main(argv):

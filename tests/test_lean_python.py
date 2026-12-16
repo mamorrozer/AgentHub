@@ -1,3 +1,4 @@
+import sys
 import json
 import pathlib
 import subprocess
@@ -145,3 +146,64 @@ class PythonSubmit(unittest.TestCase):
             result=run(folder)
             worker.assert_not_called()
             self.assertIn("draft changed",result["reason"])
+
+    def finished(self):
+        folder=self.root/".agenthub-lean"/"run-receipt"
+        folder.mkdir(parents=True)
+        def edit(work,*args):
+            (work/"tests/new.py").write_text(NEW)
+            (work/"src/lib.py").write_text("def f(x): return abs(x)")
+            return "ok",{}
+        with patch.object(lean_native,"launch",side_effect=edit):
+            row=run(folder,dict(self.job,economy={"selected":"SINGLE"}),limit=2)
+        self.assertEqual(row["status"],"CHECK_EXIT_ZERO",row)
+        (folder/"delivery.json").write_text(json.dumps(submit.receipt(folder,row)))
+        return folder,row
+
+    def test_both_patches_checked_before_review(self):
+        folder,row=self.finished()
+        for name in ("production.patch","review.patch"):
+            path=folder/name
+            original=path.read_bytes()
+            path.write_text("obsolete")
+            with self.subTest(name=name),self.assertRaisesRegex(ValueError,"patch"):
+                submit.receipt(folder,row)
+            path.write_bytes(original)
+        self.assertIn("abs(x)",submit.receipt(folder,row)["production"])
+
+    def test_resume_replaces_stale_success_without_launching(self):
+        from agenthub_orchestration import lean
+        folder,row=self.finished()
+        path=folder/"candidate/src/lib.py"
+        original=path.read_bytes()
+        path.write_text("stale")
+        with patch.object(pathlib.Path,"home",return_value=self.root), \
+             patch.object(sys,"argv",["lean","--resume",folder.name]), \
+             patch.object(lean_native,"launch") as worker,patch("builtins.print"):
+            self.assertNotEqual(lean.main(),0)
+            delivery=json.loads((folder/"delivery.json").read_bytes())
+            self.assertEqual(delivery["status"],"BLOCKED")
+            self.assertNotIn("production",delivery)
+            self.assertEqual(json.loads((folder/"last-response.txt").read_bytes()),delivery)
+            path.write_bytes(original)
+            self.assertEqual(lean.main(),0)
+            self.assertEqual(json.loads((folder/"delivery.json").read_bytes())["status"],"CHECK_EXIT_ZERO")
+            worker.assert_not_called()
+
+    def test_large_patch_points_lead_to_production_lines_not_test_volume(self):
+        folder=self.root/"run-large"
+        folder.mkdir()
+        def edit(work,*args):
+            (work/"tests/new.py").write_text(NEW+"# tests\n"*400)
+            (work/"src/lib.py").write_text("def f(x): return abs(x)\n"+"# detail\n"*160)
+            return "ok",{}
+        with patch.object(lean_native,"launch",side_effect=edit):
+            row=run(folder,self.job,limit=1)
+        item=submit.receipt(folder,row)
+        self.assertEqual(item["final_review"],"REQUIRED")
+        self.assertTrue(item["patches_verified"])
+        self.assertEqual(item["production"],"see production.patch")
+        self.assertEqual(item["production_files"],1)
+        self.assertEqual(item["review_index"],[dict(path="src/lib.py",added=161,removed=1,lines=[1])])
+        self.assertNotIn("detail",json.dumps(item))
+        self.assertLess(len(json.dumps(item)),1100)

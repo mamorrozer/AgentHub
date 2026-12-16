@@ -303,3 +303,19 @@ success rate of one third or less. Within the same priority tier the
 smoothed check rate takes precedence once five checks exist, otherwise
 it is neutral. Explicit priorities, role filters and launch limits remain
 in effect. This history measures local checks, not operator acceptance.
+
+## Lead review on delivery and resume
+
+The controller records SHA-256 digests of the production and complete
+patches when it writes new split reviews. Delivery and resume check both
+patches against the recorded digests before reporting `patches_verified`.
+Legacy evidence without these hashes remains readable without that claim.
+A failed recheck replaces any previous success receipt with BLOCKED.
+The lead still owns final review even if a worker reviewed the output.
+
+For production diffs over 1,000 characters, `review_index` shows up to
+five changed production paths by line churn with up to four candidate
+line locations per path. The index has a 720-character JSON limit.
+`production_files` counts all changed production files. Inspect
+`production.patch` for the full production diff and `review.patch` for
+tests and production together. Neither patch is automatically applied.

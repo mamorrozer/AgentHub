@@ -292,8 +292,8 @@ def repair(pool,job,brief,visible,files,invoke):
         raise RuntimeError("independent review rejected dispute repair")
     materialize(folder/"candidate",candidate)
     matrix.update(exit_code=0,sha256=summary["corrected"])
-    review_files(folder,before,data)
+    patches = review_files(folder,before,data)
     atomic_write_json(folder/"module-evidence.json",dict(check=info,sha256=digest(data),
-                      reviewed=True,matrix=matrix,dispute=summary,repairs=int(bool(feedback))))
+                      patch_hashes=patches.get("patch_hashes"),reviewed=True,matrix=matrix,dispute=summary,repairs=int(bool(feedback))))
     return dict(status="CHECK_EXIT_ZERO",reviewed=True,repairs=int(bool(feedback)),
                 fixes=list(summary["by_line"].values()),outputs=files)
