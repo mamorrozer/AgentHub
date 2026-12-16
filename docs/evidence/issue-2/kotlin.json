@@ -1,0 +1,37 @@
+{
+  "run": "run-4drcr_uu",
+  "summary": {
+    "attempts": 1,
+    "failures": [],
+    "final_review": "REQUIRED",
+    "outputs": [
+      "Meal.kt"
+    ],
+    "planner": "current_chat",
+    "remaining": 0,
+    "repairs": 0,
+    "reviewed": false,
+    "seconds": 44.28,
+    "status": "CHECK_EXIT_ZERO"
+  },
+  "attempt": {
+    "prompt_chars": 446,
+    "role": "complex",
+    "round": 0,
+    "route": "doubao/person-deepseek-v4-1-flash-261017",
+    "seconds": 40.81,
+    "status": "ok",
+    "tools": {
+      "Edit": 1,
+      "Glob": 1,
+      "Read": 1
+    }
+  },
+  "tests": [
+    "8 public passed",
+    "2420 hidden passed"
+  ],
+  "sha256": {
+    "Meal.kt": "8dabcb9eab22b478317579181c76e9d7e517e54ef3a6ef782ded7ed29341ad2f"
+  }
+}
