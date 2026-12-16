@@ -19,37 +19,161 @@ def bucket(files, regression):
     return "multi"
 
 
-def decide(spec, fallback, root):
-    group = bucket(spec.get("headers", []) + spec.get("sources", []), spec.get("regression"))
+# Coarse attributes only. No text, path identifiers or embeddings in the ledger.
+_FAMILIES = (
+    ("mechanical", r"批量|改名|重命名|rename|机械替换"),
+    ("test-output", r"pytest|unittest|ctest|测试摘要|test summary"),
+    ("protocol", r"分片|重组|校验和|协议|编解码|fragment|crc16|protocol|codec"),
+    ("state", r"并发|队列|切换|状态机|重连|时序|queue|concurren|reconnect"),
+    ("numeric", r"计数|舍入|溢出|精度|百分|千分|延迟|latency|overflow|permille"),
+)
+_RISK = re.compile(r"并发|线程安全|时序|死锁|公共接口|数据竞争|溢出|concurren|atomic|overflow|public API",re.I)
+
+
+def profile(goal, context_count, has_headers, gates):
+    text=goal.strip()
+    family=next((key for key,pattern in _FAMILIES if re.search(pattern,text,re.I)),"general")
+    return dict(family=family,risk=bool(_RISK.search(text)),gates=bool(gates),
+                headers=bool(has_headers),context=min(3,context_count),
+                size=sum(len(text)>=n for n in (60,200,500)))
+
+
+def job_profile(job):
+    if not job.get("goal"):
+        return None
+    files=job["tasks"]
+    context=set(job.get("inputs",{}))-set(files)-{job.get("baseline_test")}
+    return profile(job["goal"],len(context),any(n.endswith((".hpp",".h")) for n in files),
+                   job.get("local_checks"))
+
+
+def _history(root, records):
+    # Backfill pre-profile labels in memory only. Never modify historic requests.
+    for name,row in sorted(records.items(),key=lambda item:item[1]["sequence"]):
+        if "features" not in row and re.fullmatch(r"run-[\w-]+",name):
+            try:
+                old=read_json(root/name/"request.json",{}).get("job",{})
+                row=dict(row,features=job_profile(old))
+            except (OSError,ValueError,KeyError,TypeError,AttributeError):
+                row=dict(row,features=None)
+        yield row
+
+
+def _distance(features, row):
+    other=row.get("features")
+    if not features or not other:
+        return None
+    if any(features[k]!=other[k] for k in ("gates","risk","family","headers")):
+        return None
+    return abs(features["context"]-other["context"])+abs(features["size"]-other["size"])
+
+
+def _neighbors(rows, features):
+    scored=[]
+    for row in rows:
+        distance=_distance(features,row)
+        if distance is not None and distance<=2:
+            scored.append((distance,row))
+    # Newer observations break ties. Never combine unknown and attributed data.
+    # Keep the two most recent comparable verdicts in the quality guard, even
+    # when five older exact matches would hide a slightly more distant failure.
+    recent = sorted(scored, key=lambda pair:-pair[1]["sequence"])[:2]
+    if any(not r["accepted"] for _,r in recent):
+        return [r for _,r in recent]
+    scored.sort(key=lambda pair:(pair[0],-pair[1]["sequence"]))
+    return [r for _,r in scored[:5]]
+
+
+def _gain(row):
+    value=min(row["saved"],row.get("equal_start_saved",row["saved"]))
+    return value if row["accepted"] else min(0,value)
+
+
+def _policy(rows, mode, floor=.15):
+    # Repeated unrelated successes must not cover up a takeover.
+    if any(not r["accepted"] for r in sorted(rows,key=lambda r:-r["sequence"])[:2]):
+        return dict(route="DIRECT",reason="recent quality rejection",samples=len(rows),repair_limit=0)
+    # A rejected output cannot earn positive savings. Include its measured cost.
+    gains=[_gain(r) for r in rows]
+    saving=min(median(gains),sum(gains)/len(gains))
+    slowdown=median(r["time_ratio"] for r in rows)
+    threshold=round(floor+(.10 if len(rows)==1 else 0)+(.10 if slowdown>4 else 0),2)
+    selected=saving>=threshold
+    return dict(route=mode if selected else "DIRECT",samples=len(rows),
+                median_saved_pct=round(100*median(gains),2),score_pct=round(100*saving,2),
+                threshold_pct=round(100*threshold,2),time_ratio=round(slowdown,2),
+                repair_limit=int(selected and saving>=.35))
+
+
+def _automatic_mode(scope):
+    # C11 and Python submit default to SINGLE. Only broad C++ changes
+    # default to TEAM. A required independent review bypasses learning.
+    return "TEAM" if scope=="multi" else "SINGLE"
+
+
+def decide(spec, fallback, root, *, gates=False):
+    group=bucket(spec.get("headers",[])+spec.get("sources",[]),spec.get("regression"))
     if spec.get("independent"):
-        return dict(route="TEAM", reason="independent gate required")
-    py = str(spec.get("test","")).endswith(".py")
-    if (group=="one" or (group=="pair" and not py)) and len(spec["goal"].strip()) < 60:
+        return dict(route="TEAM",reason="independent gate required")
+    test=str(spec.get("test",""))
+    py=test.endswith(".py")
+    if (group=="one" or (group=="pair" and not py)) and len(spec["goal"].strip())<60:
         return dict(route="DIRECT",reason="short local change")
-    if group == "no-baseline":
-        return dict(route=fallback, reason="no existing regression")
-    mode = "TEAM" if group == "multi" and not py else "SINGLE"
-    if py:
-        group="py-"+group
-    elif str(spec.get("test","")).endswith(".c"):
-        group="c11-"+group
-    records = read_json(root/"economy.json", {})
-    recent = [r for r in sorted(records.values(), key=lambda x:x["sequence"])
-              if r["scope"] == group and r["mode"] == mode][-12:]
+    if group=="no-baseline":
+        return dict(route=fallback,reason="no existing regression")
+    scope=("py-" if py else "c11-" if test.endswith(".c") else "")+group
+    mode=_automatic_mode(scope)
+    features=profile(spec["goal"],len(spec.get("context",[])),spec.get("headers"),gates)
+    records=read_json(root/"economy.json",{})
+    same={k:r for k,r in records.items() if r["scope"]==scope and r["mode"]==mode}
+    keys=sorted(same,key=lambda name:same[name]["sequence"])[-12:]
+    recent=list(_history(root,{name:same[name] for name in keys}))
+    detail=dict(scope=scope,family=features["family"],available=len(recent))
     if not recent:
-        return dict(route=fallback, reason="no accepted comparison")
+        return dict(detail,route=fallback,reason="no accepted comparison")
+    matched=_neighbors(recent,features)
+    if matched:
+        return dict(detail,**_policy(matched,mode))
+    if not any(r.get("features") for r in recent):
+        return dict(detail,legacy=True,**_policy(recent[::-1],mode))
+    # Preserve a recent quality stop even when the task type is unseen.
     if any(not r["accepted"] for r in recent[-2:]):
-        return dict(route="DIRECT", reason="recent quality rejection")
-    recent = [r for r in recent if r["accepted"]]
-    saving = median(r["saved"] for r in recent)
-    slowdown = median(r["time_ratio"] for r in recent)
-    # Avoid a large extrapolation from one good run. Prefer tokens over latency.
-    threshold = .25 if len(recent)==1 else .15
-    if slowdown > 4:
-        threshold += .10
-    return dict(route=mode if saving >= threshold else "DIRECT", scope=group,
-                samples=len(recent), median_saved_pct=round(100*saving,2),
-                time_ratio=round(slowdown,2), repair_limit=int(saving >= .35))
+        return dict(detail,route="DIRECT",reason="recent quality rejection")
+    return dict(detail,route=fallback,reason="no comparable task",samples=0)
+
+
+def routing_stats(root):
+    """Walk forward in ledger order. Only score a choice if both arms were measured."""
+    history=list(_history(root,read_json(root/"economy.json",{})))
+    trials=[]
+    buckets={}
+    for row in history:
+        automatic=_automatic_mode(row["scope"])
+        if row["mode"]!=automatic:
+            continue
+        past=buckets.get(row["scope"],[])
+        buckets[row["scope"]]=past[-11:]+[row]
+        if not row.get("features"):
+            continue
+        if row["features"]["size"]==0 and row["scope"].split("-")[-1] in ("one","pair"):
+            continue
+        neighbors=_neighbors(past,row["features"])
+        if neighbors:
+            trials.append((row,neighbors))
+    sweep=[]
+    for floor in (.05,.15,.25):
+        delegated=rejected=0
+        saved=0
+        for row,neighbors in trials:
+            plan=_policy(neighbors,row["mode"],floor)
+            if plan["route"]!="DIRECT":
+                delegated+=1
+                rejected+=int(not row["accepted"])
+                saved+=_gain(row)
+        sweep.append(dict(floor_pct=round(100*floor),delegated=delegated,quality_misses=rejected,
+                          mean_saved_pct=round(saved*100/len(trials),2) if trials else None))
+    return dict(comparisons=len(history),forward_matches=len(trials),unscored=len(history)-len(trials),
+                calibration="observational only",thresholds=sweep)
 
 
 def learn(root, run_id, direct, delegated, result, accepted, *, takeover=False):
@@ -88,13 +212,17 @@ def learn(root, run_id, direct, delegated, result, accepted, *, takeover=False):
         scope="c11-"+scope
     def counters(arm):
         return {key:arm.get(key) for key in ("input_tokens","cached_input_tokens","output_tokens",
-                                             "uncached_plus_output","seconds")}
-    row = dict(scope=scope,mode=report["mode"],accepted=accepted,
+                                             "uncached_plus_output","seconds","first_uncached_input")}
+    row = dict(scope=scope,mode=report["mode"],accepted=accepted,features=job_profile(job),
                outcome="accepted" if accepted else ("takeover" if takeover else "rejected"),
                controller=report["status"],attempts=summary.get("attempts"),repairs=summary.get("repairs"),
                direct=counters(a),delegated=counters(b),
                saved=1-b["uncached_plus_output"]/a["uncached_plus_output"],
                time_ratio=b["seconds"]/a["seconds"],pair=pair)
+    from .lean_compare import equal_start
+    adjusted = equal_start(a,b)
+    if adjusted is not None:
+        row["equal_start_saved"]=adjusted
     path = root/"economy.json"
     with path_lock(path):
         rows = read_json(path,{})

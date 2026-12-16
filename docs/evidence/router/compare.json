@@ -1,0 +1,35 @@
+{
+  "direct": {
+    "input_tokens": 196037,
+    "cached_input_tokens": 178066,
+    "output_tokens": 2948,
+    "seconds": 90.433,
+    "samples": 8,
+    "uncached_input": 17971,
+    "uncached_plus_output": 20919,
+    "first_uncached_input": 8946
+  },
+  "delegated": {
+    "input_tokens": 214146,
+    "cached_input_tokens": 205196,
+    "output_tokens": 962,
+    "seconds": 169.956,
+    "samples": 9,
+    "uncached_input": 8950,
+    "uncached_plus_output": 9912,
+    "first_uncached_input": 215
+  },
+  "reduction_percent": {
+    "uncached_plus_output": 52.62,
+    "input_tokens": -9.24,
+    "output_tokens": 67.37,
+    "seconds": -87.94
+  },
+  "billed_quota": null,
+  "equal_start_saved_pct": 10.88,
+  "learned": {
+    "scope": "py-one",
+    "mode": "SINGLE",
+    "accepted": true
+  }
+}

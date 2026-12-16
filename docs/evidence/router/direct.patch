@@ -1,0 +1,53 @@
+--- a/src/agenthub_orchestration/lean_check.py
++++ b/src/agenthub_orchestration/lean_check.py
+@@ -24 +24 @@
+-    """Recognize unittest suites or pytest summaries. Other commands retain exit semantics."""
++    """Recognize CTest alongside unittest or pytest. Other commands retain exit semantics."""
+@@ -30,3 +30,3 @@
+-    if len(runs) > 1:
+-        totals = dict(tests=0, skipped=0, failures=0, errors=0)
+-        statuses = set()
++    if runs:
++        tests = 0
++        passed = True
+@@ -35,18 +35,12 @@
+-            part = compact(clean[run.start():end], 0)
+-            for key in totals:
+-                totals[key] += part[key]
+-            statuses.add(part["status"])
+-        tests, skipped = totals["tests"], totals["skipped"]
+-        failures, errors = totals["failures"], totals["errors"]
+-        passed = statuses <= {"PASS", "NO_TESTS_RAN"}
+-    if len(runs) == 1:
+-        tests = int(runs[0][1])
+-        result = clean[runs[0].end():].strip().splitlines()
+-        line = result[0] if result else ""
+-        counts = dict(re.findall(r"([a-z ]+)=(\d+)", line))
+-        counts = {k.strip(): int(v) for k, v in counts.items()}
+-        skipped = counts.get("skipped", 0) + counts.get("expected failures", 0)
+-        failures = counts.get("failures", 0) + counts.get("unexpected successes", 0)
+-        errors = counts.get("errors", 0)
+-        passed = bool(re.fullmatch(r"OK(?: \(.*\))?", line))
+-    elif not runs:
++            total = int(run[1])
++            result = clean[run.end():end].strip().splitlines()
++            line = result[0] if result else ""
++            counts = {k.strip(): int(v) for k, v in re.findall(r"([a-z ]+)=(\d+)", line)}
++            seg_skipped = counts.get("skipped", 0) + counts.get("expected failures", 0)
++            tests += total
++            skipped += seg_skipped
++            failures += counts.get("failures", 0) + counts.get("unexpected successes", 0)
++            errors += counts.get("errors", 0)
++            if total > seg_skipped and not re.fullmatch(r"OK(?: \(.*\))?", line):
++                passed = False
++    else:
+@@ -65,0 +60,9 @@
++
++    # Scan the entire log once, including summaries before the first unittest suite.
++    ctest = (r"(?m)^[^\S\n]*(?:\d+% tests passed, (\d+) tests failed out of (\d+)"
++             r"|No tests were found!!!)[^\S\n]*$")
++    for summary in re.finditer(ctest, clean):
++        if tests is None or tests <= skipped:
++            passed = True
++        tests = (tests or 0) + int(summary[2] or 0)
++        failures += int(summary[1] or 0)

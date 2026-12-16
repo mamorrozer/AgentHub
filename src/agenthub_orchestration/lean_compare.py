@@ -48,12 +48,25 @@ def session(thread):
         return measure(stream)
 
 
+def equal_start(direct, team):
+    """Sensitivity only. Charge both arms the larger first uncached input."""
+    a,b=direct.get("first_uncached_input"),team.get("first_uncached_input")
+    if a is None or b is None:
+        return None
+    common=max(a,b)
+    base=direct["uncached_plus_output"]-a+common
+    if base:
+        return 1-(team["uncached_plus_output"]-b+common)/base
+
+
 def compare(direct, team):
     result = {}
     for key in ("uncached_plus_output", "input_tokens", "output_tokens", "seconds"):
         if direct[key]:
             result[key] = round(100*(1-team[key]/direct[key]), 2)
-    return dict(direct=direct, delegated=team, reduction_percent=result, billed_quota=None)
+    adjusted=equal_start(direct,team)
+    return dict(direct=direct, delegated=team, reduction_percent=result, billed_quota=None,
+                equal_start_saved_pct=None if adjusted is None else round(100*adjusted,2))
 
 
 def main(argv):

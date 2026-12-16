@@ -1,0 +1,8 @@
+{
+  "goal": "修复 AgentHub 的 lean_check.compact 忽略 CTest 摘要导致假通过的问题。识别标准整行“N% tests passed, F tests failed out of T”（允许首尾空白、ANSI、CRLF）和“No tests were found!!!”。同一日志可有多段 CTest，并可在 unittest 段之前或之后，或与 pytest 段混合；将 CTest 的总数与失败数叠加到原统计，每个 F>0 或命令非零均 FAILED。全部零用例为 NO_TESTS_RAN。CTest 只取摘要总数/失败数，不另解析跳过详情。保留原单框架行为、压缩字段和未知日志语义。无需处理 unittest 与 pytest 同时出现。新增 unittest 回归。",
+  "sources": [
+    "src/agenthub_orchestration/lean_check.py"
+  ],
+  "regression": "tests/test_lean_check.py",
+  "test": "tests/test_lean_ctest.py"
+}

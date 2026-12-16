@@ -427,6 +427,10 @@ def main():
     if sys.argv[1:2] == ["workers"]:
         from .lean_catalog import main as workers_main
         return workers_main(sys.argv[2:], Path.home() / ".agenthub-lean")
+    if sys.argv[1:] == ["stats","--routing"]:
+        from .lean_economy import routing_stats
+        print(json.dumps(routing_stats(Path.home()/".agenthub-lean"),separators=(",",":")))
+        return 0
     if sys.argv[1:] == ["stats","--runs"]:
         from .lean_economy import run_stats
         print(json.dumps(run_stats(Path.home()/".agenthub-lean"),separators=(",",":")))

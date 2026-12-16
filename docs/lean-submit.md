@@ -79,14 +79,35 @@ The local economy.json stores aggregate ratios, run identifier, pair hash,
 scope, verdict, both token counters, wall times and reported repair counts. Repeating the same label does not add another sample.
 Re-label only to correct a verdict. No raw source or chat enters that history.
 
-Scopes are one production path, paired header/source and broader changes.
-Tasks below 60 goal characters in small scopes stay local. On the last 12
-comparisons of the relevant mode and scope, require 25% median savings
-for one example or 15% thereafter, plus 10 percentage points above 4x elapsed
-time. A rejection in the last two samples favors direct execution. Permit a
-repair at 35% median savings. These are policy choices, not fitted constants.
-The proxy is uncached inputs plus outputs. Missing history falls back to the
-original routing. Independent review always wins over savings.
+Auto routing is local and makes no extra model calls. Run
+`AH.cmd submit brief.json --explain` for a decision without dispatch or
+`AH.cmd stats --routing` for an offline threshold sweep. These commands
+do not update labels. Independent checks take precedence. Small one-file
+or header/source tasks with goals under 60 characters stay local.
+
+Within a language, production scope and execution mode, consider the last
+12 paired verdicts. Match task family, risk flag, header presence and local
+check presence. Rank by the sum of differences in goal length bins
+(60/200/500) and context file count (capped at three). Keep up to five
+neighbors within distance two, preferring newer ties. Older requests can
+supply these coarse attributes locally without rewriting history. A wholly
+unattributed bucket retains the old broad grouping. An unseen type uses the
+normal fallback subject to a recent quality stop. A rejected or taken-over
+task among the last two comparable verdicts prevents automatic delegation.
+Explicit modes still require all applicable checks.
+
+The primary cost proxy is uncached inputs plus outputs. Also calculate a
+sensitivity estimate by charging each arm the larger of their first
+uncached inputs. Take the lower saving when both estimates exist. Failed
+delivery cannot earn savings. Use the lower of the mean and median.
+Require 25% for a single match or 15% thereafter, plus 10 percentage
+points if median runtime exceeds 4x. Permit a repair at 35% on a selected
+delegated route. These thresholds are heuristics. A replay tries base
+thresholds of 5%, 15% and 25% in chronological order with earlier labels
+only. It reports equal-weight savings vs direct on matched jobs, including
+zero for jobs left direct. It excludes cold starts and counts failed
+delegations separately. It does not auto-tune or estimate provider billing.
+See the [comparison and replay](evidence/router/README.md).
 
 ## WB plus native execution
 

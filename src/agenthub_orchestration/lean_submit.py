@@ -374,14 +374,14 @@ def main(argv):
         if c_brief(spec):
             if args.mode=="mixed" or args.reference or args.resolve or args.reconcile or not spec.get("regression"):
                 raise ValueError("C11 requires original regression and SINGLE or TEAM")
-            plan=decide(spec,"SINGLE",root)
+            plan=decide(spec,"SINGLE",root,gates=bool(args.gates))
         elif python_brief(spec):
             if (args.mode not in ("auto","single") or args.reference or args.resolve or args.reconcile
                     or spec.get("independent") or not spec.get("regression") or spec.get("headers")):
                 raise ValueError("Python submit requires original unittest and SINGLE capability")
-            plan=decide(spec,"SINGLE",root)
+            plan=decide(spec,"SINGLE",root,gates=bool(args.gates))
         else:
-            plan=decide(spec,fallback,root)
+            plan=decide(spec,fallback,root,gates=bool(args.gates))
         decision=plan["route"] if args.mode=="auto" else args.mode.upper()
         if args.gates and args.resolve:
             raise ValueError("--gates is incompatible with --resolve")
