@@ -1,6 +1,12 @@
 """Small independent file tasks. The calling leader owns the scope and checks."""
 import argparse
-from contextlib import closing
+import hashlib
+from graphlib import TopologicalSorter
+from agenthub_workers.budget import BudgetLedger, BudgetError
+from agenthub_workers.storage import path_lock, atomic_write_json, read_json
+from .lean_schedule import Schedule
+from .lean_check import compact
+from .lean_skills import select_skills
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 import json
@@ -22,6 +28,8 @@ def routes(role, hour, cheap, agy):
     first, second = (ds, hy) if hour in cheap else (hy, ds)
     result = [("cn", first), ("intl", hy + "-free"),
               ("opencode", "opencode/deepseek-v4.1-flash-free"), ("cn", second), ("intl", ds)]
+    if role == "complex":
+        result = [("cn", ds), ("cn", hy), result[1], result[4], result[2]]
     if role == "review":
         result = [("intl", hy + "-free"), ("cn", second), result[2], result[0], result[4]]
     result.sort(key=lambda pair: pair[0] == "opencode")
@@ -51,13 +59,22 @@ class Pool:
     def __init__(self, folder, limit, cheap=(), agy=None, call=invoke):
         self.limit, self.cheap, self.agy, self.call = limit, cheap, agy, call
         self.lock = threading.Lock()
-        self.events = []
         self.folder = folder
-        self.db = folder.parent / "cooldown.sqlite"
-        with closing(sqlite3.connect(self.db)) as db, db:
-            db.execute("create table if not exists cooldown (name primary key, until real)")
+        self.events = read_json(folder / "attempts.json", [])
+        self.schedule = Schedule(folder.parent / "cooldown.sqlite")
+        self.ledger = BudgetLedger(folder, limit, test_only=call is not invoke)
+        self.cache = read_json(folder / "steps.json", {})
+        self.started = time.monotonic()
 
     def ask(self, role, content, validate, offset=0):
+        key = hashlib.sha256(json.dumps([role, content], sort_keys=True).encode()).hexdigest()
+        if key in self.cache and validate(self.cache[key]):
+            return self.cache[key]
+        if any(e.get("key") == key and e["status"] == "started" for e in self.events):
+            raise RuntimeError("uncertain prior launch, inspect attempts.json")
+        skills = select_skills(content["goal"], role)
+        if skills:
+            content = dict(content, guidance=skills)
         prompt = json.dumps(content, ensure_ascii=False)
         if len(prompt) > 24000:
             raise ValueError("task context exceeds 24000 characters")
@@ -69,19 +86,30 @@ class Pool:
             order = [r for r in order if "/".join(r) not in used]
         if offset and role == "simple":
             order[0], order[1] = order[1], order[0]
-        for channel, model in order:
+        ordered = self.schedule.order(role, order)
+        ordered.sort(key=lambda pair: pair[0] == "opencode")
+        if content.get("feedback"):
+            failed = {e["route"] for e in self.events if e.get("path") == content.get("path")
+                      and e["status"] == "ok"}
+            ordered = [r for r in ordered if "/".join(r) not in failed]
+        for channel, model in ordered:
             name = channel + "/" + model
-            with self.lock, closing(sqlite3.connect(self.db)) as db, db:
+            with self.lock:
                 if channel == "agy" and any(e["route"].startswith("agy/") for e in self.events):
                     continue
                 if len(self.events) >= self.limit:
                     raise RuntimeError("request cap")
-                if db.execute("select 1 from cooldown where name=? and until>?",
-                              (name, time.time())).fetchone():
+                ticket = self.schedule.claim(channel, model, role)
+                if not ticket:
                     continue
-                event = dict(role=role, route=name, status="started")
+                task = dict(task_id=self.folder.name, plan_id="goal", step_id=key,
+                            run_id=self.folder.name, attempt_id=ticket)
+                self.ledger.reserve(task)
+                event = dict(role=role, route=name, status="started", key=key,
+                             ticket=ticket, path=content.get("path"), skills=list(skills), prompt_chars=len(prompt))
                 self.events.append(event)
                 self.save()
+                self.ledger.consume(task, reason="LOCAL_ATTEMPT_CHARGED_BEFORE_CALL")
             start = time.monotonic()
             try:
                 raw = self.call(channel, model, prompt, 20 if channel == "opencode" else 60)
@@ -93,23 +121,33 @@ class Pool:
                 status = exc.code
             except ValueError:
                 status = "invalid"
-            with self.lock, closing(sqlite3.connect(self.db)) as db, db:
+            with self.lock:
                 event.update(status=status, seconds=round(time.monotonic()-start, 2))
-                if status != "ok":
-                    delay = {"429": 900, "auth": 1800, "invalid": 30}.get(status, 120)
-                    db.execute("insert or replace into cooldown values (?,?)", (name, time.time()+delay))
+                self.schedule.finish(ticket, status, event["seconds"])
+                if status == "ok":
+                    self.cache[key] = value
+                    atomic_write_json(self.folder / "steps.json", self.cache)
                 self.save()
             if status == "ok":
                 return value
         raise RuntimeError("no available route")
 
     def save(self):
-        (self.folder / "attempts.json").write_text(json.dumps(self.events, indent=2), encoding="utf8")
+        atomic_write_json(self.folder / "attempts.json", self.events)
 
 
 def execute(job, pool):
     goal = job["goal"]
-    files = job["outputs"]
+    files = job.get("outputs")
+    if files is None:
+        proposal = pool.ask("plan", dict(goal=goal, inputs=list(job.get("inputs", {})),
+            instruction='Return only JSON {"tasks":{"relative filename":"requirements and acceptance"}} for 1-4 independent files. If essential information missing return {"question":"one question with recommendation"}.'),
+            lambda x: isinstance(x.get("tasks"), dict) and 1 <= len(x["tasks"]) <= 4 or
+            isinstance(x.get("question"), str) and x["question"].strip())
+        if proposal.get("question"):
+            return dict(status="QUESTION", question=proposal["question"][:400])
+        files = list(proposal["tasks"])
+        job = dict(job, tasks=proposal["tasks"])
     inputs = job.get("inputs", {})
     if not isinstance(goal, str) or not goal.strip() or not isinstance(files, list) or not 1 <= len(files) <= 4:
         raise ValueError("need goal and 1-4 independent outputs")
@@ -123,6 +161,17 @@ def execute(job, pool):
     check = job.get("check")
     if check and (not isinstance(check, list) or not all(isinstance(x, str) for x in check)):
         raise ValueError("check must be argv")
+    deps = job.get("depends_on", {})
+    if not isinstance(deps, dict) or not set(deps) <= set(files) or any(
+            not isinstance(d, list) or not set(d) <= set(files) for d in deps.values()):
+        raise ValueError("invalid dependencies")
+    graph = TopologicalSorter({name:deps.get(name, []) for name in files})
+    graph.prepare()
+    waves = []
+    while graph.is_active():
+        wave = graph.get_ready()
+        waves.append([(files.index(name), name) for name in wave])
+        graph.done(*wave)
     plan = job.get("tasks")
     def valid(tasks):
         return isinstance(tasks, dict) and tasks.keys() == set(files) and all(
@@ -139,7 +188,7 @@ def execute(job, pool):
     folder = pool.folder
     (folder / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf8")
     work = folder / "candidate"
-    work.mkdir()
+    work.mkdir(exist_ok=True)
     def write(name, text):
         path = work / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -150,7 +199,8 @@ def execute(job, pool):
     def produce(pair, feedback=""):
         i, name = pair
         context = {p: v for p, v in inputs.items() if p not in files or p == name}
-        role = "complex" if name in job.get("complex", []) else "simple"
+        context.update({path:results[path] for path in deps.get(name, [])})
+        role = "complex" if name in job.get("complex", []) or deps.get(name) else "simple"
         obj = pool.ask(role, dict(goal=goal, path=name, task=plan[name], inputs=context,
             previous=results.get(name), feedback=feedback,
             instruction='Return only JSON {"content":"complete requested file text"} without markdown. No tools.'),
@@ -158,19 +208,30 @@ def execute(job, pool):
         write(name, obj["content"])
         results[name] = obj["content"]
     with ThreadPoolExecutor(max_workers=2) as workers:
-        list(workers.map(produce, enumerate(files)))
+        for wave in waves:
+            list(workers.map(produce, wave))
     for round_id in range(2):
         feedback = ""
         if check:
-            with tempfile.TemporaryDirectory() as tmp:
-                shutil.copytree(work, tmp, dirs_exist_ok=True)
-                proc = subprocess.run(check, cwd=tmp, capture_output=True, timeout=90)
-            log = (proc.stdout + proc.stderr).decode("utf8", "replace")
-            (folder / f"check-{round_id}.txt").write_text(f"exit={proc.returncode}\n"+log, encoding="utf8")
-            if proc.returncode:
-                feedback = f"exit={proc.returncode}\n"+log[-1200:]
+            record = folder / f"verify-{round_id}.json"
+            if not record.exists():
+                atomic_write_json(record, {"state":"started"})
+                with tempfile.TemporaryDirectory() as tmp:
+                    shutil.copytree(work, tmp, dirs_exist_ok=True)
+                    proc = subprocess.run(check, cwd=tmp, capture_output=True, timeout=90)
+                log = (proc.stdout + proc.stderr).decode("utf8", "replace")
+                (folder / f"check-{round_id}.txt").write_text(f"exit={proc.returncode}\n"+log, encoding="utf8")
+                info = compact(log, proc.returncode)
+                atomic_write_json(record, dict(state="done", info=info))
+            saved = read_json(record)
+            if saved["state"] != "done":
+                raise RuntimeError("uncertain check; inspect work before retry")
+            info = saved["info"]
+            if info["exit_code"] or info["status"] in ("NO_TESTS_RAN", "UNVERIFIED", "FAILED"):
+                feedback = json.dumps(info, ensure_ascii=False)[:1200]
         if not feedback and job.get("review", True):
-            review = pool.ask("review", dict(goal=goal, requirements=plan, files=results,
+            review = pool.ask("review", dict(goal=goal, requirements=plan, files=results, iteration=round_id,
+                check_result=info if check else None,
                 instruction='Review correctness. Return only JSON {"ok":true} or {"ok":false,"reason":"specific bug"}.'),
                 lambda v: v.get("ok") is True or v.get("ok") is False and
                 isinstance(v.get("reason"), str) and v["reason"].strip())
@@ -180,46 +241,95 @@ def execute(job, pool):
             return dict(status="CHECK_EXIT_ZERO" if check else "CANDIDATE", outputs=files,
                         reviewed=job.get("review", True), repairs=round_id)
         if round_id == 0:
-            for pair in enumerate(files):
-                produce(pair, feedback)
+            for wave in waves:
+                for pair in wave:
+                    produce(pair, feedback)
     return dict(status="FAILED", reason=feedback[:300])
 
 
+def run(folder, job=None, limit=8, agy=None, call=invoke):
+    with path_lock(folder / "execution"):
+        manifest = folder / "request.json"
+        if manifest.exists():
+            request = read_json(manifest)
+            if job is not None and job != request["job"]:
+                raise ValueError("run already bound to another request")
+            job, limit, agy = request["job"], request["limit"], request["agy"]
+        elif job is None:
+            raise ValueError("unknown run")
+        else:
+            atomic_write_json(manifest, dict(job=job, limit=limit, agy=agy))
+        summary_file = folder / "summary.json"
+        if summary_file.exists():
+            summary = read_json(summary_file)
+            if summary["status"] != "BLOCKED":
+                return summary
+        pool = Pool(folder, limit, job.get("cheap_hours_hk", []), agy, call)
+        try:
+            summary = execute(job, pool)
+        except (RuntimeError, ValueError, OSError, KeyError, TypeError, sqlite3.Error,
+                subprocess.TimeoutExpired) as exc:
+            summary = dict(status="BLOCKED", reason=str(exc)[:200])
+        summary.update(attempts=len(pool.events), folder=str(folder),
+                       seconds=round(time.monotonic()-pool.started, 2),
+                       remaining=pool.ledger.snapshot()["available"],
+                       failures=[e["status"] for e in pool.events if e["status"] != "ok"])
+        atomic_write_json(summary_file, summary)
+        return summary
+
+
 def main():
+    import sys
+    if sys.argv[1:2] == ["check"]:
+        from .lean_check import main as check_main
+        return check_main(sys.argv[2:])
     parser = argparse.ArgumentParser()
     parser.add_argument("job", type=Path, nargs="?")
     parser.add_argument("--goal")
     parser.add_argument("--output", action="append")
     parser.add_argument("--input", action="append", default=[])
-    parser.add_argument("--limit", type=int, required=True, choices=range(1, 17))
+    parser.add_argument("--limit", type=int, default=8, choices=range(1, 9))
     parser.add_argument("--agy-model")
+    parser.add_argument("--resume")
     args = parser.parse_args()
-    if args.job and not (args.goal or args.output or args.input):
-        job = json.loads(args.job.read_text(encoding="utf-8-sig"))
-    elif not args.job and args.goal and args.output:
-        root = Path.cwd().resolve()
-        inputs = {}
-        for name in args.input:
-            path = (root / name).resolve()
-            if not path.is_relative_to(root) or path.stat().st_size > 24000:
-                parser.error("input outside project or over 24KB")
-            inputs[name] = path.read_text(encoding="utf-8-sig")
-        job = dict(goal=args.goal, outputs=args.output, inputs=inputs)
-    else:
-        parser.error("supply job.json or --goal with --output")
     root = Path.home() / ".agenthub-lean"
     root.mkdir(exist_ok=True)
-    folder = Path(tempfile.mkdtemp(dir=root, prefix="run-"))
-    pool = Pool(folder, args.limit, job.get("cheap_hours_hk", []), args.agy_model)
-    try:
-        summary = execute(job, pool)
-    except (RuntimeError, ValueError, OSError, KeyError, TypeError, subprocess.TimeoutExpired) as exc:
-        summary = dict(status="BLOCKED", reason=str(exc)[:200])
-    summary.update(attempts=len(pool.events), folder=str(folder),
-                   failures=[e["status"] for e in pool.events if e["status"] != "ok"])
-    (folder / "summary.json").write_text(json.dumps(summary, ensure_ascii=False), encoding="utf8")
-    print(json.dumps(summary, ensure_ascii=False))
-    return 0 if summary["status"] in ("CHECK_EXIT_ZERO", "CANDIDATE") else 1
+    if args.resume:
+        folder = root / args.resume
+        if folder.parent != root or not folder.name.startswith("run-") or not folder.is_dir():
+            parser.error("expected run-... identifier")
+        if args.job or args.goal or args.output or args.input or args.agy_model:
+            parser.error("resume uses the saved job")
+        if (folder / "managed.json").exists():
+            from .lean_managed import workflow
+            summary = workflow(folder)
+        else:
+            summary = run(folder)
+    else:
+        if args.job and not (args.goal or args.output or args.input):
+            job = json.loads(args.job.read_text(encoding="utf-8-sig"))
+        elif not args.job and args.goal:
+            project = Path.cwd().resolve()
+            inputs = {}
+            for name in args.input:
+                path = (project / name).resolve()
+                if not path.is_relative_to(project) or path.stat().st_size > 24000:
+                    parser.error("input outside project or over 24KB")
+                inputs[name] = path.read_text(encoding="utf-8-sig")
+            job = dict(goal=args.goal, outputs=args.output, inputs=inputs)
+        else:
+            parser.error("supply job.json or --goal")
+        if "cheap_hours_hk" not in job:
+            job["cheap_hours_hk"] = read_json(root / "policy.json", {}).get("cheap_hours_hk", [])
+        folder = Path(tempfile.mkdtemp(dir=root, prefix="run-"))
+        print("run_id=" + folder.name, file=sys.stderr, flush=True)
+        if job.get("managed") or len(job.get("outputs") or []) > 4:
+            from .lean_managed import workflow
+            summary = workflow(folder, job, args.agy_model)
+        else:
+            summary = run(folder, job, args.limit, args.agy_model)
+    print(json.dumps(summary, ensure_ascii=False, separators=(",", ":")))
+    return 0 if summary["status"] in ("CHECK_EXIT_ZERO", "CANDIDATE", "PASSED", "COMPLETED", "CANDIDATE_READY") else 1
 
 
 if __name__ == "__main__":

@@ -1,0 +1,116 @@
+"""Cross-process routing history and admission for local workers.
+
+Optional quota.json next to the database maps channel to observed_at and
+expires_at (Unix seconds) and integer remaining attempts. Writers should
+replace it atomically. A newer observation must already include earlier
+charges. Expired, unreadable or regressing supplied observations fail closed.
+Without an observation, concurrency and local cooldowns still apply.
+"""
+from contextlib import closing
+import json
+import math
+from pathlib import Path
+import sqlite3
+import time
+from uuid import uuid4
+
+
+DELAYS = {"429": 900, "timeout": 90, "model_not_found": 86400,
+          "auth": 1800, "invalid": 30, "missing": 3600}
+
+
+class Schedule:
+    def __init__(self, db: Path):
+        self.db = Path(db)
+        self.snapshot = self.db.with_name("quota.json")
+        with closing(sqlite3.connect(self.db)) as conn:
+            conn.executescript("""
+                CREATE TABLE IF NOT EXISTS cooldown(name PRIMARY KEY, until REAL);
+                CREATE TABLE IF NOT EXISTS lean_attempt(
+                    ticket TEXT PRIMARY KEY, channel TEXT, name TEXT, role TEXT,
+                    started REAL, status TEXT, seconds REAL);
+                CREATE INDEX IF NOT EXISTS lean_lookup ON lean_attempt(role,name,started);
+                CREATE INDEX IF NOT EXISTS lean_active ON lean_attempt(channel,status,started);
+                CREATE TABLE IF NOT EXISTS lean_quota(
+                    channel TEXT PRIMARY KEY, observed REAL, remaining INTEGER);
+            """)
+
+    def order(self, role, routes):
+        """Rank only within the caller's allowed routes, using recent per-role results."""
+        cutoff = time.time() - 86400
+        with closing(sqlite3.connect(self.db)) as conn:
+            def score(route):
+                history = conn.execute("""
+                    SELECT status FROM lean_attempt WHERE role=? AND name=?
+                    AND started>? AND status IS NOT NULL ORDER BY started DESC LIMIT 32
+                """, (role, "/".join(route), cutoff)).fetchall()
+                # Smoothed win rate. A tie retains the caller's cost preference.
+                return (1 + history.count(("ok",))) / (2 + len(history))
+            return sorted(routes, key=score, reverse=True)
+
+    def _debit(self, conn, channel, now):
+        try:
+            data = json.loads(self.snapshot.read_text(encoding="utf-8-sig"))
+        except FileNotFoundError:
+            data = {}
+        except (OSError, ValueError):
+            return False
+        if not isinstance(data, dict):
+            return False
+        previous = conn.execute("SELECT observed,remaining FROM lean_quota WHERE channel=?",
+                                (channel,)).fetchone()
+        if channel not in data:
+            return previous is None
+        value = data[channel]
+        if not isinstance(value, dict):
+            return False
+        start, end, remaining = (value.get(k) for k in ("observed_at", "expires_at", "remaining"))
+        if not all(type(t) in (int, float) and 0 < t < 1e12 and math.isfinite(t) for t in (start, end)):
+            return False
+        if not start <= now < end or type(remaining) is not int or not 0 <= remaining < 2**63:
+            return False
+        if previous:
+            if start < previous[0]:
+                return False
+            if start == previous[0]:
+                remaining = min(previous[1], remaining)
+        conn.execute("INSERT OR REPLACE INTO lean_quota VALUES (?,?,?)",
+                     (channel, start, max(0, remaining - 1)))
+        return remaining > 0
+
+    def claim(self, channel, model, role):
+        """Atomically reserve one attempt. Crashes release concurrency after 180s, not quota."""
+        name = channel + "/" + model
+        with closing(sqlite3.connect(self.db)) as conn, conn:
+            conn.execute("BEGIN IMMEDIATE")
+            now = time.time()
+            if conn.execute("SELECT 1 FROM cooldown WHERE name IN (?,?) AND until>?",
+                            (name, channel + "/*", now)).fetchone():
+                return None
+            active = conn.execute("""SELECT count(*) FROM lean_attempt
+                WHERE channel=? AND status IS NULL AND started>?""", (channel, now - 180)).fetchone()[0]
+            if active >= (2 if channel == "cn" else 1) or not self._debit(conn, channel, now):
+                return None
+            ticket = uuid4().hex
+            conn.execute("INSERT INTO lean_attempt VALUES (?,?,?,?,?,NULL,NULL)",
+                         (ticket, channel, name, role, now))
+            return ticket
+
+    def finish(self, ticket, status, seconds):
+        """Record a terminal result once. Never refund unknown provider charges."""
+        with closing(sqlite3.connect(self.db)) as conn, conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT channel,name FROM lean_attempt WHERE ticket=? AND status IS NULL",
+                               (ticket,)).fetchone()
+            if not row:
+                return False
+            conn.execute("UPDATE lean_attempt SET status=?, seconds=? WHERE ticket=?",
+                         (status, seconds, ticket))
+            if status != "ok":
+                channel, name = row
+                if status in ("auth", "429"):
+                    name = channel + "/*"
+                conn.execute("""INSERT INTO cooldown VALUES (?,?) ON CONFLICT(name)
+                    DO UPDATE SET until=max(until,excluded.until)""",
+                             (name, time.time() + DELAYS.get(status, 120)))
+            return True
