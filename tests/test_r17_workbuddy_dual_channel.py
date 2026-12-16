@@ -81,6 +81,9 @@ STRUCTURED_SCHEMA = {
 }
 
 
+# Exercise redaction with generated dummy data.
+SYNTHETIC_API_KEY = "sk-" + "dummy" * 5
+
 class _SyntheticOpenAIServer:
     """Configurable loopback HTTP server for deterministic tests."""
 
@@ -160,7 +163,7 @@ class _SyntheticOpenAIServer:
                     self._send(429, json.dumps({"error": {"message": "too many requests"}}).encode())
                     return
                 if mode == "server_500":
-                    self._send(500, json.dumps({"error": {"message": "internal error Bearer sk-abcdefghijklmnopqrstuv"}}).encode())
+                    self._send(500, json.dumps({"error": {"message": "internal error Bearer " + SYNTHETIC_API_KEY}}).encode())
                     return
                 if mode == "invalid_json":
                     self._send(200, b"not-json-at-all")
@@ -623,7 +626,7 @@ class TestWorkBuddyHttpModelAdapter(unittest.TestCase):
         self.assertEqual(ev_doc["http_evidence"]["http_status"], 500)
         # Raw secrets must never appear.
         raw_ev = http_ev_path.read_text(encoding="utf-8")
-        self.assertNotIn("sk-abcdefghijklmnopqrstuv", raw_ev)
+        self.assertNotIn(SYNTHETIC_API_KEY, raw_ev)
 
         # CLI Canary failure evidence saved outside temp dir before cleanup + redaction verified.
         cli_ev_path = durable_dir / "cli_fail_evidence.json"
