@@ -264,6 +264,15 @@ def execute(job, pool, files, hidden, invoke=None):
                 or not all(isinstance(a, str) and a for a in spec["check"])
                 or any(n.lower() == "acceptance.cpp" for n in [*files, *job.get("inputs", {})])):
             raise ValueError("invalid worker_acceptance or reserved acceptance.cpp")
+    dispute = job.get("mode")=="RESOLVE"
+    if dispute and (not spec or job.get("reference") or hidden or job.get("native_roles")
+            or job.get("inspect") or not job.get("baseline_test") or not job.get("dispute_source")
+            or job.get("dispute_test") not in files or job["dispute_test"] in job.get("inputs",{})
+            or job["baseline_test"] not in job.get("inputs",{}) or job["baseline_test"] in files
+            or set(files)-{job["dispute_test"]}-set(job.get("inputs",{}))
+            or not isinstance(job["dispute_source"],str) or len(job["dispute_source"])>18000
+            or set(job.get("workers",[]))!={"doubao-dsflash","cn-deepseek","intl-deepseek"}):
+        raise ValueError("invalid no-reference resolution job")
     mixed = job.get("mode") == "MIXED"
     if mixed:
         from . import lean_mixed
@@ -280,7 +289,7 @@ def execute(job, pool, files, hidden, invoke=None):
     pool.second_lane = single or mixed
     slots = 1 if single else 2
     roles = ({"complex"} if single else {"complex", "review"}) | ({"plan"} if job.get("inspect") or spec else set())
-    if mixed:
+    if mixed or dispute:
         roles = {"complex"}
     selection = job.get("native_roles", {})
     if (not isinstance(selection, dict) or not set(selection) <= roles or
@@ -315,6 +324,9 @@ def execute(job, pool, files, hidden, invoke=None):
             or not all(isinstance(arg,str) and arg for arg in compatibility)):
         raise ValueError("compatibility_check must be an argv list")
     brief = {k:job[k] for k in ("goal","leader_plan","tasks")}
+    if dispute:
+        from .lean_dispute import repair
+        return repair(pool,job,brief,visible,files,invoke)
     guides = select_skills(job["goal"], "complex")
     if guides:
         brief["guidance"] = guides
@@ -355,6 +367,12 @@ def execute(job, pool, files, hidden, invoke=None):
     state_file = folder/"native.json"
     state = read_json(state_file, {"round":0, "phase":"build", "feedback":""})
     candidate = folder/"candidate"
+    if mixed and state.get("revision"):
+        revised = read_json(folder/"acceptance-revised.json")
+        if (set(revised["tests"])!={"acceptance.cpp"} or revised["original"]!=suite["sha256"]
+                or digest(revised["tests"])!=state["revision"] or revised["sha256"]!=state["revision"]):
+            raise RuntimeError("revised acceptance checkpoint mismatch")
+        suite = revised
     while state["round"] <= job.get("max_repairs", 1):
         idx = state["round"]
         if state["phase"] == "build":
@@ -410,6 +428,8 @@ def execute(job, pool, files, hidden, invoke=None):
                     data[name] = path.read_bytes().decode("utf8")
                 if inspection:
                     data.update(inspection["tests"])
+                if state.get("revision") and any(data[k]!=original[k] for k in files if k.startswith("tests/")):
+                    raise RuntimeError("implementation repair changed frozen tests")
                 if data == {k:original.get(k) for k in files}:
                     raise RuntimeError("native produced no changes")
                 materialize(candidate, {**visible, **data})
@@ -449,6 +469,7 @@ def execute(job, pool, files, hidden, invoke=None):
             if not passed:
                 info = dict(status="COMPATIBILITY_FAILED", exit_code=extra["exit_code"])
         matrix = None
+        findings = []
         if passed and suite:
             key = f"matrix-{idx}"
             with tempfile.TemporaryDirectory() as tmp:
@@ -461,6 +482,16 @@ def execute(job, pool, files, hidden, invoke=None):
             atomic_write_json(folder/f"{key}.json", matrix)
             if matrix["status"] == "INVALID_CASES":
                 raise RuntimeError("invalid acceptance output; inspect suite or build")
+            if mixed and idx==0 and not job.get("reference") and matrix["status"]=="FAILED":
+                from .lean_dispute import resolve
+                fixed,decision,findings,matrix = resolve(
+                    pool,job,brief,{**visible,**data},suite["tests"]["acceptance.cpp"],matrix)
+                suite = dict(tests={"acceptance.cpp":fixed},sha256=decision["corrected"],
+                             original=suite["sha256"])
+                atomic_write_json(folder/"acceptance-revised.json",suite)
+                atomic_write_json(folder/"matrix-revised.json",matrix)
+                state["revision"] = suite["sha256"]
+                result = read_json(folder/"verify-replay.json")["info"]
             for earlier in range(idx):
                 previous = read_json(folder/f"matrix-{earlier}.json", {})
                 if previous and previous.get("ids_sha256") != matrix["ids_sha256"]:
@@ -475,6 +506,8 @@ def execute(job, pool, files, hidden, invoke=None):
         pool.schedule.verdict(implementation, str(idx), passed, files)
         if not passed:
             problem = json.dumps(info, ensure_ascii=False)[:850]
+            if findings:
+                problem = "仅修复生产实现，不更改测试。已独立复现：" + json.dumps(findings,ensure_ascii=False)[:1800]
             if info.get("exit_code") and str(info["exit_code"]) in hints:
                 problem += " " + hints[str(info["exit_code"])]
         else:
@@ -511,6 +544,7 @@ def execute(job, pool, files, hidden, invoke=None):
             if not answer.startswith("FIX"):
                 raise RuntimeError("independent review inconclusive")
             problem = answer[:850]
-        state = dict(round=idx+1, phase="build", feedback=problem, hashes=digest(data))
+        state = dict(round=idx+1, phase="build", feedback=problem, hashes=digest(data),
+                     revision=state.get("revision"))
         atomic_write_json(state_file, state)
     return dict(status="FAILED", reason=state["feedback"][:240])

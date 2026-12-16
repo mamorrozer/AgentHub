@@ -31,6 +31,7 @@ def install(home):
                     "9f1a84c8dd1bcea59f8b3cd9e42a8434ed6806d8534dcd148cff85d20e262a10",
                     "5e809a9bbbc6e161a573e2aec92728725f242e22343b8df03d2336203a472f4c",
                     "bda359689fb49cb28729066562562fee89cfce89d4b6fb71cc66dc42b3d41805",
+                    "e40a22328744001b5ae12a94e6838a54a9ccc6f1635773aaf634d1069490d6ff",
                     PREVIOUS, "8bc01907a060de26a779e708b4f400002712a65ca61c9ebd9830b3595c833ae4",
                     "cd56693808684b9105d02fc668d5eb20dcb84d7b54607a8f9095ab8b1e9d1fc5",
                 ):

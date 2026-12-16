@@ -95,6 +95,10 @@ int main() {
         "新API按需求已声明。用局部lambda、循环和小范围已知答案，另加极端样例，至少"
         +str(minimum)+"个不同输入，每个调用 check(布尔表达式) 一次。禁用assert、文件、系统调用、其他输出。"
         "每个不同输入检查完整结果而非字符串片段；禁止恒真条件、重复凑数。尽量900 tokens以内。"))
+    if job.get("reconcile"):
+        request["task"] += ("若返回紧凑 JSON 字符串，将关键边界用例分别独占一行，格式为 "
+                            'check(func(数字实参) == "完整预期"); 可用无捕获单行 lambda 构造输入。'
+                            "不减少其他测试或边界覆盖。")
     def generate(worker, payload):
         return _ask(pool,"plan",worker,payload,lambda x:"check(" in x["source"]
                     and "main(" not in x["source"] and "#include" not in x["source"]

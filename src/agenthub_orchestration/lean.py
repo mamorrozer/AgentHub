@@ -468,7 +468,7 @@ def main():
         else:
             summary = run(folder)
             request = read_json(folder/"request.json", {})
-            if request.get("job",{}).get("mode") == "MIXED":
+            if request.get("job",{}).get("mode") in ("MIXED","RESOLVE"):
                 from .lean_submit import receipt
                 summary = receipt(folder,summary)
                 atomic_write_json(folder/"delivery.json",summary)

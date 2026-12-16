@@ -98,3 +98,47 @@ Use `--mode single --external-verification` or set `external_verification: true`
 in a native SINGLE job. This replaces the compile-and-test prompt with an
 edit-only instruction. Only the controller is asked to run the configured
 check. It does not revoke shell capabilities. See docs/evidence/issue-2.
+
+## Resolving disputed C++ checks without a reference
+
+From the target root, submit once and wait for the receipt. For an existing
+WB matrix use the first command. For a new mixed job use the second.
+
+```powershell
+D:/AgentHub/AH.cmd submit brief.json --resolve acceptance.cpp --reconcile --strategy "Keep all inputs and old regression" --wait
+D:/AgentHub/AH.cmd submit brief.json --mode mixed --reconcile --strategy "Preserve old APIs" --wait
+```
+
+Use a trusted local matrix with numbered AH_CASE lines, exit 1 on assertion
+failure, at least 50 cases, and an explicit regression in the brief. The
+existing matrix stays outside the input list. The brief's test path must be
+new. The output there contains the revised matrix. In MIXED the revised
+matrix is separate from the implementation tests. Inspect acceptance-revised.json
+and matrix-revised.json in the run folder if needed. No project files are
+automatically replaced. Resume the same run with AH.cmd --resume run-ID.
+
+The default caps remain 4 attempts for RESOLVE and 6 for explicit MIXED.
+Choosing --reconcile at submission reserves up to 5 or 8 respectively.
+There is no increase on resume. A no-reference first-round MIXED matrix
+failure goes through the dispute check before production rework. Nonrepeatable
+failures, unsupported expressions, insufficient budget and uncertain answers
+stop the job. Passing jobs skip inference. Reference-backed jobs keep their
+original gates.
+
+Supported failing cases are up to ten isolated, one-line C++ string checks
+such as `check(render(make(1,2)) == expected);`. The contract must specify
+compact JSON object output in a fixed key order. Keep inputs self-contained.
+The probe compares actual and expected bytes and binds each difference to
+its failing case. Two WB Flash sessions on different routes independently
+derive outputs from the goal and input calls. Neither receives the patch,
+observations or old expectations. A bounded recheck only sees disputed calls
+and must quote the goal and match a whole proposed answer on that subset.
+The sessions can share systematic errors because the model family is the same.
+
+The controller can replace only a disputed expected value or remove the
+recognized always-true suffix from an inequality. It replays every case.
+Only confirmed code failures reach the implementer. The old regression,
+corrected matrix, review and delivery checks remain mandatory for RESOLVE.
+Read dispute.json, votes.json and optional recheck.json for local diagnostics.
+An independent holdout remains valuable. See edge-vision-rtsp-cpp
+evidence/disputes for a recorded run and offline replay.

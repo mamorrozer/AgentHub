@@ -34,7 +34,7 @@ def route(spec):
     return "TEAM"
 
 
-def prepare(spec, strategy, root):
+def prepare(spec, strategy, root, *, resolve=False):
     if not isinstance(strategy,str) or not strategy.strip():
         raise ValueError("supply lead strategy")
     groups = [("headers",r"include/(?:[\w-]+/)*[\w-]+\.hpp"),
@@ -68,6 +68,8 @@ def prepare(spec, strategy, root):
     checks = [check(test),check(test,san)]
     if old:
         checks.append(check(old))
+    if resolve:
+        checks = [check(old,san)]
     prefix = ["wsl.exe","--","bash","-c"]
     tasks = {n:"按契约最小修改" for n in spec.get("headers",[])+spec.get("sources",[])}
     tasks[test] = "独立 main，有效断言，禁用 assert 后仍生效"
@@ -123,6 +125,16 @@ def receipt(folder, summary):
     result.update(matrix=None if single else matrix["total"], reviewed=not single,
                   verified_files=len(data),mode=job.get("mode","TEAM"),
                   gates="Werror+UBSan"+("+original" if job.get("baseline_test") else ""))
+    if job.get("mode")=="RESOLVE":
+        dispute = proof["dispute"]
+        if (dispute["corrected"]!=digest({"acceptance.cpp":data[job["dispute_test"]]})
+                or matrix["ids_sha256"]!=dispute["case_set"]):
+            raise ValueError("dispute proof mismatch")
+        changes = (folder/"review.patch").read_text(encoding="utf8")
+        lines = [x for x in changes.splitlines() if x.startswith(("+","-")) and not x.startswith(("+++","---"))]
+        result.update(fixes=summary["fixes"],gates="original+matrix UBSan",review="review.patch")
+        if len(changes)<=1800 and "CODE" not in summary["fixes"]:
+            result["test_changes"]="\n".join(lines)
     patch = (folder/"production.patch").read_text(encoding="utf8")
     result["production"] = patch if len(patch)<=1800 else "see production.patch"
     return result
@@ -144,6 +156,8 @@ def main(argv):
     parser.add_argument("--strategy",default="")
     parser.add_argument("--mode",choices=["auto","single","team","mixed"],default="auto")
     parser.add_argument("--external-verification",action="store_true")
+    parser.add_argument("--resolve",type=Path)
+    parser.add_argument("--reconcile",action="store_true")
     parser.add_argument("--reference",type=Path)
     parser.add_argument("--explain",action="store_true")
     parser.add_argument("--wait",action="store_true")
@@ -154,6 +168,12 @@ def main(argv):
         root=Path.home()/".agenthub-lean"
         plan=decide(spec,route(spec),root)
         decision=plan["route"] if args.mode=="auto" else args.mode.upper()
+        if args.resolve:
+            if args.mode!="auto" or args.reference or not spec.get("regression"):
+                raise ValueError("--resolve needs original regression without reference or override")
+            decision="RESOLVE"
+        if args.reconcile and (decision not in ("MIXED","RESOLVE") or args.reference):
+            raise ValueError("--reconcile requires mixed or resolve without reference")
         if args.external_verification and decision!="SINGLE":
             raise ValueError("external verification requires single mode")
         if args.mode == "single" and (spec.get("independent") or not spec.get("regression")):
@@ -161,14 +181,20 @@ def main(argv):
         if args.explain or decision=="DIRECT":
             print(json.dumps(dict(plan,status=decision,attempts=0)))
             return 0
-        job=prepare(spec,args.strategy,Path.cwd())
+        job=prepare(spec,args.strategy,Path.cwd(),resolve=decision=="RESOLVE")
         job["economy"]=dict(plan,selected=decision)
-        if args.mode=="auto":
+        if args.mode=="auto" and decision!="RESOLVE":
             job["max_repairs"]=plan.get("repair_limit",1)
         if args.reference:
             if decision!="MIXED":
                 raise ValueError("--reference requires mixed")
             job["reference"]=reference_files(args.reference,job)
+        if decision=="RESOLVE":
+            if (not args.resolve.resolve().is_relative_to(Path.cwd()) or args.resolve.stat().st_size>18000
+                    or args.resolve.resolve() in {Path(n).resolve() for n in job["inputs"]}):
+                raise ValueError("expected separate local WB acceptance file")
+            job.update(mode=decision,workers=["doubao-dsflash","cn-deepseek","intl-deepseek"],
+                       dispute_test=spec["test"],dispute_source=args.resolve.read_text(encoding="utf8"))
         if decision=="MIXED":
             job.update(mode="MIXED",workers=["doubao-dsflash","cn-deepseek","intl-deepseek"])
         if decision=="SINGLE":
@@ -182,6 +208,11 @@ def main(argv):
     limit = 1+job["max_repairs"] if decision=="SINGLE" else 3+2*job["max_repairs"]
     if decision=="MIXED":
         limit += 1
+    if decision=="RESOLVE":
+        limit=4
+    if args.reconcile:
+        job["reconcile"]=True
+        limit+=1 if decision=="RESOLVE" else 2
     atomic_write_json(folder/"request.json",dict(job=job,limit=limit,agy=None))
     env=dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1]))
     flags=(subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP) if os.name=="nt" else 0
