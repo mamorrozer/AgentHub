@@ -30,11 +30,11 @@ _FAMILIES = (
 _RISK = re.compile(r"并发|线程安全|时序|死锁|公共接口|数据竞争|溢出|concurren|atomic|overflow|public API",re.I)
 
 
-def profile(goal, context_count, has_headers, gates):
+def profile(goal, context_count, has_headers, gates, ctest=False):
     text=goal.strip()
     family=next((key for key,pattern in _FAMILIES if re.search(pattern,text,re.I)),"general")
     return dict(family=family,risk=bool(_RISK.search(text)),gates=bool(gates),
-                headers=bool(has_headers),context=min(3,context_count),
+                headers=bool(has_headers),ctest=bool(ctest),context=min(3,context_count),
                 size=sum(len(text)>=n for n in (60,200,500)))
 
 
@@ -44,7 +44,7 @@ def job_profile(job):
     files=job["tasks"]
     context=set(job.get("inputs",{}))-set(files)-{job.get("baseline_test")}
     return profile(job["goal"],len(context),any(n.endswith((".hpp",".h")) for n in files),
-                   job.get("local_checks"))
+                   job.get("local_checks"), job.get("ctest"))
 
 
 def _history(root, records):
@@ -62,6 +62,8 @@ def _history(root, records):
 def _distance(features, row):
     other=row.get("features")
     if not features or not other:
+        return None
+    if features.get("ctest",False) != other.get("ctest",False):
         return None
     if any(features[k]!=other[k] for k in ("gates","risk","family","headers")):
         return None
@@ -118,7 +120,7 @@ def _select(scope, features, history, fallback):
     for mode in _modes(scope):
         rows = history.get(mode, [])
         matched = _neighbors(rows, features)
-        legacy = rows and not any(r.get("features") for r in rows)
+        legacy = rows and not features.get("ctest") and not any(r.get("features") for r in rows)
         if legacy and (mode == fallback or len(_modes(scope)) == 1):
             matched = rows
             detail["legacy"] = True
@@ -147,7 +149,7 @@ def _select(scope, features, history, fallback):
     return dict(detail, evaluated_mode=mode, **plan), matched
 
 
-def decide(spec, fallback, root, *, gates=False):
+def decide(spec, fallback, root, *, gates=False, ctest=False):
     group=bucket(spec.get("headers",[])+spec.get("sources",[]),spec.get("regression"))
     if spec.get("independent"):
         return dict(route="TEAM",reason="independent gate required")
@@ -158,7 +160,7 @@ def decide(spec, fallback, root, *, gates=False):
     if group=="no-baseline":
         return dict(route=fallback,reason="no existing regression")
     scope=("py-" if py else "c11-" if test.endswith(".c") else "")+group
-    features=profile(spec["goal"],len(spec.get("context",[])),spec.get("headers"),gates)
+    features=profile(spec["goal"],len(spec.get("context",[])),spec.get("headers"),gates,ctest)
     records=read_json(root/"economy.json",{})
     history = {}
     for mode in _modes(scope):
@@ -227,8 +229,27 @@ def routing_stats(root):
                 saved+=_gain(row)
         sweep.append(dict(floor_pct=round(100*floor),delegated=delegated,quality_misses=rejected,
                           mean_saved_pct=round(saved*100/len(trials),2) if trials else None))
-    return dict(comparisons=len(history),forward_matches=len(trials),unscored=len(history)-len(trials),
+    by_stage = {}
+    for row in history:
+        by_stage.setdefault(row.get("stage","candidate"),[]).append(row)
+    return dict(by_stage={name:paired_cost(rows) for name,rows in by_stage.items()},
+                comparisons=len(history),forward_matches=len(trials),unscored=len(history)-len(trials),
                 paired=paired_cost(history), unscored_reasons=dict(reasons), calibration="observational only",thresholds=sweep)
+
+
+def _applied(folder, report):
+    if not report.get("review_id") or not report.get("ctest"):
+        return False
+    plan = report["ctest"]
+    for path in folder.glob("apply-*.json"):
+        row = read_json(path)
+        check = row.get("check",{})
+        if (row.get("status") == "APPLIED" and row.get("review_id") == report["review_id"]
+                and row.get("ctest") == plan and "CMakeLists.txt" in row.get("files",[])
+                and check.get("status") == "PASS" and check.get("exit_code") == 0
+                and check.get("ctest_passed") == [plan["after"],plan["target"]]):
+            return True
+    return False
 
 
 def learn(root, run_id, direct, delegated, result, accepted, *, takeover=False):
@@ -255,6 +276,8 @@ def learn(root, run_id, direct, delegated, result, accepted, *, takeover=False):
         report = receipt(folder,summary)
         if report["status"] != "CHECK_EXIT_ZERO":
             raise ValueError("incomplete controller run")
+    if accepted and job.get("ctest") and not _applied(folder, report):
+        raise ValueError("missing approved project application and named CTest results")
     a,b = result["direct"],result["delegated"]
     if a["uncached_plus_output"]<=0 or b["uncached_plus_output"]<=0 or min(a["seconds"],b["seconds"])<=0:
         raise ValueError("invalid comparison counters")
@@ -269,6 +292,7 @@ def learn(root, run_id, direct, delegated, result, accepted, *, takeover=False):
         return {key:arm.get(key) for key in ("input_tokens","cached_input_tokens","output_tokens",
                                              "uncached_plus_output","seconds","first_uncached_input","tool_calls")}
     row = dict(scope=scope,mode=report["mode"],accepted=accepted,features=job_profile(job),
+               stage="project_ctest" if job.get("ctest") else "candidate",
                outcome="accepted" if accepted else ("takeover" if takeover else "rejected"),
                controller=report["status"],attempts=summary.get("attempts"),repairs=summary.get("repairs"),
                direct=counters(a),delegated=counters(b),

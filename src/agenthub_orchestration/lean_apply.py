@@ -68,7 +68,61 @@ def _write(path, expected, value):
         staged.unlink(missing_ok=True)
 
 
-def _verify(root, folder, command, timeout):
+def registration(source, baseline, test):
+    """Mirror an existing two-argument test helper, never invent build commands."""
+    if not all(isinstance(n,str) and re.fullmatch(r"tests/[A-Za-z_]\w*\.(?:cpp|c)",n,re.ASCII)
+               for n in (baseline,test)):
+        raise ValueError("--ctest requires named C/C++ test sources")
+    old, new = Path(baseline).stem, Path(test).stem
+    if old == new or re.search(r"(?<![\w-])"+re.escape(new)+r"(?![\w-])",source,re.I):
+        raise ValueError("new CTest target already mentioned")
+    matches = list(re.finditer(
+        r"(?m)^([ \t]*)([A-Za-z_]\w*)\([ \t]*"+re.escape(old)+r"[ \t]+"+
+        re.escape(baseline)+r"[ \t]*\)[ \t]*(\r?\n|$)", source))
+    if len(matches)!=1:
+        raise ValueError("need one unambiguous CMake test registration")
+    match=matches[0]
+    indent,helper,ending=match.groups()
+    if not re.fullmatch(r"add_\w+_test", helper, re.I):
+        raise ValueError("unsupported CMake test helper")
+    if not re.search(r"(?im)^[ \t]*(?:function|macro)\([ \t]*"+re.escape(helper)+r"[ \t]", source):
+        raise ValueError("test helper must be declared in root CMakeLists.txt")
+    line=f"{helper}({new} {test})"
+    insert=(("" if ending else "\n")+indent+line+ending)
+    return dict(after=old, target=new, insert=line), source[:match.end()]+insert+source[match.end():]
+
+
+def bind_ctest(spec, root):
+    path=root/"CMakeLists.txt"
+    if path.is_symlink() or not path.is_file() or path.stat().st_size>256000:
+        raise ValueError("missing or oversized CMakeLists.txt")
+    source=path.read_bytes().decode("utf8")
+    plan,_=registration(source,spec.get("regression"),spec.get("test"))
+    return dict(original=source, test=spec["test"]),plan
+
+
+def _required_tests(text, names):
+    # Only count names in complete, zero-failure CTest runs. A log may
+    # contain several suites or another framework's successful summary.
+    passed = set()
+    pending = []
+    for line in re.sub(r"\x1b\[[0-9;]*m", "", text).splitlines():
+        match = re.fullmatch(
+            r"[ \t]*(\d+)/(\d+)\s+Test\s+#(\d+):\s+([\w-]+)\s+\.+\s+Passed\s+[\d.]+\s+sec\s*",line)
+        if match:
+            pending.append((int(match[1]),int(match[2]),int(match[3]),match[4]))
+            continue
+        summary = re.fullmatch(r"\s*100% tests passed, 0 tests failed out of (\d+)\s*",line)
+        if summary:
+            total = int(summary[1])
+            if (total == len(pending) and all(row[1]==total and 1<=row[0]<=total for row in pending)
+                    and len({r[0] for r in pending})==total and len({r[2] for r in pending})==total):
+                passed.update(row[3] for row in pending)
+            pending.clear()
+    return sorted(set(names)-passed)
+
+
+def _verify(root, folder, command, timeout, required=()):
     start = time.monotonic()
     with tempfile.NamedTemporaryFile(dir=folder.parent, prefix="check-", suffix=".log", delete=False) as log:
         code, reason = _run(command, root, log, timeout)
@@ -84,8 +138,14 @@ def _verify(root, folder, command, timeout):
             r"(?im)^.*(?:\*\*\*Skipped|\*\*\*Not Run|The following tests did not run:)", text):
         info["status"] = "UNVERIFIED"
         info["diagnostics"] = ["CTest reported skipped or unexecuted cases"]
+    if required and info["status"] == "PASS":
+        missing = _required_tests(text, required)
+        if missing:
+            info.update(status="UNVERIFIED",diagnostics=["missing passing CTest: "+", ".join(missing)])
     result = {key:info[key] for key in ("status","exit_code","tests","failures","errors","skipped")}
     result.update(log=str(path), sha256=checksum, seconds=round(time.monotonic()-start, 2))
+    if required and result["status"] == "PASS":
+        result["ctest_passed"] = list(required)
     if reason:
         result["status"] = reason
     if result["status"] != "PASS":
@@ -107,6 +167,14 @@ def handoff(folder, project, reviewed=None, command=(), timeout=600):
             raise ValueError("requires native submit with original regression")
         frozen = {**job["inputs"], **job.get("local_files", {})}
         tasks = job["tasks"]
+        required = ()
+        if job.get("ctest"):
+            cmake = job["ctest"]
+            if "CMakeLists.txt" in frozen or "CMakeLists.txt" in tasks or cmake["test"] not in tasks:
+                raise ValueError("invalid CTest scope")
+            frozen["CMakeLists.txt"] = cmake["original"]
+            plan, updated = registration(cmake["original"],job["baseline_test"],cmake["test"])
+            required = (plan["after"],plan["target"])
         names = sorted(set(frozen) | set(tasks))
         if len(set(n.casefold() for n in names)) != len(names):
             raise ValueError("duplicate paths")
@@ -125,13 +193,19 @@ def handoff(folder, project, reviewed=None, command=(), timeout=600):
             raise ValueError("candidate changed")
         before = {n:frozen[n].encode() if n in frozen else None for n in names}
         after = {**before, **outputs}
+        if required:
+            after["CMakeLists.txt"] = updated.encode()
         changes = [n for n in names if before[n] != after[n]]
         if not changes:
             raise ValueError("empty change")
         result = dict(run=folder.name, review_id=key, files=changes)
+        if required:
+            result["ctest"] = plan
         command_hash = hashlib.sha256(json.dumps(list(command)).encode()).hexdigest()
         previous = read_json(record,{})
         resuming = previous.get("status") == "PENDING" and previous.get("review_id") == key
+        if resuming and reviewed and command_hash != previous.get("command_sha256"):
+            raise ValueError("different command for pending project check")
         current = {n:_read(path) for n,path in paths.items()}
         if current == after and previous.get("status") == "APPLIED" and previous.get("review_id") == key:
             if reviewed and command_hash != previous.get("command_sha256"):
@@ -154,7 +228,7 @@ def handoff(folder, project, reviewed=None, command=(), timeout=600):
                     written.append(n)
             if any(_read(paths[n]) != after[n] for n in names):
                 raise ValueError("project drift before checks")
-            result["check"] = _verify(root, folder, command, timeout)
+            result["check"] = _verify(root, folder, command, timeout, required)
             if any(_read(_path(root,n)) != after[n] for n in names):
                 raise ValueError("project drift during checks")
             if result["check"]["status"] == "PASS":

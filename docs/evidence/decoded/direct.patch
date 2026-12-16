@@ -1,0 +1,20 @@
+--- a/src/metrics.cpp
++++ b/src/metrics.cpp
+@@ -21,0 +22,10 @@
++std::string decoded_count(uint64_t captured, uint64_t skipped) {
++    if (captured <= std::numeric_limits<uint64_t>::max() - skipped) {
++        return std::to_string(captured + skipped);
++    }
++    // Split off the units digit so the remaining sum and carry fit in uint64_t.
++    const uint64_t units = captured % 10 + skipped % 10;
++    const uint64_t tens = captured / 10 + skipped / 10 + units / 10;
++    return std::to_string(tens) + std::to_string(units % 10);
++}
++
+@@ -115 +125 @@
+-        << ",\"frames_decoded\":" << m.frames_captured + m.frames_skipped
++        << ",\"frames_decoded\":" << decoded_count(m.frames_captured, m.frames_skipped)
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -164,0 +165 @@
++    add_ev_test(test_decoded tests/test_decoded.cpp)

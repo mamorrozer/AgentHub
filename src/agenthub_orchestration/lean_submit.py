@@ -345,6 +345,10 @@ def receipt(folder, summary):
         result["patches_verified"] = True
         from .lean_apply import review_id
         result["review_id"] = review_id(job, proof)
+    if job.get("ctest"):
+        from .lean_apply import registration
+        cmake = job["ctest"]
+        result["ctest"],_ = registration(cmake["original"],job["baseline_test"],cmake["test"])
     c11=job.get("language")=="c11"
     if c11:
         if (not matrix or matrix["status"]!="PASS" or matrix["failed"] or matrix["total"]<10
@@ -474,6 +478,7 @@ def main(argv):
     parser.add_argument("--reference",type=Path)
     parser.add_argument("--explain",action="store_true")
     parser.add_argument("--local-headers",action="store_true")
+    parser.add_argument("--ctest",action="store_true")
     parser.add_argument("--wait",action="store_true")
     args=parser.parse_args(argv)
     try:
@@ -487,15 +492,19 @@ def main(argv):
         if c_brief(spec):
             if args.mode=="mixed" or args.reference or args.resolve or args.reconcile or not spec.get("regression"):
                 raise ValueError("C11 requires original regression and SINGLE or TEAM")
-            plan=decide(spec,"SINGLE",root,gates=bool(args.gates))
+            plan=decide(spec,"SINGLE",root,gates=bool(args.gates),ctest=args.ctest)
         elif python_brief(spec):
             if (args.mode not in ("auto","single") or args.reference or args.resolve or args.reconcile
                     or spec.get("independent") or not spec.get("regression") or spec.get("headers")):
                 raise ValueError("Python submit requires original unittest and SINGLE capability")
-            plan=decide(spec,"SINGLE",root,gates=bool(args.gates))
+            plan=decide(spec,"SINGLE",root,gates=bool(args.gates),ctest=args.ctest)
         else:
-            plan=decide(spec,fallback,root,gates=bool(args.gates))
+            plan=decide(spec,fallback,root,gates=bool(args.gates),ctest=args.ctest)
         decision=plan["route"] if args.mode=="auto" else args.mode.upper()
+        if args.ctest:
+            from .lean_apply import bind_ctest
+            cmake,registration = bind_ctest(spec,Path.cwd())
+            plan["ctest"] = registration
         if args.gates and args.resolve:
             raise ValueError("--gates is incompatible with --resolve")
         if args.gates and decision=="DIRECT":
@@ -521,6 +530,10 @@ def main(argv):
         job=prepare(spec,args.strategy,Path.cwd(),resolve=decision=="RESOLVE")
         if args.gates:
             bind_gates(job,args.gates,Path.cwd())
+        if args.ctest:
+            if "CMakeLists.txt" in job.get("local_files",{}):
+                raise ValueError("CMakeLists.txt already in local gates")
+            job["ctest"]=cmake
         job["economy"]=dict(plan,selected=decision)
         if args.mode=="auto" and decision!="RESOLVE":
             job["max_repairs"]=plan.get("repair_limit",1)

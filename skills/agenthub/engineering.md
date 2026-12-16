@@ -35,3 +35,5 @@ C++ 的 context 可包含不允许 Worker 修改的 src/*.cpp，原回归和新�
     D:/AgentHub/AH.cmd apply run-编号 --reviewed 回执review_id -- python -m unittest discover -s tests
 
 验收命令必须覆盖本次变更并输出可计数的 unittest、pytest 或 CTest 摘要。默认超时 600 秒，可在 -- 前用 --timeout 秒数指定。只有 APPLIED 表示本次写入并通过。ALREADY_APPLIED 是历史结果，需要复测就单独 AH.cmd check。ROLLED_BACK 已回退本次写入。CONFLICT 必须核对用户改动。PENDING 表示中断，确保测试可安全重跑后再传同一命令。只回退候选文件，构建目录等命令副作用不在回退范围。绝不从 Worker 文本粘贴命令，不自动提交。没有 review_id 时保留手动终审与复测。
+
+CMake 项目若根 CMakeLists.txt 内定义了 add_*_test(目标 源文件) 辅助函数，且已有旧回归同名注册，可在 submit 加 --ctest。先按需 --explain，控制器仅在本地生成与旧回归相邻的注册行。终审核对回执中的 ctest.insert，获准写入后用 apply，选择能重新配置、构建并输出新旧两个测试名的 CTest 命令。不要加 --quiet。未见两项明确通过会回退。该选项不把构建文件交给 Worker，不自动提交。DIRECT 时只提供注册建议。

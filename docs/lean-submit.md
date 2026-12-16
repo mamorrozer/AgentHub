@@ -434,3 +434,28 @@ indicate inconclusive coverage and do not certify test relevance.
 They leave the original check and lead review requirements in effect.
 The probe uses the existing WSL toolchain. No new dependency is installed.
 See [queue validation](evidence/queue/README.md).
+
+## Named CTest integration
+
+For C and C++ projects that use a two-argument add_*_test helper, pass
+`--ctest` with submit. The helper must be declared by function or macro
+in the root CMakeLists.txt, with one matching one-line registration for
+the original regression. Target names must match each test file stem.
+Use --explain to preview the local insertion. No arbitrary CMake parsing,
+multi-line declarations or automatic build command selection is implied.
+Unsupported or ambiguous registrations fail before dispatch.
+
+The root build file is frozen separately. It never enters the model's
+input list. The receipt includes the exact insertion, anchored after the
+original test, and the review ID covers the frozen build file. On DIRECT
+the registration is only a suggestion. On approved application the
+controller includes CMakeLists.txt in drift checks and rollback. Run
+a trusted configure, build and CTest command with individual passing test
+lines. A green total alone cannot satisfy this gate. The project check
+needs both test names to have passed, not just a similar prefix.
+
+Accepted --ctest comparisons require an APPLIED record with matching
+review ID and named results. The caller still attests that both timed
+sessions covered the same work. The routing ledger separates these
+project_ctest observations from candidate-only samples, reports totals
+by_stage, and never treats an unseen scope as proven savings.

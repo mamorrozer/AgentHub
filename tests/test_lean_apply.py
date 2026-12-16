@@ -120,6 +120,8 @@ class Apply(unittest.TestCase):
         with patch.object(apply,"_verify",side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
             self.handoff()
         self.assertEqual(apply.handoff(self.folder,self.project)["status"],"PENDING")
+        with self.assertRaisesRegex(ValueError,"different command"):
+            self.handoff([sys.executable,"-c","pass"])
         self.assertEqual(self.handoff()["status"],"APPLIED")
 
     def test_partial_write_failure(self):

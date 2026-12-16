@@ -13,6 +13,6 @@ description: 当前聊天主导工程开发、调试、测试、压缩长日志�
 
     D:/AgentHub/AH.cmd submit brief.json --strategy "关键方案" --wait
 
-只提交一次。有完成通知时后台执行含 --wait 的整条命令，勿轮询。--explain 只看分流，DIRECT 自己做。委派默认豆包 DS Flash。独立复核加 independent=true（C/C++）。C++ 可在 context 指定只读 src/*.cpp，获准发送引用头文件时加 --local-headers。项目验收 --gates、分歧和其他语言见 engineering.md。
+提交一次。支持通知就后台执行整条命令，保留 --wait，勿轮询。--explain 只看分流，DIRECT 自己做。委派默认豆包 DS Flash。独立复核加 independent=true（C/C++）。C++ 可在 context 指定只读 src/*.cpp，获准发送引用头文件时加 --local-headers。CMake 测试注册 --ctest、验收 --gates 和其他语言见 engineering.md。
 
 终审回执生产差异，必要时读 ~/.agenthub-lean/run-编号/review.patch。授权写入且已通过终审时，在目标根用 AH.cmd apply run-编号 --reviewed 回执review_id -- 可信测试命令 应用并复测，详见 engineering.md。中断用 AH.cmd --resume run-编号，不重开单或加预算。只有重大歧义、方案变化、预算不足、无法解决或不可逆决策才上报。AH.cmd check 程序 参数 压缩长日志。AH.cmd stats --runs 查阻断。管理模型先 AH.cmd workers list。
