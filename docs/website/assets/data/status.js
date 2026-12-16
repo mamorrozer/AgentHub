@@ -17,7 +17,7 @@ window.AGENTHUB_STATUS = {
   },
   "generated_from": [
     "VERSION.json",
-    "CHANGELOG.md",
+    "docs/CHANGELOG.md",
     "docs/AGENTHUB_CAPABILITIES.md",
     "tests/"
   ],

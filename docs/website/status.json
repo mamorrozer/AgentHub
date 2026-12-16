@@ -2,7 +2,7 @@
   "schema": "agenthub.showcase.status/1",
   "generated_from": [
     "VERSION.json",
-    "CHANGELOG.md",
+    "docs/CHANGELOG.md",
     "docs/AGENTHUB_CAPABILITIES.md",
     "tests/"
   ],

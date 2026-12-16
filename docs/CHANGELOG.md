@@ -339,7 +339,7 @@ V02 最终产品集成：把 T01 的 S02–S09 与 T02 的统一界面接到真�
 
 ### Known limitations
 
-见 [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md)。
+见 [docs/KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)。
 
 ## [0.1.0-preview] - 2026-12-02
 
@@ -384,7 +384,7 @@ V02 最终产品集成：把 T01 的 S02–S09 与 T02 的统一界面接到真�
 
 ### Known limitations
 
-见 [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md)。
+见 [docs/KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)。
 
 ### License
 

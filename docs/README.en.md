@@ -1,17 +1,17 @@
 <div align="center">
-  <a href="https://mamorrozer.github.io/AgentHub/?lang=en"><img width="100%" src="docs/website/assets/img/agenthub-cover-en.svg" alt="AgentHub · Many agents. One local workspace."></a>
+  <a href="https://mamorrozer.github.io/AgentHub/?lang=en"><img width="100%" src="website/assets/img/agenthub-cover-en.svg" alt="AgentHub · Many agents. One local workspace."></a>
   <p><strong>Run checks locally, approve model tasks and review diffs, tests and artifacts in one Windows workbench.</strong></p>
   <p>
     <a href="START_HERE.md">Getting started</a> ·
-    <a href="docs/AGENTHUB_CAPABILITIES.md">Capabilities</a> ·
-    <a href="docs/INSTALL_AND_USAGE_en.md">Installation guide</a> ·
+    <a href="AGENTHUB_CAPABILITIES.md">Capabilities</a> ·
+    <a href="INSTALL_AND_USAGE_en.md">Installation guide</a> ·
     <a href="https://mamorrozer.github.io/AgentHub/?lang=en">Online showcase</a> ·
     <a href="https://github.com/mamorrozer/AgentHub/releases">Releases and past downloads</a> ·
-    <a href="README.md">简体中文</a>
+    <a href="../README.md">简体中文</a>
   </p>
   <p>
     <a href="https://github.com/mamorrozer/AgentHub/actions/workflows/release-check.yml"><img src="https://github.com/mamorrozer/AgentHub/actions/workflows/release-check.yml/badge.svg" alt="CI Status"></a>
-    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
+    <a href="../LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
     <img src="https://img.shields.io/badge/Python-3.12-3776AB.svg" alt="Python 3.12">
   </p>
 </div>
@@ -19,8 +19,8 @@
 ## Target architecture
 
 <div align="center">
-  <a href="docs/assets/agenthub-architecture.png" title="Click to view full 4K image (3840×2160)">
-    <img src="docs/assets/agenthub-architecture.png" alt="AgentHub target architecture and staged capability overview" width="960">
+  <a href="assets/agenthub-architecture.png" title="Click to view full 4K image (3840×2160)">
+    <img src="assets/agenthub-architecture.png" alt="AgentHub target architecture and staged capability overview" width="960">
   </a><br>
   <sub>Target architecture · Open the 4K image for detail. See Capabilities for verified features.</sub>
 </div>
@@ -37,7 +37,7 @@ Start by replaying the failing input locally. Limit the proposed change to the t
 
 | Task Center · scope and progress | Test workbench · synthetic loopback |
 | --- | --- |
-| [![Task Center](docs/assets/agenthub-workbench.jpg)](docs/assets/agenthub-workbench.jpg) | [![Test workbench](docs/assets/agenthub-testing.jpg)](docs/assets/agenthub-testing.jpg) |
+| [![Task Center](assets/agenthub-workbench.jpg)](assets/agenthub-workbench.jpg) | [![Test workbench](assets/agenthub-testing.jpg)](assets/agenthub-testing.jpg) |
 
 ## From project to result
 
@@ -65,7 +65,7 @@ start.cmd
 2. In an interactive Windows terminal, run `agenthub-admin.cmd task-scan` and `agenthub-admin.cmd task-approve <task-id>` for verbatim human approval.
 3. Run `agenthub-admin.cmd task-run <task-id>` separately, inspect results with `task-result <task-id>`, and run `stop.cmd` when finished.
 
-See [Getting started](START_HERE.md) and the [installation and usage guide](docs/INSTALL_AND_USAGE_en.md) for public flags, existing data root migration, and Browser MCP setup. See the [client integration guide](docs/AGENT_INTEGRATION_GUIDE.md) and [MCP tools guide](docs/MCP_GUIDE.md) for MCP client setup.
+See [Getting started](START_HERE.md) and the [installation and usage guide](INSTALL_AND_USAGE_en.md) for public flags, existing data root migration, and Browser MCP setup. See the [client integration guide](AGENT_INTEGRATION_GUIDE.md) and [MCP tools guide](MCP_GUIDE.md) for MCP client setup.
 
 <details>
 <summary>Two-layer architecture (Target architecture)</summary>
@@ -124,10 +124,10 @@ Three design directions act as verifiable product constraints: **Local-first** (
 | Failure recovery | Cancel, reconcile, avoid unsafe task replay | Partially implemented; unified lifecycle pending verification |
 | Autonomous delivery | Single goal to multi-agent engineering delivery | Final acceptance target |
 
-See [Capabilities](docs/AGENTHUB_CAPABILITIES.md) for the full four-stage matrix, the Worker and Controller MCP tool lists, the three execution roles (`Local` / `Worker` / `Advisor`), resource policy, and the roadmap.
+See [Capabilities](AGENTHUB_CAPABILITIES.md) for the full four-stage matrix, the Worker and Controller MCP tool lists, the three execution roles (`Local` / `Worker` / `Advisor`), resource policy, and the roadmap.
 
 ## Boundaries, license, and docs
 
 - **Default offline and cost boundaries**: online workers are disabled by default with zero online budget; quota posture (`THIN_HUB` / `RECOVERY`) is advisory only, while `ADVISOR_QUOTA_CIRCUIT_OPEN` and `REWORK_CIRCUIT_BREAKER` perform real blocking.
 - **Local privilege boundary**: Local execution runs as the current Windows user; a local TTY approval is not an OS sandbox, and Windows VM / real-browser isolation still require separate acceptance.
-- **License and docs**: licensed under the [MIT license](LICENSE) (third-party attributions in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). See the [contribution guide](.github/CONTRIBUTING.md), [known limitations](docs/KNOWN_LIMITATIONS.md), and [changelog](CHANGELOG.md).
+- **License and docs**: licensed under the [MIT license](../LICENSE) (third-party attributions in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). See the [contribution guide](https://github.com/mamorrozer/AgentHub/blob/main/.github/CONTRIBUTING.md), [known limitations](KNOWN_LIMITATIONS.md), and [changelog](CHANGELOG.md).

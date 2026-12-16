@@ -2,12 +2,12 @@
   <a href="https://mamorrozer.github.io/AgentHub/"><img width="100%" src="docs/website/assets/img/agenthub-cover.svg" alt="AgentHub · 本地优先的多 Agent 协作工作台"></a>
   <p><strong>在 Windows 上先跑本地检查，按需授权多个 Agent 执行任务，再逐项核对代码差异、测试和产物。</strong></p>
   <p>
-    <a href="START_HERE.md">快速开始</a> ·
+    <a href="docs/START_HERE.md">快速开始</a> ·
     <a href="docs/AGENTHUB_CAPABILITIES.md">能力总览</a> ·
     <a href="docs/INSTALL_AND_USAGE_zh.md">安装指南</a> ·
     <a href="https://mamorrozer.github.io/AgentHub/">在线展示页</a> ·
     <a href="https://github.com/mamorrozer/AgentHub/releases">版本与历史下载</a> ·
-    <a href="README.en.md">English</a>
+    <a href="docs/README.en.md">English</a>
   </p>
   <p>
     <a href="https://github.com/mamorrozer/AgentHub/actions/workflows/release-check.yml"><img src="https://github.com/mamorrozer/AgentHub/actions/workflows/release-check.yml/badge.svg" alt="CI Status"></a>
@@ -65,7 +65,7 @@ start.cmd
 2. 在真实 Windows 交互式终端执行 `agenthub-admin.cmd task-scan` 与 `agenthub-admin.cmd task-approve <task-id>` 完成逐字审批。
 3. 单独运行 `agenthub-admin.cmd task-run <task-id>` 并用 `task-result <task-id>` 回读产物与账本；结束后运行 `stop.cmd`。
 
-详细安装参数、已有数据根迁移与 Browser MCP 配置见[快速开始](START_HERE.md)与[安装指南](docs/INSTALL_AND_USAGE_zh.md)；MCP 客户端接入见[客户端接入指南](docs/AGENT_INTEGRATION_GUIDE.md)与 [MCP 工具指南](docs/MCP_GUIDE.md)。
+详细安装参数、已有数据根迁移与 Browser MCP 配置见[快速开始](docs/START_HERE.md)与[安装指南](docs/INSTALL_AND_USAGE_zh.md)；MCP 客户端接入见[客户端接入指南](docs/AGENT_INTEGRATION_GUIDE.md)与 [MCP 工具指南](docs/MCP_GUIDE.md)。
 
 <details>
 <summary>双层架构（目标架构）</summary>
@@ -130,4 +130,4 @@ flowchart TB
 
 - **默认离线与成本边界**：在线 Worker 默认关闭且在线预算为零；额度姿态（`THIN_HUB` / `RECOVERY`）仅为建议，真正阻断的是 `ADVISOR_QUOTA_CIRCUIT_OPEN` 与 `REWORK_CIRCUIT_BREAKER`。
 - **本机权限边界**：Local 执行使用当前 Windows 用户权限，本机 TTY 审批不是操作系统沙箱，Windows VM 与真实浏览器隔离仍需单独验收。
-- **许可与文档**：本项目采用 [MIT 许可证](LICENSE)（第三方组件见[第三方声明](THIRD_PARTY_NOTICES.md)）。开发验证见[贡献指南](.github/CONTRIBUTING.md)，已知限制见[已知限制](docs/KNOWN_LIMITATIONS.md)，版本变化见[变更记录](CHANGELOG.md)。
+- **许可与文档**：本项目采用 [MIT 许可证](LICENSE)（第三方组件见[第三方声明](docs/THIRD_PARTY_NOTICES.md)）。开发验证见[贡献指南](https://github.com/mamorrozer/AgentHub/blob/main/.github/CONTRIBUTING.md)，已知限制见[已知限制](docs/KNOWN_LIMITATIONS.md)，版本变化见[变更记录](docs/CHANGELOG.md)。

@@ -269,4 +269,4 @@ flowchart LR
 .\agenthub.cmd where
 ```
 
-MCP 侧先接根目录 `agenthub-mcp.cmd`（Worker MCP），再按需接 `personal/controller/mcp_server.py`（Controller MCP）；两者不要混用，参数与工具前缀都不同。安装步骤见 [快速开始](START_HERE.md)，验收证据索引见 [TEST_EVIDENCE](docs/TEST_EVIDENCE.md)。
+MCP 侧先接根目录 `agenthub-mcp.cmd`（Worker MCP），再按需接 `personal/controller/mcp_server.py`（Controller MCP）；两者不要混用，参数与工具前缀都不同。安装步骤见 [快速开始](START_HERE.md)，验收证据索引见 [TEST_EVIDENCE](TEST_EVIDENCE.md)。

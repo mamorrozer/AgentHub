@@ -6,7 +6,7 @@
 
 1. `docs/website/assets/data/status.js`——站点运行时读取的 `window.AGENTHUB_STATUS`；
 2. `docs/website/index.html` 里 `<span data-status="key">…</span>` 的静态回退文本；
-3. `README.md` / `README.en.md` 中 `SHOWCASE:STATUS` 标记块。
+3. `README.md` / `docs/README.en.md` 中 `SHOWCASE:STATUS` 标记块。
 
 用法（在仓库根目录执行）：
 
@@ -168,9 +168,10 @@ def main() -> int:
     js_after = render_status_js(status)
 
     readmes: dict[Path, tuple[str, str]] = {}
-    for name, lang in (("README.md", "zh"), ("README.en.md", "en")):
+    for name, lang in (("README.md", "zh"), ("docs/README.en.md", "en")):
         path = REPO_ROOT / name
-        if not path.exists():
+        if not path.is_file():
+            blocking.append(f"[README_MISSING] {name}")
             continue
         before = path.read_text(encoding="utf-8")
         readmes[path] = (before, patch_readme(before, status, lang))
