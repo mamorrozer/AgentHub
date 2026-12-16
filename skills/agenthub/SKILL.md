@@ -13,4 +13,6 @@ description: 当前聊天主导工程开发、调试、测试、压缩长日志�
 
 Windows 仅执行一次 D:/AgentHub/AH.cmd submit brief.json --strategy "关键方案" --wait。控制器根据本机同范围验收记录分流。DIRECT 自己完成，SINGLE 为豆包 DS Flash 实施自测和本机复测、主模型审查，TEAM 增加独立矩阵与审查。工具内部等待退出，只读一次终态，勿按间隔向模型汇报。省略 --wait 可后台提交，结果在 ~/.agenthub-lean/run-编号/delivery.json，不会自动唤醒聊天。明确要求独立验收加 independent=true。需要看分流时用 --explain，零调用。
 
+有可信本地参考且时间优先的 C++ 独立验收可用 --mode mixed --reference 参考目录，WB 国内外 DeepSeek 做分析、测试和审查，豆包实施。没有参考时优先 TEAM。仅限已授权将局部上下文发给两种客户端的任务。SINGLE 只允许外部检查时可加 --external-verification，提示约束不等于禁用命令工具。
+
 成功先读生产差异，有疑问再读完整证据。在授权范围内合入 candidate 复测。不要自动追加预算或重复开单。其他语言、巡检、恢复及高级用法按需读 engineering.md，管理资源先 AH.cmd workers list。仅同起点同目标且完成交叉验收的两个完整会话可用 AH.cmd compare 直接线程 委派线程 --accepted-run run-编号 校准，质量未达标改用 --rejected-run，中断对照不登记。长日志 AH.cmd check 程序 参数。

@@ -25,8 +25,7 @@ response. Without --wait the response only acknowledges submission. There is no
 guarantee of survival across logout, job-object termination or reboot and no
 automatic chat callback. Preserve the run ID. Never submit a second copy on
 timeout. After a controller crash use --resume with that ID and inspect the
-resulting summary.json and module-evidence.json. Resume does not regenerate the
-submit receipt. Unknown launches remain charged.
+resulting summary.json and module-evidence.json. Mixed resume regenerates delivery.json. Other modes retain the original receipt. Unknown launches remain charged.
 
 ## Shared lessons
 
@@ -64,3 +63,38 @@ time. A rejection in the last two samples favors direct execution. Permit a
 repair at 35% median savings. These are policy choices, not fitted constants.
 The proxy is uncached inputs plus outputs. Missing history falls back to the
 original routing. Independent review always wins over savings.
+
+## WB plus native execution
+
+Use `--mode mixed` explicitly for a trusted local C++ module. The default
+cost policy does not treat this as a cheaper TEAM. Scope both WB proxy channels
+and the Doubao CLI before submission. The controller sends only the contract
+and lead strategy for analysis, the goal and relevant headers to test design,
+and the diff, contract and frozen test to review. A shortened review retry
+retains production changes and the blind suite but omits public test changes.
+Only the native implementation session can edit the candidate. Every text
+attempt also consumes a slot from the six-launch cap. Refusals stop the job.
+The proxy may report generated reasoning as output. Design and review request
+ceilings are 8192 and 12288 with the existing 12288-byte final answer guard.
+The cap is on launches, not billing or internal turns.
+
+Prefer `--reference DIR` when there is a separately verified implementation.
+This optional local folder contains corresponding production paths. It is
+snapshotted into the local request manifest and only materialized for the
+controller's reference check. Neither raw source nor logs from the reference
+are placed in worker prompts. A disagreement allows one test revision before
+implementation. Failure after revision stops the run. A simple constant-true
+filter is not proof of test quality. Without a reference the controller cannot
+reliably tell a mistaken expectation from a defect. Never expose sensitive
+references to executable tests. Work directories are not OS sandboxes.
+
+The flow benchmark in edge-vision-rtsp-cpp b21abfb retains a failed trial
+as well as the accepted candidate. Its second trial needed a manual resume
+after truncated review. Automatic shortening was added during that trial.
+
+## External checks
+
+Use `--mode single --external-verification` or set `external_verification: true`
+in a native SINGLE job. This replaces the compile-and-test prompt with an
+edit-only instruction. Only the controller is asked to run the configured
+check. It does not revoke shell capabilities. See docs/evidence/issue-2.

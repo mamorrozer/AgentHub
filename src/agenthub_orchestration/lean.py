@@ -83,7 +83,7 @@ class Pool:
         self.cache = read_json(folder / "steps.json", {})
         self.started = time.monotonic()
 
-    def ask(self, role, content, validate, offset=0, parser=None):
+    def ask(self, role, content, validate, offset=0, parser=None, *, worker=None, reserve=0):
         key = hashlib.sha256(json.dumps([role, content], sort_keys=True).encode()).hexdigest()
         if key in self.cache and validate(self.cache[key]):
             return self.cache[key]
@@ -103,6 +103,8 @@ class Pool:
         order = routes(role, hour, self.cheap, self.agy)
         catalog = Catalog(self.folder.parent / "workers.json")
         order = catalog.candidates(role, order, self.allowed)
+        if worker is not None:
+            order = [pair for pair in order if catalog.name(pair) == worker]
         if role == "review":
             used = {e["route"] for e in self.events
                     if e["role"] in ("simple", "complex") and e["status"] == "ok"}
@@ -130,7 +132,7 @@ class Pool:
                     continue
                 if module_step and len(self.events) >= self.limit - 1:
                     raise RuntimeError("module budget reserved for independent review")
-                if len(self.events) >= self.limit:
+                if len(self.events) + reserve >= self.limit:
                     raise RuntimeError("request cap")
                 ticket = self.schedule.claim(channel, model, role)
                 if not ticket:
@@ -465,6 +467,11 @@ def main():
             summary = workflow(folder)
         else:
             summary = run(folder)
+            request = read_json(folder/"request.json", {})
+            if request.get("job",{}).get("mode") == "MIXED":
+                from .lean_submit import receipt
+                summary = receipt(folder,summary)
+                atomic_write_json(folder/"delivery.json",summary)
     else:
         if args.job and not (args.goal or args.output or args.input):
             job = json.loads(args.job.read_text(encoding="utf-8-sig"))

@@ -80,6 +80,20 @@ def prepare(spec, strategy, root):
             "acceptance.cpp -o ac && ./ac"]))
 
 
+def reference_files(folder,job):
+    ref = {}
+    for name in job["tasks"]:
+        if name.startswith("tests/"):
+            continue
+        p = (folder/name).resolve()
+        if not p.is_relative_to(folder.resolve()) or p.stat().st_size>100000:
+            raise ValueError("invalid reference path or size")
+        ref[name]=p.read_bytes().decode("utf8")
+    if all(job["inputs"].get(k)==v for k,v in ref.items()):
+        raise ValueError("reference identical to original")
+    return ref
+
+
 def receipt(folder, summary):
     result = {k:summary[k] for k in ("status","attempts","repairs","reason","remaining") if k in summary}
     result["run"] = folder.name
@@ -99,8 +113,15 @@ def receipt(folder, summary):
     elif (not proof["reviewed"] or matrix["status"]!="PASS" or matrix["exit_code"]
           or matrix["failed"] or matrix["total"] < job["worker_acceptance"]["min_cases"]):
         raise ValueError("invalid delivery evidence")
+    if job.get("mode")=="MIXED":
+        roles=proof.get("text_roles",[])
+        if ([e["role"] for e in roles[:2]] != ["plan","plan"] or not roles
+                or roles[-1]["role"]!="review" or
+                any(e["worker"] not in ("cn-deepseek","intl-deepseek") for e in roles)):
+            raise ValueError("missing WB evidence")
+        result["wb"]=[e["worker"].split("-")[0] for e in roles]
     result.update(matrix=None if single else matrix["total"], reviewed=not single,
-                  verified_files=len(data),mode="SINGLE" if single else "TEAM",
+                  verified_files=len(data),mode=job.get("mode","TEAM"),
                   gates="Werror+UBSan"+("+original" if job.get("baseline_test") else ""))
     patch = (folder/"production.patch").read_text(encoding="utf8")
     result["production"] = patch if len(patch)<=1800 else "see production.patch"
@@ -121,7 +142,9 @@ def main(argv):
     parser=argparse.ArgumentParser()
     parser.add_argument("brief", type=Path)
     parser.add_argument("--strategy",default="")
-    parser.add_argument("--mode",choices=["auto","single","team"],default="auto")
+    parser.add_argument("--mode",choices=["auto","single","team","mixed"],default="auto")
+    parser.add_argument("--external-verification",action="store_true")
+    parser.add_argument("--reference",type=Path)
     parser.add_argument("--explain",action="store_true")
     parser.add_argument("--wait",action="store_true")
     args=parser.parse_args(argv)
@@ -131,6 +154,8 @@ def main(argv):
         root=Path.home()/".agenthub-lean"
         plan=decide(spec,route(spec),root)
         decision=plan["route"] if args.mode=="auto" else args.mode.upper()
+        if args.external_verification and decision!="SINGLE":
+            raise ValueError("external verification requires single mode")
         if args.mode == "single" and (spec.get("independent") or not spec.get("regression")):
             raise ValueError("single requires original regression and no independent requirement")
         if args.explain or decision=="DIRECT":
@@ -140,15 +165,24 @@ def main(argv):
         job["economy"]=dict(plan,selected=decision)
         if args.mode=="auto":
             job["max_repairs"]=plan.get("repair_limit",1)
+        if args.reference:
+            if decision!="MIXED":
+                raise ValueError("--reference requires mixed")
+            job["reference"]=reference_files(args.reference,job)
+        if decision=="MIXED":
+            job.update(mode="MIXED",workers=["doubao-dsflash","cn-deepseek","intl-deepseek"])
         if decision=="SINGLE":
             job.pop("worker_acceptance")
-            job.update(mode="SINGLE")
+            job.update(mode="SINGLE",external_verification=args.external_verification)
     except (ValueError,OSError) as exc:
         parser.error(str(exc))
     root=Path.home()/".agenthub-lean"
     root.mkdir(exist_ok=True)
     folder=Path(tempfile.mkdtemp(prefix="run-",dir=root))
-    atomic_write_json(folder/"request.json",dict(job=job,limit=(1+job["max_repairs"] if job.get("mode")=="SINGLE" else 3+2*job["max_repairs"]),agy=None))
+    limit = 1+job["max_repairs"] if decision=="SINGLE" else 3+2*job["max_repairs"]
+    if decision=="MIXED":
+        limit += 1
+    atomic_write_json(folder/"request.json",dict(job=job,limit=limit,agy=None))
     env=dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1]))
     flags=(subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP) if os.name=="nt" else 0
     with (folder/"controller.log").open("wb") as log:
