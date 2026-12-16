@@ -323,8 +323,11 @@ def get_live_quota(
     cache_file = _resolve_cache_path(data_root)
     if not force_refresh and cache_file is not None and cache_file.is_file():
         try:
-            age = time.time() - cache_file.stat().st_mtime
-            if 0 <= age < ttl_seconds:
+            # Windows may round equal FILETIME values to adjacent floats.
+            # Subtract integer timestamps first, keeping future writes invalid.
+            modified_ns = cache_file.stat().st_mtime_ns
+            age_ns = time.time_ns() - modified_ns
+            if 0 <= age_ns < ttl_seconds * 1_000_000_000:
                 cached = json.loads(cache_file.read_text(encoding="utf-8-sig"))
                 if _is_usable_cached_quota(cached):
                     cached["cache_hit"] = True

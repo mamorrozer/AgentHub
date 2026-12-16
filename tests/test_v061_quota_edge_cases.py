@@ -820,6 +820,23 @@ class CacheLifecycleTests(_TempRootMixin, unittest.TestCase):
         stored = json.loads(self.cache_file.read_text(encoding="utf-8"))
         self.assertEqual(stored["gemini"]["remaining_pct"], 75.0)
 
+    def test_cache_uses_exact_file_clock_at_publication_boundary(self):
+        import math
+        self._live_with_cli(dual_pool_payload())
+        stamp = self.cache_file.stat()
+        # Windows can round the same timestamp differently in the two float APIs.
+        with patch.object(agy_quota.time, "time",
+                          return_value=math.nextafter(stamp.st_mtime, -math.inf)), \
+                patch.object(agy_quota.time, "time_ns", return_value=stamp.st_mtime_ns):
+            self.assertTrue(self._cache_only_call()["cache_hit"])
+
+    def test_even_one_future_file_tick_is_refused(self):
+        self._live_with_cli(dual_pool_payload())
+        stamp = self.cache_file.stat()
+        with patch.object(agy_quota.time, "time", return_value=stamp.st_mtime), \
+                patch.object(agy_quota.time, "time_ns", return_value=stamp.st_mtime_ns - 100):
+            self.assertFalse(self._cache_only_call()["cache_hit"])
+
     def test_future_dated_cache_is_not_served(self):
         self.write_cache(agy_quota.parse_agy_usage(dual_pool_payload(gemini_5h=0.05)), age_seconds=-120)
         result, run_mock = self._live_with_cli(dual_pool_payload(gemini_5h=0.65), ttl_seconds=60.0)
