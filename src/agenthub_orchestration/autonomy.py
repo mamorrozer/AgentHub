@@ -73,7 +73,12 @@ def execute(repo, goal, output, report):
         return 2
     if output.suffix.lower() != ".zip" or output.exists() or not output.parent.is_dir():
         raise client.GoalError("NEW_ZIP_REQUIRED")
-    plan = compile_repair(repo, goal)
+    try:
+        plan = compile_repair(repo, goal)
+    except protocol.DraftError as exc:
+        if exc.code in {"REPOSITORY_SCOPE", "REPOSITORY_PLAN_SIZE"}:
+            report.update(mode="REFUSED", plan=plan_repository(repo, goal))
+        raise
     analysis = json.loads(plan[0]["prompt"].rsplit(" [", 1)[0])
     report.update(mode="TEST_ONLY", plan=analysis)
     files = {}

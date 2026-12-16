@@ -12,7 +12,7 @@ from .repo_plan import plan_repository
 def repair_intent(goal):
     return bool(re.search(r"(?:修复|修正|修好|解决|\b(?:fix|repair|correct|resolve)\b)", goal, re.I)
                 and re.search(r"(?:测试|断言|失败|错误|缺陷|回归|边界|\b(?:tests?|fail\w*|bug\w*|regression\w*|assertions?)\b)", goal, re.I)
-                and not re.search(r"不要|禁止|仅分析|只分析|\b(?:not|don't|without|never)\b", goal, re.I))
+                and not re.search(r"[?？]|不要|禁止|如何|怎么|(?:仅|只)(?:需|给出|提供|分析|规划|计划|建议)|不(?:执行|修改|改动)|\b(?:not|don't|without|never|how|explain|plan|suggest|describe|analyze)\b", goal, re.I))
 
 
 def deadline_policy(cfg, project_id, marker):

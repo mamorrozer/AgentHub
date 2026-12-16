@@ -194,10 +194,13 @@ def plan_repository(root: Path, goal: str, *, advisory=False) -> dict:
                 selected.update(edges[path] if path in tests else [path])
         if not selected:
             # A missing named target must not silently broaden into a repo-wide edit.
-            target = re.search(r"\b(?:for|in|module|function)\s+([a-z_][a-z_0-9]*)\b",
-                               goal, re.I | re.ASCII)
-            if target and target[1].casefold() not in {
-                    "my", "our", "this", "the", "repo", "repository", "project", "all", "python"}:
+            generic = set("""
+                please repair correct resolve failing failed failures failure broken
+                regression regressions assertion assertions for in the all my our this
+                project repository repo bug bugs across and of a unit modules
+                errors error keeping preserve original behavior interface tests
+            """.split())
+            if words - generic:
                 issues.add("unresolved_target")
             else:
                 selected = set(mapped) or sources

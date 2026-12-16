@@ -117,3 +117,20 @@ class LocalGoalTests(unittest.TestCase):
         self.assertGreaterEqual(report["launches"], 1)
         self.assertFalse(report["verified"])
         self.assertFalse(self.out.exists())
+
+    def test_missed_target_never_expands_to_all_modules(self):
+        for goal in ("fix invoices tests", "修复 invoices 的失败测试", "fix tests for missing.py"):
+            with self.subTest(goal=goal):
+                rc, report = self.run_cli(goal)
+                self.assertEqual(rc, 1, report)
+                self.assertEqual(report["launches"], 0)
+                self.assertIn("unresolved_target", report["plan"]["issues"])
+                self.assertFalse(self.out.exists())
+
+    def test_planning_question_does_not_authorize_a_repair(self):
+        for goal in ("how to fix range_check.py tests?", "只给出修复测试失败的方案", "仅规划如何修复边界错误"):
+            with self.subTest(goal=goal):
+                rc, report = self.run_cli(goal)
+                self.assertEqual(rc, 2, report)
+                self.assertEqual(report["mode"], "PLAN_ONLY")
+                self.assertFalse(self.out.exists())
