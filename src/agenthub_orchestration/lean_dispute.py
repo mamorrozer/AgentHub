@@ -121,13 +121,13 @@ def verdict(pool,brief,source,rows,calls,reconcile=False):
         votes = list(workers.map(predict,methods))
     atomic_write_json(pool.folder/"votes.json",votes)
     predictions=[vote["values"] for vote in votes]
-    if any(set(v)!=set(rows) for v in predictions):
-        raise RuntimeError("ambiguous dispute: incomplete blind derivations")
-    conflicts = {k:inputs[k] for k in rows if predictions[0][k]!=predictions[1][k]}
-    if not conflicts:
-        return predictions[0]
-    if not reconcile:
-        raise RuntimeError("ambiguous dispute: blind derivations disagree")
+    a,b=predictions
+    if any(set(v)-set(rows) for v in predictions):
+        raise RuntimeError("unexpected prediction IDs")
+    agreed = {k:a[k] for k in rows if k in a and a[k]==b.get(k)}
+    conflicts = {k:inputs[k] for k in rows if k in a and k in b and k not in agreed}
+    if not conflicts or not reconcile:
+        return agreed
     # Fresh context, no proposed answers or vote reasons. Only the disputed calls.
     appeal = dict(request,inputs=conflicts,method=(
         "对每条输入先核对实参对应的字段、约束的作用对象和适用前提。不要扩展需求中的约束。"
@@ -141,20 +141,62 @@ def verdict(pool,brief,source,rows,calls,reconcile=False):
     finally:
         wb_ceiling.reset(token)
     atomic_write_json(pool.folder/"recheck.json",tie)
-    agreed = [v for v in predictions if {k:v[k] for k in conflicts}==tie["values"]]
-    if len(agreed)!=1:
-        raise RuntimeError("ambiguous dispute: recheck not consistent with either derivation")
-    return agreed[0]
+    if set(tie["values"])-set(conflicts):
+        raise RuntimeError("unexpected recheck IDs")
+    for key,value in tie["values"].items():
+        if value in (a[key],b[key]):
+            agreed[key] = value
+    return agreed
 
 
-def correct(source,rows,calls,predictions):
+def structure(value):
+    """For diagnostics only. Never relax a byte-exact assertion by normalizing JSON."""
+    def unique(pairs):
+        if len(dict(pairs))!=len(pairs):
+            raise ValueError("duplicate key")
+        return dict(pairs)
+    try:
+        obj=json.loads(value,object_pairs_hook=unique)
+        if isinstance(obj,dict):
+            return json.dumps(obj,sort_keys=True,ensure_ascii=False,allow_nan=False)
+    except (ValueError, RecursionError):
+        pass
+    return None
+
+
+def classify(rows,predictions):
+    decisions={}
+    for key,(actual,expected) in rows.items():
+        derived=predictions.get(key)
+        kind,why="UNRESOLVED","neither side uniquely supported"
+        if derived is None:
+            why="blind derivations disagree or recheck not consistent"
+        elif actual!=expected and derived in (actual,expected):
+            # A formatting-only mismatch has no reliable attribution from model JSON.
+            # Formatting may have been introduced by the response parser itself.
+            if structure(actual) is not None and structure(actual)==structure(expected):
+                why="structure equal, byte contract disputed"
+            elif derived==expected:
+                kind,why="CODE","exact expected"
+            else:
+                kind,why="TEST","exact observed"
+        decisions[key]=dict(kind=kind,reason=why)
+    return decisions
+
+
+def correct(source,rows,calls,predictions,*,folder=None,ids=None):
+    decisions=classify(rows,predictions)
+    if folder is not None:
+        atomic_write_json(folder/"decisions.json",{
+            i:dict(decisions[k],line=int(k)) for i,k in zip(ids,rows,strict=True)})
+    unknown=[k for k,v in decisions.items() if v["kind"]=="UNRESOLVED"]
+    if unknown:
+        raise RuntimeError("UNRESOLVED lines "+",".join(unknown)+": "+decisions[unknown[0]]["reason"])
     lines=source.splitlines(keepends=True)
     kinds={}
     for key,(actual,expected) in rows.items():
         derived=predictions[key]
-        if actual==expected or derived not in (actual,expected):
-            raise RuntimeError("ambiguous dispute: neither side uniquely supported")
-        if derived==expected:
+        if decisions[key]["kind"]=="CODE":
             kinds[key]="CODE"
             continue
         kinds[key]="TEST"
@@ -180,7 +222,7 @@ def resolve(pool,job,brief,snapshot,source,initial=None):
         raise RuntimeError("no reproducible dispute")
     rows,calls=evidence(pool,job,snapshot,source,report,ids)
     predictions=verdict(pool,brief,source,rows,calls,job.get("reconcile",False))
-    corrected,kinds=correct(source,rows,calls,predictions)
+    corrected,kinds=correct(source,rows,calls,predictions,folder=pool.folder,ids=ids)
     post,remaining,_=run_matrix(pool,job,snapshot,corrected,"replay")
     expected=[i for i,k in zip(ids,rows) if kinds[k]=="CODE"]
     if (post["ids_sha256"]!=report["ids_sha256"] or remaining!=expected or

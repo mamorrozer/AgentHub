@@ -1,4 +1,4 @@
-"""One submission per local C++ job. A detached process owns the entire run."""
+"""One submission per local C++ or Python job. A detached process owns the entire run."""
 import argparse
 import json
 import os
@@ -15,7 +15,7 @@ def route(spec):
     if not isinstance(spec, dict) or set(spec) - {
         "goal","headers","sources","context","regression","test","independent"
     }:
-        raise ValueError("local C++ brief only")
+        raise ValueError("local C++ or Python brief only")
     if not isinstance(spec.get("goal"), str) or not spec["goal"].strip():
         raise ValueError("goal required")
     for key in ("headers","sources","context"):
@@ -34,12 +34,33 @@ def route(spec):
     return "TEAM"
 
 
+# Keep old and new suites separate so a green suite cannot hide zero coverage.
+_UNITTEST = """import sys, unittest
+sys.path[:0] = ['src', '.']
+for name in sys.argv[1:]:
+    suite = unittest.TestLoader().discover('tests',pattern=name)
+    result = unittest.TextTestRunner().run(suite)
+    if not result.wasSuccessful() or result.testsRun <= len(result.skipped)+len(result.expectedFailures):
+        sys.exit(1)
+"""
+
+
+def python_brief(spec):
+    return str(spec.get("test","")).endswith(".py")
+
+
 def prepare(spec, strategy, root, *, resolve=False):
     if not isinstance(strategy,str) or not strategy.strip():
         raise ValueError("supply lead strategy")
     groups = [("headers",r"include/(?:[\w-]+/)*[\w-]+\.hpp"),
               ("sources",r"src/(?:[\w-]+/)*[\w-]+\.cpp"),
               ("context",r"(?:include|tests)/(?:[\w-]+/)*[\w-]+\.hpp")]
+    py = python_brief(spec)
+    if py:
+        if resolve or spec.get("headers") or not spec.get("sources") or not spec.get("regression") or spec.get("independent"):
+            raise ValueError("Python requires sources, old unittest and single mode")
+        groups = [("sources",r"(?:[a-zA-Z_]\w*/)*[a-zA-Z_]\w*\.py"),
+                  ("context",r"(?:[a-zA-Z_]\w*/)*[a-zA-Z_]\w*\.py")]
     names = []
     for key, pattern in groups:
         for name in spec.get(key,[]):
@@ -48,18 +69,30 @@ def prepare(spec, strategy, root, *, resolve=False):
             names.append(name)
     test, old = spec.get("test"), spec.get("regression")
     for n in ([test,old] if old is not None else [test]):
-        if not isinstance(n,str) or not re.fullmatch(r"tests/[\w-]+\.cpp",n,re.ASCII):
-            raise ValueError("expected tests/name.cpp")
+        pattern = r"tests/[a-zA-Z_]\w*\.py" if py else r"tests/[\w-]+\.cpp"
+        if not isinstance(n,str) or not re.fullmatch(pattern,n,re.ASCII):
+            raise ValueError("expected tests/name.cpp or tests/name.py")
     if old:
         names.append(old)
     if len(set(n.lower() for n in names+[test])) != len(names)+1 or (root/test).exists():
         raise ValueError("duplicate path or existing output test")
+    if py and any(n.casefold().startswith("tests/") for n in spec["sources"]):
+        raise ValueError("tests cannot be Python production outputs")
     inputs = {}
     for n in names:
         path = (root/n).resolve()
         if not path.is_relative_to(root.resolve()) or path.stat().st_size>24000:
             raise ValueError("outside project or too large")
         inputs[n] = path.read_bytes().decode("utf8")
+    if py:
+        tasks = {n:"按契约最小修改" for n in spec["sources"]}
+        tasks[test] = "新增独立 unittest 回归，覆盖契约和反例"
+        return dict(goal=spec["goal"],language="python",mode="SINGLE",harness="native",
+                    leader_plan=dict(strategy=strategy,risks="兼容旧接口，不改旧回归",
+                        acceptance="从副本根目录将 src 加入 Python 搜索路径，运行 python -m unittest discover -s tests"),
+                    inputs=inputs,tasks=tasks,baseline_test=old,workers=["doubao-dsflash"],
+                    check=[sys.executable,"-I","-B","-c",_UNITTEST,Path(old).name,Path(test).name],
+                    max_repairs=1,native_timeout=720)
     flags = "g++ -std=c++17 -Iinclude -Itests -pthread -Wall -Wextra -Wshadow -Wpedantic -Werror -DNDEBUG "
     san = "-fsanitize=undefined -fno-sanitize-recover=all "
     sources = " ".join(spec.get("sources",[]))+" "
@@ -100,6 +133,9 @@ def receipt(folder, summary):
     result = {k:summary[k] for k in ("status","attempts","repairs","reason","remaining") if k in summary}
     result["run"] = folder.name
     if summary["status"] != "CHECK_EXIT_ZERO":
+        if summary["status"]=="BLOCKED":
+            from .lean_economy import blocked_category
+            result["category"]=blocked_category(summary.get("reason"))
         return result
     from .lean_native import digest
     proof = read_json(folder/"module-evidence.json")
@@ -125,6 +161,11 @@ def receipt(folder, summary):
     result.update(matrix=None if single else matrix["total"], reviewed=not single,
                   verified_files=len(data),mode=job.get("mode","TEAM"),
                   gates="Werror+UBSan"+("+original" if job.get("baseline_test") else ""))
+    if job.get("language")=="python":
+        if proof["check"].get("status")!="PASS" or proof["check"]["tests"]-proof["check"]["skipped"]<2:
+            raise ValueError("missing Python test evidence")
+        result.update(gates="unittest original+new",tests=proof["check"]["tests"],
+                      skipped=proof["check"]["skipped"])
     if job.get("mode")=="RESOLVE":
         dispute = proof["dispute"]
         if (dispute["corrected"]!=digest({"acceptance.cpp":data[job["dispute_test"]]})
@@ -135,8 +176,27 @@ def receipt(folder, summary):
         result.update(fixes=summary["fixes"],gates="original+matrix UBSan",review="review.patch")
         if len(changes)<=1800 and "CODE" not in summary["fixes"]:
             result["test_changes"]="\n".join(lines)
+    if "inputs" in job and summary.get("attempts") is not None:
+        from collections import Counter
+        from itertools import islice
+        import difflib
+        before = job["inputs"].copy()
+        if job.get("dispute_test"):
+            before[job["dispute_test"]]=job["dispute_source"]
+        changed=[n for n,v in data.items() if v!=before.get(n)]
+        counts = Counter()
+        for name in changed:
+            diff = difflib.unified_diff(before.get(name,"").splitlines(True),
+                                        data[name].splitlines(True),n=0)
+            counts.update(line[:1] for line in islice(diff,2,None))
+        result.update(changed=len(changed),added=counts["+"],removed=counts["-"])
+        attempts=read_json(folder/"attempts.json",[])
+        if attempts:
+            result["calls"]=dict(Counter(e["route"].split("/")[0] for e in attempts))
+        if (folder/"decisions.json").is_file():
+            result["decisions"]=dict(Counter(v["kind"] for v in read_json(folder/"decisions.json").values()))
     patch = (folder/"production.patch").read_text(encoding="utf8")
-    result["production"] = patch if len(patch)<=1800 else "see production.patch"
+    result["production"] = patch if len(patch)<=1000 else "see production.patch"
     return result
 
 
@@ -166,7 +226,14 @@ def main(argv):
         spec=json.loads(args.brief.read_text(encoding="utf-8-sig"))
         from .lean_economy import decide
         root=Path.home()/".agenthub-lean"
-        plan=decide(spec,route(spec),root)
+        fallback=route(spec)
+        if python_brief(spec):
+            if (args.mode not in ("auto","single") or args.reference or args.resolve or args.reconcile
+                    or spec.get("independent") or not spec.get("regression") or spec.get("headers")):
+                raise ValueError("Python submit requires original unittest and SINGLE capability")
+            plan=decide(spec,"SINGLE",root)
+        else:
+            plan=decide(spec,fallback,root)
         decision=plan["route"] if args.mode=="auto" else args.mode.upper()
         if args.resolve:
             if args.mode!="auto" or args.reference or not spec.get("regression"):
@@ -178,6 +245,9 @@ def main(argv):
             raise ValueError("external verification requires single mode")
         if args.mode == "single" and (spec.get("independent") or not spec.get("regression")):
             raise ValueError("single requires original regression and no independent requirement")
+        if args.explain:
+            from .lean_economy import shadow
+            plan["shadow"]=shadow(spec,plan["route"])
         if args.explain or decision=="DIRECT":
             print(json.dumps(dict(plan,status=decision,attempts=0)))
             return 0
@@ -198,7 +268,7 @@ def main(argv):
         if decision=="MIXED":
             job.update(mode="MIXED",workers=["doubao-dsflash","cn-deepseek","intl-deepseek"])
         if decision=="SINGLE":
-            job.pop("worker_acceptance")
+            job.pop("worker_acceptance",None)
             job.update(mode="SINGLE",external_verification=args.external_verification)
     except (ValueError,OSError) as exc:
         parser.error(str(exc))

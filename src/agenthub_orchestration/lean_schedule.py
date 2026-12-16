@@ -60,7 +60,7 @@ class Schedule:
                 WHERE started>? AND status IS NOT NULL GROUP BY name,role ORDER BY name,role
                 """,(time.time()-86400,))]
 
-    def order(self, role, routes):
+    def order(self, role, routes, *, priority=None):
         """Rank only within the caller's allowed routes, using recent per-role results."""
         cutoff = time.time() - 86400
         with closing(sqlite3.connect(self.db)) as conn:
@@ -70,11 +70,16 @@ class Schedule:
                         (SELECT 1 FROM lean_verdict v WHERE v.ticket=lean_attempt.ticket AND passed=0)
                         THEN 'check_failed' ELSE status END
                     FROM lean_attempt WHERE role=? AND name=?
-                    AND started>? AND status IS NOT NULL ORDER BY started DESC LIMIT 32
+                    AND started>? AND status IS NOT NULL ORDER BY started DESC,rowid DESC LIMIT 32
                 """, (role, "/".join(route), cutoff)).fetchall()
-                # Smoothed win rate. A tie retains the caller's cost preference.
-                return (1 + history.count(("ok",))) / (2 + len(history))
-            return sorted(routes, key=score, reverse=True)
+                wins = history.count(("ok",))
+                # Interruptions and policy refusals cannot trigger a tier change.
+                samples = len(history) - history.count(("interrupted",)) - history.count(("refused",))
+                degraded = samples >= 5 and wins * 3 <= samples
+                tier = priority(route, degraded) if priority else ()
+                # Keep the smoothed win rate as the tie-breaker within a tier.
+                return tier, -(1 + wins) / (2 + len(history))
+            return sorted(routes, key=score)
 
     def _debit(self, conn, channel, now):
         try:

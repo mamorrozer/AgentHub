@@ -144,6 +144,45 @@ exit(int("bad" in s or code=="broken"))
             with self.assertRaisesRegex(RuntimeError,"unmatched"):
                 dispute.evidence(None,None,None,self.source,report,["1"])
 
+    def test_mixed_majority_per_case(self):
+        # Recheck agrees with CN for one case and INTL for the other.
+        self.job["reconcile"]=True
+        original=self.text
+        def opposite(channel,model,prompt,timeout):
+            obj=json.loads(prompt)
+            if "method" not in obj:
+                return original(channel,model,prompt,timeout)
+            self.roles.append(channel)
+            tie="quote" in obj["method"]
+            values={"1":{"z":3,"a":0},"2":{"z":4}}
+            if not tie:
+                values["2" if channel=="cn" else "1"]={"z":7}
+            return json.dumps(dict(values=values,reason="ok",quote="expected mapping"))
+        self.text=opposite
+        row=self.execute(5)
+        self.assertEqual(row["status"],"CHECK_EXIT_ZERO",row)
+        self.assertEqual(row["fixes"],["TEST","CODE"])
+        self.assertEqual(len(self.roles),5)
+
+    def test_keep_resolved_evidence_but_block_partial_patch(self):
+        with self.assertRaisesRegex(RuntimeError,"UNRESOLVED lines 2"):
+            dispute.correct(self.source,{"1":("a","b"),"2":("a","b")},{},{"1":"a"},
+                            folder=self.folder,ids=["A","B"])
+        decisions=json.loads((self.folder/"decisions.json").read_text())
+        self.assertEqual(decisions["A"]["kind"],"TEST")
+        self.assertEqual(decisions["B"]["kind"],"UNRESOLVED")
+        self.assertFalse((self.folder/"candidate").exists())
+
+    def test_json_semantics_are_diagnostic_only(self):
+        actual='{"x":1,"a":true}'
+        rows={"a":(actual,'{"a":true,"x":1}'),"b":(actual,'{ "x": 1,"a":true}'),
+              "c":(actual,'{"x":1,"a":1}'),"d":(actual,actual)}
+        decisions=dispute.classify(rows,{k:actual for k in rows})
+        self.assertEqual([v["kind"] for v in decisions.values()],
+                         ["UNRESOLVED","UNRESOLVED","TEST","UNRESOLVED"])
+        self.assertIn("structure equal",decisions["a"]["reason"])
+        self.assertIsNone(dispute.structure('{"x":1,"x":1}'))
+
     def test_parser_and_unknown_values(self):
         with self.assertRaises(ValueError):
             dispute.parse_vote('{"values":{"a":{},"a":{}}}')

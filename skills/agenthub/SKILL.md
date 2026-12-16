@@ -5,14 +5,14 @@ description: 当前聊天主导工程开发、调试、测试、压缩长日志�
 
 # AgentHub
 
-当前聊天做主模型，负责关键决策、接口、派单与终验。先看局部代码及约束，普通问答和极小操作直接处理。只对获准外发的本地任务使用临时副本（不是 OS 沙箱），不发整仓、私密数据和原始日志，不绕过受管授权、拒绝、指定模型或预算。受管任务走原 MCP。Worker 内禁止转派。
+当前聊天定关键接口、范围、验收和终审。先查局部事实，只问影响方案、验收或授权的问题。普通问答、极小改动直接做。仅向获准的 Worker 提供必要文件，禁发整仓、私密数据和原始日志。临时副本不提供 OS 隔离。受管任务走原 MCP，不绕过指定模型、预算、授权或拒绝。Worker 禁止转派。
 
-小改直接完成。有原回归、需要新测试的独立 C++17 模块，在工程根目录创建 brief.json，仅给契约、允许的文件和新测试名。主模型只定方案和终验。
+已有回归的 C++17 或 Python unittest 任务，在目标根写 brief.json。Python 不写 headers，路径换成 .py。test 必须是新文件。
 
-    {"goal":"用户需求及接口","headers":["include/a.hpp"],"sources":["src/b.cpp"],"context":["include/types.hpp"],"regression":"tests/old.cpp","test":"tests/new.cpp"}
+    {"goal":"目标、契约、约束","headers":["include/a.hpp"],"sources":["src/a.cpp"],"regression":"tests/old.cpp","test":"tests/new.cpp"}
 
-Windows 仅执行一次 D:/AgentHub/AH.cmd submit brief.json --strategy "关键方案" --wait。控制器根据本机同范围验收记录分流。DIRECT 自己完成，SINGLE 为豆包 DS Flash 实施自测和本机复测、主模型审查，TEAM 增加独立矩阵与审查。工具内部等待退出，只读一次终态，勿按间隔向模型汇报。省略 --wait 可后台提交，结果在 ~/.agenthub-lean/run-编号/delivery.json，不会自动唤醒聊天。明确要求独立验收加 independent=true。需要看分流时用 --explain，零调用。
+    D:/AgentHub/AH.cmd submit brief.json --strategy "关键方案" --wait
 
-有可信本地参考且时间优先的 C++ 独立验收可用 --mode mixed --reference 参考目录，WB 国内外 DeepSeek 做分析、测试和审查，豆包实施。无参考、固定顺序 JSON 字符串断言可用 --mode mixed --reconcile，已有争议矩阵用 --resolve acceptance.cpp --reconcile（旧回归必需）。两路盲算，只复核分歧，自动分开修测试和代码。新单最多各 8 / 5 次，不追加。其他无参考任务优先 TEAM。仅限已授权将局部上下文发给两种客户端的任务。SINGLE 只允许外部检查时可加 --external-verification，提示约束不等于禁用命令工具。
+只提交一次。客户端有完成通知时后台执行整条命令，保留 --wait。只取终态，勿轮询。--explain 免费查看分流，shadow 仅建议。DIRECT 自己完成，委派默认豆包 DS Flash。C++ 要独立验收加 independent=true。无参考 JSON 争议、其他语言和高级选项按需读 engineering.md。
 
-成功先读生产差异，有疑问再读完整证据。在授权范围内合入 candidate 复测。不要自动追加预算或重复开单。其他语言、巡检、恢复及高级用法按需读 engineering.md，管理资源先 AH.cmd workers list。仅同起点同目标且完成交叉验收的两个完整会话可用 AH.cmd compare 直接线程 委派线程 --accepted-run run-编号 校准，质量未达标改用 --rejected-run，中断对照不登记。长日志 AH.cmd check 程序 参数。
+先看生产差异和摘要，必要时查 review.patch，按授权应用 candidate 并复测。中断用 AH.cmd --resume run-编号，不重开单或加预算。只有重大歧义、方案变化、预算不足、无法解决或不可逆决策才上报。AH.cmd check 程序 参数 压缩长日志。AH.cmd stats --runs 查阻断。管理模型先 AH.cmd workers list。

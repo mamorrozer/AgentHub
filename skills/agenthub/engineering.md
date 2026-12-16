@@ -1,3 +1,9 @@
+submit 附录
+
+Python 仅支持现有源文件和标准库 unittest，默认 SINGLE 或 DIRECT。必须独立审查的 Python 任务用显式受控流程，不能降低要求。C++17 的 --mode mixed --reference 本地目录 适合有参考实现的独立验收。无参考且需要判定固定顺序 JSON 断言可用 --mode mixed --reconcile，已有争议矩阵用 --resolve acceptance.cpp --reconcile。仅在明确允许两路 WB 和豆包时使用，分别上限 8 / 5 次。SINGLE 的 --external-verification 仅约束提示。省略 --wait 只启动控制器，不承诺唤醒客户端。
+
+对照仅比较两个独立已完成、同起点同需求的 Codex 单轮会话。AH.cmd compare 直接线程 委派线程 --accepted-run run-编号 记录通过独立交叉验收的样本。未达标或终止的控制器用 --rejected-run，主模型接手用 --takeover-run，未完成的会话不计算额度。计数不是实际账单。
+
 在项目根写 UTF-8 job.json，Windows 执行一次 D:/AgentHub/AH.cmd job.json --limit 5，WSL 用 agenthub。默认豆包 DS Flash 实施与独立复核。只写需求和契约，验收细节交给独立 Worker。
 
     {"goal":"目标","leader_plan":{"strategy":"关键接口","risks":"约束","acceptance":"公开构建测试命令"},"harness":"native","workers":["doubao-dsflash"],"native_timeout":540,"max_repairs":1,"tasks":{"a.hpp":"实施","test.cpp":"测试"},"read_files":["a.hpp"],"check":["程序","参数"],"worker_acceptance":{"min_cases":10,"check":["wsl.exe","--","bash","-c","g++ -std=c++17 -DNDEBUG -Iinclude acceptance.cpp -o ac && ./ac"]}}

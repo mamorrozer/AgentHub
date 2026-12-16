@@ -8,7 +8,7 @@
 
 scripts/install_agenthub_skill.py 把技能与管理说明同步到本机已有技能目录。当前已写入 .agents、Gemini、Antigravity、Claude、OpenCode、WorkBuddy、DSH 和 Cursor。配置变更不用重新同步，详见 [工作模型命令](../skills/agenthub/workers.md)。每次准备派发时读取共享清单，正在执行的请求不会撤销。对单个任务可用 workers 数组限制可用模型，例如 ["intl-deepseek","intl-flash"]。不在清单的 ID 不会被调用。密钥只通过命名的用户环境变量传入，调用自定义地址会发送相关任务材料；多个自定义 ID 的额度分别计数。请勿将同一额度池重复注册。
 
-默认 free_first 的简单任务首选 intl-flash，复杂任务和审查首选 intl-deepseek，另一款国际模型次之。历史成功率在同优先级候选中生效。国际版单模型 429 只冷却该模型，同时保留通道共享并发、额度快照和认证冷却。旧版本已经写入的通道冷却在到期后自然失效。明确的内容拒绝停止转派。代理可将上游状态转换为普通文本，无法识别所有任意表述。模型实际计费仍由上游决定。
+默认 free_first 的简单任务首选 intl-flash，复杂任务和审查首选 intl-deepseek，另一款国际模型次之。同角色最近 24 小时至多 32 条记录中，排除拒绝和中断后满 5 次、有效成功率不超过三分之一的默认通道降低优先级，已知验收失败计为未成功。历史平滑成功率用于同级排序，不单独发探测请求。明确的优先级和指定 Worker 保留。国际版单模型 429 只冷却该模型，同时保留通道共享并发、额度快照和认证冷却。旧版本已经写入的通道冷却在到期后自然失效。明确的内容拒绝停止转派。代理可将上游状态转换为普通文本，无法识别所有任意表述。模型实际计费仍由上游决定。
 
 WSL 的 ~/.local/bin/agenthub 指向 scripts/agenthub-wsl。agenthub check 在 Linux 原生目录工作，agenthub workers list 和 stats 读取 Windows 同一配置。派单 JSON 与工作项目必须在 Windows 挂载盘，check 字段使用 Windows 命令。Linux 原生命令另用 agenthub check 执行。长日志自动保留原文和 SHA256，check --read 日志路径 500 10 从第 500 行读 10 行。单次最多 100 行、4096 字符。短输出保留，长输出去重并提取首尾及诊断。此功能在本地独立实现，未绑定特定 Bash 插件。
 
@@ -55,7 +55,7 @@ scripts/leader-ring.json 由主模型侧预先指定头文件 ABI、两组实现
 
 ## 路由与技能
 
-简单任务优先国内混元，复杂依赖优先国内 DeepSeek，复核排除已成功实施的同一路由。可在用户目录 .agenthub-lean/policy.json 设置 {"cheap_hours_hk":[12,13,20,21]}，只作偏好示例，未核实优惠时段。按最近 24 小时同角色最多 32 次协议成功率重排。协议成功不代表工程质量。429 冷却 900 秒（国际版按模型，其他按通道），超时 90 秒，模型缺失 86400 秒，认证失败 1800 秒。国内并发最多 2，其余通道各 1，进程异常后名额 180 秒失效。OpenCode 处于末位，未证明可用。可用同目录 quota.json 提供 {"intl":{"observed_at":时间戳,"expires_at":时间戳,"remaining":剩余请求数}}，时间为 Unix 秒。已配置的快照过期拒绝调用，没有快照只用本地记录；未自动连接上游余额。反代可能切换上游，不承诺免费或模型身份。
+默认 free_first 优先健康的国际免费通道，复核排除已成功实施的同一路由。可在用户目录 .agenthub-lean/policy.json 设置 {"cheap_hours_hk":[12,13,20,21]}，只作偏好示例，未核实优惠时段。按最近 24 小时同角色最多 32 次协议成功率重排。协议成功不代表工程质量。429 冷却 900 秒（国际版按模型，其他按通道），超时 90 秒，模型缺失 86400 秒，认证失败 1800 秒。国内并发最多 2，其余通道各 1，进程异常后名额 180 秒失效。OpenCode 处于末位，未证明可用。可用同目录 quota.json 提供 {"intl":{"observed_at":时间戳,"expires_at":时间戳,"remaining":剩余请求数}}，时间为 Unix 秒。已配置的快照过期拒绝调用，没有快照只用本地记录；未自动连接上游余额。反代可能切换上游，不承诺免费或模型身份。
 
 按已安装版本的内容标记和任务选择 grill-me、grill-with-docs、diagnose、tdd、verification-before-completion、codebase-design、karpathy-guidelines。每次最多两条人工提炼的指导，不执行第三方脚本，不加载整份文档。attempts.json 中 skills 记录选择，无法单凭记录证明质量提升。
 

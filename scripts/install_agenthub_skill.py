@@ -18,7 +18,10 @@ def install(home):
             dest = target/name
             if dest.exists() and dest.read_bytes() != (SOURCE/name).read_bytes():
                 previous = hashlib.sha256(dest.read_bytes()).hexdigest()
-                if name == "engineering.md" and previous == "8ad6267a6da36513908b15bbb8697e4a056255bdab7a73e05011b26fb48ed662":
+                if name == "engineering.md" and previous in (
+                    "f455020d1459c2d1b6b1e86ae76466cf8f9c56ef52ffa16a396851ca945b2238",
+                    "8ad6267a6da36513908b15bbb8697e4a056255bdab7a73e05011b26fb48ed662",
+                ):
                     continue
                 if name != "SKILL.md" or previous not in (
                     "e1338a58abf014a227e7bb2dbc351eb4ee64c45594a106b3a5a2e70c1fa8eb41",
@@ -32,6 +35,7 @@ def install(home):
                     "5e809a9bbbc6e161a573e2aec92728725f242e22343b8df03d2336203a472f4c",
                     "bda359689fb49cb28729066562562fee89cfce89d4b6fb71cc66dc42b3d41805",
                     "e40a22328744001b5ae12a94e6838a54a9ccc6f1635773aaf634d1069490d6ff",
+                    "735cca79023accf317865eaa5c514ce637b1a81356c4df93b295c0e872ce2eab",
                     PREVIOUS, "8bc01907a060de26a779e708b4f400002712a65ca61c9ebd9830b3595c833ae4",
                     "cd56693808684b9105d02fc668d5eb20dcb84d7b54607a8f9095ab8b1e9d1fc5",
                 ):

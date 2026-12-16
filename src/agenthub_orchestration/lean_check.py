@@ -21,7 +21,7 @@ def _size(row):
 
 
 def compact(text: str, code: int) -> dict:
-    """Recognize unittest suites or a single pytest summary. Other commands retain exit semantics."""
+    """Recognize unittest suites or pytest summaries. Other commands retain exit semantics."""
     clean = re.sub(r"\x1b\[[0-9;]*m", "", text).replace("\r", "")
     tests = None
     skipped = failures = errors = 0
@@ -51,13 +51,18 @@ def compact(text: str, code: int) -> dict:
         passed = bool(re.fullmatch(r"OK(?: \(.*\))?", line))
     elif not runs:
         matches = re.findall(r"(?m)^=*\s*((?:\d+ (?:passed|failed|skipped|deselected|xfailed|xpassed|errors?|warnings?)(?:, )?)+|no tests ran) in [\d.]+s\b", clean)
-        if len(matches) == 1:
-            counts = {k: int(v) for v, k in re.findall(r"(\d+) (\w+)", matches[0])}
-            skipped = counts.get("skipped", 0) + counts.get("xfailed", 0)
-            failures = counts.get("failed", 0)
-            errors = counts.get("errors", 0) + counts.get("error", 0)
-            tests = counts.get("passed", 0) + counts.get("xpassed", 0) + skipped + failures + errors
-            passed = counts.get("passed", 0) > 0
+        if matches:
+            tests = skipped = failures = errors = 0
+            for summary in matches:
+                counts = {k: int(v) for v, k in re.findall(r"(\d+) (\w+)", summary)}
+                seg_skipped = counts.get("skipped", 0) + counts.get("xfailed", 0)
+                seg_failures = counts.get("failed", 0)
+                seg_errors = counts.get("errors", 0) + counts.get("error", 0)
+                skipped += seg_skipped
+                failures += seg_failures
+                errors += seg_errors
+                tests += counts.get("passed", 0) + counts.get("xpassed", 0) + seg_skipped + seg_failures + seg_errors
+                passed = passed or counts.get("passed", 0) > 0
 
     if code or errors or failures:
         status = "FAILED"

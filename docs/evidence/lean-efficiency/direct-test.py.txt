@@ -1,0 +1,43 @@
+import json
+import unittest
+
+from agenthub_orchestration.lean_check import compact
+
+
+class PytestSummaryTests(unittest.TestCase):
+    def test_combined_pass(self):
+        text = (
+            "\x1b[32m=== 2 passed, 1 xpassed, 4 deselected in 0.10s ===\x1b[0m\r\n"
+            "3 passed, 2 skipped, 1 xfailed, 2 warnings in 1s\n"
+            "no tests ran in 0.01s\n"
+        )
+        row = compact(text, 0)
+        self.assertEqual((row["status"], row["tests"], row["skipped"]), ("PASS", 9, 3))
+        self.assertEqual(row["diagnostics"], [])
+        self.assertEqual(row["raw_chars"], len(text))
+        self.assertEqual(row["summary_chars"], len(json.dumps(row, separators=(",", ":"))))
+
+    def test_earlier_failure_with_zero_exit(self):
+        text = "AssertionError: bad value\n1 failed, 1 passed in 1s\n3 passed in 2s"
+        row = compact(text, 0)
+        self.assertEqual((row["status"], row["tests"], row["failures"]), ("FAILED", 5, 1))
+        self.assertIn("AssertionError: bad value", row["diagnostics"])
+
+    def test_errors_with_zero_exit(self):
+        row = compact("1 error in 1s\n1 passed in 1s\n2 errors in 2s", 0)
+        self.assertEqual((row["status"], row["tests"], row["errors"]), ("FAILED", 4, 3))
+
+    def test_nonzero_exit_overrides_pass(self):
+        row = compact("1 passed in 1s\n1 passed in 1s", 2)
+        self.assertEqual((row["status"], row["tests"], row["exit_code"]), ("FAILED", 2, 2))
+
+    def test_no_effective_tests(self):
+        for summary, count in (("no tests ran", 0), ("3 skipped, 2 xfailed", 5)):
+            with self.subTest(summary=summary):
+                row = compact("no tests ran in 1s\n" + summary + " in 2s", 0)
+                self.assertEqual((row["status"], row["tests"], row["skipped"]),
+                                 ("NO_TESTS_RAN", count, count))
+
+    def test_xpassed_alone_does_not_prove_pass(self):
+        row = compact("1 xpassed in 1s\n3 skipped in 2s", 0)
+        self.assertEqual((row["status"], row["tests"], row["skipped"]), ("UNVERIFIED", 4, 3))

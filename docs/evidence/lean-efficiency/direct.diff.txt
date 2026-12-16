@@ -1,0 +1,20 @@
+--- a/src/agenthub_orchestration/lean_check.py
++++ b/src/agenthub_orchestration/lean_check.py
+@@ -1,2 +1,3 @@
+ """Run argv once; retain the byte log locally and send only a bounded summary."""
++from collections import Counter
+ import hashlib
+@@ -23,3 +24,3 @@
+ def compact(text: str, code: int) -> dict:
+-    """Recognize unittest suites or a single pytest summary. Other commands retain exit semantics."""
++    """Recognize unittest suites or pytest summaries. Other commands retain exit semantics."""
+     clean = re.sub(r"\x1b\[[0-9;]*m", "", text).replace("\r", "")
+@@ -53,4 +54,6 @@
+         matches = re.findall(r"(?m)^=*\s*((?:\d+ (?:passed|failed|skipped|deselected|xfailed|xpassed|errors?|warnings?)(?:, )?)+|no tests ran) in [\d.]+s\b", clean)
+-        if len(matches) == 1:
+-            counts = {k: int(v) for v, k in re.findall(r"(\d+) (\w+)", matches[0])}
++        if matches:
++            counts = Counter()
++            for summary in matches:
++                counts.update({k: int(v) for v, k in re.findall(r"(\d+) (\w+)", summary)})
+             skipped = counts.get("skipped", 0) + counts.get("xfailed", 0)

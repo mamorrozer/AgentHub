@@ -1,4 +1,22 @@
-# Local C++17 controller
+# Local C++17 and Python controller
+
+For a Python job use the same submit command and a brief with existing
+Python sources, an existing unittest and a new test path. For example
+
+```json
+{"goal":"Preserve failure status across consecutive pytest summaries",
+ "sources":["src/lib.py"],"regression":"tests/test_old.py","test":"tests/test_new.py"}
+```
+
+Only include the needed local modules using sources and optional context.
+The check runs with the controller interpreter in isolated mode and adds
+the candidate src and project root. It requires real passing tests in both
+suites. A skipped, empty or failed suite cannot be hidden by the other.
+Python supports DIRECT and SINGLE. Requesting a separate reviewer or a
+C++ capability on this path fails before launch. SINGLE gives the lead
+final review responsibility. Python and C++ keep separate calibration groups.
+
+## C++17
 
 Use this for independent WSL-buildable modules. The Windows launcher must forward
 `if /i "%~1"=="submit" goto lean` before its MCP fallback. The Python entry point
@@ -25,7 +43,7 @@ response. Without --wait the response only acknowledges submission. There is no
 guarantee of survival across logout, job-object termination or reboot and no
 automatic chat callback. Preserve the run ID. Never submit a second copy on
 timeout. After a controller crash use --resume with that ID and inspect the
-resulting summary.json and module-evidence.json. Mixed resume regenerates delivery.json. Other modes retain the original receipt. Unknown launches remain charged.
+resulting summary.json and module-evidence.json. Resuming a submit job refreshes delivery.json. Unknown launches remain charged.
 
 ## Shared lessons
 
@@ -39,7 +57,11 @@ No automatic training or raw history sharing occurs.
 
 ## Cost calibration
 
-Use --explain for an offline decision. --mode single and --mode team are
+Use --explain for an offline decision. Its shadow field is advisory only
+and signals risky or mechanical work. AH.cmd stats --runs counts local
+outcomes across retained runs, including missing summaries and delivery
+blocks. AH.cmd stats alone shows recent channel protocol and check results.
+ --mode single and --mode team are
 controlled overrides for comparisons. SINGLE requires an existing regression
 and cannot replace independent=true. Review remains with the lead in SINGLE.
 TEAM and SINGLE can occupy separate Doubao lanes for independent inputs. Each
@@ -49,10 +71,12 @@ without reconciling the baseline. Same-lane contention can return BLOCKED.
 After independent comparison the lead runs
 `AH.cmd compare DIRECT_UUID WORKER_UUID --accepted-run run-ID` or
 `--rejected-run run-ID` for a candidate that passed local gates but failed
-external acceptance. The operator attests to equal tasks and scopes. Only
+external acceptance. A completed comparison with a failed or blocked run
+can also use --rejected-run. Record a lead takeover with --takeover-run.
+These outcomes count against automatic delegation. The operator attests to equal tasks and scopes. Only
 complete single-turn comparisons are eligible. Unlabelled compare is read-only.
 The local economy.json stores aggregate ratios, run identifier, pair hash,
-scope and verdict. Repeating the same label does not add another sample.
+scope, verdict, both token counters, wall times and reported repair counts. Repeating the same label does not add another sample.
 Re-label only to correct a verdict. No raw source or chat enters that history.
 
 Scopes are one production path, paired header/source and broader changes.
@@ -132,7 +156,11 @@ The probe compares actual and expected bytes and binds each difference to
 its failing case. Two WB Flash sessions on different routes independently
 derive outputs from the goal and input calls. Neither receives the patch,
 observations or old expectations. A bounded recheck only sees disputed calls
-and must quote the goal and match a whole proposed answer on that subset.
+and must quote the goal. Match each answer separately to an initial prediction.
+A third answer or missing prediction leaves the case UNRESOLVED. Structural
+JSON equality alone never overrides a byte comparison. For a formatting-only
+disagreement stop and request clarification. decisions.json preserves the
+other findings even when no patch can be applied.
 The sessions can share systematic errors because the model family is the same.
 
 The controller can replace only a disputed expected value or remove the

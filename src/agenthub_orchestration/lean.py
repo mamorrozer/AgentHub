@@ -111,8 +111,8 @@ class Pool:
             order = [r for r in order if "/".join(r) not in used]
         if offset and role == "simple" and len(order)>1:
             order[0], order[1] = order[1], order[0]
-        ordered = self.schedule.order(role, order)
-        ordered = catalog.rank(ordered, role, self.preference, hour in self.cheap, self.agy)
+        ordered = catalog.rank(order, role, self.preference, hour in self.cheap, self.agy,
+                               schedule=self.schedule)
         module_step = role == "complex" and "outputs" in content
         if module_step and sum(e["status"] == "truncated" for e in self.events) >= 2:
             raise RuntimeError("module stopped after two truncations")
@@ -427,6 +427,10 @@ def main():
     if sys.argv[1:2] == ["workers"]:
         from .lean_catalog import main as workers_main
         return workers_main(sys.argv[2:], Path.home() / ".agenthub-lean")
+    if sys.argv[1:] == ["stats","--runs"]:
+        from .lean_economy import run_stats
+        print(json.dumps(run_stats(Path.home()/".agenthub-lean"),separators=(",",":")))
+        return 0
     if sys.argv[1:2] == ["stats"]:
         root = Path.home() / ".agenthub-lean"
         root.mkdir(exist_ok=True)
@@ -468,7 +472,7 @@ def main():
         else:
             summary = run(folder)
             request = read_json(folder/"request.json", {})
-            if request.get("job",{}).get("mode") in ("MIXED","RESOLVE"):
+            if "economy" in request.get("job",{}) or request.get("job",{}).get("mode") in ("MIXED","RESOLVE"):
                 from .lean_submit import receipt
                 summary = receipt(folder,summary)
                 atomic_write_json(folder/"delivery.json",summary)

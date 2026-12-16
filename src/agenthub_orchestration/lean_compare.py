@@ -64,15 +64,16 @@ def main(argv):
     label = parser.add_mutually_exclusive_group()
     label.add_argument("--accepted-run")
     label.add_argument("--rejected-run")
+    label.add_argument("--takeover-run")
     args = parser.parse_args(argv)
     try:
         if UUID(args.direct) == UUID(args.delegated):
             raise ValueError("distinct threads required")
         result = compare(session(args.direct), session(args.delegated))
-        if args.accepted_run or args.rejected_run:
+        if args.accepted_run or args.rejected_run or args.takeover_run:
             from .lean_economy import learn
-            result["learned"] = learn(Path.home()/".agenthub-lean",args.accepted_run or args.rejected_run,
-                                      args.direct,args.delegated,result,bool(args.accepted_run))
+            result["learned"] = learn(Path.home()/".agenthub-lean",args.accepted_run or args.rejected_run or args.takeover_run,
+                                      args.direct,args.delegated,result,bool(args.accepted_run),takeover=bool(args.takeover_run))
         print(json.dumps(result,indent=2))
     except (OSError, ValueError, KeyError, TypeError) as exc:
         parser.error(str(exc))

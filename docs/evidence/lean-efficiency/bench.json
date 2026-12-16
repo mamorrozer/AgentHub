@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "offline": true,
+  "model_calls": 0,
+  "passed": 10,
+  "total": 10,
+  "results": [
+    {
+      "name": "python-summaries",
+      "status": "PASS",
+      "seconds": 0.25,
+      "unittests": 18
+    },
+    {
+      "name": "python-delivery",
+      "status": "PASS",
+      "seconds": 0.812,
+      "unittests": 5
+    },
+    {
+      "name": "c-compile-repair",
+      "status": "PASS",
+      "seconds": 1.391,
+      "unittests": 1
+    },
+    {
+      "name": "cli-windows",
+      "status": "PASS",
+      "seconds": 2.187,
+      "unittests": 9
+    },
+    {
+      "name": "dispute-cases",
+      "status": "PASS",
+      "seconds": 5.25,
+      "unittests": 14
+    },
+    {
+      "name": "route-health",
+      "status": "PASS",
+      "seconds": 1.375,
+      "unittests": 10
+    },
+    {
+      "name": "timeouts-and-recovery",
+      "status": "PASS",
+      "seconds": 1.547,
+      "unittests": 6
+    },
+    {
+      "name": "kotlin-reference",
+      "status": "PASS",
+      "seconds": 3.016,
+      "unittests": null
+    },
+    {
+      "name": "vision-recorded",
+      "status": "PASS",
+      "seconds": 16.969,
+      "unittests": null
+    },
+    {
+      "name": "vision-holdout",
+      "status": "PASS",
+      "seconds": 20.64,
+      "unittests": null
+    }
+  ]
+}

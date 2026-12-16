@@ -77,8 +77,8 @@ class Catalog:
                     and (allowed is None or name in allowed))
         return [p for p in pairs if eligible(p)]
 
-    def rank(self, pairs, role, preference, discount, agy):
-        def key(pair):
+    def rank(self, pairs, role, preference, discount, agy, *, schedule=None):
+        def key(pair, degraded=False):
             name = self.name(pair)
             channel, model = pair
             if channel == "agy" and agy and agy != "auto":
@@ -93,7 +93,12 @@ class Catalog:
                     sub = int((model == DS) != want_ds)
                 elif channel == "cn" and discount:
                     sub = int(model != DS)
+            if degraded and tier <= 30:
+                # Default routes move behind healthy peers, ahead of auto fallbacks.
+                tier += 30
             return (self.rows[name].get("priority",tier),sub)
+        if schedule is not None:
+            return schedule.order(role, pairs, priority=key)
         return sorted(pairs,key=key)
 
 

@@ -1,0 +1,28 @@
+{
+  "attempts": 1,
+  "seconds": 76.16,
+  "repairs": 0,
+  "status": "CHECK_EXIT_ZERO",
+  "remaining": 1,
+  "reviewed": false,
+  "attempts_detail": [
+    {
+      "status": "ok",
+      "seconds": 75.83,
+      "role": "complex",
+      "route": "doubao/person-deepseek-v4-1-flash-261017",
+      "tools": {
+        "Bash": 3,
+        "Edit": 3,
+        "Read": 3,
+        "Write": 1
+      },
+      "usage": null
+    }
+  ],
+  "tests": 18,
+  "outputs": {
+    "src/agenthub_orchestration/lean_check.py": "58f45e7a22891ce09afec21a7bc63e6a901b60e21c10ab1712340246a22a704b",
+    "tests/test_lean_pytest.py": "398ff9f13fd2e871fcfc33d4f7134f60892dde73ca4d10eb1f29256bbb8280f3"
+  }
+}
