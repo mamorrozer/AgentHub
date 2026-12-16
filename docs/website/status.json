@@ -15,13 +15,13 @@
     "current": "0.6.1-preview-candidate",
     "display": "0.6.1-preview",
     "channel": "preview",
-    "build_id": "v061-r17-a07-r2",
+    "build_id": "v061-r17-autonomy",
     "source": "VERSION.json"
   },
   "release": {
-    "latest_published": "0.4.2-preview+ad04",
-    "published_at": "2026-12-07",
-    "note": "CHANGELOG 中最后一次发布；0.5.0 之后的版本均为未发布候选",
+    "latest_published": "0.4.0-preview",
+    "published_at": "2026-12-04",
+    "note": "GitHub Releases 公开预览，开发分支另计",
     "planned": "Pro 版分级与稳定发行（未排期）"
   },
   "target": {
@@ -36,8 +36,8 @@
     "worker_model_tools": 4,
     "controller_tools": 21,
     "migration_cases": "21/21",
-    "test_files": 89,
-    "test_functions": 930
+    "test_files": 151,
+    "test_functions": 1525
   },
   "demo": {
     "video": "docs/assets/agenthub-demo.mp4",

@@ -29,8 +29,8 @@ window.AGENTHUB_I18N = {
     "nav.evi": "Evidence",
     "nav.road": "Roadmap",
 
-    "hero.lead": "A multi-agent execution and governance platform that any leader client can drive. Codex, AGY, Claude or any registered MCP client can act as the Leader; AgentHub keeps tasks, permissions, quota and evidence on one governance surface.",
-    "hero.sub": "From project onboarding and task drafts to on-machine human approval, both context and result evidence stay on your machine.",
+    "hero.lead": "Let Codex, AGY or Claude plan the work. AgentHub tracks permissions, budgets and results locally so you can review each change.",
+    "hero.sub": "Run local checks first. When a task needs a model, approve the dispatch and inspect the diff, tests and artifacts.",
     "hero.ctaRepo": "View the GitHub repository",
     "hero.ctaStart": "Quick start",
     "hero.ctaCap": "Capability overview",

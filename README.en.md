@@ -1,15 +1,9 @@
 <div align="center">
-  <h1>AgentHub</h1>
-  <p><strong>One Leader. Many Agents. Shared Governance.</strong></p>
-  <p>One leader, multiple execution resources, one shared governance plane — keeping project context, local approval, and result evidence on your machine.</p>
-  <p>
-    <a href="https://github.com/mamorrozer/AgentHub/actions/workflows/release-check.yml"><img src="https://github.com/mamorrozer/AgentHub/actions/workflows/release-check.yml/badge.svg" alt="CI Status"></a>
-    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
-    <img src="https://img.shields.io/badge/Python-3.12-3776AB.svg" alt="Python 3.12">
-    <img src="https://img.shields.io/badge/Local--first-1f6feb.svg" alt="Local-first">
-    <img src="https://img.shields.io/badge/Cost--aware-2ea043.svg" alt="Cost-aware">
-    <img src="https://img.shields.io/badge/Evidence--driven-8957e5.svg" alt="Evidence-driven">
-  </p>
+  <a href="docs/assets/agenthub-architecture.png" title="Click to view full 4K image (3840×2160)">
+    <img src="docs/assets/agenthub-architecture.png" alt="AgentHub target architecture and staged capability overview" width="960">
+  </a>
+  <sub>Target architecture · Open the 4K image for detail. See Capabilities for verified features.</sub>
+  <p><strong>Run checks locally, approve model tasks and review diffs, tests and artifacts in one Windows workbench.</strong></p>
   <p>
     <a href="START_HERE.md">Getting started</a> ·
     <a href="docs/AGENTHUB_CAPABILITIES.md">Capabilities</a> ·
@@ -18,22 +12,17 @@
     <a href="https://github.com/mamorrozer/AgentHub/releases">Releases and past downloads</a> ·
     <a href="README.md">简体中文</a>
   </p>
-  <a href="docs/assets/agenthub-architecture.png" title="Click to view full 4K image (3840×2160)">
-    <img src="docs/assets/agenthub-architecture.png" alt="AgentHub target architecture and staged capability overview" width="960">
-  </a>
-  <p><sub><strong>Note:</strong> This diagram shows the target architecture and staged capability overview (click to view the 4K original). It does not indicate that R17 has completed all real acceptance checks; unverified features remain governed by their recorded stage in <a href="docs/AGENTHUB_CAPABILITIES.md">Capabilities</a>.</sub></p>
+  <p>
+    <a href="https://github.com/mamorrozer/AgentHub/actions/workflows/release-check.yml"><img src="https://github.com/mamorrozer/AgentHub/actions/workflows/release-check.yml/badge.svg" alt="CI Status"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
+    <img src="https://img.shields.io/badge/Python-3.12-3776AB.svg" alt="Python 3.12">
+  </p>
 </div>
 
 <!-- SHOWCASE:STATUS:BEGIN -->
-**Showcase status** (auto-synced from `docs/website/status.json`, do not edit by hand)
-
-- In development: `0.6.1-preview-candidate` (preview, build `v061-r17-a07-r2`)
-- Last published: `0.4.2-preview+ad04` (2026-12-07) — 0.5.0 and later are local candidates, not releases
-- Console views 8 · Worker MCP tools 9 · Controller MCP tools 21 · data-root migration cases 21/21 · test functions 930 in 89 files (source count, not a full run)
-- Online showcase: <https://mamorrozer.github.io/AgentHub/>
+**Source preview** `0.6.1-preview-candidate` · `v061-r17-autonomy`<br>
+**Latest GitHub pre-release** [v0.4.0-preview](https://github.com/mamorrozer/AgentHub/releases/tag/v0.4.0-preview) · 2026-12-04
 <!-- SHOWCASE:STATUS:END -->
-
-> Parallel dispatch: [V060_PARALLEL](docs/V060_PARALLEL.md) · [MIT license](LICENSE). Package identity comes from [VERSION.json](VERSION.json) (`version` / `channel` / `build_id`); earlier records stay in the [changelog](CHANGELOG.md). Real provider acceptance, public release, and production certification are recorded separately, and this preview claims none of them as complete. **Online showcase: <https://mamorrozer.github.io/AgentHub/?lang=en>**
 
 ## From project to result
 
@@ -41,7 +30,32 @@
 | --- | --- | --- | --- |
 | Scan a repository, choose read-only access or a managed copy. | Write the goal, validate and stage the task draft. | Review the summary in a Windows terminal and type confirmation yourself. | Read status, results, and artifacts from the task ledger. |
 
-## Two-layer architecture (Target architecture)
+## Workbench at a glance
+
+| Console UI mockup | Task Center | Testing workbench |
+| --- | --- | --- |
+| ![AgentHub console UI mockup](docs/assets/agenthub-console-preview.svg) | ![AgentHub Task Center UI screenshot](docs/assets/agenthub-workbench.jpg) | ![AgentHub testing workbench UI screenshot showing synthetic loopback evidence](docs/assets/agenthub-testing.jpg) |
+| Interface direction mockup; does not imply all features passed acceptance. | Workspace for project tasks, execution status, and result evidence. | Synthetic loopback evidence; not an online model or real Provider run. |
+
+## Quick start and installation
+
+For a **matching candidate ZIP**, use CPython 3.12 x64 and Command Prompt. Historical releases differ. In a source checkout, secondary launchers live in `scripts/bin/`.
+
+```bat
+install.cmd
+wizard.cmd --client local --mode offline --yes --data-root "%LOCALAPPDATA%\AgentHub\preview-data"
+doctor.cmd
+start.cmd
+```
+
+1. Import a project in **Projects**, then write and validate a task draft in **Task Center**.
+2. In an interactive Windows terminal, run `agenthub-admin.cmd task-scan` and `agenthub-admin.cmd task-approve <task-id>` for verbatim human approval.
+3. Run `agenthub-admin.cmd task-run <task-id>` separately, inspect results with `task-result <task-id>`, and run `stop.cmd` when finished.
+
+See [Getting started](START_HERE.md) and the [installation and usage guide](docs/INSTALL_AND_USAGE_en.md) for public flags, existing data root migration, and Browser MCP setup. See the [client integration guide](docs/AGENT_INTEGRATION_GUIDE.md) and [MCP tools guide](docs/MCP_GUIDE.md) for MCP client setup.
+
+<details>
+<summary>Two-layer architecture (Target architecture)</summary>
 
 ```mermaid
 flowchart TB
@@ -75,6 +89,8 @@ flowchart TB
 
 Both modes share permissions, budgets, and audit; lightweight dispatch does not bypass gates. Agent Runtime, Model Service, and Channel are managed separately; native sub-agents can coexist, but actions outside AgentHub are not automatically governed or metered.
 
+</details>
+
 ## Core capabilities and current stage
 
 Three design directions act as verifiable product constraints: **Local-first** (single authoritative data root, `127.0.0.1`-only console, character-by-character local TTY approval), **Cost-aware** (0-token checks first, `dry_run` by default, hard circuit breakers), and **Evidence-driven** (task ledger as sole authority, SHA-256 artifact checks, `REAL` / `SYNTHETIC` / `NOT_RUN` reporting).
@@ -96,30 +112,6 @@ Three design directions act as verifiable product constraints: **Local-first** (
 | Autonomous delivery | Single goal to multi-agent engineering delivery | Final acceptance target |
 
 See [Capabilities](docs/AGENTHUB_CAPABILITIES.md) for the full four-stage matrix, the Worker and Controller MCP tool lists, the three execution roles (`Local` / `Worker` / `Advisor`), resource policy, and the roadmap.
-
-## Workbench at a glance
-
-| Console UI mockup | Task Center | Testing workbench |
-| --- | --- | --- |
-| ![AgentHub console UI mockup](docs/assets/agenthub-console-preview.svg) | ![AgentHub Task Center UI screenshot](docs/assets/agenthub-workbench.jpg) | ![AgentHub testing workbench UI screenshot showing synthetic loopback evidence](docs/assets/agenthub-testing.jpg) |
-| Interface direction mockup; does not imply all features passed acceptance. | Workspace for project tasks, execution status, and result evidence. | Synthetic loopback evidence; not an online model or real Provider run. |
-
-## Quick start and installation
-
-Install **CPython 3.12 x64**, download the Windows ZIP with its matching SHA-256 checksum file, extract to a writable folder, and run in a Windows terminal:
-
-```bat
-install.cmd
-wizard.cmd --client local --mode offline --yes --data-root "%LOCALAPPDATA%\AgentHub\preview-data"
-doctor.cmd
-start.cmd
-```
-
-1. Import a project in **Projects**, then write and validate a task draft in **Task Center**.
-2. In an interactive Windows terminal, run `agenthub-admin.cmd task-scan` and `agenthub-admin.cmd task-approve <task-id>` for verbatim human approval.
-3. Run `agenthub-admin.cmd task-run <task-id>` separately, inspect results with `task-result <task-id>`, and run `stop.cmd` when finished.
-
-See [Getting started](START_HERE.md) and the [installation and usage guide](docs/INSTALL_AND_USAGE_en.md) for public flags, existing data root migration, and Browser MCP setup. See the [client integration guide](docs/AGENT_INTEGRATION_GUIDE.md) and [MCP tools guide](docs/MCP_GUIDE.md) for MCP client setup.
 
 ## Boundaries, license, and docs
 

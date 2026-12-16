@@ -103,36 +103,12 @@ def readme_block(status: dict, lang: str) -> str:
     counts = status["counts"]
     site = status["site"]
 
+    candidate = f"`{version['current']}` · `{version['build_id']}`"
+    public = f"[v{release['latest_published']}]({site['repo']}/releases/tag/v{release['latest_published']})"
     if lang == "en":
-        body = [
-            "**Showcase status** (auto-synced from `docs/website/status.json`, "
-            "do not edit by hand)",
-            "",
-            f"- In development: `{version['current']}` ({version['channel']}, "
-            f"build `{version['build_id']}`)",
-            f"- Last published: `{release['latest_published']}` ({release['published_at']}) — "
-            "0.5.0 and later are local candidates, not releases",
-            f"- Console views {counts['console_views']} · Worker MCP tools "
-            f"{counts['worker_tools']} · Controller MCP tools {counts['controller_tools']} "
-            f"· data-root migration cases {counts['migration_cases']} "
-            f"· test functions {counts['test_functions']} in "
-            f"{counts['test_files']} files (source count, not a full run)",
-            f"- Online showcase: <{site['url']}>",
-        ]
+        body = [f"**Source preview** {candidate}<br>", f"**Latest GitHub pre-release** {public} · {release['published_at']}"]
     else:
-        body = [
-            "**展示状态**（由 `docs/website/status.json` 自动同步，请勿手改）",
-            "",
-            f"- 当前开发：`{version['current']}`（{version['channel']}，构建 `{version['build_id']}`）",
-            f"- 最近发布：`{release['latest_published']}`（{release['published_at']}）——"
-            "0.5.0 及之后均为本地候选，未发布",
-            f"- 控制台 {counts['console_views']} 视图 · Worker MCP {counts['worker_tools']} 工具 "
-            f"· Controller MCP {counts['controller_tools']} 工具 "
-            f"· 数据根迁移用例 {counts['migration_cases']} "
-            f"· 测试函数 {counts['test_functions']} 项 / {counts['test_files']} 个文件"
-            "（源码统计，非全量执行结果）",
-            f"- 在线展示页：<{site['url']}>",
-        ]
+        body = [f"**源码候选** {candidate}<br>", f"**GitHub 公开预览** {public} · {release['published_at']}"]
     return "\n".join([BEGIN_MARK, *body, END_MARK])
 
 
