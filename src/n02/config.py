@@ -47,6 +47,7 @@ class Config:
         if raw.get("schema") != SCHEMA:
             raise ConfigError("CONFIG_SCHEMA", "config schema must be %r" % SCHEMA)
         self.raw = raw
+        self.source_path: Path | None = None
         self.workspace = WORKSPACE
         base = data_root() if host_root is None else Path(host_root)
         self.data_root = base
@@ -161,4 +162,6 @@ def load(path: Path | None = None, *, host_root=None) -> Config:
         raise ConfigError("CONFIG_JSON", "config is not valid JSON: %s" % exc)
     if not isinstance(raw, dict):
         raise ConfigError("CONFIG_JSON", "config must be one JSON object")
-    return Config(raw, host_root=host_root)
+    cfg = Config(raw, host_root=host_root)
+    cfg.source_path = path.absolute()
+    return cfg

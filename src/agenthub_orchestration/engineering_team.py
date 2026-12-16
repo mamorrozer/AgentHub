@@ -48,7 +48,14 @@ class Team:
 
 def load(cfg, project_id, goal):
     try:
-        spec = cfg.raw["projects"][project_id]["synthetic_team"]
+        entry = cfg.raw["projects"][project_id]
+        if cfg.source_path is not None:
+            # A long-running supervisor must observe removals and policy changes.
+            # Compare the entry without instantiating new roots or importing plugins.
+            registry = json.loads(cfg.source_path.read_text(encoding="utf-8-sig"))
+            require(registry["schema"] == cfg.raw["schema"]
+                    and registry["projects"][project_id] == entry, "host registration changed")
+        spec = entry["synthetic_team"]
         require(isinstance(spec, dict) and set(spec) - {"output_policy"} == {
             "manifest", "sha256", "roles", "inputs", "outputs", "checks"}, "invalid team")
         output_policy = spec.get("output_policy", "all")
