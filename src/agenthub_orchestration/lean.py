@@ -111,6 +111,12 @@ class Pool:
             order[0], order[1] = order[1], order[0]
         ordered = self.schedule.order(role, order)
         ordered = catalog.rank(ordered, role, self.preference, hour in self.cheap, self.agy)
+        module_step = role == "complex" and "outputs" in content
+        if module_step and sum(e["status"] == "truncated" for e in self.events) >= 2:
+            raise RuntimeError("module stopped after two truncations")
+        if module_step or role == "review":
+            exhausted = {e["route"] for e in self.events if e["status"] == "truncated"}
+            ordered = [r for r in ordered if "/".join(r) not in exhausted]
         if content.get("feedback"):
             failed = {e["route"] for e in self.events if e.get("path") == content.get("path")
                       and e["status"] == "ok"}
@@ -122,6 +128,8 @@ class Pool:
                     raise RuntimeError("provider refusal; no automatic retry")
                 if channel == "agy" and any(e["route"].startswith("agy/") for e in self.events):
                     continue
+                if module_step and len(self.events) >= self.limit - 1:
+                    raise RuntimeError("module budget reserved for independent review")
                 if len(self.events) >= self.limit:
                     raise RuntimeError("request cap")
                 ticket = self.schedule.claim(channel, model, role)
@@ -132,6 +140,8 @@ class Pool:
                 self.ledger.reserve(task)
                 event = dict(role=role, worker=catalog.name((channel,model)), route=name, status="started", key=key,
                              ticket=ticket, path=content.get("path"), skills=list(skills), prompt_chars=len(prompt))
+                if content.get("outputs") and role == "complex":
+                    event["paths"] = content["outputs"]
                 self.events.append(event)
                 self.save()
                 self.ledger.consume(task, reason="LOCAL_ATTEMPT_CHARGED_BEFORE_CALL")
@@ -289,9 +299,37 @@ def execute(job, pool):
             parser=parse)
         write(name, obj["content"])
         results[name] = obj["content"]
-    with ThreadPoolExecutor(max_workers=2) as workers:
-        for wave in waves:
-            list(workers.map(produce, wave))
+    from . import lean_module
+    module = job.get("module") is True
+    review_enabled = module or job.get("review", leader is None)
+
+    def batch(targets, feedback):
+        try:
+            changes = lean_module.implement(pool, goal, leader, plan, inputs, hidden,
+                                            spans, results, targets, feedback)
+        except RuntimeError as exc:
+            if str(exc) != "truncated output; split scope before retry" or len(targets) < 2:
+                raise
+            mid = len(targets) // 2
+            batch(targets[:mid], feedback)
+            batch(targets[mid:], feedback)
+            return
+        for name, text in changes.items():
+            write(name, text)
+        results.update(changes)
+
+    if module:
+        if not check or not leader:
+            raise ValueError("module requires check and leader plan")
+        ordered_files = [name for wave in waves for _, name in wave]
+        if (len(files) + 1) // 2 + 1 > pool.limit:
+            raise ValueError("insufficient module budget for implementation and review")
+        for start in range(0, len(files), 2):
+            batch(ordered_files[start:start+2], "")
+    else:
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            for wave in waves:
+                list(workers.map(produce, wave))
     for round_id in range(repairs + 1):
         feedback = ""
         targets = []
@@ -309,22 +347,34 @@ def execute(job, pool):
                 targets = info.get("targets", [])
                 if not targets:
                     targets = job.get("repair_targets", [])
-        if not feedback and job.get("review", leader is None):
-            review = pool.ask("review", dict(goal=goal, leader_plan=leader, requirements=plan, files=results, iteration=round_id,
+        if not feedback and review_enabled:
+            review = pool.ask("review", dict(goal=goal, leader_plan=leader, requirements=plan, files=lean_module.excerpts(results, spans), iteration=round_id,
+                excerpts=sorted(spans),
                 check_result=info if check else None,
-                instruction='Review correctness. Return only JSON {"ok":true} or {"ok":false,"reason":"specific bug"}.'),
+                instruction='Review implementation and tests against requirements. Excerpts are partial files. Return only JSON {"ok":true} or {"ok":false,"reason":"specific bug","targets":["exact affected output path"]}.'),
                 lambda v: v.get("ok") is True or v.get("ok") is False and
                 isinstance(v.get("reason"), str) and v["reason"].strip())
             if not review["ok"]:
                 feedback = review["reason"][:1200]
+                targets = review.get("targets") or job.get("repair_targets", [])
+                if not isinstance(targets, list) or not all(isinstance(t, str) for t in targets):
+                    targets = []
         if not feedback:
+            if module:
+                evidence = dict(check=info, reviewed=True, repairs=round_id,
+                                sha256={name: hashlib.sha256((work / name).read_bytes()).hexdigest()
+                                        for name in files})
+                atomic_write_json(folder / "module-evidence.json", evidence)
             return dict(status="CHECK_EXIT_ZERO" if check else "CANDIDATE", outputs=files,
-                        reviewed=job.get("review", leader is None), repairs=round_id)
+                        reviewed=review_enabled, repairs=round_id)
         if round_id < repairs:
             if len(files) == 1:
                 targets = files
             if not targets or not set(targets) <= set(files):
                 return dict(status="FAILED", reason=feedback[:300], action="identify affected files")
+            if module:
+                batch([name for name in files if name in targets], feedback)
+                continue
             for wave in waves:
                 for pair in wave:
                     if pair[1] in targets:

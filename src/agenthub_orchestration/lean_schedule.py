@@ -41,8 +41,10 @@ class Schedule:
         # A check is shared evidence, not proof of individual authorship.
         latest = {}
         for e in events:
-            if e.get("path") in targets and e.get("ticket") and e["status"] == "ok":
-                latest[e["path"]] = e["ticket"]
+            if e.get("ticket") and e["status"] == "ok":
+                for path in e.get("paths", [e.get("path")]):
+                    if path in targets:
+                        latest[path] = e["ticket"]
         with closing(sqlite3.connect(self.db)) as conn, conn:
             conn.executemany("INSERT OR IGNORE INTO lean_verdict VALUES (?,?,?)",
                              [(ticket,step,int(passed)) for ticket in latest.values()])
