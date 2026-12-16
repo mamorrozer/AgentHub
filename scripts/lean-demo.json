@@ -1,5 +1,8 @@
 {
  "goal":"Implement two independent C11 functions in separate .c files. No main. clamp.c defines int clamp(int x) saturating to [-10,10]. even.c defines int even(int x) returning 1 for even integers and 0 otherwise, including negatives. No external dependencies.",
+ "leader_plan":{"strategy":"Parallel pure functions", "risks":"INT_MIN and negative odd inputs", "acceptance":"GCC C11 and fixed assertions"},
+ "tasks":{"clamp.c":"Only implement clamp with comparisons","even.c":"Only implement even using remainder == 0"},
+ "private_inputs":["test.c"],
  "outputs":["clamp.c","even.c"],
  "inputs":{"test.c":"#include <assert.h>\n#include <limits.h>\nint clamp(int); int even(int);\nint main(void){assert(clamp(INT_MIN)==-10);assert(clamp(INT_MAX)==10); for(int i=-101;i<=101;i++){assert(clamp(i)==(i<-10?-10:i>10?10:i));assert(even(i)==(i%2==0));}return 0;}"},
  "check":["cmd.exe","/d","/c","gcc -std=c11 -Wall -Werror clamp.c even.c test.c -o test.exe && test.exe"]

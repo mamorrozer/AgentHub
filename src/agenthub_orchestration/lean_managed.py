@@ -41,6 +41,9 @@ def workflow(folder, job=None, agy=None, rpc=call):
                             provider="antigravity-cli", dep_summary_mode="summary", dry_run=True,
                             implement_model=agy or "gemini-4-hydrogen-low",
                             review_model=agy or "gemini-4-hydrogen-low")
+                if job.get("leader_plan"):
+                    args["prompt"] += "\nFollow this approved plan and file scope:\n" + json.dumps(
+                        {key: job.get(key) for key in ("leader_plan", "tasks", "depends_on")}, ensure_ascii=False)
                 if job.get("verify_cmd"):
                     args["verify_cmd"] = job["verify_cmd"]
                 atomic_write_json(marker, args)

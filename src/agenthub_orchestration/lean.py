@@ -138,7 +138,15 @@ class Pool:
 
 def execute(job, pool):
     goal = job["goal"]
-    files = job.get("outputs")
+    leader = job.get("leader_plan")
+    tasks = job.get("tasks")
+    if leader is not None and (not isinstance(leader, dict) or any(
+            not isinstance(leader.get(k), str) or not leader[k].strip()
+            for k in ("strategy", "risks", "acceptance"))):
+        raise ValueError("incomplete leader plan")
+    if not tasks and (leader is not None or job.get("worker_plan") is not True):
+        return dict(status="PLAN_REQUIRED", reason="Current chat must supply tasks and acceptance")
+    files = job.get("outputs") or (list(tasks) if isinstance(tasks,dict) else None)
     if files is None:
         proposal = pool.ask("plan", dict(goal=goal, inputs=list(job.get("inputs", {})),
             instruction='Return only JSON {"tasks":{"relative filename":"requirements and acceptance"}} for 1-4 independent files. If essential information missing return {"question":"one question with recommendation"}.'),
@@ -149,6 +157,12 @@ def execute(job, pool):
         files = list(proposal["tasks"])
         job = dict(job, tasks=proposal["tasks"])
     inputs = job.get("inputs", {})
+    hidden = set(job.get("private_inputs", []))
+    if any(Path(name).is_reserved() or any(part.endswith((" ", ".")) for part in Path(name).parts)
+           for name in [*inputs, *files]):
+        raise ValueError("invalid path")
+    if not hidden <= set(inputs) or hidden.intersection(files):
+        raise ValueError("private inputs must be independent of outputs")
     if not isinstance(goal, str) or not goal.strip() or not isinstance(files, list) or not 1 <= len(files) <= 4:
         raise ValueError("need goal and 1-4 independent outputs")
     for name in [*files, *inputs]:
@@ -156,6 +170,8 @@ def execute(job, pool):
         if path.anchor or ".." in path.parts or not path.name or ":" in name:
             raise ValueError("relative names only")
     names = set(files) | set(inputs)
+    if any(str(Path(h)).casefold() == str(Path(f)).casefold() for f in files for h in hidden):
+        raise ValueError("private output collision")
     if len(set(files)) != len(files) or len({str(Path(f)).casefold() for f in names}) != len(names):
         raise ValueError("overlapping outputs")
     check = job.get("check")
@@ -198,10 +214,10 @@ def execute(job, pool):
     results = {}
     def produce(pair, feedback=""):
         i, name = pair
-        context = {p: v for p, v in inputs.items() if p not in files or p == name}
+        context = {p: v for p, v in inputs.items() if p not in hidden and (p not in files or p == name)}
         context.update({path:results[path] for path in deps.get(name, [])})
         role = "complex" if name in job.get("complex", []) or deps.get(name) else "simple"
-        obj = pool.ask(role, dict(goal=goal, path=name, task=plan[name], inputs=context,
+        obj = pool.ask(role, dict(goal=goal, leader_plan=leader, path=name, task=plan[name], inputs=context,
             previous=results.get(name), feedback=feedback,
             instruction='Return only JSON {"content":"complete requested file text"} without markdown. No tools.'),
             lambda v: isinstance(v.get("content"), str) and 0 < len(v["content"].strip()) <= 16000, i % 2)
@@ -227,10 +243,12 @@ def execute(job, pool):
             if saved["state"] != "done":
                 raise RuntimeError("uncertain check; inspect work before retry")
             info = saved["info"]
+            if hidden:
+                info = dict(info, diagnostics=[])
             if info["exit_code"] or info["status"] in ("NO_TESTS_RAN", "UNVERIFIED", "FAILED"):
                 feedback = json.dumps(info, ensure_ascii=False)[:1200]
-        if not feedback and job.get("review", True):
-            review = pool.ask("review", dict(goal=goal, requirements=plan, files=results, iteration=round_id,
+        if not feedback and job.get("review", leader is None):
+            review = pool.ask("review", dict(goal=goal, leader_plan=leader, requirements=plan, files=results, iteration=round_id,
                 check_result=info if check else None,
                 instruction='Review correctness. Return only JSON {"ok":true} or {"ok":false,"reason":"specific bug"}.'),
                 lambda v: v.get("ok") is True or v.get("ok") is False and
@@ -239,7 +257,7 @@ def execute(job, pool):
                 feedback = review["reason"][:1200]
         if not feedback:
             return dict(status="CHECK_EXIT_ZERO" if check else "CANDIDATE", outputs=files,
-                        reviewed=job.get("review", True), repairs=round_id)
+                        reviewed=job.get("review", leader is None), repairs=round_id)
         if round_id == 0:
             for wave in waves:
                 for pair in wave:
@@ -270,6 +288,8 @@ def run(folder, job=None, limit=8, agy=None, call=invoke):
         except (RuntimeError, ValueError, OSError, KeyError, TypeError, sqlite3.Error,
                 subprocess.TimeoutExpired) as exc:
             summary = dict(status="BLOCKED", reason=str(exc)[:200])
+        if job.get("leader_plan"):
+            summary.update(planner="current_chat", final_review="REQUIRED")
         summary.update(attempts=len(pool.events), folder=str(folder),
                        seconds=round(time.monotonic()-pool.started, 2),
                        remaining=pool.ledger.snapshot()["available"],
@@ -291,6 +311,7 @@ def main():
     parser.add_argument("--limit", type=int, default=8, choices=range(1, 9))
     parser.add_argument("--agy-model")
     parser.add_argument("--resume")
+    parser.add_argument("--worker-plan", action="store_true", help="explicit legacy delegation")
     args = parser.parse_args()
     root = Path.home() / ".agenthub-lean"
     root.mkdir(exist_ok=True)
@@ -319,6 +340,22 @@ def main():
             job = dict(goal=args.goal, outputs=args.output, inputs=inputs)
         else:
             parser.error("supply job.json or --goal")
+        if args.worker_plan:
+            job["worker_plan"] = True
+        if not job.get("worker_plan") and not (job.get("leader_plan") and job.get("tasks")):
+            print(json.dumps(dict(status="PLAN_REQUIRED", attempts=0,
+                reason="Use agenthub skill in the current chat; supply leader_plan and tasks")))
+            return 2
+        if job.get("tasks") and not job.get("outputs"):
+            job["outputs"] = list(job["tasks"])
+        if job.get("managed") or len(job.get("outputs") or []) > 4:
+            if job.get("private_inputs"):
+                parser.error("managed workflow cannot guarantee private inputs; split work or use local checks")
+        for name in job.pop("read_files", []):
+            path = (Path.cwd() / name).resolve()
+            if not path.is_relative_to(Path.cwd().resolve()) or path.stat().st_size > 24000:
+                parser.error("input outside project or over 24KB")
+            job.setdefault("inputs", {})[name] = path.read_text(encoding="utf-8-sig")
         if "cheap_hours_hk" not in job:
             job["cheap_hours_hk"] = read_json(root / "policy.json", {}).get("cheap_hours_hk", [])
         folder = Path(tempfile.mkdtemp(dir=root, prefix="run-"))

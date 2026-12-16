@@ -13,7 +13,7 @@ class Integration(unittest.TestCase):
     def setUp(self):
         self.path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "run-demo"
         self.path.mkdir()
-        self.job = dict(goal="write", outputs=["x"], review=False)
+        self.job = dict(goal="write", outputs=["x"], review=False, worker_plan=True)
 
     def test_restart_reuses_plan_and_budget(self):
         call = Mock(side_effect=['{"tasks":{"x":"a"}}', TransportError("429"),
@@ -40,7 +40,7 @@ class Integration(unittest.TestCase):
 
     def test_goal_only(self):
         call=Mock(side_effect=['{"tasks":{"src/a.c":"function"}}','{"content":"ok"}','{"ok":true}'])
-        self.assertEqual(run(self.path,dict(goal="write code"),call=call)["outputs"],["src/a.c"])
+        self.assertEqual(run(self.path,dict(goal="write code", worker_plan=True),call=call)["outputs"],["src/a.c"])
 
     def test_managed_no_fallback(self):
         rpc=Mock(return_value=dict(ok=False,status="BLOCKED",reason_code="OWNER_LEASE_REQUIRED"))
@@ -71,4 +71,44 @@ class Integration(unittest.TestCase):
     def test_reject_cycle_before_call(self):
         call=Mock()
         self.assertEqual(run(self.path,dict(self.job,depends_on={"x":["x"]}),call=call)["status"],"BLOCKED")
+        call.assert_not_called()
+
+    def test_no_implicit_planning(self):
+        call = Mock()
+        self.assertEqual(run(self.path, {"goal":"just a goal"},call=call)["status"], "PLAN_REQUIRED")
+        call.assert_not_called()
+
+    def test_leader_contract(self):
+        leader = dict(strategy="compare", risks="negative values", acceptance="all boundaries")
+        job = dict(goal="sign", tasks={"sign.c":"implement signum"}, leader_plan=leader,
+                   inputs={"checks.c":"DO_NOT_SEND", "api.h":"public_api"},private_inputs=["checks.c"])
+        call = Mock(return_value='{"content":"candidate"}')
+        summary = run(self.path, job, call=call)
+        self.assertEqual(summary["final_review"], "REQUIRED")
+        self.assertFalse(summary["reviewed"])
+        call.assert_called_once()
+        payload = json.loads(call.call_args.args[2])
+        self.assertEqual(payload["leader_plan"],leader)
+        self.assertEqual(payload["inputs"],{"api.h":"public_api"})
+        self.assertEqual((self.path/"candidate/checks.c").read_text(),"DO_NOT_SEND")
+
+    def test_hide_check_feedback(self):
+        import sys
+        leader = dict(strategy="a", risks="b", acceptance="c")
+        job = dict(goal="test",tasks={"a":"write"},leader_plan=leader,inputs={"test":"hidden"},
+                   private_inputs=["test"],check=[sys.executable,"-c","print('secret failure');exit(1)"])
+        call = Mock(return_value='{"content":"candidate"}')
+        self.assertEqual(run(self.path,job,call=call)["status"],"FAILED")
+        self.assertEqual(call.call_count,2)
+        self.assertNotIn("secret failure",call.call_args.args[2])
+
+    def test_explicit_review_still_required(self):
+        leader = dict(strategy="a", risks="b", acceptance="c")
+        job = dict(goal="test",tasks={"a":"write"},leader_plan=leader,review=True)
+        call = Mock(return_value='{"content":"candidate"}')
+        self.assertEqual(run(self.path,job,limit=1,call=call)["status"],"BLOCKED")
+
+    def test_incomplete_plan(self):
+        call=Mock()
+        self.assertEqual(run(self.path,dict(goal="g",leader_plan={},tasks={"a":"b"}),call=call)["status"],"BLOCKED")
         call.assert_not_called()

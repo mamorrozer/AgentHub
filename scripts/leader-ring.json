@@ -1,0 +1,38 @@
+{
+  "goal": "Build a C11 integer FIFO, capacity 7 (all slots usable). Ring fields int data[7], unsigned head (oldest index), unsigned count. A zero initialized Ring is empty. All pointers valid. Return 1 on success, 0 on full push or empty pop/peek. Failure leaves queue and output unchanged. No allocation, globals or main. O(1) operations.",
+  "leader_plan": {
+    "strategy": "Freeze the public API and representation in ring.h first. Implement mutation and observation/reset in parallel against this one header.",
+    "acceptance": "Compile all units with GCC C11 warnings as errors. Pass fixed boundary assertions, then 10000 deterministic operations compared to an independent shifting array reference. Print the executed assertion count.",
+    "risks": "Non-power-of-two wrap, using only six slots, overwriting on overflow, stale data after reset, empty output clobber and destructive peek."
+  },
+  "outputs": [
+    "ring.h",
+    "ring.c",
+    "inspect.c"
+  ],
+  "tasks": {
+    "ring.h": "Include guard. Define typedef struct { int data[7]; unsigned head; unsigned count; } Ring; Declare exactly int ring_push(Ring *, int); int ring_pop(Ring *, int *); int ring_peek(const Ring *, int *); void ring_reset(Ring *); No function bodies.",
+    "ring.c": "Include ring.h and implement only ring_push and ring_pop. Push at (head + count) modulo 7. Pop advances head modulo 7. Maintain count.",
+    "inspect.c": "Include ring.h and implement only ring_peek and ring_reset. Peek at oldest without modifying queue. Reset sets head and count to zero."
+  },
+  "depends_on": {
+    "ring.c": [
+      "ring.h"
+    ],
+    "inspect.c": [
+      "ring.h"
+    ]
+  },
+  "private_inputs": [
+    "test.c"
+  ],
+  "inputs": {
+    "test.c": "#include \"ring.h\"\n#include <limits.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <string.h>\n#define CHECK(expr) do { ++checks; if (!(expr)) { fprintf(stderr,\"line %d assertion %u failed: %s\\n\",__LINE__,checks,#expr); return 1; } } while(0)\nint main(void) {\n    unsigned checks = 0;\n    Ring q = {0};\n    int v = 42;\n    CHECK(!ring_pop(&q,&v) && v==42);\n    CHECK(!ring_peek(&q,&v) && v==42);\n    for(int i=0;i<7;i++) CHECK(ring_push(&q,i)==1);\n    CHECK(!ring_push(&q,99));\n    CHECK(ring_peek(&q,&v)==1 && v==0);\n    for(int i=0;i<4;i++) CHECK(ring_pop(&q,&v)==1 && v==i);\n    for(int i=7;i<11;i++) CHECK(ring_push(&q,i)==1);\n    for(int i=4;i<11;i++) CHECK(ring_pop(&q,&v)==1 && v==i);\n    CHECK(ring_push(&q,INT_MIN)==1);\n    CHECK(ring_push(&q,INT_MAX)==1);\n    CHECK(ring_pop(&q,&v)==1 && v==INT_MIN);\n    CHECK(ring_peek(&q,&v)==1 && v==INT_MAX);\n    ring_reset(&q);\n    CHECK(q.head==0 && q.count==0);\n    int ref[7]={0};\n    unsigned n=0;\n    uint32_t seed=20261216;\n    for(unsigned i=0;i<10000;i++){\n        seed=1664525u*seed+1013904223u;\n        unsigned op=(seed>>24)%16;\n        int x=(int)(seed>>1);\n        int expected=1, actual=1, output=-1;\n        v=-1;\n        if(op<8){\n            expected=n<7;\n            if(expected) ref[n++]=x;\n            actual=ring_push(&q,x);\n        }else if(op<13){\n            expected=n>0;\n            if(expected){output=ref[0]; --n; memmove(ref,ref+1,n*sizeof(int));}\n            actual=ring_pop(&q,&v);\n        }else if(op<15){\n            expected=n>0;\n            if(expected) output=ref[0];\n            actual=ring_peek(&q,&v);\n        }else{\n            n=0;\n            ring_reset(&q);\n        }\n        CHECK(actual==expected);\n        CHECK(v==output);\n        CHECK(q.count==n && q.head<7);\n        v=-1;\n        CHECK(ring_peek(&q,&v)==(n>0) && v==(n?ref[0]:-1));\n    }\n    printf(\"assertions=%u operations=10000\\n\",checks);\n    return 0;\n}\n"
+  },
+  "check": [
+    "cmd.exe",
+    "/d",
+    "/c",
+    "gcc -std=c11 -Wall -Wextra -Werror -pedantic ring.c inspect.c test.c -o test.exe && test.exe"
+  ]
+}

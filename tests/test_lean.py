@@ -29,6 +29,7 @@ class LeanTests(unittest.TestCase):
 
     def test_question(self):
         self.job.pop("tasks")
+        self.job["worker_plan"] = True
         self.call.return_value = '{"question":"which format?"}'
         self.assertEqual(execute(self.job,self.pool)["status"], "QUESTION")
         self.assertFalse((self.folder/"candidate").exists())
