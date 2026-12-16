@@ -304,3 +304,35 @@ class HostTeamTests(unittest.TestCase, E05Case):
         self.assertEqual(report["state"], "COMPLETED")
         self.assertEqual(report["provider_requests"], 0)
         self.assertTrue(output.is_file())
+
+    def test_registry_revoked_between_waves(self):
+        import time
+        signal = self.root / "planner-ready"
+        resume = self.root / "resume-planner"
+        planner = PLANNER.replace("    import json", f"""
+    import json, time
+    from pathlib import Path
+    Path({str(signal)!r}).touch()
+    for _ in range(200):
+        if Path({str(resume)!r}).exists():
+            break
+        time.sleep(.02)
+    else:
+        raise RuntimeError('no release')
+""")
+        service = self.setup_team(planner=planner)
+        key = service.submit(self.job_spec)["job_id"]
+        host = self.supervisor(serve=True)
+        self.addCleanup(self.stop, host)
+        for _ in range(500):
+            if signal.exists():
+                break
+            time.sleep(.02)
+        self.assertTrue(signal.exists())
+        self.config.raw["projects"][self.project_id].pop("synthetic_team")
+        self.config_path.write_text(json.dumps(self.config.raw))
+        resume.touch()
+        view = self.wait(key, {"BLOCKED", "FAILED", "COMPLETED", "UNCERTAIN"})
+        self.assertEqual(view["state"], "BLOCKED")
+        self.assertEqual([u["unit_id"] for u in view["units"] if u["launch_id"]], ["plan"])
+        self.assertFalse(service.verify(key)["verified"])
