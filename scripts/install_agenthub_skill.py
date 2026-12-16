@@ -14,7 +14,7 @@ def install(home):
         if not parent.is_dir() and base != CLIENTS[0]:
             continue
         target = parent/"agenthub"
-        for name in ("SKILL.md", "workers.md"):
+        for name in ("SKILL.md", "workers.md", "engineering.md"):
             dest = target/name
             if dest.exists() and dest.read_bytes() != (SOURCE/name).read_bytes():
                 if name != "SKILL.md" or hashlib.sha256(dest.read_bytes()).hexdigest() not in (
@@ -22,12 +22,13 @@ def install(home):
                     "32208011f7120e606beaeec193ed93983d66ff45c6de3a6b97785517e1baea9d",
                     "44e8708fee5472a708fd05e56834655eab10a8e3d4b0c601d8018241313652de",
                     "21050a302a08f6e7096bda20c4de1f839a2619b04599fbc4bf0b7429e50b12a1",
+                    "310a8e6ee6a6f7b4f177e31eda60967ba93edc50b8cf8f43243b947f88ac5990",
                     PREVIOUS, "8bc01907a060de26a779e708b4f400002712a65ca61c9ebd9830b3595c833ae4",
                     "cd56693808684b9105d02fc668d5eb20dcb84d7b54607a8f9095ab8b1e9d1fc5",
                 ):
                     raise ValueError(f"preserved user changes in {dest}")
         target.mkdir(parents=True, exist_ok=True)
-        for name in ("SKILL.md", "workers.md"):
+        for name in ("SKILL.md", "workers.md", "engineering.md"):
             dest = target/name
             data = (SOURCE/name).read_bytes()
             if not dest.exists() or dest.read_bytes() != data:

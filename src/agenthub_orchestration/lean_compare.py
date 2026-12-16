@@ -1,0 +1,71 @@
+"""Measure a dedicated, finished Codex thread without exporting prompts or responses."""
+import json
+from pathlib import Path
+from uuid import UUID
+
+KEYS = ("input_tokens", "cached_input_tokens", "output_tokens")
+
+
+def measure(lines):
+    first = latest = started = complete = None
+    samples = 0
+    for raw in lines:
+        if b'"type":"event_msg"' not in raw[:100]:
+            continue
+        row = json.loads(raw)
+        event = row["payload"]
+        kind = event["type"]
+        if kind == "task_started":
+            if started is not None:
+                raise ValueError("use a dedicated single-turn thread")
+            started = event["turn_id"]
+        elif kind == "task_complete" and started and event["turn_id"] == started:
+            complete = event
+        elif kind == "token_count" and event.get("info") and not complete:
+            usage = event["info"]["total_token_usage"]
+            if not started or any(type(usage[k]) is not int or usage[k] < 0 or
+                                  (latest and usage[k] < latest[k]) for k in KEYS):
+                raise ValueError("invalid or reset counters")
+            if usage["cached_input_tokens"] > usage["input_tokens"]:
+                raise ValueError("invalid cache")
+            if first is None:
+                if any(usage[k] != event["info"]["last_token_usage"][k] for k in KEYS):
+                    raise ValueError("missing start of counter history")
+                first = usage
+            latest = usage
+            samples += 1
+    if not complete or not latest:
+        raise ValueError("incomplete task or missing counters")
+    uncached = latest["input_tokens"] - latest["cached_input_tokens"]
+    return dict({k:latest[k] for k in KEYS}, seconds=complete["duration_ms"]/1000,
+                samples=samples, uncached_input=uncached, uncached_plus_output=uncached+latest["output_tokens"],
+                first_uncached_input=first["input_tokens"]-first["cached_input_tokens"])
+
+
+def session(thread):
+    path, = (Path.home()/".codex/sessions").rglob("*-"+str(UUID(thread))+".jsonl")
+    with path.open("rb") as stream:
+        return measure(stream)
+
+
+def compare(direct, team):
+    result = {}
+    for key in ("uncached_plus_output", "input_tokens", "output_tokens", "seconds"):
+        if direct[key]:
+            result[key] = round(100*(1-team[key]/direct[key]), 2)
+    return dict(direct=direct, delegated=team, reduction_percent=result, billed_quota=None)
+
+
+def main(argv):
+    import argparse
+    parser = argparse.ArgumentParser(description="Compare two dedicated completed local threads")
+    parser.add_argument("direct")
+    parser.add_argument("delegated")
+    args = parser.parse_args(argv)
+    try:
+        if UUID(args.direct) == UUID(args.delegated):
+            raise ValueError("distinct threads required")
+        print(json.dumps(compare(session(args.direct), session(args.delegated)), indent=2))
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        parser.error(str(exc))
+    return 0

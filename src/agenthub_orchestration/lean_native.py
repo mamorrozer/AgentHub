@@ -240,11 +240,66 @@ def discover(pool, job, visible, private, tests, expected, plan, boundary, limit
     raise RuntimeError("no independently reproducible assertion")
 
 
+def design_suite(pool, spec, visible, plan, boundary, limit, invoke, reserve):
+    """Freeze a blind acceptance suite before the first implementation session."""
+    path = pool.folder / "acceptance.json"
+    if path.exists():
+        saved = read_json(path)
+        if set(saved["tests"]) != {"acceptance.cpp"} or digest(saved["tests"]) != saved["sha256"]:
+            raise RuntimeError("acceptance checkpoint mismatch")
+        return saved
+    if len(pool.events) + reserve + 1 > pool.limit:
+        raise RuntimeError("reserve acceptance, implementation and review slots")
+    prompt = (boundary + "你是独立验收工程师，只交付独立 C++17 程序 acceptance.cpp，带 main。"
+              "你只看到旧版，新接口尚不存在。依据需求自行设计可复现的多维用例矩阵和独立判据，"
+              "覆盖正常、边界、状态转换和旧行为。禁止复制实现作判据或制造空用例。"
+              "每个有实际断言的用例在执行后独占一行输出 AH_CASE id PASS 或 AH_CASE id FAIL，"
+              "id 仅用英文数字及 ._- 且全局唯一，长度不超过80，失败也继续。全部通过返回0，"
+              "否则返回1。不要依赖 assert（关闭断言）。至少 " + str(spec["min_cases"]) +
+              " 个用例。可以在临时副本用临时接口桩检查编译，禁止提交桩，禁止修改原文件。"
+              "最后只回复测试设计和判据。编译运行命令及需求：" +
+              json.dumps(spec["check"]) + plan)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        work = Path(tmp)
+        materialize(work, visible)
+        answer = turn(pool, work, "plan", prompt, limit, invoke, -1)
+        source = work / "acceptance.cpp"
+        if not source.is_file() or source.is_symlink() or not 0 < source.stat().st_size <= 200000:
+            raise RuntimeError("missing or invalid acceptance.cpp")
+        tests = {"acceptance.cpp": source.read_bytes().decode()}
+    saved = dict(tests=tests, sha256=digest(tests), design=answer[:1200])
+    atomic_write_json(path, saved)
+    return saved
+
+
+def case_report(log, minimum):
+    cases = {}
+    for line in log.splitlines():
+        if not line.startswith("AH_CASE"):
+            continue
+        match = re.fullmatch(r"AH_CASE ([A-Za-z0-9_.-]{1,80}) (PASS|FAIL)", line)
+        if not match or match[1] in cases:
+            return dict(status="INVALID_CASES")
+        cases[match[1]] = match[2]
+    failures = [k for k, v in cases.items() if v == "FAIL"]
+    status = "INVALID_CASES" if len(cases) < minimum else ("FAILED" if failures else "PASS")
+    return dict(status=status, total=len(cases), failed=len(failures),
+                ids_sha256=hashlib.sha256(json.dumps(sorted(cases)).encode()).hexdigest())
+
+
 def execute(job, pool, files, hidden, invoke=None):
     invoke = invoke or launch
     if not job.get("leader_plan") or not job.get("check") or job.get("managed"):
         raise ValueError("native requires local plan and independent check")
-    roles = {"complex", "review"} | ({"plan"} if job.get("inspect") else set())
+    spec = job.get("worker_acceptance")
+    if spec is not None:
+        if (not isinstance(spec, dict) or type(spec.get("min_cases")) is not int
+                or not 1 <= spec["min_cases"] <= 100000
+                or not isinstance(spec.get("check"), list) or not spec["check"]
+                or not all(isinstance(a, str) and a for a in spec["check"])
+                or any(n.lower() == "acceptance.cpp" for n in [*files, *job.get("inputs", {})])):
+            raise ValueError("invalid worker_acceptance or reserved acceptance.cpp")
+    roles = {"complex", "review"} | ({"plan"} if job.get("inspect") or spec else set())
     selection = job.get("native_roles", {})
     if (not isinstance(selection, dict) or not set(selection) <= roles or
             not set(selection.values()) <= {"wb-cn-native", "wb-intl-native", "doubao-dsflash"}):
@@ -293,10 +348,12 @@ def execute(job, pool, files, hidden, invoke=None):
             and pool.events[-1]["status"] == "failed" and pool.events[-1]["seconds"] >= limit):
         pool.events[-1]["status"] = "timeout"
         pool.save()
+    if job.get("inspect") and not regression:
+        raise ValueError("inspection requires regression gate")
+    suite = design_suite(pool, spec, visible, plan, boundary, limit, invoke,
+                         3 if job.get("inspect") else 2) if spec else None
     inspection = None
     if job.get("inspect"):
-        if not regression:
-            raise ValueError("inspection requires regression gate")
         inspection = discover(pool, job, visible, private, tests, expected, plan, boundary, limit, invoke)
         if inspection["status"] != "REPRODUCED":
             return dict(status="NO_FINDING", reviewed=False)
@@ -395,6 +452,28 @@ def execute(job, pool, files, hidden, invoke=None):
             passed = extra["exit_code"] == 0 and extra["status"] in ("PASS", "EXIT_ZERO")
             if not passed:
                 info = dict(status="COMPATIBILITY_FAILED", exit_code=extra["exit_code"])
+        matrix = None
+        if passed and suite:
+            key = f"matrix-{idx}"
+            with tempfile.TemporaryDirectory() as tmp:
+                materialize(Path(tmp), {**visible, **data, **suite["tests"]})
+                result = verify(folder, Path(tmp), key, spec["check"],
+                                job.get("check_timeout", 90), {"acceptance.cpp"}, files)
+            matrix = case_report((folder/f"check-{key}.txt").read_text(encoding="utf8", errors="replace"),
+                                 spec["min_cases"])
+            matrix.update(exit_code=result["exit_code"], sha256=suite["sha256"])
+            atomic_write_json(folder/f"{key}.json", matrix)
+            if matrix["status"] == "INVALID_CASES":
+                raise RuntimeError("invalid acceptance output; inspect suite or build")
+            for earlier in range(idx):
+                previous = read_json(folder/f"matrix-{earlier}.json", {})
+                if previous and previous.get("ids_sha256") != matrix["ids_sha256"]:
+                    raise RuntimeError("acceptance case set changed during repair")
+            passed = (matrix["status"] == "PASS" and result["exit_code"] == 0
+                      and result["status"] in ("PASS", "EXIT_ZERO"))
+            if not passed:
+                info = dict(status="WORKER_MATRIX_FAILED", exit_code=result["exit_code"],
+                            failed=matrix["failed"], total=matrix["total"])
         implementation = [dict(e, path=files[0]) for e in pool.events
                           if e["role"] == "complex" and e["status"] == "ok"]
         pool.schedule.verdict(implementation, str(idx), passed, files)
@@ -409,7 +488,9 @@ def execute(job, pool, files, hidden, invoke=None):
             else:
                 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
                     materialize(Path(tmp), {**visible, **data})
-                    prompt = (boundary + "独立审查当前实现与测试。主动构造边界反例，检查失败与取消路径；可在临时副本运行测试，不得改提交。只报告可复现缺陷，"
+                    if suite:
+                        materialize(Path(tmp), suite["tests"])
+                    prompt = (boundary + ("检查 acceptance.cpp 判据是否独立且符合契约，拒绝虚假或重复凑数测试。" if suite else "") + "独立审查当前实现与测试。主动构造边界反例，检查失败与取消路径；可在临时副本运行测试，不得改提交。只报告可复现缺陷，"
                           "没有阻断问题只回复 PASS，有问题回复 FIX 加具体路径和原因。需求：" + (review_plan if inspection else plan))
                     answer = turn(pool, Path(tmp), "review", prompt, limit, invoke, idx)
                 atomic_write_json(review_file, {"verdict":answer[:1200]})
@@ -420,7 +501,7 @@ def execute(job, pool, files, hidden, invoke=None):
                 (folder/"review.patch").write_text(patch, encoding="utf8", newline="")
                 atomic_write_json(folder/"module-evidence.json", dict(check=info, sha256=digest(data),
                                   inspected=bool(inspection), reviewed=True, repairs=idx, routes=pool.native_routes,
-                                  harness=job["harness"], differential=differential, compatibility=extra))
+                                  harness=job["harness"], differential=differential, compatibility=extra, matrix=matrix))
                 return dict(status="CHECK_EXIT_ZERO", outputs=files, reviewed=True, repairs=idx)
             if not answer.startswith("FIX"):
                 raise RuntimeError("independent review inconclusive")

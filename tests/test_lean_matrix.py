@@ -1,0 +1,70 @@
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from agenthub_orchestration import lean_native as native
+from agenthub_orchestration.lean import run
+
+
+class Matrix(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))/"run-matrix"
+        self.folder.mkdir()
+        self.calls = []
+        self.job = dict(goal="unit", harness="native", max_repairs=1,
+                        leader_plan=dict(strategy="api", risks="bad", acceptance="check"),
+                        tasks={"mod":"implement"}, inputs={"mod":"original", "private":"secret"},
+                        private_inputs=["private"], check=[sys.executable, "-c", "pass"],
+                        worker_acceptance=dict(min_cases=2, check=[sys.executable, "-c",
+                            "from pathlib import Path as P;assert P('acceptance.cpp').read_text()=='suite';"
+                            "assert not P('private').exists();print('AH_CASE normal PASS');"
+                            "print('AH_CASE hidden', 'PASS' if P('mod').read_text()=='good' else 'FAIL')"]))
+
+    def fake(self, work, model, prompt, timeout):
+        self.calls.append(model)
+        self.assertFalse((work/"private").exists())
+        suite = work/"acceptance.cpp"
+        if len(self.calls) == 1:
+            self.assertEqual((work/"mod").read_text(), "original")
+            (work/"mod").write_text("pollute")
+            suite.write_text("suite")
+            return "design", {}
+        if len(self.calls) == 4:
+            self.assertEqual(suite.read_text(), "suite")
+            return "PASS", {}
+        self.assertFalse(suite.exists())
+        self.assertNotIn("hidden", prompt)
+        self.assertNotIn("pollute", (work/"mod").read_text())
+        suite.write_text("bogus")
+        (work/"mod").write_text("bad" if len(self.calls)==2 else "good")
+        return "done", {}
+
+    def test_frozen_and_repaired_even_when_command_exits_zero(self):
+        with patch.object(native, "launch", self.fake):
+            row = run(self.folder,self.job,limit=5)
+            self.assertEqual(row["status"], "CHECK_EXIT_ZERO", row)
+            self.assertEqual(row, run(self.folder))
+        self.assertEqual(len(self.calls), 4)
+        self.assertFalse((self.folder/"candidate/acceptance.cpp").exists())
+        for idx in range(2):
+            result = json.loads((self.folder/f"matrix-{idx}.json").read_text())
+            self.assertEqual(result["failed"], 1-idx)
+
+    def test_reject_empty_duplicate_malformed_short(self):
+        for log in ("", "AH_CASE a PASS", "AH_CASE a PASS\nAH_CASE a PASS",
+                    "AH_CASE x PASS\nAH_CASE y PASS extra"):
+            self.assertEqual(native.case_report(log, 2)["status"], "INVALID_CASES")
+
+    def test_no_budget_for_review(self):
+        with patch.object(native, "launch", self.fake):
+            self.assertNotEqual(run(self.folder,self.job,limit=2)["status"], "CHECK_EXIT_ZERO")
+        self.assertEqual(self.calls, [])
+
+    def test_changed_ids_block_delivery(self):
+        self.job["worker_acceptance"]["check"][-1] += ";print('AH_CASE',P('mod').read_text(),'PASS')"
+        with patch.object(native, "launch", self.fake):
+            row = run(self.folder,self.job,limit=5)
+        self.assertIn("case set changed",row["reason"])

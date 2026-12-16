@@ -24,8 +24,8 @@ def forward(args):
     if args[0].lower().endswith(".json"):
         winpath(".")
         args[0] = winpath(args[0])
-    elif args[0] not in ("workers", "stats", "--resume", "meter"):
-        raise ValueError("expected check, task.json, --resume, stats, workers or meter")
+    elif args[0] not in ("workers", "stats", "--resume", "meter", "compare"):
+        raise ValueError("expected check, task.json, --resume, stats, workers, compare or meter")
     if args[0] == "meter" and len(args) > 1:
         args[1] = winpath(args[1])
         if "--usage" in args and args[-1] != "--usage":
@@ -40,7 +40,7 @@ def forward(args):
 
 def main(args):
     if not args or args[0] in ("-h", "--help"):
-        print("agenthub check COMMAND [args] | task.json | --resume RUN | stats | workers list | meter DIR")
+        print("agenthub check COMMAND [args] | task.json | --resume RUN | stats | workers list | meter DIR | compare DIRECT TEAM")
         return 0 if args else 2
     if args[0] == "check":
         script = ROOT / "src" / "agenthub_orchestration" / "lean_check.py"
