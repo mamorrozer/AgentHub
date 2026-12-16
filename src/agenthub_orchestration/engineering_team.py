@@ -46,7 +46,7 @@ class Team:
         return self.profile.service_for(unit["worker"])
 
 
-def load(cfg, project_id, goal):
+def load(cfg, project_id, goal, *, rework_of=None):
     try:
         entry = cfg.raw["projects"][project_id]
         if cfg.source_path is not None:
@@ -56,7 +56,7 @@ def load(cfg, project_id, goal):
             require(registry["schema"] == cfg.raw["schema"]
                     and registry["projects"][project_id] == entry, "host registration changed")
         spec = entry["synthetic_team"]
-        require(isinstance(spec, dict) and set(spec) - {"output_policy"} == {
+        require(isinstance(spec, dict) and set(spec) - {"output_policy", "review_rework"} == {
             "manifest", "sha256", "roles", "inputs", "outputs", "checks"}, "invalid team")
         output_policy = spec.get("output_policy", "all")
         require(output_policy in ("all", "subset"), "invalid output policy")
@@ -99,6 +99,18 @@ def load(cfg, project_id, goal):
                        output_policy=output_policy,
                        worker_sha256=p.sha256_file(engine / "async_worker.py"),
                        runner_sha256=p.sha256_file(engine / "team_runner.py"))
+        if "review_rework" in spec:
+            policy = spec["review_rework"]
+            require(isinstance(policy, dict) and set(policy) == {"max_launches", "owners"}
+                    and type(policy["max_launches"]) is int and policy["max_launches"] == 4
+                    and isinstance(policy["owners"], dict) and policy["owners"]
+                    and set(policy["owners"]) <= set(checks)
+                    and set(policy["owners"].values()) <= {"left", "right"},
+                    "explicit four-launch correction and check owners required")
+            context["review_rework"] = policy
+            if rework_of:
+                from .team_rework import feedback
+                context["feedback"] = feedback(cfg, project_id, goal, rework_of, policy)
         units = []
         for role in ROLES:
             service = profile.service_for(roles[role])
@@ -123,7 +135,8 @@ def load(cfg, project_id, goal):
 
 def live(cfg, admission):
     """Reconstruct the host plan for every unit, including after a process restart."""
-    team = load(cfg, admission["project_id"], admission["goal"])
+    team = load(cfg, admission["project_id"], admission["goal"],
+                rework_of=admission.get("rework_of"))
     require(len(team.units) == len(admission["units"]) == admission["max_launches"],
             "incomplete team")
     for expected, unit in zip(team.units, admission["units"]):

@@ -145,7 +145,13 @@ def job_dir(cfg, task_id: str) -> Path:
 def _deadline_epoch(task: dict) -> float:
     spec = task.get("async") or {}
     start = protocol.parse_iso(task["received_at"]).timestamp()
-    return start + int(spec.get("deadline_seconds") or 0)
+    deadline = start + int(spec.get("deadline_seconds") or 0)
+    units = spec.get("units") or []
+    if spec.get("rework_of") and units and units[0].get("runner_mode") == "host_team":
+        feedback = json.loads(units[0]["prompt"]).get("feedback")
+        if feedback:
+            deadline = min(deadline, feedback["deadline"])
+    return deadline
 
 
 def _iso_from_epoch(value: float) -> str:
@@ -438,7 +444,16 @@ class AsyncJobService:
                 if "units" in job or job.get("constraints"):
                     raise AsyncJobError("TEAM_HOST_ONLY", "only a goal is allowed for host teams")
                 goal = protocol._require_str(job.get("goal"), "goal", 1, 2000)
-                team = engineering_team.load(self.cfg, project_id, goal)
+                parent = job.get("rework_of")
+                settings = self.cfg.raw["projects"][project_id]["synthetic_team"]
+                policy = settings.get("review_rework") if isinstance(settings, dict) else None
+                if parent and policy:
+                    from .team_rework import token
+                    if (self.role != "SUPERVISOR" or not isinstance(parent, str)
+                            or request_key != token(parent) or job.get("task_id") or job.get("parent_job_id")
+                            or job.get("expires_at") != self.store.task(parent)["approval_expires_at"]):
+                        raise AsyncJobError("CORRECTION_REFUSED", "requires host-generated correction")
+                team = engineering_team.load(self.cfg, project_id, goal, rework_of=parent)
                 marker = dict(marker, host_units=team.units)
                 async_block["units"] = team.units
             elif "units" not in job and isinstance(job.get("goal"), str):
@@ -652,6 +667,19 @@ class AsyncJobService:
                  {"state": "UNKNOWN", "model_requests": None, "provider_requests": None,
                   "input_tokens": None, "output_tokens": None, "total_tokens": None,
                   "credits": None})
+        correction = {}
+        if (state == "FAILED" and not admission.get("rework_of")
+                and not admission.get("parent_job_id") and admission["units"]
+                and admission["units"][0]["runner_mode"] == "host_team"):
+            from .team_rework import child_id, rejection
+            policy = json.loads(admission["units"][0]["prompt"]).get("review_rework")
+            if policy and rejection(units, policy):
+                child = child_id(self.store, task_id)
+                refused = self.store.db.execute(
+                    "SELECT detail FROM events WHERE task_id=? AND action='correction_refused' "
+                    "ORDER BY event_id DESC LIMIT 1", (task_id,)).fetchone()
+                correction = dict(correction_id=child, correction_eligible=not refused,
+                                  correction_refusal=json.loads(refused[0]) if refused else None)
         deadline_at = float(admission["deadline_at"])
         return {
             "ok": True,
@@ -661,6 +689,7 @@ class AsyncJobService:
             "state": state,
             "status": state,
             "duplicate": bool(duplicate),
+            **correction,
             "project_id": task["project_id"],
             "goal": task["goal"],
             "execution_tier": admission["execution_tier"],

@@ -157,7 +157,8 @@ def read_rescan(config: Config, store: TaskStore, task_id: str) -> dict:
         if raw.get("schema") == protocol.SCHEMA_V4 and any(
                 u.get("runner_mode") == "host_team" for u in (row.get("async") or {}).get("units", [])):
             from agenthub_orchestration import engineering_team
-            team = engineering_team.load(config, row["project_id"], row["goal"])
+            team = engineering_team.load(config, row["project_id"], row["goal"],
+                                         rework_of=row["async"].get("rework_of"))
             marker = dict(marker, host_units=team.units)
         if any(u["runner_mode"].startswith("repair_repo_")
                for u in (row.get("async") or {}).get("units", [])):

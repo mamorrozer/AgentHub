@@ -725,6 +725,8 @@ def sweep_async(c, root, n02_store, cfg, lease=3,
     import async_execution
     import host_broker_wiring
 
+    from agenthub_orchestration import team_rework
+    team_rework.schedule(cfg, n02_store)
     port = port or host_broker_wiring.local_test_port(
         root, request_builder=async_execution.request_for)
     rows = c.execute("""SELECT p.plan_id, p.lease_epoch

@@ -334,6 +334,20 @@ def _verify_outputs(outcome, result, prepared, run, *, root, admission, unit, ev
                     proof["reason_code"] = diagnostic["reason_code"]
                     reason = "team_rejection" if unit["runner_mode"] == "host_team" else "repair_rejection"
                     evidence[reason] = diagnostic["detail"][:240]
+                    mismatch = diagnostic.get("review_failure")
+                    if (unit["runner_mode"] == "host_team" and unit["unit_id"] == "review"
+                            and diagnostic["job_id"] == admission["job_id"]
+                            and diagnostic["unit_id"] == "review" and diagnostic["test_only"] is True
+                            and diagnostic["reason_code"] == "TEAM_REJECTED"
+                            and isinstance(mismatch, dict)
+                            and set(mismatch) == {"check", "expected_sha256", "actual_sha256"}):
+                        pins = json.loads(unit["prompt"])["expected_sha256"]
+                        expected = pins.get(mismatch["check"])
+                        actual = mismatch["actual_sha256"]
+                        if (expected and expected == mismatch["expected_sha256"] != actual
+                                and isinstance(actual, str) and len(actual) == 64
+                                and all(ch in "0123456789abcdef" for ch in actual)):
+                            evidence["review_failure"] = mismatch
             except (KeyError, OSError, TypeError, ValueError):
                 pass
         return outcome, proof

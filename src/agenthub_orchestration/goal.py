@@ -32,6 +32,8 @@ def _publish(path, status, collected):
         "job_id", "plan_id", "project_id", "goal", "test_only", "execution_tier", "state",
         "usage", "units", "terminal_evidence")}
     manifest["schema"] = "agenthub.goal-delivery/1"
+    if status.get("rework_of"):
+        manifest["rework_of"] = status["rework_of"]
     manifest["artifacts"] = []
     seen = set()
     with tempfile.TemporaryDirectory(dir=path.parent, prefix=".goal-") as temp:
@@ -95,7 +97,18 @@ def main(argv=None):
             result["repository_plan"] = view["repository_plan"]
         print(json.dumps({"job_id": key, "state": view["state"]}), file=sys.stderr, flush=True)
         deadline = time.monotonic() + args.wait
-        while (view["state"] in ("QUEUED", "RUNNING") or _publication_pending(view)):
+        while True:
+            if view.get("correction_id") and not result.get("rework_of"):
+                child = _call("status", job_id=view["correction_id"])
+                if (child["project_id"] != args.project or not child["test_only"]
+                        or child["goal"] != view["goal"] or child.get("rework_of") != key):
+                    raise GoalError("CORRECTION_BINDING_MISMATCH")
+                result.update(rework_of=key, job_id=child["job_id"])
+                view = child
+                key = child["job_id"]
+            if not (view["state"] in ("QUEUED", "RUNNING") or _publication_pending(view)
+                    or (view.get("correction_eligible") and not view["deadline_expired"])):
+                break
             if time.monotonic() >= deadline:
                 break
             time.sleep(min(0.25, max(0, deadline - time.monotonic())))
@@ -107,7 +120,12 @@ def main(argv=None):
         if view["state"] in ("QUEUED", "RUNNING"):
             result.update(reason_code="OBSERVATION_TIMEOUT", resume=key)
             return 2
+        if view.get("correction_eligible") and not view["deadline_expired"]:
+            result.update(reason_code="CORRECTION_PENDING", resume=key)
+            return 2
         if view["state"] != "COMPLETED":
+            if view.get("correction_refusal"):
+                result["correction_refusal"] = view["correction_refusal"]
             result.update(reason_code="JOB_NOT_COMPLETE",
                           units=[{k: u[k] for k in ("unit_id", "state", "reason_code")} for u in view["units"]])
             return 1

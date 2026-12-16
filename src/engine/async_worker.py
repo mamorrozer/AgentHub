@@ -47,12 +47,13 @@ def write_json(path: Path, value: dict) -> None:
     os.replace(temporary, path)
 
 
-def fail(request: dict, code: str, detail: str, exit_code: int = 3) -> int:
+def fail(request: dict, code: str, detail: str, exit_code: int = 3, *, mismatch=None) -> int:
     write_json(Path.cwd() / "result.json", {
         "schema": "agenthub.async-unit-result/1",
         "status": "FAILED",
         "reason_code": code,
         "detail": detail[:500],
+        **({"review_failure": mismatch} if mismatch else {}),
         "job_id": request.get("job_id"),
         "run_id": request.get("run_id"),
         "attempt_id": request.get("attempt_id"),
@@ -198,6 +199,8 @@ def main(argv: list[str]) -> int:
             generated = team_runner.execute(request, cwd)
             if sorted(generated) != sorted(request["expected_artifacts"]):
                 return fail(request, "TEAM_REJECTED", "artifact set mismatch")
+        except team_runner.BusinessMismatch as exc:
+            return fail(request, "TEAM_REJECTED", str(exc), mismatch=exc.evidence)
         except team_runner.Rejected as exc:
             return fail(request, "TEAM_REJECTED", str(exc))
         except Exception as exc:

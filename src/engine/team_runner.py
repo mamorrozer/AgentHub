@@ -15,6 +15,13 @@ class Rejected(ValueError):
     pass
 
 
+class BusinessMismatch(Rejected):
+    def __init__(self, check, expected, actual):
+        super().__init__("business mismatch: " + check)
+        self.evidence = dict(check=check, expected_sha256=sha256(encode(expected)).hexdigest(),
+                             actual_sha256=sha256(encode(actual)).hexdigest())
+
+
 def require(ok, message):
     if not ok:
         raise Rejected(message)
@@ -42,6 +49,11 @@ def checked_plan(plan, spec):
             "conflicting or unexpected write scope")
     if spec["output_policy"] == "all":
         require(sorted(claimed) == spec["outputs"], "incomplete write scope")
+    if feedback := spec.get("feedback"):
+        old = feedback["paths"]
+        require(all(sorted(assignments[a]["paths"]) == old[b]
+                    for a, b in (("left", "right"), ("right", "left"))),
+                "correction must swap responsibilities within the prior scope")
     return assignments
 
 
@@ -60,8 +72,15 @@ def checked_review(review, spec):
     for name, item in review.items():
         require(isinstance(item, dict) and set(item) == {"actual", "expected"}
                 and item["expected"] not in (None, "", [], {})
-                and sha256(encode(item["expected"])).hexdigest() == spec["expected_sha256"][name]
-                and encode(item["actual"]) == encode(item["expected"]), "check failed: " + name)
+                and sha256(encode(item["expected"])).hexdigest() == spec["expected_sha256"][name],
+                "check failed: " + name)
+    # A malformed later check must not be mistaken for a business rejection.
+    mismatches = [name for name, item in review.items()
+                  if encode(item["actual"]) != encode(item["expected"])]
+    require(len(mismatches) <= 1, "multiple review failures require independent diagnosis")
+    if mismatches:
+        name = mismatches[0]
+        raise BusinessMismatch(name, review[name]["expected"], review[name]["actual"])
 
 
 def execute(request, root):
@@ -92,6 +111,8 @@ def execute(request, root):
         agent = runpy.run_path(str(private))["run"]
         payload = dict(schema="agenthub.team-context/1", role=role, goal=spec["goal"],
                        files=files, outputs=spec["outputs"], checks=spec["checks"], **extra)
+        if spec.get("feedback"):
+            payload["feedback"] = spec["feedback"]
         # An in-process mutation of the callback's copy cannot change the review target.
         raw = encode(agent(json.loads(encode(payload))))
         require(len(raw) <= 1024 * 1024, "oversized role response")
@@ -127,4 +148,6 @@ def execute(request, root):
                   expected_sha256=spec["expected_sha256"],
                   manifest_sha256=spec["manifest_sha256"], archive_sha256=sha256(archive).hexdigest(),
                   files={path: sha256(text.encode("utf8")).hexdigest() for path, text in candidate.items()})
+    if spec.get("feedback"):
+        report["feedback"] = spec["feedback"]
     return {"candidate.zip": archive, "review.json": encode(report)}
