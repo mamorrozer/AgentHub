@@ -58,6 +58,22 @@ class Matrix(unittest.TestCase):
                     "AH_CASE x PASS\nAH_CASE y PASS extra"):
             self.assertEqual(native.case_report(log, 2)["status"], "INVALID_CASES")
 
+    def test_wsl_prefix_must_not_hide_first_failure(self):
+        log = "w\0s\0l\0\r\0\n\0AH_CASE first FAIL\nAH_CASE second PASS"
+        report = native.case_report(log, 1)
+        self.assertEqual((report["total"], report["failed"]), (2, 1))
+
+    def test_only_stale_design_can_resume(self):
+        from agenthub_orchestration.lean_schedule import Schedule
+        schedule = Schedule(self.folder/"clock.db")
+        ticket = schedule.claim("doubao","flash","plan")
+        other = schedule.claim("cn","flash","complex")
+        self.assertFalse(schedule.expire_design(ticket))
+        import time
+        with patch("time.time", return_value=time.time()+181):
+            self.assertTrue(schedule.expire_design(ticket))
+            self.assertFalse(schedule.expire_design(other))
+
     def test_no_budget_for_review(self):
         with patch.object(native, "launch", self.fake):
             self.assertNotEqual(run(self.folder,self.job,limit=2)["status"], "CHECK_EXIT_ZERO")

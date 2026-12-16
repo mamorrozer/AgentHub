@@ -106,6 +106,15 @@ class Schedule:
                      (channel, start, max(0, remaining - 1)))
         return remaining > 0
 
+    def expire_design(self, ticket):
+        """Only for disposable test design under the run lock. Preserve its quota debit."""
+        with closing(sqlite3.connect(self.db)) as conn, conn:
+            conn.execute("""UPDATE lean_attempt SET status='interrupted'
+                         WHERE ticket=? AND role='plan' AND status IS NULL AND started<=?""",
+                         (ticket, time.time()-180))
+            return bool(conn.execute("""SELECT 1 FROM lean_attempt WHERE ticket=?
+                                    AND role='plan' AND status='interrupted'""",(ticket,)).fetchone())
+
     def claim(self, channel, model, role):
         """Atomically reserve one attempt. Crashes release concurrency after 180s, not quota."""
         name = channel + "/" + model

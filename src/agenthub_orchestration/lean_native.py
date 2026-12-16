@@ -124,7 +124,12 @@ def digest(data):
 
 def turn(pool, work, role, prompt, timeout, invoke, idx):
     prior = [e for e in pool.events if e.get("round") == idx and e["role"] == role]
-    if prior and not (len(prior) == 1 and prior[0]["status"] == "timeout"):
+    if role == "plan" and idx == -1 and len(prior) == 1 and prior[0]["status"] == "started":
+        if pool.schedule.expire_design(prior[0]["ticket"]):
+            prior[0]["status"] = "interrupted"
+            pool.save()
+    if prior and not (len(prior) == 1 and (prior[0]["status"] == "timeout" or
+                     (role == "plan" and idx == -1 and prior[0]["status"] == "interrupted"))):
         raise RuntimeError("native turn already charged without usable checkpoint")
     if any(e["status"] == "started" for e in pool.events):
         raise RuntimeError("uncertain native launch; inspect attempts.json")
@@ -252,7 +257,7 @@ def design_suite(pool, spec, visible, plan, boundary, limit, invoke, reserve):
         raise RuntimeError("reserve acceptance, implementation and review slots")
     prompt = (boundary + "你是独立验收工程师，只交付独立 C++17 程序 acceptance.cpp，带 main。"
               "你只看到旧版，新接口尚不存在。依据需求自行设计可复现的多维用例矩阵和独立判据，"
-              "覆盖正常、边界、状态转换和旧行为。禁止复制实现作判据或制造空用例。"
+              "覆盖正常、边界、状态转换和旧行为。验证状态保留时改变后续输入，确保能与清空状态的错误实现区分。禁止复制实现作判据或制造空用例。"
               "每个有实际断言的用例在执行后独占一行输出 AH_CASE id PASS 或 AH_CASE id FAIL，"
               "id 仅用英文数字及 ._- 且全局唯一，长度不超过80，失败也继续。全部通过返回0，"
               "否则返回1。不要依赖 assert（关闭断言）。至少 " + str(spec["min_cases"]) +
@@ -275,6 +280,8 @@ def design_suite(pool, spec, visible, plan, boundary, limit, invoke, reserve):
 def case_report(log, minimum):
     cases = {}
     for line in log.splitlines():
+        # wsl.exe may prefix UTF-8 stdout with a UTF-16LE diagnostic ending LF NUL.
+        line = line.lstrip("\x00")
         if not line.startswith("AH_CASE"):
             continue
         match = re.fullmatch(r"AH_CASE ([A-Za-z0-9_.-]{1,80}) (PASS|FAIL)", line)
@@ -502,7 +509,10 @@ def execute(job, pool, files, hidden, invoke=None):
                 atomic_write_json(folder/"module-evidence.json", dict(check=info, sha256=digest(data),
                                   inspected=bool(inspection), reviewed=True, repairs=idx, routes=pool.native_routes,
                                   harness=job["harness"], differential=differential, compatibility=extra, matrix=matrix))
-                return dict(status="CHECK_EXIT_ZERO", outputs=files, reviewed=True, repairs=idx)
+                report = dict(status="CHECK_EXIT_ZERO", outputs=files, reviewed=True, repairs=idx)
+                if matrix:
+                    report.update(matrix_passed=matrix["total"], check_exit=info["exit_code"])
+                return report
             if not answer.startswith("FIX"):
                 raise RuntimeError("independent review inconclusive")
             problem = answer[:850]

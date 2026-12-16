@@ -476,6 +476,12 @@ def main():
             job = dict(goal=args.goal, outputs=args.output, inputs=inputs)
         else:
             parser.error("supply job.json or --goal")
+        if "preset" in job:
+            from .lean_header import expand
+            try:
+                job = expand(job)
+            except ValueError as exc:
+                parser.error(str(exc))
         if args.worker_plan:
             job["worker_plan"] = True
         if not job.get("worker_plan") and not (job.get("leader_plan") and job.get("tasks")):
