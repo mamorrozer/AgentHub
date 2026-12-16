@@ -46,3 +46,9 @@ MCP 调用 ah_job_submit 或 agenthub_job_submit 的参数如下。
 ## 回归与限制
 
 `python -m unittest -v tests.test_engineering_team` 覆盖双 MCP、登记或脚本漂移、运行中撤销、错误业务结果、伪通过、跨项目、篡改和重复导出。单计划沿用 E05 的四次启动上限。失败后不自动增加预算或重放 UNCERTAIN。真实模型、生产端口、任意自然语言规划和自动合入不在此次验收范围。
+
+## 交付与恢复
+
+Engine 已记录确定终态、N02 仍显示 RUNNING 时，客户端仅在原等待期限内继续查询。退出码 2 和 PUBLICATION_UNCONFIRMED 表示发布尚未确认。对持久宿主可使用原 job_id 和 --resume 重新读取。执行本身为 UNCERTAIN 时仍需人工核对。一次性演示退出后临时账本即清除。
+
+交付包包含批准输入的哈希和完整候选文件，可能包含未修改的内部文本。仅在获准的本地目录保存。复核时保留原始项目快照，核对 review.json 的 inputs、files 和 archive_sha256。包内哈希用于一致性检查，来源可信度需要从包外确认。
