@@ -17,7 +17,7 @@ def install(home):
         for name in ("SKILL.md", "workers.md"):
             dest = target/name
             if dest.exists() and dest.read_bytes() != (SOURCE/name).read_bytes():
-                if name != "SKILL.md" or hashlib.sha256(dest.read_bytes()).hexdigest() != PREVIOUS:
+                if name != "SKILL.md" or hashlib.sha256(dest.read_bytes()).hexdigest() not in (PREVIOUS, "8bc01907a060de26a779e708b4f400002712a65ca61c9ebd9830b3595c833ae4"):
                     raise ValueError(f"preserved user changes in {dest}")
         target.mkdir(parents=True, exist_ok=True)
         for name in ("SKILL.md", "workers.md"):

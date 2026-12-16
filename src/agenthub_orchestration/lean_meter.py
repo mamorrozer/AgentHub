@@ -119,6 +119,7 @@ def main(argv=None):
     parser.add_argument("folder", type=Path)
     parser.add_argument("--usage", type=Path)
     parser.add_argument("--codex-window", type=int, help="current thread seconds either side, observational only")
+    parser.add_argument("--project-result", type=Path, help="leader closeout JSON, run in project root")
     args = parser.parse_args(argv)
     report = measure(args.folder, _read(args.usage) if args.usage else None)
     if report["summary_tokens"] is None:
@@ -126,6 +127,10 @@ def main(argv=None):
     if args.codex_window is not None:
         from .lean_counters import observe
         report["observations"] = observe(args.folder, args.codex_window)
+    if args.project_result:
+        from .lean_result import closeout
+        report["project"] = closeout(_read(args.project_result), Path.cwd())
+        atomic_write_json(args.folder / "project-result.json", report)
     atomic_write_json(args.folder / "meter.json", report)
     report["attempts"] = len(report.pop("workers"))
     print(json.dumps(report, ensure_ascii=False, separators=(",", ":")))
