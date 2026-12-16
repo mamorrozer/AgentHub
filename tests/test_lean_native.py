@@ -29,7 +29,7 @@ class NativeTest(unittest.TestCase):
         self.assertFalse((work/"private").exists())
         self.assertNotIn("not shared", prompt)
         self.assertEqual((work/"context").read_text(), "original")
-        if model == native.FLASH:
+        if "独立审查当前" not in prompt:
             (work/"mod").write_text("good" if len(self.calls)>1 else "bad")
             (work/"unit").write_text("tests")
             (work/"context").write_text("modified")
@@ -43,7 +43,7 @@ class NativeTest(unittest.TestCase):
             row = run(self.folder,self.job,limit=3)
             self.assertEqual(row["status"], "CHECK_EXIT_ZERO", row)
             self.assertEqual(run(self.folder), row)
-        self.assertEqual(self.calls,[native.FLASH,native.FLASH,native.SEED])
+        self.assertEqual(self.calls,[native.FLASH,native.FLASH,native.FLASH])
         self.assertEqual((self.folder/"candidate/mod").read_text(),"good")
         self.assertFalse((self.folder/"candidate/unwanted").exists())
         self.assertFalse((self.folder/"candidate/private").exists())
@@ -91,7 +91,7 @@ class NativeTest(unittest.TestCase):
 
     def test_review_must_be_available_up_front(self):
         with patch.object(native,"launch",self.fake):
-            row=run(self.folder,dict(self.job,workers=["doubao-dsflash"]),limit=4)
+            row=run(self.folder,dict(self.job,workers=["doubao-seed"]),limit=4)
         self.assertEqual(row["status"],"BLOCKED")
         self.assertFalse(self.calls)
 
@@ -111,3 +111,56 @@ class NativeTest(unittest.TestCase):
         self.assertIsNone(meter["worker_tokens"])
         self.assertEqual(meter["native"]["cli_launches"],3)
         self.assertEqual(meter["native"]["tool_calls"],7)
+
+    def test_assertion_on_baseline_only(self):
+        self.calls.append("start")
+        self.job.update(regression=dict(tests=["unit"],assertion_exit=41),
+                        check=[sys.executable,"-c","import pathlib,sys;sys.exit(41 if pathlib.Path('mod').read_text()=='original' else 0)"])
+        with patch.object(native,"launch",self.fake):
+            row = run(self.folder,self.job,limit=2)
+        self.assertEqual(row["status"],"CHECK_EXIT_ZERO",row)
+        self.assertEqual(self.calls[1:],[native.FLASH,native.FLASH])
+        proof=json.loads((self.folder/"module-evidence.json").read_text())
+        self.assertEqual(proof["differential"]["baseline_exit"],41)
+        self.assertEqual(proof["differential"]["candidate_exit"],0)
+
+    def test_compile_failure_is_not_regression(self):
+        self.calls.append("start")
+        self.job.update(regression=dict(tests=["unit"],assertion_exit=41), max_repairs=0,
+                        check=[sys.executable,"-c","import pathlib,sys;sys.exit(40 if pathlib.Path('mod').read_text()=='original' else 0)"])
+        with patch.object(native,"launch",self.fake):
+            row=run(self.folder,self.job,limit=2)
+        self.assertEqual(row["status"],"FAILED",row)
+        self.assertIn("REGRESSION_NOT_PROVEN",row["reason"])
+        self.assertFalse((self.folder/"module-evidence.json").exists())
+
+    def test_resume_partial_timeout_once(self):
+        def timeout(work, model, prompt, seconds):
+            if not self.calls:
+                self.calls.append("timeout")
+                (work/"unit").write_text("partial")
+                (work/"other").write_text("ignored")
+                raise native.NativeTimeout("test timeout")
+            if len(self.calls)==1:
+                self.assertEqual((work/"unit").read_text(),"partial")
+                self.assertFalse((work/"other").exists())
+            return self.fake(work,model,prompt,seconds)
+        with patch.object(native,"launch",timeout), patch.dict("agenthub_orchestration.lean_schedule.DELAYS",{"timeout":0}):
+            row=run(self.folder,self.job,limit=3)
+        self.assertEqual(row["status"],"CHECK_EXIT_ZERO",row)
+        self.assertEqual(row["attempts"],3)
+
+    def test_weak_regression_is_sent_back_without_leader(self):
+        self.calls.append("start")
+        self.job.update(regression=dict(tests=["unit"],assertion_exit=41),
+                        check=[sys.executable,"-c","import pathlib,sys;p=pathlib.Path;sys.exit(41 if p('mod').read_text()=='original' and p('unit').read_text()=='strong' else 0)"])
+        def strengthen(work,model,prompt,timeout):
+            result=self.fake(work,model,prompt,timeout)
+            if "REGRESSION_NOT_PROVEN" in prompt:
+                (work/"unit").write_text("strong")
+            return result
+        with patch.object(native,"launch",strengthen):
+            row=run(self.folder,self.job,limit=3)
+        self.assertEqual(row["status"],"CHECK_EXIT_ZERO",row)
+        self.assertEqual(row["repairs"],1)
+        self.assertEqual(row["attempts"],3)

@@ -15,7 +15,7 @@ description: 当前聊天主导工程开发、调试、测试、压缩长日志�
 
     {"goal":"目标和边界","leader_plan":{"strategy":"方案及接口","risks":"风险与反例","acceptance":"可验证标准"},"tasks":{"a.c":"只实现已定接口","b.c":"按 a.c 约定实现"},"depends_on":{"b.c":["a.c"]},"inputs":{"test.c":"主模型预先编写的测试源码"},"private_inputs":["test.c"],"check":["程序","参数"]}
 
-允许委派的完整工程模块默认使用本机豆包原生模式。指定 "harness":"doubao"、"workers":["doubao-dsflash","doubao-seed"]、"max_repairs":1，调用时 --limit 4。主模型定接口、风险、独立验收，tasks 列出允许写的文件和功能要求，read_files 提供最小相关文件，leader_plan.acceptance 给出 Worker 可独立运行的公开构建测试命令。不要加 edit_ranges。豆包 DS Flash 在临时副本自主读写编译调试，独立 Seed 审查。check 在独立副本复验，private_inputs 只对本地检查可见。可用 exit_hints 将非零退出码映射到脱敏提示。单次 native_timeout 默认 300 秒，可配 1–900 秒。预算按 CLI 启动计，内部模型轮数及积分未知。不要轮询。只在重大歧义、方案变更、预算耗尽、不可恢复故障或不可逆决策时上报。正常完成后核验 module-evidence.json、候选差异，合入并复测。该模式使用本地临时目录，非系统沙箱。仅限已允许的本地任务。
+允许委派的完整工程模块默认使用本机豆包原生模式。指定 "harness":"doubao"、"workers":["doubao-dsflash"]、"max_repairs":1，调用时 --limit 4。主模型定接口、风险、独立验收，tasks 列出允许写的文件和功能要求，read_files 提供最小相关文件，leader_plan.acceptance 给出 Worker 可独立运行的公开构建测试命令。不要加 edit_ranges。修缺陷优先开启 regression，例如 {"tests":["tests/test.cpp"],"assertion_exit":41}，check 必须能在旧实现叠加新测试时仅对目标断言失败返回 41，编译失败、超时和其他故障使用不同退出码。要求候选全过。豆包 DS Flash 在临时副本自主读写编译调试，另开全新 DS Flash 会话在独立副本审查。check 在独立副本复验，private_inputs 只对本地检查可见。可用 exit_hints 将非零退出码映射到脱敏提示。单次 native_timeout 默认 300 秒，可配 1–900 秒。预算按 CLI 启动计，内部模型轮数及积分未知。不要轮询。只在重大歧义、方案变更、预算耗尽、不可恢复故障或不可逆决策时上报。正常完成后核验 module-evidence.json、候选差异，合入并复测。该模式使用本地临时目录，非系统沙箱。仅限已允许的本地任务。
 
 旧的文本输出路径可选 module=true。主模型定接口、反例和验收，工作模型负责实现与对应测试。提供 tasks、leader_plan、可信 check、private_inputs 和 repair_targets。旧文件必须标明 edit_ranges。每次最多两个输出，按依赖顺序传递实现，预留独立审查，累计两次截断终止。此模式尚未通过真实整单验收，不要扩大预算或反复派单。检查 module-evidence.json 和候选实际差异后再合入。大型模块先按接口拆小。
 

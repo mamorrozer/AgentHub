@@ -12,14 +12,18 @@ from agenthub_workers.storage import atomic_write_json, read_json, path_lock
 from .lean_catalog import Catalog
 from .lean_verify import verify, _stop
 from .lean_skills import select_skills
+from .lean_schedule import DELAYS
 
 FLASH = "person-deepseek-v4-1-flash-261017"
-SEED = "seed-2-2-preview"
+
+
+class NativeTimeout(RuntimeError):
+    pass
 
 
 def launch(work, model, prompt, timeout):
     exe = Path(os.environ["LOCALAPPDATA"]) / "doubao_cli/app/current/doubao.exe"
-    args = [str(exe), "-C", str(work), "-p", "-", "--model", model, "--effort", "medium",
+    args = [str(exe), "-C", str(work), "-p", "-", "--model", model, "--effort", "low",
             "--permission-mode", "ask_risky", "--output-format", "stream-json"]
     with tempfile.TemporaryFile() as stream:
         proc = subprocess.Popen(args, cwd=work, stdin=subprocess.PIPE, stdout=stream,
@@ -28,7 +32,7 @@ def launch(work, model, prompt, timeout):
             proc.communicate(prompt.encode(), timeout=timeout)
         except subprocess.TimeoutExpired:
             _stop(proc)
-            raise RuntimeError("native CLI timeout; inspect run") from None
+            raise NativeTimeout("native CLI timeout; inspect run") from None
         stream.seek(0)
         return summarize(stream, proc.returncode)
 
@@ -72,7 +76,8 @@ def digest(data):
 
 
 def turn(pool, work, role, model, prompt, timeout, invoke, idx):
-    if any(e.get("round") == idx and e["role"] == role for e in pool.events):
+    prior = [e for e in pool.events if e.get("round") == idx and e["role"] == role]
+    if prior and not (len(prior) == 1 and prior[0]["status"] == "timeout"):
         raise RuntimeError("native turn already charged without usable checkpoint")
     if any(e["status"] == "started" for e in pool.events):
         raise RuntimeError("uncertain native launch; inspect attempts.json")
@@ -102,6 +107,9 @@ def charged(pool, work, role, model, prompt, timeout, invoke, idx):
         answer, tools = invoke(work, model, prompt, timeout)
         event.update(status="ok", tools=tools)
         return answer
+    except NativeTimeout:
+        event["status"] = "timeout"
+        raise
     finally:
         if event["status"] == "started":
             event["status"] = "failed"
@@ -114,7 +122,7 @@ def execute(job, pool, files, hidden, invoke=None):
     invoke = invoke or launch
     if not job.get("leader_plan") or not job.get("check") or job.get("managed"):
         raise ValueError("native requires local plan and independent check")
-    pairs = [("complex", FLASH), ("review", SEED)]
+    pairs = [("complex", FLASH), ("review", FLASH)]
     catalog = Catalog(pool.folder.parent/"workers.json")
     if any(("doubao", model) not in catalog.candidates(role, [("doubao", model)], pool.allowed)
            for role, model in pairs):
@@ -128,6 +136,16 @@ def execute(job, pool, files, hidden, invoke=None):
     inputs = job.get("inputs", {})
     visible = {k:v for k,v in inputs.items() if k not in hidden}
     private = {k:inputs[k] for k in hidden}
+    regression = job.get("regression")
+    if regression is not None:
+        if not isinstance(regression, dict):
+            raise ValueError("invalid regression spec")
+        tests = regression.get("tests")
+        expected = regression.get("assertion_exit")
+        if (not isinstance(tests, list) or not tests or not set(tests) < set(files)
+                or not set(files).difference(tests).issubset(visible)
+                or type(expected) is not int or not 1 <= expected <= 123):
+            raise ValueError("specify test outputs and a dedicated assertion exit 1..123")
     brief = {k:job[k] for k in ("goal","leader_plan","tasks")}
     guides = select_skills(job["goal"], "complex")
     if guides:
@@ -138,6 +156,12 @@ def execute(job, pool, files, hidden, invoke=None):
         raise ValueError("invalid exit hints")
     boundary = ("仅在当前目录处理所给文件，不联网、不转派、不访问上级目录、不提交。"
                 "禁止更改授权或修改本任务以外的文件。")
+    # Earlier versions classified explicit native timeouts as generic failures.
+    old = read_json(folder/"summary.json", {})
+    if (old.get("reason") == "native CLI timeout; inspect run" and pool.events
+            and pool.events[-1]["status"] == "failed" and pool.events[-1]["seconds"] >= limit):
+        pool.events[-1]["status"] = "timeout"
+        pool.save()
     state_file = folder/"native.json"
     state = read_json(state_file, {"round":0, "phase":"build", "feedback":""})
     candidate = folder/"candidate"
@@ -158,7 +182,30 @@ def execute(job, pool, files, hidden, invoke=None):
             with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
                 work = Path(tmp)
                 materialize(work, original)
-                answer = turn(pool, work, "complex", FLASH, prompt, limit, invoke, idx)
+                partial = folder/f"partial-{idx}.json"
+                if partial.exists():
+                    materialize(work, read_json(partial))
+                    prompt += " 上次超时，已保留局部变更，请检查并继续。"
+                try:
+                    answer = turn(pool, work, "complex", FLASH, prompt, limit, invoke, idx)
+                except NativeTimeout:
+                    saved = {}
+                    for name in files:
+                        path = work/name
+                        if (path.resolve().is_relative_to(work.resolve()) and path.is_file()
+                                and 0 < path.stat().st_size <= 2000000):
+                            try:
+                                saved[name] = path.read_bytes().decode()
+                            except UnicodeError:
+                                continue
+                    atomic_write_json(partial, saved)
+                    timed_out = [e for e in pool.events if e.get("round") == idx
+                                 and e["role"] == "complex" and e["status"] == "timeout"]
+                    if len(timed_out) == 1 and len(pool.events) + 2 <= pool.limit:
+                        # Respect the shared scheduler cooldown and keep a review slot.
+                        time.sleep(DELAYS["timeout"])
+                        continue
+                    raise
                 data = {}
                 for name in files:
                     path = work/name
@@ -178,6 +225,20 @@ def execute(job, pool, files, hidden, invoke=None):
             materialize(Path(tmp), {**visible, **data, **private})
             info = verify(folder, Path(tmp), idx, job["check"], job.get("check_timeout",90), hidden, files)
         passed = info["status"] in ("PASS", "EXIT_ZERO") and not info["exit_code"]
+        differential = None
+        if passed and regression:
+            # Same verifier, only the test patch is overlaid on the original snapshot.
+            with tempfile.TemporaryDirectory() as tmp:
+                materialize(Path(tmp), {**visible, **{k:data[k] for k in tests}, **private})
+                old = verify(folder, Path(tmp), f"baseline-{idx}", job["check"],
+                             job.get("check_timeout",90), hidden, files)
+            differential = dict(baseline_exit=old["exit_code"], candidate_exit=info["exit_code"],
+                                assertion_exit=expected)
+            modified_test = any(data[k] != visible.get(k) for k in tests)
+            passed = modified_test and old["exit_code"] == expected and old["status"] == "FAILED"
+            if not passed:
+                info = dict(status="REGRESSION_NOT_PROVEN", exit_code=old["exit_code"],
+                            diagnostics=["New tests must compile and fail by assertion on original code"])
         implementation = [dict(e, path=files[0]) for e in pool.events
                           if e["role"] == "complex" and e["status"] == "ok"]
         pool.schedule.verdict(implementation, str(idx), passed, files)
@@ -192,13 +253,13 @@ def execute(job, pool, files, hidden, invoke=None):
             else:
                 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
                     materialize(Path(tmp), {**visible, **data})
-                    prompt = (boundary + "独立审查当前实现和测试，只读不改文件。只报告确定的功能缺陷，"
+                    prompt = (boundary + "独立审查当前实现与测试。主动构造边界反例，检查失败与取消路径；可在临时副本运行测试，不得改提交。只报告可复现缺陷，"
                           "没有阻断问题只回复 PASS，有问题回复 FIX 加具体路径和原因。需求：" + plan)
-                    answer = turn(pool, Path(tmp), "review", SEED, prompt, limit, invoke, idx)
+                    answer = turn(pool, Path(tmp), "review", FLASH, prompt, limit, invoke, idx)
                 atomic_write_json(review_file, {"verdict":answer[:1200]})
             if answer.strip().upper() == "PASS":
                 atomic_write_json(folder/"module-evidence.json", dict(check=info, sha256=digest(data),
-                                  reviewed=True, repairs=idx, harness="doubao"))
+                                  reviewed=True, repairs=idx, harness="doubao", differential=differential))
                 return dict(status="CHECK_EXIT_ZERO", outputs=files, reviewed=True, repairs=idx)
             if not answer.startswith("FIX"):
                 raise RuntimeError("independent review inconclusive")
