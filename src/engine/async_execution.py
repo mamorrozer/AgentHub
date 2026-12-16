@@ -75,7 +75,8 @@ def start_unit(port, prepared, scope, cfg, admission, unit, evidence, check_fenc
             return None
         if unit["runner_mode"].startswith("repair_"):
             from n02 import async_protocol
-            fingerprint = async_protocol.repair_fingerprint()
+            fingerprint = async_protocol.repair_fingerprint(
+                repository=unit["runner_mode"].startswith("repair_repo_"))
             if not unit["prompt"].endswith(f"[{fingerprint}]"):
                 return None
             evidence["repair_engine"] = fingerprint

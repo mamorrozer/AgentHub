@@ -43,7 +43,8 @@ JOB_ID_RE = re.compile(r"^N02-[A-Z0-9][A-Z0-9-]{3,40}$")
 
 RUNNER_MODES = ("ok", "sleep", "fail", "partial", "mismatch", "tree", "crash",
                 "python_bundle", "python_check", "python_review",
-                "repair_diagnose", "repair_propose", "repair_refine", "repair_accept", "host_team")
+                "repair_diagnose", "repair_propose", "repair_refine", "repair_accept", "host_team",
+                "repair_repo_probe", "repair_repo_replan", "repair_repo_certify")
 
 MAX_UNITS = 4
 MAX_UNIT_INPUTS = 12
@@ -67,10 +68,13 @@ def _artifact_rel(value: str) -> str:
     return text
 
 
-def repair_fingerprint():
+def repair_fingerprint(*, repository=False):
     """Bind the concrete test runner and its implementation into the approved prompt."""
     engine = Path(__file__).resolve().parents[1] / "engine"
-    return ":".join(p.sha256_file(engine / name) for name in ("async_worker.py", "repair_goal.py"))
+    names = ["async_worker.py", "repair_goal.py"]
+    if repository:
+        names.extend(["repo_repair.py", "semantic_repair.py"])
+    return ":".join(p.sha256_file(engine / name) for name in names)
 
 
 def _repair_plan(root):
@@ -112,6 +116,10 @@ def plan_goal(goal, root=None):
         return None
     if goal.strip().casefold() in {"修复失败的 python 测试", "修复项目中失败的 python 测试",
                                    "fix failing python tests"}:
+        # Preserve the original root-pair contract. If there is no such
+        # suite, let the repository planner resolve package/test directories.
+        if root and root.is_dir() and not any(root.glob("test_*.py")):
+            return None
         return _repair_plan(root)
     match = re.fullmatch(r"(?:打包并校验 Python 源码|package Python sources)[:：](.+)", goal.strip())
     if not match:
@@ -266,6 +274,10 @@ def normalize(raw: dict, *, project_root, project, moment):
     units_raw = spec.get("units")
     host_units = project.get("host_units")
     plan = host_units or plan_goal(goal, project_root / project["content_root"])
+    if plan is None and "units" not in spec:
+        from agenthub_orchestration.repo_execution import repair_intent, compile_repair
+        if repair_intent(goal):
+            plan = compile_repair(project_root / project["content_root"], goal)
     if plan is not None:
         if ("units" in spec and units_raw != plan) or constraints:
             raise p.DraftError("PACKAGE_PLAN", "goal requires its complete review plan")
@@ -335,12 +347,15 @@ def normalize(raw: dict, *, project_root, project, moment):
         if not JOB_ID_RE.match(rework):
             raise p.DraftError("ASYNC_REWORK_ID", "rework_of is not a job id")
 
-    deadline_seconds = spec.get("deadline_seconds", 600)
+    window = project.get("repo_deadline") if (
+        tier == TIER_SYNTHETIC and plan and units[0]["runner_mode"] == "repair_repo_probe") else None
+    limit = window or MAX_DEADLINE_SECONDS
+    deadline_seconds = spec.get("deadline_seconds", window or 600)
     if (not isinstance(deadline_seconds, int) or isinstance(deadline_seconds, bool)
-            or not MIN_DEADLINE_SECONDS <= deadline_seconds <= MAX_DEADLINE_SECONDS):
+            or not MIN_DEADLINE_SECONDS <= deadline_seconds <= limit):
         raise p.DraftError("ASYNC_DEADLINE",
                            "deadline_seconds must be %d-%d"
-                           % (MIN_DEADLINE_SECONDS, MAX_DEADLINE_SECONDS))
+                           % (MIN_DEADLINE_SECONDS, limit))
 
     max_launches = spec.get("max_launches", len(units))
     if (not isinstance(max_launches, int) or isinstance(max_launches, bool)

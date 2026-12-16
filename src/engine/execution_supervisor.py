@@ -462,15 +462,80 @@ def async_admission(c, key):
     return event(c, key, ASYNC_ADMIT)
 
 
-def _record_unit_result(c, key, unit_id, detail):
+def _unit_result_payload(detail):
     payload = {field: detail.get(field) for field in (
         "status", "run_id", "launch_id", "reason_code", "exit_code",
         "tree_empty", "process_exited", "active_processes", "artifacts",
         "artifact_errors", "output_dir", "fact_sha256", "tier", "port", "orchestration")}
     if detail.get("status") in (None, "UNKNOWN"):
         payload["status"] = "UNCERTAIN"
+    return payload
+
+
+def _record_unit_result(c, key, unit_id, detail):
+    payload = _unit_result_payload(detail)
     store._event(c, key, unit_id, ASYNC_UNIT_RESULT, payload)
     return payload
+
+
+def _recover_wave(c, key, owner, admission, root):
+    """Rebuild only a missing projection from the committed supervisor proof.
+
+    No reservation or permit is recreated. Require the same attempt, verified
+    outcome, published bytes and launch accounting before scheduling new work.
+    """
+    import async_execution
+
+    with locked(c):
+        plan = store._assert_scheduler_fence(c, key, dict(owner, attempt_id=None))
+        steps = store.all_steps(c, key)
+        if plan["launches_reserved"] or any(
+                step["launches_reserved"] or step["status"] in ("RUNNING", "UNCERTAIN")
+                for step in steps):
+            return False
+        completed = []
+        restored = []
+        missing = []
+        if plan["launches_used"] != sum(step["launches_used"] for step in steps):
+            return False
+        for step in steps:
+            uid = step["step_id"]
+            if step["status"] != "COMPLETED":
+                if step["status"] == "FAILED" or step["launch_phase"] or step["launches_used"]:
+                    return False
+                continue
+            proof = step_event(c, key, uid, ASYNC_UNIT_TERMINAL)
+            permit = step_event(c, key, uid, ASYNC_PERMIT)
+            if not proof or not permit:
+                return False
+            identity = proof["orchestration"]["identity"]
+            if (step["launch_phase"] != "CONFIRMED" or step["launches_used"] != 1
+                    or proof["status"] != "COMPLETED" or proof["exit_code"] != 0
+                    or proof["tree_empty"] is not True or proof["fact_verified"] is not True
+                    or not proof["fact_sha256"] or proof["fact_sha256"] != proof["outcome_fact_sha256"]
+                    or not proof["launch_id"] or proof["launch_id"] != permit["launch_id"]
+                    or identity["task_id"] != admission["job_id"] or identity["step_id"] != uid
+                    or identity["plan_id"] != key or step["launch_run_id"] != step["run_id"]
+                    or any(not step[k] or step[k] != proof[k] or step[k] != permit[k]
+                           or step[k] != identity[k] for k in ("run_id", "attempt_id"))):
+                return False
+            projected = step_event(c, key, uid, ASYNC_UNIT_RESULT)
+            if projected is None:
+                missing.append((uid, proof))
+                restored.append(uid)
+            elif projected != _unit_result_payload(proof):
+                return False
+            completed.append(uid)
+        if completed:
+            # Wait until all existing projections agree. A hash failure raises
+            # and rolls the reconstructed events back with the same transaction.
+            for uid, proof in missing:
+                _record_unit_result(c, key, uid, proof)
+            async_execution.dependency_manifest(c, root, admission, {"depends_on": completed})
+            store._event(c, key, None, "ASYNC_WAVE_RESUMED",
+                         dict(epoch=owner["epoch"], verified=completed, restored=restored,
+                              launches_used=plan["launches_used"], deadline_at=admission["deadline_at"]))
+        return True
 
 
 def _mark_unit_not_started(c, key, unit_id, status, code):
@@ -679,7 +744,8 @@ def sweep_async(c, root, n02_store, cfg, lease=3,
                 async_execution.finalize_job(c, key, n02_store, cfg)
                 worked = True
             continue
-        if all(step["status"] in ("COMPLETED", "FAILED", "UNCERTAIN") for step in steps):
+        if (all(step["status"] in ("COMPLETED", "FAILED", "UNCERTAIN") for step in steps)
+                and not all(step["status"] == "COMPLETED" for step in steps)):
             if async_execution.finalize_job(c, key, n02_store, cfg):
                 worked = True
             continue
@@ -710,9 +776,19 @@ def sweep_async(c, root, n02_store, cfg, lease=3,
             if plan["status"] not in ("VALIDATED", "RUNNING"):
                 continue
             gate = async_execution.begin_job(n02_store, cfg, admission)
+            if gate.get("ok") and gate.get("state") == "RUNNING" and claim["epoch"] > 1:
+                try:
+                    verified = _recover_wave(c, key, owner, admission, root)
+                except (KeyError, TypeError, ValueError, OSError):
+                    verified = False
+                if not verified:
+                    gate = {"ok": False, "code": "RECOVERY_EVIDENCE_INVALID"}
             if not gate.get("ok"):
                 status = "TIMEOUT" if gate.get("timeout") else "BLOCKED"
                 for unit in admission["units"]:
+                    if store.get_step(c, key, unit["unit_id"])["status"] not in (
+                            "PENDING", "BLOCKED_BY_DEPENDENCY"):
+                        continue
                     _mark_unit_not_started(c, key, unit["unit_id"], status,
                                            gate.get("code") or "ADMISSION_REFUSED")
                 if status == "BLOCKED":

@@ -91,6 +91,8 @@ def main(argv=None):
             raise GoalError("PROJECT_OR_TIER_MISMATCH")
         key = view["job_id"]
         result.update(job_id=key, test_only=True)
+        if view.get("repository_plan"):
+            result["repository_plan"] = view["repository_plan"]
         print(json.dumps({"job_id": key, "state": view["state"]}), file=sys.stderr, flush=True)
         deadline = time.monotonic() + args.wait
         while (view["state"] in ("QUEUED", "RUNNING") or _publication_pending(view)):

@@ -205,14 +205,22 @@ def main(argv: list[str]) -> int:
     if mode.startswith("repair_"):
         # -I -S excludes the working directory. Load only the pinned host module.
         helper = Path(__file__).resolve().with_name("repair_goal.py")
-        fingerprint = expected_self + ":" + sha256_file(helper)
+        fingerprints = [expected_self, sha256_file(helper)]
+        if mode.startswith("repair_repo_"):
+            fingerprints.extend(sha256_file(helper.with_name(name))
+                                for name in ("repo_repair.py", "semantic_repair.py"))
+        fingerprint = ":".join(fingerprints)
         if (not request["prompt"].endswith(f"[{fingerprint}]")
                 or sha256_file(helper) != request.get("repair_sha256")):
             return fail(request, "REPAIR_SCRIPT_HASH_MISMATCH", "host module changed")
         sys.path.insert(0, str(helper.parent))
         import repair_goal
         try:
-            generated = repair_goal.execute(request, cwd)
+            if mode.startswith("repair_repo_"):
+                import repo_repair
+                generated = repo_repair.execute(request, cwd)
+            else:
+                generated = repair_goal.execute(request, cwd)
             if sorted(generated) != sorted(request["expected_artifacts"]):
                 raise ValueError("artifact set mismatch")
         except (OSError, ValueError, SyntaxError, RecursionError) as exc:

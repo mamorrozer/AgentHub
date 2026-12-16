@@ -159,6 +159,10 @@ def read_rescan(config: Config, store: TaskStore, task_id: str) -> dict:
             from agenthub_orchestration import engineering_team
             team = engineering_team.load(config, row["project_id"], row["goal"])
             marker = dict(marker, host_units=team.units)
+        if any(u["runner_mode"].startswith("repair_repo_")
+               for u in (row.get("async") or {}).get("units", [])):
+            from agenthub_orchestration.repo_execution import deadline_policy
+            marker = deadline_policy(config, row["project_id"], marker)
         moment = protocol.parse_iso(row["received_at"])
         payload = protocol.normalize_draft(raw, project_root=root, project=marker, moment=moment)
     except protocol.DraftError as exc:

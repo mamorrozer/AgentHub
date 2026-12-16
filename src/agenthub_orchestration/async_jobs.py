@@ -441,6 +441,11 @@ class AsyncJobService:
                 team = engineering_team.load(self.cfg, project_id, goal)
                 marker = dict(marker, host_units=team.units)
                 async_block["units"] = team.units
+            elif "units" not in job and isinstance(job.get("goal"), str):
+                from .repo_execution import deadline_policy, repair_intent
+                if repair_intent(job["goal"]) and job.get("execution_tier") != "OWNER_ONLINE":
+                    self._synthetic_gate()
+                    marker = deadline_policy(self.cfg, project_id, marker)
             payload = protocol.normalize_draft(
                 raw, project_root=root, project=marker, moment=protocol.now_utc())
         except protocol.DraftError as exc:
@@ -664,6 +669,9 @@ class AsyncJobService:
             "depth": admission.get("depth"),
             "rework_of": admission.get("rework_of"),
             "units": units,
+            **({"repository_plan": json.loads(admission["units"][0]["prompt"].rsplit(" [", 1)[0])}
+               if admission["units"] and admission["units"][0]["runner_mode"] == "repair_repo_probe"
+               else {}),
             "cancel_requested": cancel_requested,
             "cancel_requested_at": (cancel or {}).get("at"),
             "deadline_at": _iso_from_epoch(deadline_at),
