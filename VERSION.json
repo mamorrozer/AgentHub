@@ -1,8 +1,8 @@
 {
-  "baseline_id": "f86387e",
-  "baseline_label": "R17 project teams on goal repair",
-  "build_id": "v061-r17-engineering-team",
-  "built_at": "2026-12-16T00:38:02Z",
+  "baseline_id": "28f08dc",
+  "baseline_label": "R17 autonomy on engineering team",
+  "build_id": "v061-r17-autonomy",
+  "built_at": "2026-12-16T03:33:49Z",
   "channel": "preview",
   "compatibility": {
     "peer_rule": "release 渠道要求 build_id 完全一致；dev/preview 允许同版本不同构建并给出 WARN",
@@ -26,9 +26,9 @@
       "version_source": "src/personal/controller/__init__.py:VERSION"
     },
     "engine": {
-      "digest": "sha256:d4947608b0610ba1dec7602ac9f61572949595327df20e8103e3f694f4ec5605",
+      "digest": "sha256:40966e219c9bf1a97056c6a4644c5f1908bd28f9ec8613e442950aa12302fb05",
       "entry": "src/engine/agenthub.py",
-      "files": 114,
+      "files": 116,
       "kind": "python",
       "module": "engine.agenthub",
       "path": "src/engine",
@@ -110,7 +110,7 @@
       "version_source": "src/app/l05/l05_views.py:APP_VERSION"
     },
     "n02": {
-      "digest": "sha256:4f34f52ed0d7c4d647c57fe8215ce5038b3e5027ab5cf3445fa9cd743f3bbefa",
+      "digest": "sha256:2ba5b0cc84580417129daa2d7226a9e4a8c8bd878dcdb805d1569e02b9b22971",
       "entry": "src/n02/cli.py",
       "files": 13,
       "kind": "python",
@@ -220,8 +220,8 @@
   "python_requires": ">=3.12,<3.13",
   "python_tested": "3.12.10",
   "schema": "agenthub.release/1",
-  "source_digest": "sha256:b54bd4ef3b1c6aba43f7473e2de88a845ab0661cea17aedee5cb9dd953659559",
-  "source_file_count": 1699,
+  "source_digest": "sha256:eaf0e92318a82f4f6cb888518381a9dd1a61da6a1c9c2b946170113f1b3dc424",
+  "source_file_count": 1713,
   "source_origin": "release-package",
   "version": "0.6.1-preview-candidate"
 }
