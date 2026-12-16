@@ -16,7 +16,10 @@ from .lean_verify import _run
 
 def review_id(job, proof):
     """Bind both patches, output bytes and frozen project inputs to one review."""
-    raw = json.dumps([job, proof["sha256"], proof["patch_hashes"]],
+    fields = [job, proof["sha256"], proof["patch_hashes"]]
+    if job.get("coverage_check"):
+        fields.append(proof["coverage"])
+    raw = json.dumps(fields,
                      sort_keys=True, separators=(",", ":")).encode()
     return hashlib.sha256(raw).hexdigest()[:20]
 

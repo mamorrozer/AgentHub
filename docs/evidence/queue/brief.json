@@ -1,0 +1,8 @@
+{
+  "goal": "为 edge_vision::BoundedDropOldestQueue<T> 新增只读 Snapshot snapshot() const，返回同一时刻的 size、capacity、high_watermark（size_t），pushed_count、dropped_count（uint64_t）及 closed（bool）。现有指标读取多次加锁会混合不同时刻的值。保持旧 API 与 push/pop/close/reset 行为，不复制元素。编写有效测试验证队列操作、移动专有元素及写入期间快照一致性，避免依赖 sleep。",
+  "headers": [
+    "include/edge_vision/ring_buffer.hpp"
+  ],
+  "regression": "tests/test_peak.cpp",
+  "test": "tests/test_snapshot.cpp"
+}

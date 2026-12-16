@@ -412,3 +412,25 @@ stages, commits or pushes. Local file replacement is per-file and
 does not provide isolation against concurrent writers.
 
 See [two real C++ comparisons](evidence/rates/README.md).
+
+## Does a new C++ test exercise the change?
+
+For new C++ SINGLE submissions, the controller also compiles just the new
+suite with GCC coverage in a fresh temporary copy after regular checks
+pass. It uses gcov counts mapped to changed executable production lines.
+The original regression does not contribute hits. A MISS identifies mapped changes
+with zero hits. It also catches a trivial empty test main when gcov
+shows only that test and no changed executable lines, as can happen for
+uninstantiated templates. Unmapped compile-time assertions stay inconclusive. The controller requests a test-only
+repair within the existing cap and checks the production bytes against
+the preceding candidate. If the cap is exhausted, the run fails. The probe
+has no worker calls of its own and returns only counts and up to four
+production locations on a miss.
+
+The new_test_lines field reports HIT for at least one line, not assertion
+strength or full coverage. Header instantiation and compiler optimizations
+can change the executable line count. NO_LINES, TOO_LARGE or UNAVAILABLE
+indicate inconclusive coverage and do not certify test relevance.
+They leave the original check and lead review requirements in effect.
+The probe uses the existing WSL toolchain. No new dependency is installed.
+See [queue validation](evidence/queue/README.md).

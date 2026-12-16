@@ -158,3 +158,72 @@ def verify(folder: Path, work: Path, round_id: int, check: list, timeout: float,
     atomic_write_json(record, {"state":"done", "info":info, "redacted":bool(hidden),
                                "copy_seconds":round(ready-start,4), "check_seconds":round(checked-ready,4)})
     return info
+
+
+def coverage_command(spec):
+    """For validated C++ submit paths only. Compile the new suite in its own copy."""
+    sources = [*spec.get("sources",[]), *(n for n in spec.get("context",[]) if n.endswith(".cpp"))]
+    inputs = [*sources,spec["test"]]
+    if not all(re.fullmatch(r"(?:src|tests)/(?:[\w-]+/)*[\w-]+\.cpp",n,re.ASCII) for n in inputs):
+        raise ValueError("invalid coverage inputs")
+    # Keep otherwise unused inline methods in the gcov map, including header-only API.
+    # Do not retain source text or arbitrary output from the test in this log.
+    cmd = ("set -eo pipefail; export LC_ALL=C; command -v gcov >/dev/null; "
+           "g++ -std=c++17 -Iinclude -Itests -pthread -DNDEBUG -O0 --coverage "
+           "-fkeep-inline-functions " + " ".join(inputs) + " -o probe; "
+           "./probe >/dev/null 2>&1; "
+           "gcov -t -r *.gcno | awk -F: '$3==\"Source\" {print \"FILE\",$4; next} "
+           "$1 ~ /[0-9#=]/ && $2+0>0 {print $2+0, ($1+0>0)}'")
+    return ["wsl.exe","--exec","bash","-c",cmd]
+
+
+def coverage_result(visible, data, lines):
+    """Map only measured executable production lines to nontrivial added/edited lines."""
+    import difflib
+    changed = set()
+    for path, value in data.items():
+        if path.startswith("tests/") or value == visible.get(path):
+            continue
+        old = visible.get(path,"").splitlines()
+        new = value.splitlines()
+        # Bound diff work for large, repeated machine-generated text.
+        if len(old)+len(new) > 10000:
+            return dict(status="TOO_LARGE")
+        match = difflib.SequenceMatcher(a=old,b=new)
+        for op, _, _, start, end in match.get_opcodes():
+            if op in ("insert","replace"):
+                for pos in range(start,end):
+                    text = new[pos].strip()
+                    if text and text not in ("{","}","};") and not text.startswith(("//","#")):
+                        changed.add((path,pos+1))
+    mapped, hit = set(), set()
+    executed_files = set()
+    current = None
+    for line in lines:
+        line = line.lstrip("\x00").strip()
+        if line.startswith("FILE "):
+            current = line[5:].removeprefix("./")
+        elif current and re.fullmatch(r"\d{1,8} [01]",line):
+            number, executed = line.split()
+            location = (current,int(number))
+            if executed == "1":
+                executed_files.add(current)
+            if location in changed:
+                mapped.add(location)
+                if executed == "1":
+                    hit.add(location)
+    # Uninstantiated templates can vanish from gcov entirely. Distinguish
+    # an empty executable from genuine compile-time checks or tool failure.
+    if not mapped and changed and len(executed_files) == 1:
+        test = next(iter(executed_files))
+        if test.startswith("tests/") and test in data:
+            body = re.sub(r"(?m)^[ \t]*#[ \t]*include[ \t]+[<\"][^\n>\"]+[>\"][ \t]*$", "", data[test])
+            body = re.sub(r"//[^\n]*|/\*(?s:.*?)\*/", " ", body)
+            if re.fullmatch(r"\s*int\s+main\s*\(\s*(?:void\s*)?\)\s*\{\s*(?:return\s+0\s*;\s*)?\}\s*", body):
+                return dict(status="MISS", hit=0, measured=0, locations=[test],
+                            reason="empty test entry point")
+    status = "HIT" if hit else "MISS" if mapped else "NO_LINES"
+    result = dict(status=status, hit=len(hit), measured=len(mapped))
+    if status == "MISS":
+        result["locations"] = [f"{p}:{n}" for p,n in sorted(mapped)[:4]]
+    return result

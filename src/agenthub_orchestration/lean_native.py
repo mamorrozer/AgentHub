@@ -399,6 +399,8 @@ def execute(job, pool, files, hidden, invoke=None):
         raise ValueError("compatibility_check must be an argv list")
     if not pool.events:
         preflight(job, files)
+    if job.get("coverage_check") and (not single or c11 or job.get("language")=="python"):
+        raise ValueError("changed lines require C++ SINGLE")
     brief = {k:job[k] for k in ("goal","leader_plan","tasks")}
     if dispute:
         from .lean_dispute import repair
@@ -516,6 +518,9 @@ def execute(job, pool, files, hidden, invoke=None):
                     if not path.resolve().is_relative_to(work.resolve()) or not path.is_file() or not 0 < path.stat().st_size <= 2000000:
                         raise RuntimeError("missing or invalid native output: "+name)
                     data[name] = path.read_bytes().decode("utf8")
+                if state.get("test_only") and any(data.get(n) != original.get(n) for n in files
+                                                   if not n.startswith("tests/")):
+                    raise RuntimeError("test-only repair changed production code")
                 if inspection:
                     data.update(inspection["tests"])
                 if state.get("revision") and any(data[k]!=original[k] for k in files if k.startswith("tests/")):
@@ -562,6 +567,25 @@ def execute(job, pool, files, hidden, invoke=None):
             materialize(Path(tmp), {**visible, **data, **private})
             info = _checked(folder, Path(tmp), idx, job["check"], job.get("check_timeout",90), hidden, files)
         passed = info["status"] in ("PASS", "EXIT_ZERO") and not info["exit_code"]
+        coverage = None
+        if passed and job.get("coverage_check"):
+            from .lean_verify import coverage_result
+            label = f"coverage-{idx}"
+            with tempfile.TemporaryDirectory() as tmp:
+                materialize(Path(tmp), {**visible, **data})
+                probe = verify(folder, Path(tmp), label, job["coverage_check"],
+                               job.get("check_timeout",90), set(), files)
+            if probe["exit_code"] or probe["status"] not in ("EXIT_ZERO","PASS"):
+                coverage = dict(status="UNAVAILABLE", exit_code=probe["exit_code"])
+            else:
+                log = (folder/f"check-{label}.txt").read_text(encoding="utf8",errors="replace")
+                coverage = coverage_result(visible, data, log.splitlines())
+            if coverage["status"] == "MISS":
+                passed = False
+                info = dict(status="UNEXERCISED_CHANGE", exit_code=0,
+                            targets=[n for n in files if n.startswith("tests/")],
+                            diagnostics=["新增测试没有执行改动行，仅修改新增测试以直接检验新行为，不改生产代码。",
+                                         *coverage["locations"]])
         differential = None
         if passed and regression:
             # Same verifier, only the test patch is overlaid on the original snapshot.
@@ -673,7 +697,7 @@ def execute(job, pool, files, hidden, invoke=None):
                 compact = review_files(folder, visible, data)
                 patches = compact.pop("patch_hashes", None)
                 atomic_write_json(folder/"module-evidence.json", dict(check=info, sha256=digest(data),
-                                  patch_hashes=patches,
+                                  patch_hashes=patches, coverage=coverage,
                                   inspected=bool(inspection), reviewed=not single, repairs=idx, routes=pool.native_routes,
                                   harness=job["harness"], differential=differential, compatibility=extra, matrix=matrix,
                                   project_checks=project_passed, lessons=list(experience), external_verification=external,
@@ -687,6 +711,7 @@ def execute(job, pool, files, hidden, invoke=None):
                 raise RuntimeError("independent review inconclusive")
             problem = answer[:850]
         state = dict(round=idx+1, phase="build", feedback=problem, hashes=digest(data),
+                     test_only=info["status"] == "UNEXERCISED_CHANGE",
                      revision=state.get("revision"))
         atomic_write_json(state_file, state)
     return dict(status="FAILED", reason=state["feedback"][:240])

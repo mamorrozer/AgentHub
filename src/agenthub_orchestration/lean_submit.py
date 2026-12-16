@@ -361,6 +361,13 @@ def receipt(folder, summary):
     elif (not proof["reviewed"] or matrix["status"]!="PASS" or matrix["exit_code"]
           or matrix["failed"] or matrix["total"] < job["worker_acceptance"]["min_cases"]):
         raise ValueError("invalid delivery evidence")
+    if job.get("coverage_check"):
+        coverage = proof.get("coverage") or {}
+        if coverage.get("status") not in ("HIT","NO_LINES","TOO_LARGE","UNAVAILABLE"):
+            raise ValueError("missing or failed test coverage evidence")
+        if coverage["status"] == "HIT" and not 0 < coverage["hit"] <= coverage["measured"]:
+            raise ValueError("invalid changed-line coverage")
+        result["new_test_lines"] = coverage
     if job.get("mode")=="MIXED":
         roles=proof.get("text_roles",[])
         if ([e["role"] for e in roles[:2]] != ["plan","plan"] or not roles
@@ -533,6 +540,9 @@ def main(argv):
             job["workers"]=["doubao-dsflash"]
             job.pop("worker_acceptance",None)
             job.update(mode="SINGLE",external_verification=args.external_verification)
+            if not c_brief(spec) and not python_brief(spec):
+                from .lean_verify import coverage_command
+                job["coverage_check"]=coverage_command(spec)
     except (ValueError,OSError) as exc:
         parser.error(str(exc))
     root=Path.home()/".agenthub-lean"

@@ -13,9 +13,11 @@ cmake -S . -B "$dir" -DEDGE_VISION_WERROR=ON "${flags[@]}"
 cmake --build "$dir" -j4
 ctest --test-dir "$dir" -N >"$dir/registered"
 grep -q ': test_rates$' "$dir/registered"
-if [[ -f tests/test_alarm.cpp ]]; then
-    grep -q ': test_alarm$' "$dir/registered"
-fi
+for name in test_alarm test_snapshot; do
+    if [[ -f tests/$name.cpp ]]; then
+        grep -q ": $name$" "$dir/registered"
+    fi
+done
 check() {
     ctest --test-dir "$dir" --timeout 60 --no-tests=error -V "$@" | tee "$dir/log"
     if grep -Eiq '\[SKIP\]|Not Run|\*\*\*Skipped' "$dir/log"; then exit 2; fi

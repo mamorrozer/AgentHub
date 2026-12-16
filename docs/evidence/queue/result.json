@@ -1,0 +1,79 @@
+{
+  "attempts": [
+    {
+      "prompt_chars": 1224,
+      "role": "complex",
+      "round": 0,
+      "route": "doubao/person-deepseek-v4-1-flash-261017",
+      "seconds": 82.05,
+      "status": "ok",
+      "tools": {
+        "Bash": 4,
+        "Edit": 2,
+        "Read": 4,
+        "Write": 1
+      }
+    }
+  ],
+  "checks": {
+    "release": {
+      "sha256": "e7eb5317c3bd6fb00076e1cbd5965a28c14ccde768d5deea76d6247b4b658443",
+      "summary": [
+        "9/17 Test  #9: test_snapshot ....................   Passed    0.11 sec",
+        "100% tests passed, 0 tests failed out of 17"
+      ]
+    },
+    "strict": {
+      "sha256": "86c489801a6aeecedb76f365f4781393cd0c206df2b780750a79fe63e04722ce",
+      "summary": [
+        "9/17 Test  #9: test_snapshot ....................   Passed    0.32 sec",
+        "14:     #1 0x76b33ab70281  (/mnt/d/Projects/edge-vision-rtsp-cpp/third_party/onnxruntime/lib/libonnxruntime.so.1+0xade281)",
+        "14:     #1 0x76b33ab70265  (/mnt/d/Projects/edge-vision-rtsp-cpp/third_party/onnxruntime/lib/libonnxruntime.so.1+0xade265)",
+        "14: SUMMARY: AddressSanitizer: 512 byte(s) leaked in 2 allocation(s).",
+        "94% tests passed, 1 tests failed out of 17",
+        "14 - test_onnx_detector (Failed)"
+      ]
+    },
+    "ort_exception": {
+      "sha256": "4513f7828b597463a6ceb2bdbd95ea31b8ac1bae7b5af19e5a50349e4abafce8",
+      "summary": [
+        "9/16 Test  #9: test_snapshot ....................   Passed    0.32 sec",
+        "100% tests passed, 0 tests failed out of 16",
+        "100% tests passed, 0 tests failed out of 1"
+      ]
+    }
+  },
+  "receipt": {
+    "added": 445,
+    "attempts": 1,
+    "calls": {
+      "doubao": 1
+    },
+    "changed": 2,
+    "final_review": "REQUIRED",
+    "gates": "Werror+UBSan+original",
+    "matrix": null,
+    "mode": "SINGLE",
+    "new_test_lines": {
+      "hit": 10,
+      "measured": 10,
+      "status": "HIT"
+    },
+    "patches_verified": true,
+    "production_files": 1,
+    "remaining": 1,
+    "removed": 0,
+    "repairs": 0,
+    "review_id": "5e05390b88c9e69b669b",
+    "reviewed": false,
+    "run": "run-9zyczpad",
+    "status": "CHECK_EXIT_ZERO",
+    "sum_seconds": {
+      "checks": 7.828,
+      "copy": 0.016,
+      "workers": 82.05
+    },
+    "verified_files": 2
+  },
+  "coverage_seconds": 3.141
+}
