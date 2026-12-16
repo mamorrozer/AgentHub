@@ -122,26 +122,33 @@ def main(argv):
     parser.add_argument("brief", type=Path)
     parser.add_argument("--strategy",default="")
     parser.add_argument("--mode",choices=["auto","single","team"],default="auto")
+    parser.add_argument("--explain",action="store_true")
     parser.add_argument("--wait",action="store_true")
     args=parser.parse_args(argv)
     try:
         spec=json.loads(args.brief.read_text(encoding="utf-8-sig"))
-        decision=route(spec)
+        from .lean_economy import decide
+        root=Path.home()/".agenthub-lean"
+        plan=decide(spec,route(spec),root)
+        decision=plan["route"] if args.mode=="auto" else args.mode.upper()
         if args.mode == "single" and (spec.get("independent") or not spec.get("regression")):
             raise ValueError("single requires original regression and no independent requirement")
-        if args.mode=="auto" and decision=="DIRECT":
-            print('{"status":"DIRECT","attempts":0,"reason":"small local scope"}')
+        if args.explain or decision=="DIRECT":
+            print(json.dumps(dict(plan,status=decision,attempts=0)))
             return 0
         job=prepare(spec,args.strategy,Path.cwd())
-        if args.mode=="single":
+        job["economy"]=dict(plan,selected=decision)
+        if args.mode=="auto":
+            job["max_repairs"]=plan.get("repair_limit",1)
+        if decision=="SINGLE":
             job.pop("worker_acceptance")
-            job.update(mode="SINGLE",max_repairs=1)
+            job.update(mode="SINGLE")
     except (ValueError,OSError) as exc:
         parser.error(str(exc))
     root=Path.home()/".agenthub-lean"
     root.mkdir(exist_ok=True)
     folder=Path(tempfile.mkdtemp(prefix="run-",dir=root))
-    atomic_write_json(folder/"request.json",dict(job=job,limit=2 if job.get("mode")=="SINGLE" else 5,agy=None))
+    atomic_write_json(folder/"request.json",dict(job=job,limit=(1+job["max_repairs"] if job.get("mode")=="SINGLE" else 3+2*job["max_repairs"]),agy=None))
     env=dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1]))
     flags=(subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP) if os.name=="nt" else 0
     with (folder/"controller.log").open("wb") as log:

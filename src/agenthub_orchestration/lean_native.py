@@ -150,7 +150,7 @@ def turn(pool, work, role, prompt, timeout, invoke, idx):
 def charged(pool, work, role, model, prompt, timeout, invoke, idx):
     channel = pool.native_routes[role][0]
     ticket = (pool.schedule.claim(channel, model, role, second_lane=True)
-              if getattr(pool,"single",False) else pool.schedule.claim(channel,model,role))
+              if channel=="doubao" else pool.schedule.claim(channel,model,role))
     if not ticket:
         raise RuntimeError("native worker busy or quota unavailable")
     task = dict(task_id=pool.folder.name, plan_id="native", step_id=str(len(pool.events)),

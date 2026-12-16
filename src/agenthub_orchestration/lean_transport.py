@@ -100,6 +100,10 @@ def _decode(body):
 
 
 def _chat(channel, model, prompt, timeout, endpoint=None):
+    # WB display labels may contain a free-tier annotation absent from /v1/models.
+    if channel == "intl" and not endpoint and model in (
+            "hy4flash-free (intl, free)", "deepseek-v4.1-flash (intl, free)"):
+        model = model.removesuffix(" (intl, free)")
     body = json.dumps({"model": model, "messages": [{"role": "user", "content": prompt}],
                        "stream": False, "max_tokens": OUTPUT_TOKENS}, ensure_ascii=False).encode()
     deadline = time.monotonic() + timeout

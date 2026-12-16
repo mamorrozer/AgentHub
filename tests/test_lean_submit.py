@@ -81,11 +81,12 @@ class Submit(unittest.TestCase):
         package.mkdir()
         (package/"__init__.py").touch()
         shutil.copyfile(controller.__file__,package/"lean_submit.py")
+        shutil.copyfile(Path(controller.__file__).with_name("lean_economy.py"),package/"lean_economy.py")
         storage=self.root/"agenthub_workers"
         storage.mkdir()
         (storage/"__init__.py").touch()
         (storage/"storage.py").write_text(
-            "import json\ndef read_json(p, default=None): return json.loads(p.read_bytes()) if p.exists() else default\n"
+            "import json\npath_lock=None\ndef read_json(p, default=None): return json.loads(p.read_bytes()) if p.exists() else default\n"
             "def atomic_write_json(p,d): p.write_text(json.dumps(d))\n")
         (package/"lean.py").write_text(
             "import time\ndef run(folder):\n"
