@@ -181,7 +181,7 @@ def prepare(spec, strategy, root, *, resolve=False):
     tasks = {n:"按契约最小修改" for n in spec.get("headers",[])+spec.get("sources",[])}
     tasks[test] = "独立 main，有效断言，禁用 assert 后仍生效"
     return dict(goal=spec["goal"],leader_plan=dict(strategy=strategy,
-        risks="保持旧行为和接口，不改原测试",acceptance="WSL bash: "+checks[0]),
+        risks="保持旧行为和接口，不改原测试",acceptance="WSL bash: "+" && ".join(checks)),
         harness="native",workers=["doubao-dsflash"],max_repairs=1,native_timeout=720,
         inputs=inputs,tasks=tasks,baseline_test=old,check=prefix+[" && ".join(checks)],
         worker_acceptance=dict(min_cases=50,check=prefix+[

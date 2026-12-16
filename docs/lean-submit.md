@@ -45,14 +45,18 @@ automatic chat callback. Preserve the run ID. Never submit a second copy on
 timeout. After a controller crash use --resume with that ID and inspect the
 resulting summary.json and module-evidence.json. Resuming a submit job refreshes delivery.json. Unknown launches remain charged.
 
-### Completing an incomplete SINGLE delivery
+### Completing an incomplete public test delivery
 
-For a new test under `tests/` omitted by a SINGLE worker, the controller
-saves the valid task edits in a local draft. The next repair starts from
+For a new test under `tests/` omitted by a SINGLE worker or a C11 or C++
+TEAM with an original regression, the controller saves the valid task edits in a local draft. The next repair starts from
 those edits after a hash check. It runs only if both the original launch
 budget and the repair cap allow it. An incomplete draft cannot become a
 candidate. A missing existing file, invalid output or changed draft still
-blocks delivery. Normal candidate checks and lead review remain required.
+blocks delivery. TEAM retains its independent review slot. Inspection,
+MIXED and dispute workflows retain their separate test ownership rules.
+C++ implementation instructions include the complete public check chain.
+The blind matrix stays separate. Normal candidate checks and lead review
+remain required.
 
 Python workers receive the two exact unittest discovery patterns. This
 also covers suites whose filenames do not start with `test`. The controller

@@ -121,3 +121,22 @@ class C11Submit(unittest.TestCase):
         self.assertEqual(result["status"],"FAILED")
         self.assertIn('"edge": 1',result["reason"])
         self.assertNotIn("private",result["reason"])
+
+    def test_c11_missing_public_test_keeps_wb_review(self):
+        self.job["check"]=[sys.executable,"-c","print('AH_NEW_SUITE');[print('AH_CASE',i,'PASS') for i in range(10)]"]
+        def incomplete(work,model,prompt,timeout):
+            if not self.calls:
+                self.calls.append("draft")
+                lean_native.materialize(work,{HEADER:"int get(int n);\n",SOURCE:IMPL})
+            else:
+                self.calls.append("repair")
+                self.assertEqual((work/SOURCE).read_text(),IMPL)
+                self.assertIn("tests/check.c",prompt)
+                (work/"tests/check.c").write_text(TEST)
+            return "done",{}
+        with patch.object(lean_native,"launch",side_effect=incomplete):
+            row=run(self.folder,self.job,limit=3,call=self.review)
+        self.assertEqual(row["status"],"CHECK_EXIT_ZERO",row)
+        item=lean_submit.receipt(self.folder,row)
+        self.assertEqual(self.calls,["draft","repair","review"])
+        self.assertEqual((item["matrix"],item["repairs"],item["reviewed"]),(10,1,True))

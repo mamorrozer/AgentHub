@@ -494,9 +494,13 @@ def execute(job, pool, files, hidden, invoke=None):
                     raise
                 data = {}
                 missing = []
+                # Allow omitted public tests only. Never turn an inspection,
+                # dispute or reference suite into a worker-owned draft.
+                recover_test = single or (job.get("baseline_test") and (c11 or spec)
+                                          and not (mixed or inspection or regression))
                 for name in files:
                     path = work/name
-                    if (single and name.startswith("tests/") and name not in original
+                    if (recover_test and name.startswith("tests/") and name not in original
                             and not path.exists() and not path.is_symlink()):
                         missing.append(name)
                         continue

@@ -108,3 +108,57 @@ class Submit(unittest.TestCase):
             time.sleep(.05)
         time.sleep(.2)
         self.assertEqual(json.loads((folder/"delivery.json").read_bytes())["reason"],"stand-in finished")
+
+    def test_cpp_worker_gets_full_public_check_chain(self):
+        command=self.job["check"][-1]
+        self.assertIn(command,self.job["leader_plan"]["acceptance"])
+        self.assertNotIn("acceptance.cpp",self.job["leader_plan"]["acceptance"])
+        self.assertIn("tests/old.cpp",command)
+        self.assertIn("-fsanitize=undefined",command)
+
+    def incomplete_team(self,limit):
+        from agenthub_orchestration import lean_native,lean
+        folder=self.root/"run-recover"
+        folder.mkdir()
+        (self.root/"tests/old.cpp").write_text('#include "a.hpp"\nint main(){return inc(0)!=1;}')
+        job=controller.prepare(self.spec,"add one within 0..49",self.root)
+        calls=[]
+        def launch(work,model,prompt,timeout):
+            calls.append(prompt)
+            if len(calls)==1:
+                (work/"acceptance.cpp").write_text(
+                    '#include "a.hpp"\n#include <cstdio>\nint main(){for(int i=0;i<50;i++){'
+                    'if(inc(i)!=i+1)return 1;printf("AH_CASE normal.%d PASS\\n",i);}return 0;}')
+            elif len(calls)==2:
+                (work/"include/a.hpp").write_text("int inc(int);\n")
+                (work/"src/b.cpp").write_text("int inc(int n){return n+1;}\n")
+            elif len(calls)==3:
+                self.assertIn("缺少",prompt)
+                self.assertIn("n+1",(work/"src/b.cpp").read_text())
+                self.assertFalse((work/"acceptance.cpp").exists())
+                self.assertNotIn("normal.%d",prompt)
+                (work/"tests/t.cpp").write_text('#include "a.hpp"\nint main(){return inc(48)!=49;}')
+            else:
+                self.assertTrue((work/"acceptance.cpp").is_file())
+                return "PASS",{}
+            return "done",{}
+        with patch.object(lean_native,"launch",side_effect=launch):
+            row=lean.run(folder,job,limit=limit)
+            resumed=lean.run(folder)
+            self.assertEqual(resumed["status"],row["status"])
+            if row["status"]!="BLOCKED":
+                self.assertEqual(resumed,row)
+        return folder,row,len(calls)
+
+    def test_missing_team_test_preserves_review_slot(self):
+        folder,row,calls=self.incomplete_team(3)
+        self.assertEqual((row["status"],calls),("BLOCKED",2))
+        self.assertFalse((folder/"module-evidence.json").exists())
+
+    @unittest.skipUnless(os.name=="nt" and shutil.which("wsl.exe"),"Windows WSL required")
+    def test_missing_team_test_real_cpp_chain(self):
+        folder,row,calls=self.incomplete_team(4)
+        self.assertEqual(row["status"],"CHECK_EXIT_ZERO",row)
+        item=controller.receipt(folder,row)
+        self.assertEqual((item["matrix"],item["repairs"],calls),(50,1,4))
+        self.assertTrue(item["reviewed"] and item["patches_verified"])
