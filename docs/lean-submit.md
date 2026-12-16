@@ -323,3 +323,15 @@ line locations per path. The index has a 720-character JSON limit.
 `production_files` counts all changed production files. Inspect
 `production.patch` for the full production diff and `review.patch` for
 tests and production together. Neither patch is automatically applied.
+
+## Local check availability
+
+Before the first implementation call on planned local jobs, the controller
+looks for the primary check executable. Native jobs also check configured
+compatibility, matrix and project executables. This lookup does not run
+the programs, parse shell scripts, or validate tools inside WSL.
+Candidate-relative executables and supplied files are deferred until
+verification. A known missing host executable blocks dispatch.
+A native check that fails to start blocks delivery without triggering
+a model repair or assigning a failed check to the implementation.
+See `check_environment` under `AH.cmd stats --runs`.

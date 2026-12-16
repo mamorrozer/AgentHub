@@ -11,7 +11,7 @@ import time
 
 from agenthub_workers.storage import atomic_write_json, read_json, path_lock
 from .lean_catalog import Catalog, BUILTINS
-from .lean_verify import verify
+from .lean_verify import preflight, verify
 from .lean_cli import NativeTimeout, NativeAuth, NativeFailure, process, summarize
 from .lean_skills import select_skills
 from .lean_schedule import DELAYS
@@ -125,6 +125,13 @@ def preserves_lines(original, candidate):
     return all(line.strip() in remaining for line in original.splitlines() if line.strip())
 
 
+def _checked(*args):
+    info = verify(*args)
+    if info["status"] == "START_FAILED":
+        raise RuntimeError("check command unavailable at launch")
+    return info
+
+
 def discover(pool, job, visible, private, tests, expected, plan, boundary, limit, invoke):
     """A separate session must demonstrate a behavioral failure before any production edit."""
     folder = pool.folder
@@ -140,7 +147,7 @@ def discover(pool, job, visible, private, tests, expected, plan, boundary, limit
     timeout = job.get("check_timeout", 90)
     with tempfile.TemporaryDirectory() as tmp:
         materialize(Path(tmp), {**visible, **private})
-        base = verify(folder, Path(tmp), "clean", job["check"], timeout, set(private), list(tests))
+        base = _checked(folder, Path(tmp), "clean", job["check"], timeout, set(private), list(tests))
     if base["exit_code"] or base["status"] not in ("PASS", "EXIT_ZERO"):
         raise RuntimeError("baseline is not green")
     complaint = ""
@@ -175,7 +182,7 @@ def discover(pool, job, visible, private, tests, expected, plan, boundary, limit
             continue
         with tempfile.TemporaryDirectory() as tmp:
             materialize(Path(tmp), {**visible, **patch, **private})
-            red = verify(folder, Path(tmp), f"inspection-{attempt}", job["check"],
+            red = _checked(folder, Path(tmp), f"inspection-{attempt}", job["check"],
                          timeout, set(private), tests)
         if (red["exit_code"] == expected and red["status"] == "FAILED"
                 and any(patch[n] != visible.get(n) for n in tests)):
@@ -285,7 +292,7 @@ def project_checks(folder,job,visible,data,idx,files):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             work=Path(tmp)
             materialize(work,{**visible,**data,**job["local_files"]})
-            report=verify(folder,work,key,gate["argv"],gate.get("timeout",90),{"local"},files)
+            report=_checked(folder,work,key,gate["argv"],gate.get("timeout",90),{"local"},files)
         code=report["exit_code"]
         status=report["status"]
         if code or status not in ("PASS","EXIT_ZERO"):
@@ -390,6 +397,8 @@ def execute(job, pool, files, hidden, invoke=None):
     if compatibility is not None and (not isinstance(compatibility,list) or not compatibility
             or not all(isinstance(arg,str) and arg for arg in compatibility)):
         raise ValueError("compatibility_check must be an argv list")
+    if not pool.events:
+        preflight(job, files)
     brief = {k:job[k] for k in ("goal","leader_plan","tasks")}
     if dispute:
         from .lean_dispute import repair
@@ -532,14 +541,14 @@ def execute(job, pool, files, hidden, invoke=None):
             raise RuntimeError("native candidate changed after checkpoint")
         with tempfile.TemporaryDirectory() as tmp:
             materialize(Path(tmp), {**visible, **data, **private})
-            info = verify(folder, Path(tmp), idx, job["check"], job.get("check_timeout",90), hidden, files)
+            info = _checked(folder, Path(tmp), idx, job["check"], job.get("check_timeout",90), hidden, files)
         passed = info["status"] in ("PASS", "EXIT_ZERO") and not info["exit_code"]
         differential = None
         if passed and regression:
             # Same verifier, only the test patch is overlaid on the original snapshot.
             with tempfile.TemporaryDirectory() as tmp:
                 materialize(Path(tmp), {**visible, **{k:data[k] for k in tests}, **private})
-                old = verify(folder, Path(tmp), f"baseline-{idx}", job["check"],
+                old = _checked(folder, Path(tmp), f"baseline-{idx}", job["check"],
                              job.get("check_timeout",90), hidden, files)
             differential = dict(baseline_exit=old["exit_code"], candidate_exit=info["exit_code"],
                                 assertion_exit=expected)
@@ -554,7 +563,7 @@ def execute(job, pool, files, hidden, invoke=None):
             # historical failure check: older code need not pass this gate.
             with tempfile.TemporaryDirectory() as tmp:
                 materialize(Path(tmp), {**visible, **data, **private})
-                extra = verify(folder, Path(tmp), f"compatibility-{idx}", compatibility,
+                extra = _checked(folder, Path(tmp), f"compatibility-{idx}", compatibility,
                                job.get("check_timeout", 90), set(private), files)
             passed = extra["exit_code"] == 0 and extra["status"] in ("PASS", "EXIT_ZERO")
             if not passed:
@@ -580,7 +589,7 @@ def execute(job, pool, files, hidden, invoke=None):
             key = f"matrix-{idx}"
             with tempfile.TemporaryDirectory() as tmp:
                 materialize(Path(tmp), {**visible, **data, **suite["tests"]})
-                result = verify(folder, Path(tmp), key, spec["check"],
+                result = _checked(folder, Path(tmp), key, spec["check"],
                                 job.get("check_timeout", 90), {"acceptance.cpp"}, files)
             matrix = case_report((folder/f"check-{key}.txt").read_text(encoding="utf8", errors="replace"),
                                  spec["min_cases"])

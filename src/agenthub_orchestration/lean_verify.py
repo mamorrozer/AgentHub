@@ -13,6 +13,30 @@ from agenthub_workers.storage import atomic_write_json, read_json
 from .lean_check import compact, _size
 
 
+def preflight(job, files):
+    """Check host executables without launching processes or inspecting shell text."""
+    local = {os.path.normcase(n) for n in [*files, *job.get("inputs", {}), *job.get("local_files", {})]}
+    commands = [("primary", job.get("check")), ("compatibility", job.get("compatibility_check")),
+                ("matrix", (job.get("worker_acceptance") or {}).get("check"))]
+    commands.extend(("project", gate["argv"]) for gate in job.get("local_checks", []))
+    for stage, argv in commands:
+        if argv is None:
+            continue
+        if not isinstance(argv,list) or not argv or not isinstance(argv[0],str) or not argv[0]:
+            raise ValueError(f"invalid {stage} check command")
+        program = argv[0]
+        path = Path(program)
+        # Relative tools may be part of the candidate or supplied gate files.
+        if path.is_absolute():
+            available = path.is_file() or shutil.which(program)
+        elif os.path.dirname(program) or os.path.normcase(program) in local:
+            continue
+        else:
+            available = shutil.which(program)
+        if not available:
+            raise RuntimeError(f"{stage} check command unavailable")
+
+
 def _stop(proc):
     if os.name == "nt":
         try:

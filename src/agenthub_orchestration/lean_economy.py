@@ -276,6 +276,7 @@ def learn(root, run_id, direct, delegated, result, accepted, *, takeover=False):
 def blocked_category(reason):
     text = str(reason).lower()
     for kind, labels in (
+        ("check_environment", ("check command unavailable",)),
         ("dispute", ("dispute", "unresolved", "blind derivations")),
         ("route", ("available route", "routes unavailable", "cooldown")),
         ("truncated", ("truncat",)),

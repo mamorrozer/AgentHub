@@ -6,7 +6,7 @@ from agenthub_workers.budget import BudgetLedger
 from agenthub_workers.storage import path_lock, atomic_write_json, read_json
 from .lean_schedule import Schedule
 from .lean_catalog import Catalog
-from .lean_verify import verify
+from .lean_verify import preflight, verify
 from . import lean_edit, lean_transport
 from .lean_skills import select_skills
 from concurrent.futures import ThreadPoolExecutor
@@ -260,6 +260,8 @@ def execute(job, pool):
         return lean_native.execute(job, pool, files, hidden)
     if job.get("harness"):
         raise ValueError("unknown worker harness")
+    if check and not pool.events:
+        preflight({"check": check, "inputs": inputs}, files)
     deps = job.get("depends_on", {})
     if not isinstance(deps, dict) or not set(deps) <= set(files) or any(
             not isinstance(d, list) or not set(d) <= set(files) for d in deps.values()):

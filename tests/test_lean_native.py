@@ -261,3 +261,29 @@ class NativeTest(unittest.TestCase):
         self.assertTrue(native.preserves_lines("a\nb", "a\nnew\nb"))
         self.assertFalse(native.preserves_lines("a\nb", "a\nnew"))
         self.assertFalse(native.preserves_lines("a\nb", "b\na"))
+
+    def test_missing_host_program_costs_zero_worker_launches(self):
+        missing = [str(self.folder/"missing-host-393.exe")]
+        cases = [dict(check=missing),dict(compatibility_check=missing),
+                 dict(worker_acceptance=dict(min_cases=2,check=missing)),
+                 dict(local_checks=[dict(name="lint",argv=missing,success="ok")],local_files={})]
+        for idx,change in enumerate(cases):
+            folder=self.folder/f"run-preflight-{idx}"
+            folder.mkdir()
+            with self.subTest(idx=idx), patch.object(native,"launch",return_value=("ok",{})) as worker:
+                result=run(folder,dict(self.job,**change),limit=4)
+                self.assertEqual(result["status"],"BLOCKED")
+                self.assertEqual(result["attempts"],0)
+                self.assertIn("check command unavailable",result["reason"])
+                self.assertNotIn("missing-host",result["reason"])
+                worker.assert_not_called()
+
+    def test_start_failure_does_not_bill_repair_or_blame_output(self):
+        from agenthub_orchestration.lean_schedule import Schedule
+        info=dict(status="START_FAILED",exit_code=127)
+        with patch.object(native,"launch",self.fake),patch.object(native,"verify",return_value=info):
+            result=run(self.folder,self.job,limit=3)
+        self.assertEqual(result["status"],"BLOCKED")
+        self.assertEqual(len(self.calls),1)
+        stats=Schedule(self.folder.parent/"cooldown.sqlite").stats()
+        self.assertEqual(sum(row["checked_outputs"] for row in stats),0)

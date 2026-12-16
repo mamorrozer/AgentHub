@@ -134,3 +134,11 @@ class ModuleTest(unittest.TestCase):
         result=run(self.folder,self.job,limit=3,call=calls)
         self.assertEqual(result["status"],"BLOCKED")
         self.assertEqual(calls.call_count,1)
+
+    def test_missing_check_blocks_before_module_dispatch(self):
+        self.job["check"]=["agenthub-absent-check-7094"]
+        calls=Mock(return_value=block("a","x")+block("b","y"))
+        row=run(self.folder,self.job,call=calls)
+        self.assertEqual(row["status"],"BLOCKED")
+        self.assertEqual(row["attempts"],0)
+        calls.assert_not_called()
