@@ -60,25 +60,52 @@ class Schedule:
                 WHERE started>? AND status IS NOT NULL GROUP BY name,role ORDER BY name,role
                 """,(time.time()-86400,))]
 
+    @staticmethod
+    def _health(conn, role, name, cutoff):
+        key = (role, name, cutoff)
+        history = conn.execute("""
+            SELECT CASE WHEN EXISTS
+                (SELECT 1 FROM lean_verdict v WHERE v.ticket=a.ticket AND passed=0)
+                THEN 'check_failed' ELSE status END
+            FROM lean_attempt a WHERE role=? AND name=? AND started>?
+            AND status NOT IN ('interrupted','refused')
+            ORDER BY started DESC,rowid DESC LIMIT 32
+        """, key).fetchall()
+        # A burst of protocol-only replies must not evict tested work.
+        # Each ticket gets one vote, including when several gates ran.
+        checks = conn.execute("""
+            SELECT (SELECT min(v.passed) FROM lean_verdict v WHERE v.ticket=a.ticket)
+            FROM lean_attempt a WHERE role=? AND name=? AND started>? AND status='ok'
+            AND EXISTS (SELECT 1 FROM lean_verdict v WHERE v.ticket=a.ticket)
+            ORDER BY started DESC,rowid DESC LIMIT 32
+        """, key).fetchall()
+        wins, passed = history.count(("ok",)), checks.count((1,))
+        reasons = []
+        if len(history) >= 5 and wins * 3 <= len(history):
+            reasons.append("attempts")
+        if len(checks) >= 5 and passed * 3 <= len(checks):
+            reasons.append("checks")
+        return dict(attempts=len(history), ok_without_known_failure=wins,
+                    checked=len(checks), passed=passed, degraded_by=reasons)
+
+    def health(self):
+        """Explain the same windows used for ranking without reserving a launch."""
+        cutoff = time.time() - 86400
+        with closing(sqlite3.connect(self.db)) as conn:
+            rows = conn.execute("""SELECT DISTINCT role,name FROM lean_attempt
+                WHERE started>? AND status IS NOT NULL ORDER BY role,name""", (cutoff,))
+            return [dict(role=role,route=name,**self._health(conn,role,name,cutoff))
+                    for role,name in rows]
+
     def order(self, role, routes, *, priority=None):
         """Rank only within the caller's allowed routes, using recent per-role results."""
         cutoff = time.time() - 86400
         with closing(sqlite3.connect(self.db)) as conn:
             def score(route):
-                history = conn.execute("""
-                    SELECT CASE WHEN EXISTS
-                        (SELECT 1 FROM lean_verdict v WHERE v.ticket=lean_attempt.ticket AND passed=0)
-                        THEN 'check_failed' ELSE status END
-                    FROM lean_attempt WHERE role=? AND name=?
-                    AND started>? AND status IS NOT NULL ORDER BY started DESC,rowid DESC LIMIT 32
-                """, (role, "/".join(route), cutoff)).fetchall()
-                wins = history.count(("ok",))
-                # Interruptions and policy refusals cannot trigger a tier change.
-                samples = len(history) - history.count(("interrupted",)) - history.count(("refused",))
-                degraded = samples >= 5 and wins * 3 <= samples
-                tier = priority(route, degraded) if priority else ()
-                # Keep the smoothed win rate as the tie-breaker within a tier.
-                return tier, -(1 + wins) / (2 + len(history))
+                row = self._health(conn, role, "/".join(route), cutoff)
+                tier = priority(route, bool(row["degraded_by"])) if priority else ()
+                quality = (1 + row["passed"]) / (2 + row["checked"]) if row["checked"] >= 5 else .5
+                return tier, -quality, -(1 + row["ok_without_known_failure"]) / (2 + row["attempts"])
             return sorted(routes, key=score)
 
     def _debit(self, conn, channel, now):

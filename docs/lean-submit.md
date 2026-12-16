@@ -292,3 +292,14 @@ cooldown and quota are checked at launch.
 mode. First-pass and repaired checks require a recorded repair count.
 Delivery blocks take precedence. Missing evidence is counted as unknown.
 Operator verdicts are reported separately under `comparisons`.
+
+`AH.cmd stats --health` explains route ranking for the last 24 hours.
+Each role and route has two independent windows of up to 32 attempts.
+The first excludes interrupted and refused calls and counts successful
+responses without a known check failure. The second includes checked
+outputs only. Any failed gate counts against that ticket once. Either
+window triggers a degradation signal at five or more samples and a
+success rate of one third or less. Within the same priority tier the
+smoothed check rate takes precedence once five checks exist, otherwise
+it is neutral. Explicit priorities, role filters and launch limits remain
+in effect. This history measures local checks, not operator acceptance.

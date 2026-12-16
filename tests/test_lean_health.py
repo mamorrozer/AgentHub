@@ -101,3 +101,52 @@ class HealthTests(unittest.TestCase):
         self.assertEqual(self.ask(), "cn-flash")
         with patch("agenthub_orchestration.lean_schedule.time.time", return_value=time.time()+86401):
             self.assertEqual(self.ask(), "intl-flash")
+
+    def checked(self, results, worker="intl-flash"):
+        for passed in results:
+            ticket=self.schedule.claim(*BUILTINS[worker],"simple")
+            self.assertTrue(self.schedule.finish(ticket,"ok",1))
+            self.schedule.verdict([dict(ticket=ticket,status="ok",path="x")],"gate",passed,["x"])
+
+    def test_unchecked_successes_cannot_erase_real_check_failures(self):
+        self.checked([False]*5)
+        self.record(["ok"]*33)
+        self.assertEqual(self.ask(),"cn-flash")
+        self.checked([True]*3)
+        self.assertEqual(self.ask(),"intl-flash")
+
+    def test_equal_tier_prefers_verified_outputs_to_volume(self):
+        self.checked([True]*5,"cn-flash")
+        self.record(["ok"]*30)
+        self.pool.preference="history"
+        self.assertEqual(self.ask(),"cn-flash")
+
+    def test_refusals_are_neutral_within_tier(self):
+        self.record(["refused"]*4)
+        routes=[BUILTINS["intl-flash"],BUILTINS["cn-flash"]]
+        self.assertEqual(self.schedule.order("simple",routes),routes)
+
+    def test_one_attempt_counts_once_even_when_checked_repeatedly(self):
+        for i in range(4):
+            ticket=self.schedule.claim(*BUILTINS["intl-flash"],"simple")
+            self.schedule.finish(ticket,"ok",1)
+            for step in ("build","test","review"):
+                self.schedule.verdict([dict(ticket=ticket,status="ok",path="x")],step,step=="build",["x"])
+        self.assertEqual(self.ask(),"intl-flash")
+        self.checked([False])
+        self.assertEqual(self.ask(),"cn-flash")
+
+    def test_combined_failures_still_demote(self):
+        self.checked([False,False])
+        self.record(["truncated"]*3)
+        self.assertEqual(self.ask(),"cn-flash")
+
+    def test_health_explains_windows_without_claim(self):
+        self.checked([False]*5)
+        self.record(["ok"]*33)
+        before=self.schedule.stats()
+        row,=self.schedule.health()
+        self.assertEqual((row["attempts"],row["ok_without_known_failure"]),(32,32))
+        self.assertEqual((row["checked"],row["passed"],row["degraded_by"]),(5,0,["checks"]))
+        self.assertEqual(self.schedule.stats(),before)
+        self.call.assert_not_called()

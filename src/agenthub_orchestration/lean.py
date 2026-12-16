@@ -458,7 +458,9 @@ def main():
     if sys.argv[1:2] == ["stats"]:
         root = Path.home() / ".agenthub-lean"
         root.mkdir(exist_ok=True)
-        print(json.dumps(Schedule(root / "cooldown.sqlite").stats(), separators=(",",":")))
+        schedule = Schedule(root / "cooldown.sqlite")
+        rows = schedule.health() if sys.argv[1:] == ["stats","--health"] else schedule.stats()
+        print(json.dumps(rows, separators=(",",":")))
         return 0
     if sys.argv[1:2] == ["submit"]:
         from .lean_submit import main as submit_main
