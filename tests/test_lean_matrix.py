@@ -74,6 +74,13 @@ class Matrix(unittest.TestCase):
             self.assertTrue(schedule.expire_design(ticket))
             self.assertFalse(schedule.expire_design(other))
 
+    def test_first_read_keeps_full_patch(self):
+        result = native.review_files(self.folder, {"a.hpp":"old"}, {"a.hpp":"new", "tests/t.cpp":"body"})
+        brief = (self.folder/result["first_read"]).read_text()
+        self.assertIn("+new",brief)
+        self.assertNotIn("body",brief)
+        self.assertIn("+body",(self.folder/"review.patch").read_text())
+
     def test_no_budget_for_review(self):
         with patch.object(native, "launch", self.fake):
             self.assertNotEqual(run(self.folder,self.job,limit=2)["status"], "CHECK_EXIT_ZERO")

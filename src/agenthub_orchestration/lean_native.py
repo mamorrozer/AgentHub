@@ -294,6 +294,22 @@ def case_report(log, minimum):
                 ids_sha256=hashlib.sha256(json.dumps(sorted(cases)).encode()).hexdigest())
 
 
+def review_files(folder, visible, data):
+    """Split conventional test paths for the first read. Keep the full diff for escalation."""
+    parts = {}
+    for name, text in data.items():
+        lines = difflib.unified_diff(visible.get(name, "").splitlines(True), text.splitlines(True),
+                                     fromfile="a/"+name, tofile="b/"+name, n=2)
+        parts[name] = "".join(line if line.endswith("\n") else line+"\n" for line in lines)
+    (folder/"review.patch").write_text("".join(parts.values()), encoding="utf8", newline="")
+    tests = [n for n in parts if Path(n).parts[0] == "tests"]
+    if tests and len(tests) < len(parts):
+        patch = "".join(v for k,v in parts.items() if k not in tests)
+        (folder/"production.patch").write_text(patch, encoding="utf8", newline="")
+        return dict(first_read="production.patch", test_files=tests)
+    return {}
+
+
 def execute(job, pool, files, hidden, invoke=None):
     invoke = invoke or launch
     if not job.get("leader_plan") or not job.get("check") or job.get("managed"):
@@ -502,16 +518,13 @@ def execute(job, pool, files, hidden, invoke=None):
                     answer = turn(pool, Path(tmp), "review", prompt, limit, invoke, idx)
                 atomic_write_json(review_file, {"verdict":answer[:1200]})
             if answer.strip().upper() == "PASS":
-                patch = "".join("".join(difflib.unified_diff(
-                    visible.get(name, "").splitlines(True), data[name].splitlines(True),
-                    fromfile="a/"+name, tofile="b/"+name, n=2)) for name in files)
-                (folder/"review.patch").write_text(patch, encoding="utf8", newline="")
+                compact = review_files(folder, visible, data)
                 atomic_write_json(folder/"module-evidence.json", dict(check=info, sha256=digest(data),
                                   inspected=bool(inspection), reviewed=True, repairs=idx, routes=pool.native_routes,
                                   harness=job["harness"], differential=differential, compatibility=extra, matrix=matrix))
                 report = dict(status="CHECK_EXIT_ZERO", outputs=files, reviewed=True, repairs=idx)
                 if matrix:
-                    report.update(matrix_passed=matrix["total"], check_exit=info["exit_code"])
+                    report.update(matrix_passed=matrix["total"], check_exit=info["exit_code"], **compact)
                 return report
             if not answer.startswith("FIX"):
                 raise RuntimeError("independent review inconclusive")
