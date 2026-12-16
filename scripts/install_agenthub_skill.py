@@ -19,12 +19,14 @@ def install(home):
             if dest.exists() and dest.read_bytes() != (SOURCE/name).read_bytes():
                 previous = hashlib.sha256(dest.read_bytes()).hexdigest()
                 if name == "engineering.md" and previous in (
+                    "450c0346d39d80996f5b1ab1a384b9aaa96a75ecf01b4823028c7b71889da6e1",
                     "6dd8109c1a46ab815fb31eaceaa916a48d85567949f284192ed5f4e3313e46fe",
                     "f455020d1459c2d1b6b1e86ae76466cf8f9c56ef52ffa16a396851ca945b2238",
                     "8ad6267a6da36513908b15bbb8697e4a056255bdab7a73e05011b26fb48ed662",
                 ):
                     continue
                 if name != "SKILL.md" or previous not in (
+                    "d1dd63a309e4cb75008d40c2754c74f0cd03204edac5fa447197603b59cd554e",
                     "e1338a58abf014a227e7bb2dbc351eb4ee64c45594a106b3a5a2e70c1fa8eb41",
                     "48a6dbd3bdb0a375aa620ec8f3fd38f2dfc467f99e04300f9695d13f9c5cfd36",
                     "32208011f7120e606beaeec193ed93983d66ff45c6de3a6b97785517e1baea9d",

@@ -1,0 +1,11 @@
+{
+  "goal": "在 stream_health.hpp 增加边缘视频健康告警防抖器 edge_vision::WindowAlarm，默认可构造。bool update(const PipelineMetrics& prev,const PipelineMetrics& now) noexcept 返回更新后告警，bool active() const noexcept 查询，void reset() noexcept 恢复初始无告警。按已有 window_health 分类。failed 立即告警；degraded、no_inference、reconnecting 任意连续 3 个窗口告警；仅连续 2 个 ok 才恢复。idle 保留告警，打断连续性；reset 分类清空状态。不得动态分配或依赖全局可变状态，长期运行不会计数回绕，保持已有接口。实现并独立设计测试。",
+  "headers": [
+    "include/edge_vision/stream_health.hpp"
+  ],
+  "context": [
+    "src/metrics.cpp"
+  ],
+  "regression": "tests/test_stream_health.cpp",
+  "test": "tests/test_alarm.cpp"
+}

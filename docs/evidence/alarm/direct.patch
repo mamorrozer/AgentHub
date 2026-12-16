@@ -1,0 +1,46 @@
+--- a/include/edge_vision/stream_health.hpp
++++ b/include/edge_vision/stream_health.hpp
+@@ -3,0 +4,2 @@
++
++#include <string_view>
+@@ -88 +90,38 @@
+-}  // namespace edge_vision
+\ No newline at end of file
++class WindowAlarm {
++public:
++    bool update(const PipelineMetrics& prev, const PipelineMetrics& now) noexcept {
++        const std::string_view health = window_health(prev, now);
++        const bool warning = health == "degraded" || health == "no_inference" ||
++                             health == "reconnecting";
++        if (health == "reset") {
++            reset();
++        } else if (health == "failed") {
++            active_ = true;
++            pending_ = 0;
++        } else if (active_ && health == "ok") {
++            if (++pending_ == 2) reset();
++        } else if (!active_ && warning) {
++            if (++pending_ == 3) {
++                active_ = true;
++                pending_ = 0;
++            }
++        } else {
++            pending_ = 0;
++        }
++        return active_;
++    }
++
++    bool active() const noexcept { return active_; }
++
++    void reset() noexcept {
++        active_ = false;
++        pending_ = 0;
++    }
++
++private:
++    bool active_ = false;
++    // Count only windows toward the next transition, clearing on each change.
++    unsigned pending_ = 0;
++};
++
++}  // namespace edge_vision

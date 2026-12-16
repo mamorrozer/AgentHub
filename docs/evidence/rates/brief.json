@@ -1,0 +1,16 @@
+{
+  "goal": "为 edge_vision 增加窗口吞吐量 JSON 接口 std::string window_rates_json(const PipelineMetrics& prev, const PipelineMetrics& now, uint64_t elapsed_us)。键按顺序为 valid 布尔、capture_mfps 和 inference_mfps 整数，紧凑无空白。两项分别按窗口内 frames_captured 和 frames_inferred 增量计算每秒千分之一帧单位的速率，向下取整，超 uint64_t 上限饱和。时间为零或任一这两个计数回退则 valid=false 且两项归零。无关计数和状态不影响结果。全范围精确，无浮点和编译器扩展，时间不能与帧数成正比。保持旧接口。自行设计并运行测试。",
+  "headers": [
+    "include/edge_vision/metrics.hpp"
+  ],
+  "sources": [
+    "src/metrics.cpp"
+  ],
+  "context": [
+    "include/edge_vision/types.hpp",
+    "include/edge_vision/stream_health.hpp",
+    "tests/test_common.hpp"
+  ],
+  "regression": "tests/test_flow.cpp",
+  "test": "tests/test_rates.cpp"
+}

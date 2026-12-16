@@ -129,6 +129,49 @@ def prepare_c(spec, strategy, root):
                 inputs=inputs,tasks=tasks,max_repairs=1)
 
 
+_CPP_HEADER = r"(?:include|tests)/(?:[\w-]+/)*[\w-]+\.hpp"
+_CPP_SOURCE = r"src/(?:[\w-]+/)*[\w-]+\.cpp"
+
+
+def local_headers(spec, root):
+    """Opt-in C++ quoted includes, bounded to project include/ and tests/."""
+    if not str(spec.get("test","")).endswith(".cpp"):
+        raise ValueError("--local-headers requires C++")
+    root = root.resolve()
+    todo = [*spec.get("sources",[]), *spec.get("headers",[]), *spec.get("context",[])]
+    if spec.get("regression"):
+        todo.append(spec["regression"])
+    known = set(todo)
+    costs = 0
+    added = []
+    for name in todo:
+        if not isinstance(name,str) or not re.fullmatch(
+                _CPP_HEADER+"|"+_CPP_SOURCE+r"|tests/[\w-]+\.cpp",name,re.ASCII):
+            raise ValueError("invalid C++ dependency path")
+        path = root/name
+        if path.resolve() != path or not path.is_file() or path.stat().st_size > 24000:
+            raise ValueError("invalid or oversized C++ dependency: " + name)
+        for inc in re.findall(r'(?m)^[ \t]*#[ \t]*include[ \t]*"([^"\r\n]+)"',path.read_text(encoding="utf-8-sig")):
+            if not re.fullmatch(r"(?:[\w-]+/)*[\w-]+\.hpp",inc,re.ASCII):
+                raise ValueError("unsupported quoted header: " + inc[:100])
+            hit = next((base/inc for base in (path.parent,root/"include",root/"tests")
+                        if (base/inc).is_file()),None)
+            if hit is None or hit.resolve()!=hit:
+                raise ValueError("missing or linked project header: " + inc[:100])
+            rel = hit.relative_to(root).as_posix()
+            if not re.fullmatch(_CPP_HEADER,rel,re.ASCII):
+                raise ValueError("header outside include/ or tests/: " + rel)
+            if rel in known:
+                continue
+            costs += hit.stat().st_size
+            if len(added)>=12 or costs>48000:
+                raise ValueError("automatic header scope exceeded")
+            known.add(rel)
+            todo.append(rel)
+            added.append(rel)
+    return added
+
+
 def prepare(spec, strategy, root, *, resolve=False):
     if not isinstance(strategy,str) or not strategy.strip():
         raise ValueError("supply lead strategy")
@@ -137,8 +180,7 @@ def prepare(spec, strategy, root, *, resolve=False):
             raise ValueError("C11 cannot use C++ matrix resolution")
         return prepare_c(spec,strategy,root)
     groups = [("headers",r"include/(?:[\w-]+/)*[\w-]+\.hpp"),
-              ("sources",r"src/(?:[\w-]+/)*[\w-]+\.cpp"),
-              ("context",r"(?:include|tests)/(?:[\w-]+/)*[\w-]+\.hpp")]
+              ("sources",_CPP_SOURCE), ("context",_CPP_HEADER+"|"+_CPP_SOURCE)]
     py = python_brief(spec)
     if py:
         if resolve or spec.get("headers") or not spec.get("sources") or not spec.get("regression") or spec.get("independent"):
@@ -181,7 +223,8 @@ def prepare(spec, strategy, root, *, resolve=False):
                     max_repairs=1,native_timeout=720)
     flags = "g++ -std=c++17 -Iinclude -Itests -pthread -Wall -Wextra -Wshadow -Wpedantic -Werror -DNDEBUG "
     san = "-fsanitize=undefined -fno-sanitize-recover=all "
-    sources = " ".join(spec.get("sources",[]))+" "
+    support = [n for n in spec.get("context",[]) if n.endswith(".cpp")]
+    sources = " ".join([*spec.get("sources",[]), *support])+" "
     def check(target, opts=""):
         return flags+opts+sources+target+" -o unit && ./unit"
     checks = [check(test),check(test,san)]
@@ -267,6 +310,12 @@ def timings(folder):
                 checks=total(checks,"check_seconds"))
 
 
+def _inline_review(report, patch):
+    # Keep medium, verified changes in one response, without partial hunks.
+    return len(patch) <= 1000 or (report.get("patches_verified") and len(patch) <= 3200
+                                     and patch.count("\n") <= 100)
+
+
 def receipt(folder, summary):
     result = {k:summary[k] for k in ("status","attempts","repairs","reason","remaining") if k in summary}
     result["run"] = folder.name
@@ -294,6 +343,8 @@ def receipt(folder, summary):
         if digest({"production.patch":patch,"review.patch":changes}) != proof["patch_hashes"]:
             raise ValueError("review patch changed after verification")
         result["patches_verified"] = True
+        from .lean_apply import review_id
+        result["review_id"] = review_id(job, proof)
     c11=job.get("language")=="c11"
     if c11:
         if (not matrix or matrix["status"]!="PASS" or matrix["failed"] or matrix["total"]<10
@@ -369,7 +420,7 @@ def receipt(folder, summary):
                 production.append(dict(path=name,added=local["+"],removed=local["-"],lines=lines))
         result.update(changed=len(changed),added=counts["+"],removed=counts["-"],
                       production_files=len(production))
-        if len(patch)>1000:
+        if len(patch)>1000 and not _inline_review(result,patch):
             # The complete verified patch stays on disk. Bound lead context
             # even with long paths, many files or hundreds of small hunks.
             index = []
@@ -382,7 +433,11 @@ def receipt(folder, summary):
             result["calls"]=dict(Counter(e["route"].split("/")[0] for e in attempts))
         if (folder/"decisions.json").is_file():
             result["decisions"]=dict(Counter(v["kind"] for v in read_json(folder/"decisions.json").values()))
-    result["production"] = patch if len(patch)<=1000 else "see production.patch"
+    if _inline_review(result,patch):
+        result["production"] = patch
+    else:
+        result["production"] = "see production.patch"
+        result["review_dir"] = str(folder)
     return result
 
 
@@ -411,6 +466,7 @@ def main(argv):
     parser.add_argument("--reconcile",action="store_true")
     parser.add_argument("--reference",type=Path)
     parser.add_argument("--explain",action="store_true")
+    parser.add_argument("--local-headers",action="store_true")
     parser.add_argument("--wait",action="store_true")
     args=parser.parse_args(argv)
     try:
@@ -418,6 +474,9 @@ def main(argv):
         from .lean_economy import decide
         root=Path.home()/".agenthub-lean"
         fallback=route(spec)
+        if args.local_headers:
+            added=local_headers(spec,Path.cwd())
+            spec=dict(spec,context=[*spec.get("context",[]),*added])
         if c_brief(spec):
             if args.mode=="mixed" or args.reference or args.resolve or args.reconcile or not spec.get("regression"):
                 raise ValueError("C11 requires original regression and SINGLE or TEAM")
@@ -447,6 +506,8 @@ def main(argv):
         if args.explain:
             from .lean_economy import shadow
             plan["shadow"]=shadow(spec,plan["route"])
+            if args.local_headers:
+                plan["added_headers"]=added
         if args.explain or decision=="DIRECT":
             print(json.dumps(dict(plan,status=decision,attempts=0)))
             return 0
@@ -499,8 +560,10 @@ def main(argv):
         return 0
     code=proc.wait()
     result=read_json(folder/"delivery.json",dict(status="BLOCKED",run=folder.name))
-    print(json.dumps(result,ensure_ascii=False))
-    return code
+    line=json.dumps(result, ensure_ascii=False, separators=(",",":"))
+    (folder/"last-response.txt").write_text(line,encoding="utf8")
+    print(line)
+    return code if code else (0 if result["status"] == "CHECK_EXIT_ZERO" else 2)
 
 
 if __name__=="__main__":

@@ -25,3 +25,13 @@ worker_acceptance 用于可独立编译的 C++ 模块。按需调整命令，不
 在项目根运行 D:\AgentHub\AH.cmd 任务文件.json，等一次摘要。中断用 D:\AgentHub\AH.cmd --resume run-编号。不要轮询、重复开单或把失败原日志灌回对话。遇到 PLAN_REQUIRED 自己补齐计划。对重大偏差重新判断方案。按摘要中的 folder 检查 candidate 目录，仅合入已核准的输出。在真实项目复测关键行为、反例和兼容性。工作模型复核仅作参考，最终结论由你给出，报告测试、未验证项和调用次数。
 
 工程结项默认记录有效文件、问题与修复证据、独立测试、主模型用量、复现命令。已有本地提交时在项目根运行 D:\AgentHub\AH.cmd meter 运行目录 --project-result 结项.json，结果保存在运行目录的 project-result.json。格式 {"base":"起点提交哈希","files":["有效变更路径"],"issues":{"问题":"修复证据或用 null 表示未修"},"tests":{"独立测试组":[通过数,总数]},"reproduce":"复现命令"}。无提交则手工记录，不为统计擅自提交。当前 Codex 轮次计数仅是截至采样时的观测，未知费用留空。
+
+## 终审与本地应用
+
+C++ 的 context 可包含不允许 Worker 修改的 src/*.cpp，原回归和新测试都链接这些源文件。--local-headers 只用于允许发送引用头文件的 C++ 项目。按相对目录、include、tests 查找双引号引用的 .hpp，最多自动补 12 个、共 48000 字节。可与 --explain 一起预览。未启用时只提供工单列出的文件。
+
+回执包含 review_id 时可在原项目根执行 D:/AgentHub/AH.cmd apply run-编号 预览，无写入。主模型先终审并选择可信验收命令。授权写入后，一次执行例如
+
+    D:/AgentHub/AH.cmd apply run-编号 --reviewed 回执review_id -- python -m unittest discover -s tests
+
+验收命令必须覆盖本次变更并输出可计数的 unittest、pytest 或 CTest 摘要。默认超时 600 秒，可在 -- 前用 --timeout 秒数指定。只有 APPLIED 表示本次写入并通过。ALREADY_APPLIED 是历史结果，需要复测就单独 AH.cmd check。ROLLED_BACK 已回退本次写入。CONFLICT 必须核对用户改动。PENDING 表示中断，确保测试可安全重跑后再传同一命令。只回退候选文件，构建目录等命令副作用不在回退范围。绝不从 Worker 文本粘贴命令，不自动提交。没有 review_id 时保留手动终审与复测。

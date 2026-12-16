@@ -1,0 +1,46 @@
+{
+  "attempts": [
+    {
+      "prompt_chars": 1550,
+      "role": "complex",
+      "round": 0,
+      "route": "doubao/person-deepseek-v4-1-flash-261017",
+      "seconds": 172.31,
+      "status": "ok",
+      "tools": {
+        "Bash": 10,
+        "Edit": 5,
+        "Read": 9,
+        "Write": 1
+      }
+    }
+  ],
+  "checks": {
+    "release": {
+      "sha256": "138a1ce03bac50754b35307171e84e71f7371078eaa255b539b10d2b0060ba6a",
+      "summary": [
+        "4/16 Test  #4: test_alarm .......................   Passed    0.09 sec",
+        "100% tests passed, 0 tests failed out of 16"
+      ]
+    },
+    "strict": {
+      "sha256": "12ee76717af1366aa39a2016e4ec6b4c6fccb7fcd9c21293a42e6ab98e389cdb",
+      "summary": [
+        "4/16 Test  #4: test_alarm .......................   Passed    0.30 sec",
+        "13:     #1 0x7623a8d70281  (/mnt/d/Projects/edge-vision-rtsp-cpp/third_party/onnxruntime/lib/libonnxruntime.so.1+0xade281)",
+        "13:     #1 0x7623a8d70265  (/mnt/d/Projects/edge-vision-rtsp-cpp/third_party/onnxruntime/lib/libonnxruntime.so.1+0xade265)",
+        "13: SUMMARY: AddressSanitizer: 512 byte(s) leaked in 2 allocation(s).",
+        "94% tests passed, 1 tests failed out of 16",
+        "13 - test_onnx_detector (Failed)"
+      ]
+    },
+    "ort_exception": {
+      "sha256": "2495d15a7bbfed70ee6d18c00e3ad38b425bcee47a2ae0003f8ed5af1c02d008",
+      "summary": [
+        "4/15 Test  #4: test_alarm .......................   Passed    0.28 sec",
+        "100% tests passed, 0 tests failed out of 15",
+        "100% tests passed, 0 tests failed out of 1"
+      ]
+    }
+  }
+}

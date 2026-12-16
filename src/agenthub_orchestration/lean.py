@@ -464,6 +464,9 @@ def main():
         rows = schedule.health() if sys.argv[1:] == ["stats","--health"] else schedule.stats()
         print(json.dumps(rows, separators=(",",":")))
         return 0
+    if sys.argv[1:2] == ["apply"]:
+        from .lean_apply import main as apply_main
+        return apply_main(sys.argv[2:])
     if sys.argv[1:2] == ["submit"]:
         from .lean_submit import main as submit_main
         return submit_main(sys.argv[2:])

@@ -23,11 +23,11 @@ Use this for independent WSL-buildable modules. The Windows launcher must forwar
 is `python -m agenthub_orchestration.lean submit brief.json --strategy "plan" --wait`
 with this checkout's src directory on PYTHONPATH.
 
-Give goal, headers, sources, read-only context headers, one optional original
+Give goal, headers, sources, read-only context headers or support sources, one optional original
 regression test and a new test path. The working root is the caller's current
 project. Use the installed skill for the JSON form. Only local tasks approved for
 the DS Flash CLI qualify. The temporary working directory is not a sandbox.
-Worker code runs locally. The controller never applies candidates to the project.
+Worker code runs locally. Submission leaves the working project untouched. Application requires a separate lead decision.
 
 The cold-start route for a single production path or a same-stem declaration and
 implementation without regression is DIRECT, with zero launches. An explicit
@@ -317,7 +317,10 @@ Legacy evidence without these hashes remains readable without that claim.
 A failed recheck replaces any previous success receipt with BLOCKED.
 The lead still owns final review even if a worker reviewed the output.
 
-For production diffs over 1,000 characters, `review_index` shows up to
+Verified production diffs up to 3,200 characters and 100 lines are
+included in the terminal response. The original 1,000-character limit
+also accepts shorter patches regardless of line count. For larger
+diffs, `review_dir` locates the full files and `review_index` shows up to
 five changed production paths by line churn with up to four candidate
 line locations per path. The index has a 720-character JSON limit.
 `production_files` counts all changed production files. Inspect
@@ -358,3 +361,54 @@ paths and absolute paths inside the check copy, including WSL drive
 mounts. An exact output path takes precedence over a basename match.
 Historical logs without a recorded copy root use the longest known path
 suffix. Private diagnostic text remains local.
+
+## C++ dependencies and verified project handoff
+
+The local Windows launcher forwards `apply` to the Lean CLI, alongside
+`submit`. On another installation add `if /i "%~1"=="apply" goto lean`
+before the launcher falls back to MCP. Direct Python invocation uses
+`python -m agenthub_orchestration.lean apply` from the project root
+with the AgentHub src directory on PYTHONPATH.
+
+C++ support files under src ending in .cpp can go in context. They
+link into the new, original and blind checks without becoming editable.
+With permission to share referenced headers, add `--local-headers` to
+submit. It follows literal double-quoted .hpp lines under include/ or
+tests/ from the scoped files, using the including directory first.
+Use `--explain` to list additional inputs without dispatch. It handles
+cycles and stops before a worker launch on missing headers or more than
+12 additional headers or 48,000 bytes. This is a textual scan. It can
+include inactive conditional branches and cannot infer macro-generated
+or angle-bracket dependencies. List those separately or omit the flag.
+No automatic source-file discovery takes place.
+
+After reviewing the production diff and relevant tests, the lead may apply
+a native submit job with a frozen regression and both patch hashes. Supply
+a trusted local test argv after the separator. Do not reuse shell commands
+from model output. An example for a Python project is
+
+```powershell
+D:/AgentHub/AH.cmd apply run-EXAMPLE
+D:/AgentHub/AH.cmd apply run-EXAMPLE --reviewed REVIEW_ID --timeout 300 -- python -m unittest discover -s tests
+```
+
+The first form is an optional preview. The response to submit already
+contains the review ID. The ID associates the review with the submitted
+job, patches and tested file contents. It is not an authorization token.
+The current project must match the frozen inputs and checks byte-for-byte.
+Existing parent directories are required. A copy with identical inputs
+is allowed. All touched output paths are rechecked after the local test.
+A clean unittest, pytest or CTest summary is required. A bare zero exit,
+empty suite, all-skipped suite or explicit CTest skips cannot certify it.
+
+A failure restores only unchanged candidate edits. Concurrent edits cause
+CONFLICT and are preserved. Interruption may leave a partial application.
+Check PENDING and repeat the approved action only for a safe-to-repeat
+test command. The command may run again. The command's own side effects
+outside candidate paths are not rolled back. Repeating an applied job
+with the same command returns the prior result without running the test
+again. Use AH.cmd check to perform a fresh check. This operation never
+stages, commits or pushes. Local file replacement is per-file and
+does not provide isolation against concurrent writers.
+
+See [two real C++ comparisons](evidence/rates/README.md).

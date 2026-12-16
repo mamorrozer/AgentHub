@@ -168,6 +168,26 @@ def decide(spec, fallback, root, *, gates=False):
     return _select(scope, features, history, fallback)[0]
 
 
+def paired_cost(rows):
+    """Observed lead cost of both arms, including unsuccessful handoffs."""
+    measured = [r for r in rows if all((r.get(k) or {}).get("uncached_plus_output")
+                                        for k in ("direct","delegated"))]
+    results = dict(pairs=len(measured), missing=len(rows)-len(measured),
+                   rejected=sum(not r["accepted"] for r in measured))
+    if not measured:
+        return results
+    for arm in ("direct","delegated"):
+        results[arm] = {}
+        for key in ("uncached_plus_output","seconds","tool_calls"):
+            values = [r[arm].get(key) for r in measured]
+            if None not in values:
+                results[arm][key] = round(sum(values),3)
+    before = results["direct"]["uncached_plus_output"]
+    after = results["delegated"]["uncached_plus_output"]
+    results["observed_saved_pct"] = round(100*(1-after/before),2)
+    return results
+
+
 def routing_stats(root):
     """Walk forward in ledger order. Only score a choice if both arms were measured."""
     history=list(_history(root,read_json(root/"economy.json",{})))
@@ -208,7 +228,7 @@ def routing_stats(root):
         sweep.append(dict(floor_pct=round(100*floor),delegated=delegated,quality_misses=rejected,
                           mean_saved_pct=round(saved*100/len(trials),2) if trials else None))
     return dict(comparisons=len(history),forward_matches=len(trials),unscored=len(history)-len(trials),
-                unscored_reasons=dict(reasons), calibration="observational only",thresholds=sweep)
+                paired=paired_cost(history), unscored_reasons=dict(reasons), calibration="observational only",thresholds=sweep)
 
 
 def learn(root, run_id, direct, delegated, result, accepted, *, takeover=False):
@@ -247,7 +267,7 @@ def learn(root, run_id, direct, delegated, result, accepted, *, takeover=False):
         scope="c11-"+scope
     def counters(arm):
         return {key:arm.get(key) for key in ("input_tokens","cached_input_tokens","output_tokens",
-                                             "uncached_plus_output","seconds","first_uncached_input")}
+                                             "uncached_plus_output","seconds","first_uncached_input","tool_calls")}
     row = dict(scope=scope,mode=report["mode"],accepted=accepted,features=job_profile(job),
                outcome="accepted" if accepted else ("takeover" if takeover else "rejected"),
                controller=report["status"],attempts=summary.get("attempts"),repairs=summary.get("repairs"),
