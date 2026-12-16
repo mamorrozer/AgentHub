@@ -5,6 +5,20 @@
    ========================================================================== */
 window.AGENTHUB_I18N = {
   en: {
+    "walk.b0": "Scope",
+    "walk.h0": "Add one regression test",
+    "walk.p0": "Cover a truncated UART frame. Allow edits to the test file only and keep the firmware unchanged.",
+    "walk.b1": "Check",
+    "walk.h1": "Find the missing case",
+    "walk.p1": "The existing test covers a complete frame. Construct a frame that declares three bytes but contains only one.",
+    "walk.b2": "Approve",
+    "walk.h2": "Approve the smallest change",
+    "walk.p2": "Review scope and budget in the local terminal. This example cannot grant access or invoke a model.",
+    "walk.b3": "Review",
+    "walk.h3": "Replay both frames",
+    "walk.p3": "Check that only the test changed. The truncated input should wait for data while the complete frame should parse. Expected outcomes follow.",
+    "walk.demo": "Interactive example · simulated data",
+    "walk.link": "Explore a task ↓",
     "meta.title": "AgentHub — One Leader. Many Agents. Shared Governance.",
     "meta.description": "AgentHub is a multi-agent execution and governance platform that any leader client can drive: a two-layer execution architecture, a leader-agnostic agent pool, Local-first, Cost-aware, Evidence-driven, running locally on Windows.",
     "meta.ogTitle": "AgentHub — One Leader. Many Agents. Shared Governance.",

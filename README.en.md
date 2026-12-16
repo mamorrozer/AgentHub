@@ -1,8 +1,5 @@
 <div align="center">
-  <a href="docs/assets/agenthub-architecture.png" title="Click to view full 4K image (3840×2160)">
-    <img src="docs/assets/agenthub-architecture.png" alt="AgentHub target architecture and staged capability overview" width="960">
-  </a>
-  <sub>Target architecture · Open the 4K image for detail. See Capabilities for verified features.</sub>
+  <a href="https://mamorrozer.github.io/AgentHub/?lang=en"><img width="100%" src="docs/website/assets/img/agenthub-cover.svg" alt="AgentHub · One leader. Many agents. Shared governance."></a>
   <p><strong>Run checks locally, approve model tasks and review diffs, tests and artifacts in one Windows workbench.</strong></p>
   <p>
     <a href="START_HERE.md">Getting started</a> ·
@@ -19,10 +16,28 @@
   </p>
 </div>
 
-<!-- SHOWCASE:STATUS:BEGIN -->
-**Source preview** `0.6.1-preview-candidate` · `v061-r17-autonomy`<br>
-**Latest GitHub pre-release** [v0.4.0-preview](https://github.com/mamorrozer/AgentHub/releases/tag/v0.4.0-preview) · 2026-12-04
-<!-- SHOWCASE:STATUS:END -->
+## Target architecture
+
+<div align="center">
+  <a href="docs/assets/agenthub-architecture.png" title="Click to view full 4K image (3840×2160)">
+    <img src="docs/assets/agenthub-architecture.png" alt="AgentHub target architecture and staged capability overview" width="960">
+  </a><br>
+  <sub>Target architecture · Open the 4K image for detail. See Capabilities for verified features.</sub>
+</div>
+
+## Walk through a task
+
+> Add a regression test for a truncated UART frame. Keep the firmware unchanged.
+
+Start by replaying the failing input locally. Limit the proposed change to the test file. Before accepting the patch, compare the diff with the allowed scope and rerun both the failing case and a valid frame.
+
+[**Explore the four steps →**](https://mamorrozer.github.io/AgentHub/?lang=en#walkthrough) · Interactive example with simulated data.
+
+### Inside the workbench
+
+| Task Center · scope and progress | Test workbench · synthetic loopback |
+| --- | --- |
+| [![Task Center](docs/assets/agenthub-workbench.jpg)](docs/assets/agenthub-workbench.jpg) | [![Test workbench](docs/assets/agenthub-testing.jpg)](docs/assets/agenthub-testing.jpg) |
 
 ## From project to result
 
@@ -30,12 +45,10 @@
 | --- | --- | --- | --- |
 | Scan a repository, choose read-only access or a managed copy. | Write the goal, validate and stage the task draft. | Review the summary in a Windows terminal and type confirmation yourself. | Read status, results, and artifacts from the task ledger. |
 
-## Workbench at a glance
-
-| Console UI mockup | Task Center | Testing workbench |
-| --- | --- | --- |
-| ![AgentHub console UI mockup](docs/assets/agenthub-console-preview.svg) | ![AgentHub Task Center UI screenshot](docs/assets/agenthub-workbench.jpg) | ![AgentHub testing workbench UI screenshot showing synthetic loopback evidence](docs/assets/agenthub-testing.jpg) |
-| Interface direction mockup; does not imply all features passed acceptance. | Workspace for project tasks, execution status, and result evidence. | Synthetic loopback evidence; not an online model or real Provider run. |
+<!-- SHOWCASE:STATUS:BEGIN -->
+**Source preview** `0.6.1-preview-candidate` · `v061-r17-autonomy`<br>
+**Latest GitHub pre-release** [v0.4.0-preview](https://github.com/mamorrozer/AgentHub/releases/tag/v0.4.0-preview) · 2026-12-04
+<!-- SHOWCASE:STATUS:END -->
 
 ## Quick start and installation
 

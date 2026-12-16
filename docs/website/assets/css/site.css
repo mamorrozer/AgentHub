@@ -1474,7 +1474,7 @@ code {
   .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-@media (max-width: 920px) {
+@media (max-width: 1100px) {
   :root { --header-h: 58px; }
 
   .nav-toggle { display: block; }
@@ -1827,7 +1827,7 @@ code {
 }
 
 /* 设计取向在窄屏改为单列（A09 版漏了这条规则） */
-@media (max-width: 920px) {
+@media (max-width: 1100px) {
   .value-grid { grid-template-columns: 1fr; }
 }
 
@@ -1850,7 +1850,7 @@ html[lang="en"] .brand-tag { letter-spacing: 0.02em; }
 html[lang="en"] .eyebrow { letter-spacing: 0.12em; }
 
 /* ---------- 7. 移动端阅读 ---------- */
-@media (max-width: 920px) {
+@media (max-width: 1100px) {
   .header-inner { gap: 10px; }
 
   .header-tools { margin-left: auto; }
@@ -1947,3 +1947,31 @@ html[lang="en"] .eyebrow { letter-spacing: 0.12em; }
   .js [data-reveal] { opacity: 1; transform: none; }
   a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 0.7em; color: #555; }
 }
+.hero-inner { align-items:center; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:36px 16px }
+.hero-title { font-size:clamp(2rem,4.35vw,3.65rem) }
+.plane-art { width:100%; height:auto; filter:drop-shadow(0 18px 38px #5258ff30) }
+#walkthrough,.hero-aside { grid-column:1/-1; max-width:none; min-width:0; width:100% }
+#walkthrough { background:linear-gradient(123deg,#19192f,#0d1120 58%,#0c1d25); border:1px solid #343651; border-radius:20px; padding:clamp(16px,3vw,36px); scroll-margin-top:85px }
+.step-row { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:18px 0 24px }
+.step-row button { display:flex; align-items:center; gap:12px; padding:14px; color:#c7d0e3; font:inherit; font-weight:600; cursor:pointer; background:#ffffff05; border:1px solid #ffffff1f; border-radius:10px }
+.step-row b { color:#afa6ff; font:14px monospace }
+.step-row button:hover,.step-row button[aria-pressed="true"] { background:#665bef33; color:white; border-color:#968aff }
+.walk-body:not([hidden]) { display:grid; grid-template-columns:1.25fr 1fr; align-items:center; gap:24px }
+.walk-body h3 { font-size:clamp(21px,2.2vw,29px); line-height:1.3; margin:0 0 10px }
+.walk-body p { color:#b7c2da; line-height:1.85; margin:0 }
+.walk-body pre { margin:0; padding:20px; overflow:auto; background:#070c17; color:#79e9d6; line-height:2; font-size:clamp(12px,1.2vw,16px); border:1px solid #254048; border-radius:12px }
+@media(min-width:941px) {
+ .hero-aside .stage-list {display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+ .hero-aside .aside-rows {display:grid;grid-template-columns:1fr 1fr;gap:0 36px}
+}
+@media(max-width:940px) {
+ .hero-inner {grid-template-columns:1fr;gap:20px}
+ .plane-art {max-width:450px;justify-self:center}
+}
+@media(max-width:680px) {
+ .walk-body:not([hidden]) {grid-template-columns:1fr;gap:12px}
+ .step-row {grid-template-columns:1fr 1fr}
+ .step-row button {font-size:14px;gap:8px;padding:10px}
+ .hero-title {font-size:clamp(1.75rem,8.8vw,3.5rem)}
+}
+@media(max-width:385px) { .brand-tag {display:none} }

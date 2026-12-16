@@ -1,8 +1,5 @@
 <div align="center">
-  <a href="docs/assets/agenthub-architecture.png" title="点击查看 4K 高清原图 (3840×2160)">
-    <img src="docs/assets/agenthub-architecture.png" alt="AgentHub 目标架构与阶段性能力总览图" width="960">
-  </a>
-  <sub>目标架构图 · 点击查看 4K 原图。已验证范围见能力总览。</sub>
+  <a href="https://mamorrozer.github.io/AgentHub/"><img width="100%" src="docs/website/assets/img/agenthub-cover.svg" alt="AgentHub · One leader. Many agents. Shared governance."></a>
   <p><strong>在 Windows 上先跑本地检查，按需授权多个 Agent 执行任务，再逐项核对代码差异、测试和产物。</strong></p>
   <p>
     <a href="START_HERE.md">快速开始</a> ·
@@ -19,10 +16,28 @@
   </p>
 </div>
 
-<!-- SHOWCASE:STATUS:BEGIN -->
-**源码候选** `0.6.1-preview-candidate` · `v061-r17-autonomy`<br>
-**GitHub 公开预览** [v0.4.0-preview](https://github.com/mamorrozer/AgentHub/releases/tag/v0.4.0-preview) · 2026-12-04
-<!-- SHOWCASE:STATUS:END -->
+## 目标架构
+
+<div align="center">
+  <a href="docs/assets/agenthub-architecture.png" title="点击查看 4K 高清原图 (3840×2160)">
+    <img src="docs/assets/agenthub-architecture.png" alt="AgentHub 目标架构与阶段性能力总览图" width="960">
+  </a><br>
+  <sub>目标架构图 · 点击查看 4K 原图。已验证范围见能力总览。</sub>
+</div>
+
+## 一个任务，怎么交给 Agent？
+
+> 给串口解析器补一个截断帧的回归测试，保留现有固件行为。
+
+先在本地重放出错的输入，再把允许修改的范围限定到测试文件。拿到候选补丁后，对照文件范围检查差异，分别复跑截断帧和正常帧。
+
+[**交互演示，逐步查看任务记录 →**](https://mamorrozer.github.io/AgentHub/#walkthrough) · 使用示例数据，无需安装。
+
+### 工作台实景
+
+| 任务中心 · 查看范围和进度 | 测试工作台 · 合成回环示例 |
+| --- | --- |
+| [![Task Center](docs/assets/agenthub-workbench.jpg)](docs/assets/agenthub-workbench.jpg) | [![Test workbench](docs/assets/agenthub-testing.jpg)](docs/assets/agenthub-testing.jpg) |
 
 ## 从项目到结果
 
@@ -30,12 +45,10 @@
 | --- | --- | --- | --- |
 | 扫描仓库，选择只读接入或复制。 | 写下目标，校验后暂存草稿。 | 在 Windows 终端核对摘要、亲自确认，再发起执行。 | 从任务账本回读状态、结果和产物。 |
 
-## 工作台一览
-
-| 控制台界面示意 | 任务中心 | 测试工作台 |
-| --- | --- | --- |
-| ![AgentHub 控制台界面示意](docs/assets/agenthub-console-preview.svg) | ![AgentHub 任务中心界面截图](docs/assets/agenthub-workbench.jpg) | ![AgentHub 测试工作台界面与合成回环示例](docs/assets/agenthub-testing.jpg) |
-| 布局与视觉方向示意；不代表所有功能均已通过验收。 | 项目任务、执行状态和结果证据的工作区。 | 合成回环测试示例；不代表在线模型或真实 Provider 执行。 |
+<!-- SHOWCASE:STATUS:BEGIN -->
+**源码候选** `0.6.1-preview-candidate` · `v061-r17-autonomy`<br>
+**GitHub 公开预览** [v0.4.0-preview](https://github.com/mamorrozer/AgentHub/releases/tag/v0.4.0-preview) · 2026-12-04
+<!-- SHOWCASE:STATUS:END -->
 
 ## 快速开始与安装
 
