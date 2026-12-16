@@ -13,6 +13,43 @@ def _json(row):
     return json.dumps(row, ensure_ascii=False, separators=(",", ":"))
 
 
+_CTEST_PROGRESS_HEAD = re.compile(
+    r"[ \t]*(\d+)/(\d+)[ \t]+Test[ \t]+#(\d+):[ \t]+")
+_CTEST_TIME = re.compile(r"\d+(?:\.\d+)?")
+
+
+def _ctest_skipped_progress(body):
+    """Parse a CTest progress line in linear time; return (seq, total, test_no)."""
+    head = _CTEST_PROGRESS_HEAD.match(body)
+    if not head:
+        return None
+    rest = body[head.end():].rstrip(" \t")
+    marker = "***Skipped"
+    if not rest.endswith(marker):
+        if not rest.endswith("sec"):
+            return None
+        before_sec = rest[:-3]
+        trimmed = before_sec.rstrip(" \t")
+        if len(trimmed) == len(before_sec):
+            return None
+        end = len(trimmed)
+        start = end
+        while start > 0 and (trimmed[start - 1].isdigit() or trimmed[start - 1] == "."):
+            start -= 1
+        if not _CTEST_TIME.fullmatch(trimmed[start:end]):
+            return None
+        prefix = trimmed[:start]
+        if not prefix or prefix[-1] not in " \t":
+            return None
+        prefix = prefix.rstrip(" \t")
+        if not prefix.endswith(marker):
+            return None
+    try:
+        return int(head[1]), int(head[2]), int(head[3])
+    except ValueError:
+        return None
+
+
 def _size(row):
     row["summary_chars"] = 0
     while row["summary_chars"] != len(_json(row)):
@@ -26,7 +63,7 @@ def compact(text: str, code: int) -> dict:
     tests = skipped = failures = errors = 0
     found = passed = unverified = False
     pending = None
-    ctest_segment_skips = 0
+    ctest_progress = {}
     for body in clean.splitlines():
         summary = re.fullmatch(
             r"[ \t]*(\d+)% tests passed, (\d+) tests failed out of (\d+)[ \t]*", body)
@@ -35,18 +72,28 @@ def compact(text: str, code: int) -> dict:
             failures += int(summary[2])
             total = int(summary[3])
             tests += total
-            skipped += min(ctest_segment_skips, total)
-            ctest_segment_skips = 0
+            progress = ctest_progress.get(total)
+            if progress is not None:
+                skipped += min(progress[2], total)
+            ctest_progress = {}
             passed |= total > 0
             continue
         if re.fullmatch(r"[ \t]*No tests were found!!![ \t]*", body):
             found = True
-            ctest_segment_skips = 0
+            ctest_progress = {}
             continue
-        if re.fullmatch(
-                r"[ \t]*\d+/\d+[ \t]+Test[ \t]+#\d+:[ \t]+.*?[ \t.]*\*{3}Skipped"
-                r"(?:[ \t]+\d+(?:\.\d+)?[ \t]+sec)?[ \t]*", body):
-            ctest_segment_skips += 1
+        progress = _ctest_skipped_progress(body)
+        if progress is not None:
+            seq, progress_total, test_no = progress
+            if progress_total > 0 and 1 <= seq <= progress_total and test_no >= 1:
+                entry = ctest_progress.get(progress_total)
+                if entry is None:
+                    entry = [set(), set(), 0]
+                    ctest_progress[progress_total] = entry
+                if seq not in entry[0] and test_no not in entry[1]:
+                    entry[0].add(seq)
+                    entry[1].add(test_no)
+                    entry[2] += 1
             continue
 
         summary = re.match(
