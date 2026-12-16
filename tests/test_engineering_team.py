@@ -250,3 +250,57 @@ class HostTeamTests(unittest.TestCase, E05Case):
         self.assertEqual(view["state"], "FAILED")
         self.assertEqual([u["unit_id"] for u in view["units"] if u["launch_id"]], ["plan"])
         self.assertFalse(service.verify(key)["verified"])
+
+    def cli(self, *args, project=None):
+        import subprocess
+        import sys
+        result = subprocess.run([sys.executable, "-B", "-m", "agenthub_orchestration.goal",
+                                 "--project", project or self.project_id, *map(str, args)],
+                                env=self.env(), capture_output=True, text=True, timeout=40)
+        self.assertTrue(result.stdout, result.stderr)
+        return result.returncode, json.loads(result.stdout)
+
+    def test_cli_resume_verifies_and_never_replaces_existing_output(self):
+        self.migration()
+        bundle = self.case/"result.zip"
+        rc, queued = self.cli("rename quota to allowance", "--wait", 0, "--out", bundle)
+        self.assertEqual(rc, 2, queued)
+        self.assertEqual(queued["reason_code"], "OBSERVATION_TIMEOUT")
+        self.assertFalse(bundle.exists())
+        key = queued["job_id"]
+        result = self.supervisor()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rc, wrong = self.cli("--resume", key, "--out", bundle, project="unrelated-project")
+        self.assertEqual(rc, 1)
+        self.assertEqual(wrong["reason_code"], "PROJECT_OR_TIER_MISMATCH")
+        self.assertFalse(bundle.exists())
+        rc, completed = self.cli("--resume", key, "--out", bundle)
+        self.assertEqual(rc, 0, completed)
+        self.assertEqual(completed["bundle"]["sha256"], hashlib.sha256(bundle.read_bytes()).hexdigest())
+        with ZipFile(bundle) as delivery:
+            manifest = json.loads(delivery.read("manifest.json"))
+            self.assertEqual(manifest["job_id"], key)
+            self.assertEqual(len(manifest["units"]), 4)
+            for item in manifest["artifacts"]:
+                self.assertEqual(hashlib.sha256(delivery.read("artifacts/"+item["name"])).hexdigest(),
+                                 item["sha256"])
+        old = bundle.read_bytes()
+        rc, refused = self.cli("--resume", key, "--out", bundle)
+        self.assertEqual(rc, 1)
+        self.assertEqual(refused["reason_code"], "NEW_ZIP_REQUIRED")
+        self.assertEqual(bundle.read_bytes(), old)
+        Path(completed["artifacts"][0]["path"]).write_bytes(b"changed")
+        rc, refused = self.cli("--resume", key, "--out", self.case/"invalid.zip")
+        self.assertEqual(rc, 1)
+        self.assertFalse((self.case/"invalid.zip").exists())
+
+    def test_cli_one_goal_with_serve(self):
+        self.migration()
+        host = self.supervisor(serve=True)
+        self.addCleanup(self.stop, host)
+        output = self.case/"delivery.zip"
+        rc, report = self.cli("将limit重命名为capacity", "--out", output, "--wait", 20)
+        self.assertEqual(rc, 0, report)
+        self.assertEqual(report["state"], "COMPLETED")
+        self.assertEqual(report["provider_requests"], 0)
+        self.assertTrue(output.is_file())
