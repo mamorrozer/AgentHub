@@ -1,0 +1,34 @@
+"""Install the shared local skill without replacing unrelated user changes."""
+from pathlib import Path
+import hashlib
+
+SOURCE = Path(__file__).resolve().parents[1] / "skills/agenthub"
+CLIENTS = (".agents/skills", ".gemini/config/skills", ".gemini/skills", ".claude/skills",
+           ".config/opencode/skills", ".workbuddy/skills", ".dsh/skills", ".cursor/skills")
+PREVIOUS = "2e4c5dde201c25625637953b50044afe236926694f154d8c3d05faa1138e6287"
+
+
+def install(home):
+    for base in CLIENTS:
+        parent = home/base
+        if not parent.is_dir() and base != CLIENTS[0]:
+            continue
+        target = parent/"agenthub"
+        for name in ("SKILL.md", "workers.md"):
+            dest = target/name
+            if dest.exists() and dest.read_bytes() != (SOURCE/name).read_bytes():
+                if name != "SKILL.md" or hashlib.sha256(dest.read_bytes()).hexdigest() != PREVIOUS:
+                    raise ValueError(f"preserved user changes in {dest}")
+        target.mkdir(parents=True, exist_ok=True)
+        for name in ("SKILL.md", "workers.md"):
+            dest = target/name
+            data = (SOURCE/name).read_bytes()
+            if not dest.exists() or dest.read_bytes() != data:
+                dest.write_bytes(data)
+            if dest.read_bytes() != data:
+                raise OSError(dest)
+        print(target)
+
+
+if __name__ == "__main__":
+    install(Path.home())

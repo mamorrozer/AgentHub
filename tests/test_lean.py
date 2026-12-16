@@ -24,7 +24,9 @@ class LeanTests(unittest.TestCase):
         other = self.folder.parent / "second"
         other.mkdir()
         execute(self.job, Pool(other, 1, call=self.call))
-        self.assertEqual([c.args[0] for c in self.call.call_args_list], ["cn","intl","intl"])
+        self.assertEqual([c.args[0] for c in self.call.call_args_list], ["intl","intl","intl"])
+        self.assertEqual([c.args[1] for c in self.call.call_args_list],
+                         ["hy4flash-free","deepseek-v4.1-flash","deepseek-v4.1-flash"])
         self.assertEqual((other/"candidate/a.txt").read_text(), "again")
 
     def test_question(self):

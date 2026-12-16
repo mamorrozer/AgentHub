@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Run checks in WSL; forward Windows-mounted projects to the AgentHub launcher."""
+import os
+import errno
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+
+ROOT = Path(__file__).resolve().parents[1]
+LAUNCHER = r"D:\AgentHub\AH.cmd"
+
+
+def winpath(path):
+    result = subprocess.check_output(["wslpath", "-w", str(Path(path).resolve())], text=True).rstrip("\n")
+    if not re.match(r"^[A-Za-z]:\\", result):
+        raise ValueError("Windows jobs require a mounted drive; Linux check works anywhere")
+    return result
+
+
+def forward(args):
+    args = list(args)
+    if args[0].lower().endswith(".json"):
+        winpath(".")
+        args[0] = winpath(args[0])
+    elif args[0] not in ("workers", "stats", "--resume", "meter"):
+        raise ValueError("expected check, task.json, --resume, stats, workers or meter")
+    if args[0] == "meter" and len(args) > 1:
+        args[1] = winpath(args[1])
+        if "--usage" in args and args[-1] != "--usage":
+            i = args.index("--usage") + 1
+            args[i] = winpath(args[i])
+    # cmd parses metacharacters even for argv-style launches. Keep free-form
+    # text inside a JSON file. Never build a command from joined arguments.
+    if any(not re.fullmatch(r"[\w .:/\\@+,=-]+", a) for a in args):
+        raise ValueError("use plain arguments and put arbitrary text inside a JSON file")
+    return ["/mnt/c/Windows/System32/cmd.exe", "/d", "/v:off", "/c", LAUNCHER, *args]
+
+
+def main(args):
+    if not args or args[0] in ("-h", "--help"):
+        print("agenthub check COMMAND [args] | task.json | --resume RUN | stats | workers list | meter DIR")
+        return 0 if args else 2
+    if args[0] == "check":
+        script = ROOT / "src" / "agenthub_orchestration" / "lean_check.py"
+        os.execv(sys.executable, [sys.executable, "-I", str(script), *args[1:]])
+    try:
+        command = forward(args)
+        cwd = None if args[0].lower().endswith(".json") else "/mnt/d/AgentHub"
+        try:
+            return subprocess.run(command, cwd=cwd).returncode
+        except OSError as exc:
+            if exc.errno != errno.ENOEXEC or not os.environ.get("WSL_INTEROP"):
+                raise
+            return subprocess.run(["/init", "/mnt/c/Windows/System32/cmd.exe", *command[1:]], cwd=cwd).returncode
+    except (ValueError, OSError, subprocess.CalledProcessError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

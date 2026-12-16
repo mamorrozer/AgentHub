@@ -16,7 +16,7 @@ class Integration(unittest.TestCase):
         self.job = dict(goal="write", outputs=["x"], review=False, worker_plan=True)
 
     def test_restart_reuses_plan_and_budget(self):
-        call = Mock(side_effect=['{"tasks":{"x":"a"}}', TransportError("429"),
+        call = Mock(side_effect=['{"tasks":{"x":"a"}}', TransportError("auth"),
                                  TransportError("429"), TransportError("429")])
         self.assertEqual(run(self.path, self.job, 6, call=call)["status"],"BLOCKED")
         self.assertEqual(call.call_count,4)

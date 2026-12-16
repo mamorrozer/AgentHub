@@ -5,6 +5,7 @@ from graphlib import TopologicalSorter
 from agenthub_workers.budget import BudgetLedger
 from agenthub_workers.storage import path_lock, atomic_write_json, read_json
 from .lean_schedule import Schedule
+from .lean_catalog import Catalog
 from .lean_verify import verify
 from . import lean_edit, lean_transport
 from .lean_skills import select_skills
@@ -76,7 +77,8 @@ class Pool:
         self.folder = folder
         self.events = read_json(folder / "attempts.json", [])
         self.schedule = Schedule(folder.parent / "cooldown.sqlite")
-        self.preference = "history"
+        self.preference = "free_first"
+        self.allowed = None
         self.ledger = LocalLedger(folder, limit, test_only=call is not invoke)
         self.cache = read_json(folder / "steps.json", {})
         self.started = time.monotonic()
@@ -89,6 +91,8 @@ class Pool:
             raise RuntimeError("uncertain prior launch, inspect attempts.json")
         if any(e.get("key") == key and e["status"] == "truncated" for e in self.events):
             raise RuntimeError("truncated output; split scope before retry")
+        if any(e["status"] == "refused" for e in self.events):
+            raise RuntimeError("provider refusal; no automatic retry")
         skills = select_skills(content["goal"], role)
         if skills:
             content = dict(content, guidance=skills)
@@ -97,6 +101,8 @@ class Pool:
             raise ValueError("task context exceeds 24000 characters")
         hour = datetime.now(timezone(timedelta(hours=8))).hour
         order = routes(role, hour, self.cheap, self.agy)
+        catalog = Catalog(self.folder.parent / "workers.json")
+        order = catalog.candidates(role, order, self.allowed)
         if role == "review":
             used = {e["route"] for e in self.events
                     if e["role"] in ("simple", "complex") and e["status"] == "ok"}
@@ -104,14 +110,7 @@ class Pool:
         if offset and role == "simple" and len(order)>1:
             order[0], order[1] = order[1], order[0]
         ordered = self.schedule.order(role, order)
-        if self.preference != "history":
-            preferred = "intl" if self.preference == "free_first" else "cn"
-            ordered.sort(key=lambda pair: pair[0] != preferred)
-        if hour in self.cheap and role != "review":
-            ordered.sort(key=lambda pair: not pair[1].startswith("deepseek"))
-        ordered.sort(key=lambda pair: {"agy":1,"opencode":2}.get(pair[0],0))
-        if self.agy and self.agy != "auto":
-            ordered.sort(key=lambda pair: pair[0] != "agy")
+        ordered = catalog.rank(ordered, role, self.preference, hour in self.cheap, self.agy)
         if content.get("feedback"):
             failed = {e["route"] for e in self.events if e.get("path") == content.get("path")
                       and e["status"] == "ok"}
@@ -119,6 +118,8 @@ class Pool:
         for channel, model in ordered:
             name = channel + "/" + model
             with self.lock:
+                if any(e["status"] == "refused" for e in self.events):
+                    raise RuntimeError("provider refusal; no automatic retry")
                 if channel == "agy" and any(e["route"].startswith("agy/") for e in self.events):
                     continue
                 if len(self.events) >= self.limit:
@@ -129,7 +130,7 @@ class Pool:
                 task = dict(task_id=self.folder.name, plan_id="goal", step_id=key,
                             run_id=self.folder.name, attempt_id=ticket)
                 self.ledger.reserve(task)
-                event = dict(role=role, route=name, status="started", key=key,
+                event = dict(role=role, worker=catalog.name((channel,model)), route=name, status="started", key=key,
                              ticket=ticket, path=content.get("path"), skills=list(skills), prompt_chars=len(prompt))
                 self.events.append(event)
                 self.save()
@@ -137,7 +138,11 @@ class Pool:
             lean_transport.reset_usage()
             start = time.monotonic()
             try:
-                raw = self.call(channel, model, prompt, 20 if channel == "opencode" else 60)
+                if channel in catalog.custom and self.call is invoke:
+                    raw = lean_transport.send(channel, model, prompt, 60, endpoint=catalog.custom[channel])
+                else:
+                    raw = self.call(channel, model, prompt, 20 if channel == "opencode" else 60)
+                lean_transport.check_refusal(raw)
                 value = parser(raw) if parser else json.loads(raw.strip().removeprefix("```json").removesuffix("```"))
                 if not isinstance(value, dict) or not validate(value):
                     raise TransportError("invalid")
@@ -153,6 +158,8 @@ class Pool:
                     self.cache[key] = value
                     atomic_write_json(self.folder / "steps.json", self.cache)
                 self.save()
+            if status == "refused":
+                raise RuntimeError("provider refusal; no automatic retry")
             if status == "truncated":
                 raise RuntimeError("truncated output; split scope before retry")
             if status == "ok":
@@ -165,7 +172,11 @@ class Pool:
 
 def execute(job, pool):
     goal = job["goal"]
-    pool.preference = job.get("preference", "history")
+    pool.allowed = job.get("workers")
+    if pool.allowed is not None and (not isinstance(pool.allowed,list) or
+            not pool.allowed or not all(isinstance(n,str) for n in pool.allowed)):
+        raise ValueError("workers must be a nonempty list of ids")
+    pool.preference = job.get("preference", "free_first")
     if pool.preference not in ("history", "free_first", "cn_first"):
         raise ValueError("invalid route preference")
     repairs = job.get("max_repairs", 1)
@@ -356,6 +367,9 @@ def run(folder, job=None, limit=8, agy=None, call=invoke):
 
 def main():
     import sys
+    if sys.argv[1:2] == ["workers"]:
+        from .lean_catalog import main as workers_main
+        return workers_main(sys.argv[2:], Path.home() / ".agenthub-lean")
     if sys.argv[1:2] == ["stats"]:
         root = Path.home() / ".agenthub-lean"
         root.mkdir(exist_ok=True)

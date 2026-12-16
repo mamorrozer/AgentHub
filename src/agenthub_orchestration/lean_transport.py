@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+from urllib.parse import urlsplit
 import threading
 
 
@@ -43,8 +44,15 @@ class TransportError(Exception):
         super().__init__("invalid: truncated" if code == "truncated" else code)
 
 
+def check_refusal(text):
+    if re.match(r"(?i)^\s*(?:sorry[,， ]+)?(?:I (?:cannot|can.t|won.t) (?:help|assist|comply)|(?:抱歉[，, ]*)?(?:我)?(?:无法|不能)(?:协助|提供|完成|帮助)|该请求违反)", text):
+        raise TransportError("refused")
+
+
 def _error(value):
     message = str(value).lower()
+    if re.search(r"content[_ ]filter|safety[_ ]policy|policy[_ ]violation|content_policy|安全策略|内容违规",message):
+        return TransportError("refused")
     if any(word in message for word in ("providermodelnotfounderror","model_not_found","model not found")):
         return TransportError("model_not_found")
     if re.search(r"\b429\b|quota|rate.limit|free usage limit|too many requests|限流|额度不足", message):
@@ -75,28 +83,46 @@ def _decode(body):
             continue
         choice = obj["choices"][0]
         reason = choice.get("finish_reason")
+        if reason in ("content_filter","safety","blocked"):
+            raise TransportError("refused")
         if reason in ("length", "max_tokens", "max_output_tokens"):
             raise TransportError("truncated")
         if reason and reason != "stop":
             raise TransportError("invalid")
         complete |= reason == "stop"
         message = choice.get("delta") or choice.get("message") or {}
+        if message.get("refusal"):
+            raise TransportError("refused")
         parts.append(message.get("content") or "")
     if stream and not complete:
         raise TransportError("truncated")
     return "".join(parts)
 
 
-def _chat(channel, model, prompt, timeout):
+def _chat(channel, model, prompt, timeout, endpoint=None):
     body = json.dumps({"model": model, "messages": [{"role": "user", "content": prompt}],
                        "stream": False, "max_tokens": OUTPUT_TOKENS}, ensure_ascii=False).encode()
     deadline = time.monotonic() + timeout
-    conn = http.client.HTTPConnection("127.0.0.1", {"cn": 8790, "intl": 8788}[channel], timeout=timeout)
+    headers = {"Content-Type": "application/json"}
+    path = "/v1/chat/completions"
+    if endpoint:
+        parsed = urlsplit(endpoint["url"])
+        path = parsed.path
+        if "key_env" in endpoint:
+            key = os.environ.get(endpoint["key_env"])
+            if not key:
+                raise TransportError("auth")
+            headers["Authorization"] = "Bearer " + key
+        client = http.client.HTTPSConnection if parsed.scheme == "https" else http.client.HTTPConnection
+        conn = client(parsed.hostname, parsed.port, timeout=timeout)
+    else:
+        conn = http.client.HTTPConnection("127.0.0.1", {"cn": 8790, "intl": 8788}[channel], timeout=timeout)
     try:
-        conn.request("POST", "/v1/chat/completions", body, {"Content-Type": "application/json"})
+        conn.request("POST", path, body, headers)
         response = conn.getresponse()
         if response.status != 200:
-            raise _error(response.status)
+            details = response.read(4096).decode("utf8","replace") if response.status in (400,403,422) else ""
+            raise _error(str(response.status)+" "+details)
         raw = bytearray()
         while True:
             remaining = deadline - time.monotonic()
@@ -153,14 +179,14 @@ def _opencode(model, prompt, timeout):
     return "".join(parts)
 
 
-def send(channel, model, prompt, timeout):
+def send(channel, model, prompt, timeout, *, endpoint=None):
     """Return final text only. Never propagate provider responses on errors."""
     reset_usage()
     try:
         if channel == "opencode":
             text = _opencode(model, prompt, timeout)
         else:
-            text = _chat(channel, model, prompt, timeout)
+            text = _chat(channel, model, prompt, timeout, endpoint)
         if len(text) < 512 and not text.lstrip().startswith(("{","<<<")) and re.search(
                 r"quota exceeded|free usage limit|too many requests|额度不足|额度已用完|积分不足|请求过于频繁", text, re.I):
             raise TransportError("429")

@@ -132,9 +132,9 @@ class Schedule:
                 return False
             conn.execute("UPDATE lean_attempt SET status=?, seconds=? WHERE ticket=?",
                          (status, seconds, ticket))
-            if status not in ("ok", "truncated"):
+            if status not in ("ok", "truncated", "refused"):
                 channel, name = row
-                if status in ("auth", "429"):
+                if status == "auth" or (status == "429" and channel != "intl"):
                     name = channel + "/*"
                 conn.execute("""INSERT INTO cooldown VALUES (?,?) ON CONFLICT(name)
                     DO UPDATE SET until=max(until,excluded.until)""",
