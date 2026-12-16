@@ -44,7 +44,7 @@ class LeanTests(unittest.TestCase):
 
     def test_repair(self):
         self.job["check"] = [sys.executable,"-c","from pathlib import Path; assert Path('a.txt').read_text()=='ok'"]
-        self.call.side_effect = ['{"content":"wrong"}','{"content":"ok"}']
+        self.call.side_effect = ['{"content":"wrong"}','<<<<<<< SEARCH\nwrong\n=======\nok\n>>>>>>> REPLACE\n<<<END>>>']
         result = execute(self.job,self.pool)
         self.assertEqual(result["repairs"],1)
         self.assertIn("AssertionError", json.loads(self.call.call_args.args[2])["feedback"])
@@ -74,6 +74,7 @@ class LeanTests(unittest.TestCase):
         self.call.assert_not_called()
 
     def test_failed_review(self):
-        self.call.side_effect = ['{"content":"a"}','{"ok":false,"reason":"bad"}']*2
+        self.call.side_effect = ['{"content":"a"}','{"ok":false,"reason":"bad"}',
+            '<<<<<<< SEARCH\na\n=======\nb\n>>>>>>> REPLACE\n<<<END>>>','{"ok":false,"reason":"bad"}']
         self.assertEqual(execute(dict(self.job,review=True),self.pool)["status"],"FAILED")
         self.assertEqual(self.call.call_count,4)

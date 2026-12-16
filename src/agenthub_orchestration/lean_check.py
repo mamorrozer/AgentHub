@@ -20,12 +20,24 @@ def _size(row):
 
 
 def compact(text: str, code: int) -> dict:
-    """Recognize a single unittest/pytest summary. Other commands retain exit semantics."""
+    """Recognize unittest suites or a single pytest summary. Other commands retain exit semantics."""
     clean = re.sub(r"\x1b\[[0-9;]*m", "", text).replace("\r", "")
     tests = None
     skipped = failures = errors = 0
     passed = False
     runs = list(re.finditer(r"(?m)^Ran (\d+) tests? in [\d.]+s\s*$", clean))
+    if len(runs) > 1:
+        totals = dict(tests=0, skipped=0, failures=0, errors=0)
+        statuses = set()
+        for i, run in enumerate(runs):
+            end = runs[i+1].start() if i+1 < len(runs) else len(clean)
+            part = compact(clean[run.start():end], 0)
+            for key in totals:
+                totals[key] += part[key]
+            statuses.add(part["status"])
+        tests, skipped = totals["tests"], totals["skipped"]
+        failures, errors = totals["failures"], totals["errors"]
+        passed = statuses <= {"PASS", "NO_TESTS_RAN"}
     if len(runs) == 1:
         tests = int(runs[0][1])
         result = clean[runs[0].end():].strip().splitlines()

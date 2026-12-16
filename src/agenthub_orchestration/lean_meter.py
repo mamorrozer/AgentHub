@@ -1,0 +1,135 @@
+"""Offline accounting. All costs use the supplied common currency.
+
+Example --usage JSON (all measurements optional, run_id is mandatory):
+{"run_id":"run-123","currency":"CNY","accepted":true,"summary_tokens":50,
+ "planning":{"input_tokens":100,"output_tokens":20,"cost":0.1},
+ "acceptance":{"input_tokens":90,"output_tokens":30,"cost":0.2},
+ "workers":{"ticket-id":{"input_tokens":0,"output_tokens":0,"cost":0}}}
+
+Include all attempts, even failures. Count summary tokens inside phase inputs.
+One run is one task. No billing rates or inferred token estimates are used.
+"""
+import argparse
+from decimal import Decimal
+import json
+import math
+from pathlib import Path
+
+from agenthub_workers.storage import atomic_write_json
+
+
+def _read(path):
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def _tokens(n):
+    if n is not None and (type(n) is not int or n < 0):
+        raise ValueError("expected a nonnegative token count")
+    return n
+
+
+def _record(data, currency):
+    if not isinstance(data, dict) or data.get("currency", currency) != currency:
+        raise ValueError("invalid measurement or currency mismatch")
+    cost = data.get("cost")
+    if cost is not None and (type(cost) not in (int, float) or not math.isfinite(cost) or cost < 0):
+        raise ValueError("invalid cost")
+    return dict(input_tokens=_tokens(data.get("input_tokens", data.get("prompt_tokens"))),
+                output_tokens=_tokens(data.get("output_tokens", data.get("completion_tokens"))),
+                cost=cost)
+
+
+def _total(rows):
+    values = [row[key] for row in rows for key in ("input_tokens", "output_tokens")]
+    return sum(values) if None not in values else None
+
+
+def measure(folder, usage=None):
+    folder = Path(folder).resolve()
+    if usage is not None and usage.get("run_id") != folder.name:
+        raise ValueError("usage run_id must match directory")
+    usage = usage or {}
+    summary = _read(folder / "summary.json")
+    events_path = folder / "attempts.json"
+    events = _read(events_path) if events_path.exists() else []
+    complete = type(summary.get("attempts")) is int and summary["attempts"] == len(events)
+    currency = usage.get("currency")
+    if currency is not None and (not isinstance(currency, str) or not currency.strip()):
+        raise ValueError("invalid currency")
+    planning = _record(usage.get("planning", {}), currency)
+    acceptance = _record(usage.get("acceptance", {}), currency)
+    extra = dict(usage.get("workers", {}))
+    seen, workers = set(), []
+    for event in events:
+        ticket = event.get("ticket")
+        if ticket is None:
+            complete = False
+        elif ticket in seen:
+            raise ValueError("duplicate attempt ticket")
+        seen.add(ticket)
+        raw = {**(event.get("usage") or {}), **extra.pop(ticket, {})}
+        workers.append(dict(ticket=ticket, route=event.get("route"), status=event.get("status"),
+                            **_record(raw, currency)))
+    if extra:
+        raise ValueError("unmatched worker ticket")
+    rows = [planning, acceptance, *workers]
+    cost = None
+    if complete and currency and all(r["cost"] is not None for r in rows):
+        cost = float(sum(Decimal(str(r["cost"])) for r in rows))
+    accepted = usage.get("accepted")
+    if accepted is not None and type(accepted) is not bool:
+        raise ValueError("expected boolean accepted")
+    if summary["status"] not in ("CANDIDATE", "CHECK_EXIT_ZERO", "CANDIDATE_READY", "COMPLETED", "PASSED"):
+        accepted = False
+    return dict(run_id=folder.name, status=summary["status"], accepted=accepted,
+                planning=planning, acceptance=acceptance,
+                summary_tokens=_tokens(usage.get("summary_tokens")),
+                attempts_complete=complete, workers=workers,
+                worker_tokens=_total(workers) if complete else None,
+                total_tokens=_total(rows) if complete else None, currency=currency,
+                total_cost=cost, cost_per_success=cost if accepted else None)
+
+
+def count_summary(folder):
+    """Count the exact stdout body only when a local verified encoder is cached."""
+    import hashlib
+    import os
+    import subprocess
+    encoder_python = os.environ.get("AGENTHUB_TOKEN_PYTHON")
+    cache = Path.home()/".agenthub-lean"
+    vocab = cache/"o200k_base.tiktoken"
+    line = folder/"last-response.txt"
+    if not encoder_python or not line.is_file() or not vocab.is_file():
+        return None
+    try:
+        if hashlib.sha256(vocab.read_bytes()).hexdigest() != "446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d":
+            return None
+        # Force tiktoken to load only the local verified vocabulary.
+        script = ("import sys,tiktoken,tiktoken.load as loader;"
+                  "loader.read_file_cached=lambda *a,**kw:open(sys.argv[1],'rb').read();"
+                  "print(len(tiktoken.get_encoding('o200k_base').encode_ordinary(sys.stdin.buffer.read().decode())))")
+        proc = subprocess.run([encoder_python,"-I","-c",script,str(vocab)],
+                              input=line.read_bytes(), capture_output=True, timeout=8)
+        return int(proc.stdout) if proc.returncode == 0 else None
+    except (ValueError,OSError,subprocess.TimeoutExpired):
+        return None
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--usage", type=Path)
+    parser.add_argument("--codex-window", type=int, help="current thread seconds either side, observational only")
+    args = parser.parse_args(argv)
+    report = measure(args.folder, _read(args.usage) if args.usage else None)
+    if report["summary_tokens"] is None:
+        report["summary_tokens"] = count_summary(args.folder)
+    if args.codex_window is not None:
+        from .lean_counters import observe
+        report["observations"] = observe(args.folder, args.codex_window)
+    atomic_write_json(args.folder / "meter.json", report)
+    report["attempts"] = len(report.pop("workers"))
+    print(json.dumps(report, ensure_ascii=False, separators=(",", ":")))
+
+
+if __name__ == "__main__":
+    main()

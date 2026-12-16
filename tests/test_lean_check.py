@@ -28,6 +28,24 @@ class LeanCheckTests(unittest.TestCase):
         row = compact("=== 1 failed, 5 passed, 2 skipped, 1 error in 0.18s ===", 1)
         self.assertEqual((row["tests"], row["errors"], row["failures"], row["skipped"]), (9,1,1,2))
 
+    def test_unittest_multiple_successful_suites(self):
+        text = (
+            "Ran 3 tests in 0.001s\n\nOK\n"
+            "Ran 2 tests in 0.002s\n\nOK\n"
+        )
+        row = compact(text, 0)
+        self.assertEqual(row["status"], "PASS")
+        self.assertEqual((row["tests"], row["skipped"], row["failures"], row["errors"]), (5, 0, 0, 0))
+
+    def test_unittest_masked_failure_with_zero_exit(self):
+        text = (
+            "Ran 2 tests in 0.001s\n\nOK\n"
+            "Ran 4 tests in 0.002s\n\nFAILED (failures=1, errors=2)\n"
+        )
+        row = compact(text, 0)
+        self.assertEqual(row["status"], "FAILED")
+        self.assertEqual((row["tests"], row["skipped"], row["failures"], row["errors"]), (6, 0, 1, 2))
+
     def test_unknown(self):
         self.assertEqual(compact("ok", 0)["status"], "EXIT_ZERO")
         self.assertEqual(compact("Ran 1 test in 1s", 0)["status"], "UNVERIFIED")

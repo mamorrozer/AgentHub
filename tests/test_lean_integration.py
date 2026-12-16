@@ -97,7 +97,8 @@ class Integration(unittest.TestCase):
         leader = dict(strategy="a", risks="b", acceptance="c")
         job = dict(goal="test",tasks={"a":"write"},leader_plan=leader,inputs={"test":"hidden"},
                    private_inputs=["test"],check=[sys.executable,"-c","print('secret failure');exit(1)"])
-        call = Mock(return_value='{"content":"candidate"}')
+        call = Mock(side_effect=['{"content":"candidate"}',
+            '<<<<<<< SEARCH\ncandidate\n=======\nfixed\n>>>>>>> REPLACE\n<<<END>>>'])
         self.assertEqual(run(self.path,job,call=call)["status"],"FAILED")
         self.assertEqual(call.call_count,2)
         self.assertNotIn("secret failure",call.call_args.args[2])

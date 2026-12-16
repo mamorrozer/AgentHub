@@ -21,9 +21,11 @@ class BudgetError(RuntimeError):
 
 
 class BudgetLedger:
+    ceiling = 8
+
     def __init__(self, run_root, max_launches, *, test_only=True):
-        if type(max_launches) is not int or max_launches < 0 or max_launches > 8:
-            raise BudgetError("max_launches must be an integer between 0 and 8")
+        if type(max_launches) is not int or max_launches < 0 or max_launches > self.ceiling:
+            raise BudgetError(f"max_launches must be an integer between 0 and {self.ceiling}")
         self.path = Path(run_root) / "budget.json"
         self.max_launches = max_launches
         self.test_only = test_only

@@ -10,17 +10,38 @@
     D:\AgentHub\AH.cmd --resume run-编号
     D:\AgentHub\AH.cmd check .venv\Scripts\python.exe -m unittest -v tests.test_lean
 
-裸 --goal 现在返回 PLAN_REQUIRED，零模型调用。只有明确指定 --worker-plan 才使用旧的工作模型规划。日常调用提供 goal、leader_plan（strategy、risks、acceptance 字符串）与 tasks（输出路径到任务要求的映射）。可省略 outputs。depends_on 定义依赖，同批并发两项，每单最多四个输出。read_files 读取项目相对路径，inputs 直接附上文件文本。独立测试用 private_inputs 列出对应输入路径，从工作模型输入和检查反馈中排除，测试文件仍保存在本地。不要把私有内容写进 goal、任务说明或输出。check 是可信 argv，临时副本不是系统沙箱。代码在当前用户权限下运行。
+裸 --goal 现在返回 PLAN_REQUIRED，零模型调用。只有明确指定 --worker-plan 才使用旧的工作模型规划。日常调用提供 goal、leader_plan（strategy、risks、acceptance 字符串）与 tasks（输出路径到任务要求的映射）。可省略 outputs。depends_on 定义依赖，同批并发两项，每单最多十二个输出。read_files 读取项目相对路径，inputs 直接附上文件文本。独立测试用 private_inputs 列出对应输入路径，从工作模型输入和检查反馈中排除，测试文件仍保存在本地。不要把私有内容写进 goal、任务说明或输出。check 是可信 argv，临时副本不是系统沙箱。代码在当前用户权限下运行。
 
 默认不再重复调用工作模型审查。review=true 要求额外独立工作模型复核，不能取代主模型判断。CHECK_EXIT_ZERO 只表明检查成功退出，CANDIDATE 没有运行检查。final_review=REQUIRED 提醒主模型审查并在项目中验证，程序不自动盖章。检查 candidate 中对应输出，只合入经核准的差异。脚本不会自动合入。重启用原编号恢复，未知结果不自动重放。运行目录为 ~/.agenthub-lean/run-编号。
 
 ## 预算和边界
 
-日常执行复用 BudgetLedger、进程锁与步骤缓存。--limit 默认为 8，本地启动前扣减，不等于上游费用。日常与受管分支仍使用不同的预算、授权和恢复记录。不得用日常路径绕过受管要求。受管路径不能保证私有输入隔离，私有检查必须单独在本地执行。
+日常执行复用 BudgetLedger、进程锁与步骤缓存。--limit 默认为 8，本地启动前扣减，不等于上游费用。本地上限可明确设置到 24，原受管上限不变。日常与受管分支仍使用不同的预算、授权和恢复记录。不得用日常路径绕过受管要求。受管路径不能保证私有输入隔离，私有检查必须单独在本地执行。
+
+## 修改已有项目
+
+先读取原文件及接口，再由主模型确定改动范围。read_files 提供现有文件的相对路径，默认使用逐行精确匹配的 SEARCH/REPLACE 块。匹配必须唯一，多个块不能重叠。工作模型只返回纯文本标记段。edit_ranges 可把指定输出限定到原文件连续行，例如 {"main.c":[31,48]}，从 1 开始，含两端。范围外文本在本地拼回。单个普通输入上限 24 KB，指定范围的输入和隐藏测试可达 2 MB。跨文件依赖仍会附上上游产物，完整请求超过 24,000 字符时拆小。WB 最多请求 4,096 个输出 token，解析层另设 12,288 字节防护，二者不是换算关系。截断停止当前步骤，缩小范围后重新提交，勿盲目重复原请求。
+
+check_timeout 默认 90 秒，上限 600。已确认超时记 TIMEOUT，启动失败记 START_FAILED。异常退出遗留 started 缺乏执行结论时仍停止重放。隐藏测试只反馈错误类型、目标路径和行号。优先按编译器错误定位修改，无法定位时用主模型指定的 repair_targets。多文件且两者均缺失时交回主模型。max_repairs 默认 1，可明确设 0–3，不会增加总调用上限。
+
+## 计量与调度
+
+    D:\AgentHub\AH.cmd stats
+    D:\AgentHub\AH.cmd meter C:\Users\Song\.agenthub-lean\run-编号
+    D:\AgentHub\AH.cmd meter C:\Users\Song\.agenthub-lean\run-编号 --usage usage.json --codex-window 12
+
+stats 按模型和角色分开统计最近 24 小时的调用次数、协议有效次数、参与检查的输出及其中检查通过的输出。共用测试只能表明组合结果，不能证明每个模型独立成功。启用此版本前的任务无工程计数。计量详见 lean_meter.py 顶部格式。计费不全保留 null。摘要按本机 o200k_base 词表计算，计量器不可用时保留未知。可选 --codex-window 仅读取当前 Codex 线程的用量事件，按请求落盘前、执行期间和摘要落盘后三个时间窗列出累计输入、缓存输入和输出，不将时间窗冒充精确规划和验收账单。若中途发生其他工作，会混入相同时间窗。主模型各阶段准确值需用 --usage 提供。
+
+本机 policy.json 设置 preference=free_first，国际免费名优先，国内积分后备。可切换 cn_first 或 history。代理可能内部切换或计费。agy_fallback=auto 时 WB 不可用后简单任务尝试 Hydrogen Low、复杂任务尝试 Neon Medium，每单合计至多启动一次 AGY，OpenCode 最末。禁止外发到 AGY 的项目应使用允许的本地路径，不提交给已启用跨供应商后备的任务。只有明确选择 --agy-model claude-opus-5-5-low 且 review=true 时才请求一次 Opus 复核。DeepSeek 优惠小时以本机已核实的权益为准，默认空。
+
+## 真实项目验收记录
+
+- 在 scripts/lean-existing 下执行 D:\AgentHub\AH.cmd task.json --limit 5 可复测已有三文件接口扩展，会实际请求模型。run-59mnytdn 耗时 5.02 秒，三次国内请求，回报 933 输入和 493 输出，独立 GCC -O2 复测覆盖旧用例和新增覆盖写入行为。
+- AgentHub 自身 lean_check.py 与测试文件的多套件汇总修复，前两次完整上下文截断，两次精确范围尝试未通过全部独立检查，另有一次范围参数无效且未发请求。主模型接手修正并运行独立检查。工作模型不能独立完成此案例。
 
 ## 主模型方案实测
 
-scripts/leader-ring.json 由主模型侧预先指定头文件 ABI、两组实现和独立测试。run-qx3irahd 耗时 3.89 秒，3 次本地调用，0 次工作模型规划。三文件通过 GCC C11 及 10,000 次确定性操作对照，共 40,031 次断言。终审另以 -O2 复测通过。首次运行 run-n29i2ifm 在实现通过后因额外复核 429 和超时阻断，修改默认复核策略后从断点回收，原始失败保存在 initial-blocked.json。76 项关联测试通过。没有测量整个任务的主模型用量。Codex app-server 确认发现技能。AGY Hydrogen Low 请求返回地区不支持，客户端端到端状态未确认。
+scripts/leader-ring.json 由主模型侧预先指定头文件 ABI、两组实现和独立测试。run-qx3irahd 耗时 3.89 秒，3 次本地调用，0 次工作模型规划。三文件通过 GCC C11 及 10,000 次确定性操作对照，共 40,031 次断言。终审另以 -O2 复测通过。首次运行 run-n29i2ifm 在实现通过后因额外复核 429 和超时阻断，修改默认复核策略后从断点回收，原始失败保存在 initial-blocked.json。76 项关联测试通过。没有测量整个任务的主模型用量。Codex app-server 确认发现技能。早期 AGY 预检因地区受阻，最新 CLI 已确认 Hydrogen Low、Opus Low 和 /agenthub 技能可用。
 
 ## 路由与技能
 
@@ -30,7 +51,7 @@ scripts/leader-ring.json 由主模型侧预先指定头文件 ABI、两组实现
 
 ## 受管任务
 
-要求受管时设置 managed=true，或超过 4 个明确输出时自动转原 MCP。主 Agent 提供 project、goal、inputs 文件名映射、outputs、verify_cmd 字符串，原 MCP 从项目读取文件，不接收内联内容。必须将依赖和验收要求写进 goal。先 dry-run，未允许高价模型或受管预检失败则停止。显式授权可通过 --agy-model gemini-4-hydrogen-low 指定模型。原受管路径使用其自身的租约与预算，--limit 仅适用于日常任务；日常路径的 AGY 最多一次。原 MCP 客户端自动等待，恢复只查询原 run_id。没有授权时绝不降级到非受管调用。
+要求受管时设置 managed=true，文件数量不再自动切换到受管流程。主 Agent 提供 project、goal、inputs 文件名映射、outputs、verify_cmd 字符串，原 MCP 从项目读取文件，不接收内联内容。必须将依赖和验收要求写进 goal。先 dry-run，未允许高价模型或受管预检失败则停止。显式授权可通过 --agy-model gemini-4-hydrogen-low 指定模型。原受管路径使用其自身的租约与预算，--limit 仅适用于日常任务；日常路径的 AGY 最多一次。原 MCP 客户端自动等待，恢复只查询原 run_id。没有授权时绝不降级到非受管调用。
 
 ## 历史基线（旧版工作模型规划）
 

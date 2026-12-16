@@ -8,17 +8,44 @@ import shutil
 import subprocess
 import tempfile
 import time
+import threading
+
+
+OUTPUT_TOKENS = 4096
+# Conservative byte guard for local text handling, independent of tokenizer.
+OUTPUT_BYTES = 12288
+
+
+_usage = threading.local()
+
+
+def reset_usage():
+    _usage.counts = {}
+
+
+def last_usage():
+    """Last provider-reported counts in this thread; absence is not zero."""
+    return dict(getattr(_usage, "counts", {}))
+
+
+def _record_usage(usage):
+    if not isinstance(usage, dict):
+        return
+    for src, dst in (("prompt_tokens", "input_tokens"), ("completion_tokens", "output_tokens")):
+        count = usage.get(src)
+        if type(count) is int and count >= 0:
+            _usage.counts[dst] = count
 
 
 class TransportError(Exception):
     def __init__(self, code):
         self.code = code
-        super().__init__(code)
+        super().__init__("invalid: truncated" if code == "truncated" else code)
 
 
 def _error(value):
     message = str(value).lower()
-    if "providermodelnotfounderror" in message:
+    if any(word in message for word in ("providermodelnotfounderror","model_not_found","model not found")):
         return TransportError("model_not_found")
     if re.search(r"\b429\b|quota|rate.limit|free usage limit|too many requests|限流|额度不足", message):
         return TransportError("429")
@@ -28,6 +55,7 @@ def _error(value):
 
 
 def _decode(body):
+    reset_usage()
     text = body.decode("utf-8-sig").strip()
     stream = text.startswith(("data:", "event:", ":"))
     records = [line[5:].strip() for line in text.splitlines() if line.startswith("data:")] if stream else [text]
@@ -40,25 +68,28 @@ def _decode(body):
         if not record:
             continue
         obj = json.loads(record)
+        _record_usage(obj.get("usage"))
         if obj.get("error") or obj.get("code") not in (None, 0, 200):
             raise _error(obj)
         if not obj.get("choices"):
             continue
         choice = obj["choices"][0]
         reason = choice.get("finish_reason")
+        if reason in ("length", "max_tokens", "max_output_tokens"):
+            raise TransportError("truncated")
         if reason and reason != "stop":
             raise TransportError("invalid")
         complete |= reason == "stop"
         message = choice.get("delta") or choice.get("message") or {}
         parts.append(message.get("content") or "")
     if stream and not complete:
-        raise TransportError("invalid")
+        raise TransportError("truncated")
     return "".join(parts)
 
 
 def _chat(channel, model, prompt, timeout):
     body = json.dumps({"model": model, "messages": [{"role": "user", "content": prompt}],
-                       "stream": False, "max_tokens": 2048}, ensure_ascii=False).encode()
+                       "stream": False, "max_tokens": OUTPUT_TOKENS}, ensure_ascii=False).encode()
     deadline = time.monotonic() + timeout
     conn = http.client.HTTPConnection("127.0.0.1", {"cn": 8790, "intl": 8788}[channel], timeout=timeout)
     try:
@@ -115,6 +146,8 @@ def _opencode(model, prompt, timeout):
         item = json.loads(line)
         if item.get("type") == "error":
             raise _error(item)
+        if item.get("type") == "step_finish" and item.get("part", {}).get("reason") == "length":
+            raise TransportError("truncated")
         if item.get("type") == "text":
             parts.append(item["part"]["text"])
     return "".join(parts)
@@ -122,11 +155,15 @@ def _opencode(model, prompt, timeout):
 
 def send(channel, model, prompt, timeout):
     """Return final text only. Never propagate provider responses on errors."""
+    reset_usage()
     try:
         if channel == "opencode":
             text = _opencode(model, prompt, timeout)
         else:
             text = _chat(channel, model, prompt, timeout)
+        if len(text) < 512 and not text.lstrip().startswith(("{","<<<")) and re.search(
+                r"quota exceeded|free usage limit|too many requests|额度不足|额度已用完|积分不足|请求过于频繁", text, re.I):
+            raise TransportError("429")
         if not text.strip():
             raise TransportError("invalid")
         return text.strip()

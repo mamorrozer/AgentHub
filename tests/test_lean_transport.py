@@ -67,3 +67,7 @@ class LeanTransportTests(unittest.TestCase):
         with self.assertRaisesRegex(api.TransportError, "model_not_found"):
             api.send("opencode", "opencode/hy4-flash-free", "question", 3)
         self.assertIn("--print-logs", run.call_args.args[0])
+
+    def test_quota_in_success_response(self):
+        with self.assertRaisesRegex(api.TransportError, "429"):
+            self.chat(json.dumps({"choices":[{"message":{"content":"免费额度已用完"}}]}))

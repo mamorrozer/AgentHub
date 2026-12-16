@@ -31,9 +31,32 @@ class Schedule:
                     started REAL, status TEXT, seconds REAL);
                 CREATE INDEX IF NOT EXISTS lean_lookup ON lean_attempt(role,name,started);
                 CREATE INDEX IF NOT EXISTS lean_active ON lean_attempt(channel,status,started);
+                CREATE TABLE IF NOT EXISTS lean_verdict(
+                    ticket TEXT, step TEXT, passed INTEGER, PRIMARY KEY(ticket,step));
                 CREATE TABLE IF NOT EXISTS lean_quota(
                     channel TEXT PRIMARY KEY, observed REAL, remaining INTEGER);
             """)
+
+    def verdict(self, events, step, passed, targets):
+        # A check is shared evidence, not proof of individual authorship.
+        latest = {}
+        for e in events:
+            if e.get("path") in targets and e.get("ticket") and e["status"] == "ok":
+                latest[e["path"]] = e["ticket"]
+        with closing(sqlite3.connect(self.db)) as conn, conn:
+            conn.executemany("INSERT OR IGNORE INTO lean_verdict VALUES (?,?,?)",
+                             [(ticket,step,int(passed)) for ticket in latest.values()])
+
+    def stats(self):
+        with closing(sqlite3.connect(self.db)) as conn:
+            conn.row_factory = sqlite3.Row
+            return [dict(r) for r in conn.execute("""
+                SELECT name AS route,role,count(*) AS attempts,sum(status='ok') AS protocol_ok,
+                       count(passed) AS checked_outputs,sum(passed) AS passed_outputs
+                FROM lean_attempt LEFT JOIN
+                (SELECT ticket,min(passed) AS passed FROM lean_verdict GROUP BY ticket) USING(ticket)
+                WHERE started>? AND status IS NOT NULL GROUP BY name,role ORDER BY name,role
+                """,(time.time()-86400,))]
 
     def order(self, role, routes):
         """Rank only within the caller's allowed routes, using recent per-role results."""
@@ -41,7 +64,10 @@ class Schedule:
         with closing(sqlite3.connect(self.db)) as conn:
             def score(route):
                 history = conn.execute("""
-                    SELECT status FROM lean_attempt WHERE role=? AND name=?
+                    SELECT CASE WHEN EXISTS
+                        (SELECT 1 FROM lean_verdict v WHERE v.ticket=lean_attempt.ticket AND passed=0)
+                        THEN 'check_failed' ELSE status END
+                    FROM lean_attempt WHERE role=? AND name=?
                     AND started>? AND status IS NOT NULL ORDER BY started DESC LIMIT 32
                 """, (role, "/".join(route), cutoff)).fetchall()
                 # Smoothed win rate. A tie retains the caller's cost preference.
@@ -106,7 +132,7 @@ class Schedule:
                 return False
             conn.execute("UPDATE lean_attempt SET status=?, seconds=? WHERE ticket=?",
                          (status, seconds, ticket))
-            if status != "ok":
+            if status not in ("ok", "truncated"):
                 channel, name = row
                 if status in ("auth", "429"):
                     name = channel + "/*"

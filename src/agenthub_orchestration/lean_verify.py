@@ -1,0 +1,113 @@
+"""Bounded candidate checks with durable outcomes and redacted repair hints."""
+import math
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import tempfile
+
+from agenthub_workers.storage import atomic_write_json, read_json
+from .lean_check import compact, _size
+
+
+def _stop(proc):
+    if os.name == "nt":
+        try:
+            subprocess.run(["taskkill.exe", "/T", "/F", "/PID", str(proc.pid)],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    else:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    if proc.poll() is None:
+        proc.kill()
+    proc.wait(timeout=5)
+
+
+def _run(check, tmp, stream, timeout):
+    try:
+        proc = subprocess.Popen(check, cwd=tmp, stdin=subprocess.DEVNULL,
+                                stdout=stream, stderr=subprocess.STDOUT,
+                                start_new_session=os.name != "nt")
+    except (OSError, ValueError) as exc:
+        stream.write(str(exc).encode("utf8", "replace"))
+        return 127, "START_FAILED"
+    try:
+        return proc.wait(timeout=timeout), None
+    except subprocess.TimeoutExpired:
+        _stop(proc)
+        return 124, "TIMEOUT"
+
+
+def _diagnose(info, text, hidden, files):
+    info = dict(info)
+    info["targets"] = []
+    if info["status"] in ("PASS", "EXIT_ZERO"):
+        if hidden:
+            info["diagnostics"] = []
+        return _size(info)
+    kind = info["status"]
+    if kind == "FAILED":
+        for category, pattern in (
+            ("LINK_ERROR", r"undefined reference|unresolved external|multiple definition"),
+            ("INTERFACE_MISMATCH", r"conflicting types|too (?:few|many) arguments|incompatible type"),
+            ("COMPILE_ERROR", r":\s*(?:fatal )?error\b|SyntaxError"),
+            ("ASSERTION_FAILED", r"assert|mismatch|expected"),
+            ("RUNTIME_ERROR", r"exception|traceback|segmentation fault|runtime error"),
+        ):
+            if re.search(pattern, text, re.I):
+                kind = category
+                break
+    locations = []
+    # Permit only configured output names and numeric source lines. Never
+    # forward arbitrary excerpts, hidden filenames, stack frames or values.
+    normalized = text.replace("\\", "/")
+    primary = [line for line in normalized.splitlines()
+               if re.search(r":\s*(?:fatal )?error\b", line, re.I)]
+    if primary:
+        normalized = "\n".join(primary)
+    for name in files:
+        pattern = (r'(?<![\w.-])' + re.escape(name.replace("\\", "/"))
+                   + r'(?::|\(|", line )(\d{1,7})\b')
+        match = re.search(pattern, normalized)
+        if match:
+            info["targets"].append(name)
+            locations.append(f"{name}:{match.group(1)}")
+    if hidden:
+        info["diagnostics"] = [kind, *locations[:4]]
+    return _size(info)
+
+
+def verify(folder: Path, work: Path, round_id: int, check: list, timeout: float,
+           hidden: set, files: list) -> dict:
+    """Run once under the enclosing run lock, or retrieve its terminal result."""
+    record = folder / f"verify-{round_id}.json"
+    log = folder / f"check-{round_id}.txt"
+    if record.exists():
+        saved = read_json(record)
+        if saved.get("state") != "done":
+            raise RuntimeError("uncertain check; inspect work before retry")
+        info = saved["info"]
+        if "targets" in info and saved.get("redacted") == bool(hidden):
+            return info
+        text = log.read_text(encoding="utf8", errors="replace") if log.exists() else ""
+        return _diagnose(info, text, hidden, files)
+    if not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("check timeout must be positive and finite")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        shutil.copytree(work, tmp, dirs_exist_ok=True)
+        with log.open("wb") as stream:
+            atomic_write_json(record, {"state":"started"})
+            code, status = _run(check, tmp, stream, timeout)
+    text = log.read_bytes().decode("utf8", "replace")
+    info = compact(text, code)
+    if status:
+        info["status"] = status
+    info = _diagnose(info, text, hidden, files)
+    atomic_write_json(record, {"state":"done", "info":info, "redacted":bool(hidden)})
+    return info
