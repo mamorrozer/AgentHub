@@ -17,7 +17,11 @@ def install(home):
         for name in ("SKILL.md", "workers.md", "engineering.md"):
             dest = target/name
             if dest.exists() and dest.read_bytes() != (SOURCE/name).read_bytes():
-                if name != "SKILL.md" or hashlib.sha256(dest.read_bytes()).hexdigest() not in (
+                previous = hashlib.sha256(dest.read_bytes()).hexdigest()
+                if name == "engineering.md" and previous == "8ad6267a6da36513908b15bbb8697e4a056255bdab7a73e05011b26fb48ed662":
+                    continue
+                if name != "SKILL.md" or previous not in (
+                    "e1338a58abf014a227e7bb2dbc351eb4ee64c45594a106b3a5a2e70c1fa8eb41",
                     "48a6dbd3bdb0a375aa620ec8f3fd38f2dfc467f99e04300f9695d13f9c5cfd36",
                     "32208011f7120e606beaeec193ed93983d66ff45c6de3a6b97785517e1baea9d",
                     "44e8708fee5472a708fd05e56834655eab10a8e3d4b0c601d8018241313652de",

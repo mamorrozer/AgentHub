@@ -21,7 +21,9 @@ def winpath(path):
 
 def forward(args):
     args = list(args)
-    if args[0].lower().endswith(".json"):
+    if args[0] == "submit":
+        winpath(".")
+    elif args[0].lower().endswith(".json"):
         winpath(".")
         args[0] = winpath(args[0])
     elif args[0] not in ("workers", "stats", "--resume", "meter", "compare"):
@@ -40,14 +42,14 @@ def forward(args):
 
 def main(args):
     if not args or args[0] in ("-h", "--help"):
-        print("agenthub check COMMAND [args] | task.json | --resume RUN | stats | workers list | meter DIR | compare DIRECT TEAM")
+        print("agenthub check COMMAND [args] | task.json | submit brief.json --strategy PLAN [--wait] | --resume RUN | stats | workers list | meter DIR | compare DIRECT TEAM")
         return 0 if args else 2
     if args[0] == "check":
         script = ROOT / "src" / "agenthub_orchestration" / "lean_check.py"
         os.execv(sys.executable, [sys.executable, "-I", str(script), *args[1:]])
     try:
         command = forward(args)
-        cwd = None if args[0].lower().endswith(".json") else "/mnt/d/AgentHub"
+        cwd = None if args[0]=="submit" or args[0].lower().endswith(".json") else "/mnt/d/AgentHub"
         try:
             return subprocess.run(command, cwd=cwd).returncode
         except OSError as exc:

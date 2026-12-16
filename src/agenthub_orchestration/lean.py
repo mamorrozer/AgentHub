@@ -430,6 +430,9 @@ def main():
         root.mkdir(exist_ok=True)
         print(json.dumps(Schedule(root / "cooldown.sqlite").stats(), separators=(",",":")))
         return 0
+    if sys.argv[1:2] == ["submit"]:
+        from .lean_submit import main as submit_main
+        return submit_main(sys.argv[2:])
     if sys.argv[1:2] == ["compare"]:
         from .lean_compare import main as compare_main
         return compare_main(sys.argv[2:])

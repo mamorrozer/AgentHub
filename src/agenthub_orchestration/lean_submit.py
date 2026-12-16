@@ -1,0 +1,148 @@
+"""One submission per local C++ job. A detached process owns the entire run."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+from agenthub_workers.storage import read_json, atomic_write_json
+
+
+def route(spec):
+    if not isinstance(spec, dict) or set(spec) - {
+        "goal","headers","sources","context","regression","test","independent"
+    }:
+        raise ValueError("local C++ brief only")
+    if not isinstance(spec.get("goal"), str) or not spec["goal"].strip():
+        raise ValueError("goal required")
+    for key in ("headers","sources","context"):
+        if not isinstance(spec.get(key, []),list):
+            raise ValueError(key)
+    if type(spec.get("independent",False)) is not bool:
+        raise ValueError("independent must be boolean")
+    outputs = spec.get("headers", []) + spec.get("sources", [])
+    if not outputs or any(not isinstance(x,str) for x in outputs):
+        raise ValueError("specify production paths")
+    # A declaration + its implementation is often just one small edit.
+    stems = {Path(path).stem for path in outputs}
+    if not spec.get("independent") and (len(set(outputs)) == 1 or
+            (len(stems)==1 and not spec.get("regression"))):
+        return "DIRECT"
+    return "TEAM"
+
+
+def prepare(spec, strategy, root):
+    if not isinstance(strategy,str) or not strategy.strip():
+        raise ValueError("supply lead strategy")
+    groups = [("headers",r"include/(?:[\w-]+/)*[\w-]+\.hpp"),
+              ("sources",r"src/(?:[\w-]+/)*[\w-]+\.cpp"),
+              ("context",r"(?:include|tests)/(?:[\w-]+/)*[\w-]+\.hpp")]
+    names = []
+    for key, pattern in groups:
+        for name in spec.get(key,[]):
+            if not isinstance(name,str) or not re.fullmatch(pattern,name,re.ASCII):
+                raise ValueError("invalid "+key)
+            names.append(name)
+    test, old = spec.get("test"), spec.get("regression")
+    for n in ([test,old] if old is not None else [test]):
+        if not isinstance(n,str) or not re.fullmatch(r"tests/[\w-]+\.cpp",n,re.ASCII):
+            raise ValueError("expected tests/name.cpp")
+    if old:
+        names.append(old)
+    if len(set(n.lower() for n in names+[test])) != len(names)+1 or (root/test).exists():
+        raise ValueError("duplicate path or existing output test")
+    inputs = {}
+    for n in names:
+        path = (root/n).resolve()
+        if not path.is_relative_to(root.resolve()) or path.stat().st_size>24000:
+            raise ValueError("outside project or too large")
+        inputs[n] = path.read_bytes().decode("utf8")
+    flags = "g++ -std=c++17 -Iinclude -Itests -pthread -Wall -Wextra -Wshadow -Wpedantic -Werror -DNDEBUG "
+    san = "-fsanitize=undefined -fno-sanitize-recover=all "
+    sources = " ".join(spec.get("sources",[]))+" "
+    def check(target, opts=""):
+        return flags+opts+sources+target+" -o unit && ./unit"
+    checks = [check(test),check(test,san)]
+    if old:
+        checks.append(check(old))
+    prefix = ["wsl.exe","--","bash","-c"]
+    tasks = {n:"按契约最小修改" for n in spec.get("headers",[])+spec.get("sources",[])}
+    tasks[test] = "独立 main，有效断言，禁用 assert 后仍生效"
+    return dict(goal=spec["goal"],leader_plan=dict(strategy=strategy,
+        risks="保持旧行为和接口，不改原测试",acceptance="WSL bash: "+checks[0]),
+        harness="native",workers=["doubao-dsflash"],max_repairs=1,native_timeout=720,
+        inputs=inputs,tasks=tasks,baseline_test=old,check=prefix+[" && ".join(checks)],
+        worker_acceptance=dict(min_cases=50,check=prefix+[
+            "g++ -std=c++17 -Iinclude -Itests -pthread -DNDEBUG "+san+sources+
+            "acceptance.cpp -o ac && ./ac"]))
+
+
+def receipt(folder, summary):
+    result = {k:summary[k] for k in ("status","attempts","repairs","reason","remaining") if k in summary}
+    result["run"] = folder.name
+    if summary["status"] != "CHECK_EXIT_ZERO":
+        return result
+    from .lean_native import digest
+    proof = read_json(folder/"module-evidence.json")
+    job = read_json(folder/"request.json")["job"]
+    data = {k:(folder/"candidate"/k).read_bytes().decode() for k in job["tasks"]}
+    matrix = proof["matrix"]
+    if (digest(data)!=proof["sha256"] or not proof["reviewed"] or proof["check"]["exit_code"]
+            or matrix["status"]!="PASS" or matrix["exit_code"] or matrix["failed"]
+            or matrix["total"] < job["worker_acceptance"]["min_cases"]):
+        raise ValueError("invalid delivery evidence")
+    result.update(matrix=matrix["total"], reviewed=True, verified_files=len(data),
+                  gates="Werror+UBSan"+("+original" if job.get("baseline_test") else ""))
+    patch = (folder/"production.patch").read_text(encoding="utf8")
+    result["production"] = patch if len(patch)<=1800 else "see production.patch"
+    return result
+
+
+def own(folder):
+    from .lean import run
+    try:
+        result = receipt(folder,run(folder))
+    except Exception as exc:
+        result = dict(status="BLOCKED",run=folder.name,reason=str(exc)[:180])
+    atomic_write_json(folder/"delivery.json",result)
+    return 0 if result["status"]=="CHECK_EXIT_ZERO" else 2
+
+
+def main(argv):
+    parser=argparse.ArgumentParser()
+    parser.add_argument("brief", type=Path)
+    parser.add_argument("--strategy",default="")
+    parser.add_argument("--wait",action="store_true")
+    args=parser.parse_args(argv)
+    try:
+        spec=json.loads(args.brief.read_text(encoding="utf-8-sig"))
+        if route(spec)=="DIRECT":
+            print('{"status":"DIRECT","attempts":0,"reason":"small local scope"}')
+            return 0
+        job=prepare(spec,args.strategy,Path.cwd())
+    except (ValueError,OSError) as exc:
+        parser.error(str(exc))
+    root=Path.home()/".agenthub-lean"
+    root.mkdir(exist_ok=True)
+    folder=Path(tempfile.mkdtemp(prefix="run-",dir=root))
+    atomic_write_json(folder/"request.json",dict(job=job,limit=5,agy=None))
+    env=dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1]))
+    flags=(subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP) if os.name=="nt" else 0
+    with (folder/"controller.log").open("wb") as log:
+        proc=subprocess.Popen([sys.executable,"-P","-m",__spec__.name,str(folder)],
+            cwd=folder,creationflags=flags,start_new_session=os.name!="nt",env=env,
+            stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT)
+    if not args.wait:
+        print(json.dumps(dict(status="SUBMITTED",run=folder.name,pid=proc.pid)))
+        return 0
+    code=proc.wait()
+    result=read_json(folder/"delivery.json",dict(status="BLOCKED",run=folder.name))
+    print(json.dumps(result,ensure_ascii=False))
+    return code
+
+
+if __name__=="__main__":
+    raise SystemExit(own(Path(sys.argv[1])))

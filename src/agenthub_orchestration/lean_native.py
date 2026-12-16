@@ -16,6 +16,7 @@ from .lean_catalog import Catalog, BUILTINS
 from .lean_verify import verify, _stop
 from .lean_skills import select_skills
 from .lean_schedule import DELAYS
+from .lean_lessons import lessons
 
 FLASH = "person-deepseek-v4-1-flash-261017"
 
@@ -257,7 +258,7 @@ def design_suite(pool, spec, visible, plan, boundary, limit, invoke, reserve):
         raise RuntimeError("reserve acceptance, implementation and review slots")
     prompt = (boundary + "你是独立验收工程师，只交付独立 C++17 程序 acceptance.cpp，带 main。"
               "你只看到旧版，新接口尚不存在。依据需求自行设计可复现的多维用例矩阵和独立判据，"
-              "覆盖正常、边界、状态转换和旧行为。验证状态保留时改变后续输入，确保能与清空状态的错误实现区分。禁止复制实现作判据或制造空用例。"
+              "覆盖正常、边界、状态转换和旧行为。禁止复制实现作判据或制造空用例。"
               "每个有实际断言的用例在执行后独占一行输出 AH_CASE id PASS 或 AH_CASE id FAIL，"
               "id 仅用英文数字及 ._- 且全局唯一，长度不超过80，失败也继续。全部通过返回0，"
               "否则返回1。不要依赖 assert（关闭断言）。至少 " + str(spec["min_cases"]) +
@@ -359,6 +360,9 @@ def execute(job, pool, files, hidden, invoke=None):
     guides = select_skills(job["goal"], "complex")
     if guides:
         brief["guidance"] = guides
+    experience = lessons(job["goal"])
+    if experience:
+        brief["engineering_checks"] = experience
     plan = json.dumps(brief, ensure_ascii=False)
     hints = job.get("exit_hints", {})
     if not isinstance(hints, dict) or any(not isinstance(v, str) or len(v)>300 for v in hints.values()):
@@ -521,7 +525,8 @@ def execute(job, pool, files, hidden, invoke=None):
                 compact = review_files(folder, visible, data)
                 atomic_write_json(folder/"module-evidence.json", dict(check=info, sha256=digest(data),
                                   inspected=bool(inspection), reviewed=True, repairs=idx, routes=pool.native_routes,
-                                  harness=job["harness"], differential=differential, compatibility=extra, matrix=matrix))
+                                  harness=job["harness"], differential=differential, compatibility=extra, matrix=matrix,
+                                  lessons=list(experience)))
                 report = dict(status="CHECK_EXIT_ZERO", outputs=files, reviewed=True, repairs=idx)
                 if matrix:
                     report.update(matrix_passed=matrix["total"], check_exit=info["exit_code"], **compact)

@@ -1,3 +1,11 @@
+在项目根写 UTF-8 job.json，Windows 执行一次 D:/AgentHub/AH.cmd job.json --limit 5，WSL 用 agenthub。默认豆包 DS Flash 实施与独立复核。只写需求和契约，验收细节交给独立 Worker。
+
+    {"goal":"目标","leader_plan":{"strategy":"关键接口","risks":"约束","acceptance":"公开构建测试命令"},"harness":"native","workers":["doubao-dsflash"],"native_timeout":540,"max_repairs":1,"tasks":{"a.hpp":"实施","test.cpp":"测试"},"read_files":["a.hpp"],"check":["程序","参数"],"worker_acceptance":{"min_cases":10,"check":["wsl.exe","--","bash","-c","g++ -std=c++17 -DNDEBUG -Iinclude acceptance.cpp -o ac && ./ac"]}}
+
+单头文件 C++17 功能需要独立矩阵时，优先精简 job.json，仅五键 {"preset":"cpp-header","goal":"契约","strategy":"主模型方案","header":"include/a.hpp","test":"tests/test_new.cpp"}。要求已有独立头文件和新测试路径，WSL g++，自动普通构建、UBSan 和至少 50 条隐藏用例。只需小改且本地可直接验证时优先直接做，避免委派成本超过实施。
+
+worker_acceptance 用于可独立编译的 C++ 模块。按需调整命令，不手写矩阵，不把 acceptance.cpp 放入 tasks。其他语言去掉该字段。仅用可信检查命令。等待摘要，不盯日志，不重复开单。中断 --resume run-编号。只在重大歧义、方案变更、额度耗尽、无法解决或不可逆决策时上报。有 first_read 时先看生产差异及摘要，必要时查完整 review.patch 和 module-evidence.json，无 first_read 则查完整差异，在授权范围合入 candidate 并复测。长日志用 AH.cmd check 程序 参数。
+
 自主巡检现有模块默认用 "harness":"native"、"inspect":true、"workers":["doubao-dsflash"]、"max_repairs":1，配 regression 和 --limit 5。只给范围、契约、公开命令、输出文件，勿提前指明缺陷。先确认原版全绿，随后独立 DS Flash 巡检会话只交付回归测试，旧版必须命中约定断言。如有独立兼容性用例，提供 compatibility_check 命令数组，按用例验证候选并用 exit_hints 返回脱敏故障类型，不只比较通过总数。另开 DS Flash 会话修复，冻结巡检测试，再次验证新旧版本并另开会话审查。NO_FINDING 表示未找到可证实问题，不代表模块无缺陷。仅返回一次摘要，终审优先看 review.patch，不能把阶段 Token 下降当成实际扣费降幅。
 
 需要显式混用原生客户端时，native_roles 按 plan（巡检）、complex（修复）、review（独立审查）指定 worker，workers 也须包含相应 ID。wb-cn-native、wb-intl-native 是 WorkBuddy 本地 CLI，与 cn-deepseek、intl-deepseek 文本通道独立。两端尚未通过原生登录实测，不默认启用。仅在重新验证成功后分配工程任务。禁止绕过登录或借用其他客户端身份。
