@@ -273,7 +273,9 @@ def normalize(raw: dict, *, project_root, project, moment):
 
     units_raw = spec.get("units")
     host_units = project.get("host_units")
-    plan = host_units or plan_goal(goal, project_root / project["content_root"])
+    plan = host_units
+    if not host_units and not project.get("repository_planning"):
+        plan = plan_goal(goal, project_root / project["content_root"])
     if plan is None and "units" not in spec:
         from agenthub_orchestration.repo_execution import repair_intent, compile_repair
         if repair_intent(goal):

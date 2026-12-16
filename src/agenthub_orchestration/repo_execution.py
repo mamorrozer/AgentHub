@@ -23,7 +23,9 @@ def deadline_policy(cfg, project_id, marker):
             live = json.loads(cfg.source_path.read_text(encoding="utf-8-sig"))
             if live["schema"] != cfg.raw["schema"] or live["projects"][project_id] != entry:
                 raise ValueError
-        seconds = entry.get("synthetic_deadline_seconds", None)
+        if entry.get("repository_planning") is True:
+            marker = dict(marker, repository_planning=True)
+        seconds = entry.get("synthetic_deadline_seconds")
         if seconds is None:
             return marker
         if type(seconds) is not int or not 1 <= seconds <= 86400:
@@ -52,7 +54,7 @@ def compile_repair(root: Path, goal: str):
             raise p.DraftError("REPOSITORY_INPUT", "unsupported path or changed input")
     probes = ["probe1", "probe2"][:len(pairs)]
     spec = dict(schema="agenthub.repo-repair/1", goal=goal, complexity=analysis["complexity"],
-                risk=analysis["risk"], acceptance=analysis["acceptance"],
+                risk=analysis["risk"], signals=analysis["signals"], acceptance=analysis["acceptance"],
                 waves=[probes, ["replan"], ["certify"]], pairs=pairs,
                 assignments={pair["source"]: probes[i % len(probes)] for i, pair in enumerate(pairs)},
                 analysis_sha256=p.sha256_text(p.canonical_json(analysis)))

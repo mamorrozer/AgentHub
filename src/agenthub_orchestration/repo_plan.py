@@ -130,6 +130,7 @@ def plan_repository(root: Path, goal: str, *, advisory=False) -> dict:
     modules = defaultdict(set)
     symbols = {}
     imports = {}
+    metrics = {}
     hashes = {}
     tests = set()
     # Local planning may index large test modules. Executable plans always
@@ -142,6 +143,15 @@ def plan_repository(root: Path, goal: str, *, advisory=False) -> dict:
         elif p.suffix == ".py":
             modules[_module(path)].add(path)
         hashes[path] = digest
+        if tree is not None:
+            nodes = list(ast.walk(tree))
+            metrics[path] = dict(
+                functions=sum(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) for n in nodes),
+                decisions=sum(isinstance(n, (ast.If, ast.IfExp, ast.For, ast.While,
+                                             ast.BoolOp, ast.ExceptHandler, ast.Match)) for n in nodes),
+                assertions=sum(isinstance(n, ast.Assert) or (
+                    isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                    and n.func.attr.startswith("assert")) for n in nodes))
         symbols[path] = {n.name.casefold() for n in tree.body if isinstance(
             n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))} if tree else set()
         imports[path] = set(_imports(path, tree)) if tree else set()
@@ -236,14 +246,25 @@ def plan_repository(root: Path, goal: str, *, advisory=False) -> dict:
     tasks.append(dict(id="review", depends_on=sorted(done), inputs=sorted(selected | set(all_tests)),
                       outputs=[], acceptance=acceptance))
     waves.append(["review"])
-    complexity = "high" if len(selected) > 5 or len(waves) > 3 or "dependency_cycle" in issues else (
-        "medium" if len(selected) > 1 or len(all_tests) > 1 else "low")
+    signals = dict(modules=len(selected), waves=len(waves), affected=len(affected),
+                   tests=len(all_tests),
+                   assertions=sum(metrics.get(p, {}).get("assertions", 0) for p in all_tests),
+                   decisions=sum(metrics.get(p, {}).get("decisions", 0) for p in selected),
+                   functions=sum(metrics.get(p, {}).get("functions", 0) for p in selected))
+    if (signals["modules"] > 5 or signals["waves"] > 3 or "dependency_cycle" in issues
+            or signals["decisions"] >= 12 or signals["affected"] > 12):
+        complexity = "high"
+    elif signals["modules"] > 1 or signals["tests"] > 1 or signals["decisions"] >= 3:
+        complexity = "medium"
+    else:
+        complexity = "low"
     risk = "high" if issues or not pairs else complexity
-    return dict(schema="agenthub.repository-plan/1", goal=goal, complexity=complexity, risk=risk,
+    return dict(schema="agenthub.repository-plan/1", goal=goal, complexity=complexity, risk=risk, signals=signals,
                 waves=waves, tasks=tasks, acceptance=acceptance, issues=sorted(issues),
                 inventory=dict(files=len(hashes), tests=len(tests), selected=sorted(selected),
                                hashes={p: hashes[p] for p in sorted(selected | set(all_tests))}),
                 repair_pairs=pairs)
+
 
 def main(argv=None):
     """Generate a non-authorizing plan from the current checkout."""

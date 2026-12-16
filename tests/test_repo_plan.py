@@ -104,3 +104,13 @@ class RepositoryPlanTests(unittest.TestCase):
         self.assertNotIn("src/two.py", plan["inventory"]["selected"])
         strict = plan_repository(self.root, "fix one.py tests")
         self.assertIn("unscanned_python", strict["issues"])
+
+    def test_complexity_uses_control_flow_and_affected_assertions(self):
+        self.pair("price")
+        simple = plan_repository(self.root, "fix price tests")
+        self.assertEqual(simple["complexity"], "low")
+        self.assertEqual(simple["signals"]["assertions"], 1)
+        self.pair("price", "\n".join(f"if x == {i}: pass" for i in range(12)))
+        complex_plan = plan_repository(self.root, "fix price tests")
+        self.assertEqual(complex_plan["complexity"], "high")
+        self.assertEqual(complex_plan["signals"]["decisions"], 12)
