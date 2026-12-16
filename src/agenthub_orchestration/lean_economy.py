@@ -31,6 +31,8 @@ def decide(spec, fallback, root):
     mode = "TEAM" if group == "multi" and not py else "SINGLE"
     if py:
         group="py-"+group
+    elif str(spec.get("test","")).endswith(".c"):
+        group="c11-"+group
     records = read_json(root/"economy.json", {})
     recent = [r for r in sorted(records.values(), key=lambda x:x["sequence"])
               if r["scope"] == group and r["mode"] == mode][-12:]
@@ -82,6 +84,8 @@ def learn(root, run_id, direct, delegated, result, accepted, *, takeover=False):
     scope=bucket(files,True)
     if job.get("language")=="python":
         scope="py-"+scope
+    elif job.get("language")=="c11":
+        scope="c11-"+scope
     def counters(arm):
         return {key:arm.get(key) for key in ("input_tokens","cached_input_tokens","output_tokens",
                                              "uncached_plus_output","seconds")}

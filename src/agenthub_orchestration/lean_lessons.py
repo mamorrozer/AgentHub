@@ -3,6 +3,8 @@ import re
 
 # Only rules with a local reproducer. Do not carry project names or source to other jobs.
 RULES = (
+    ("fragment", r"分片|重组|fragment|reassembl",
+     "验证乱序、重复和替换。构造校验和正确但元数据错误的帧，随后补齐原消息，核实内容与丢弃计数。"),
     ("state-transition", r"状态|切换|连续性|transition|retarget|调帧",
      "核验状态保留时改变后续输入，让预期与错误重置的结果可区分。"),
     ("layout", r"张量|轴序|布局|tensor|layout",

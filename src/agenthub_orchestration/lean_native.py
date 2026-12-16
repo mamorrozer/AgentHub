@@ -252,10 +252,48 @@ def review_files(folder, visible, data):
     return {}
 
 
+def project_checks(folder,job,visible,data,idx,files):
+    """Each local gate gets a fresh copy. Only explicitly mapped failures can request rework."""
+    passed=[]
+    for gate in job.get("local_checks",[]):
+        name=gate["name"]
+        key=f"project-{idx}-{name}"
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            work=Path(tmp)
+            materialize(work,{**visible,**data,**job["local_files"]})
+            report=verify(folder,work,key,gate["argv"],gate.get("timeout",90),{"local"},files)
+        code=report["exit_code"]
+        status=report["status"]
+        if code or status not in ("PASS","EXIT_ZERO"):
+            if code and status=="FAILED" and code==gate.get("repair_exit"):
+                return passed,dict(status="PROJECT_ASSERTION",gate=name,exit_code=code,hint=gate["hint"])
+            raise RuntimeError(f"project check {name} stopped: {status} exit {code}")
+        log=(folder/f"check-{key}.txt").read_text(encoding="utf8",errors="replace")
+        # A WSL UTF-16 diagnostic can leave a leading NUL on the first UTF-8 line.
+        if not any(line.lstrip("\x00")==gate["success"] for line in log.splitlines()):
+            raise RuntimeError(f"project check {name} missing success marker")
+        passed.append(name)
+    return passed,None
+
+
 def execute(job, pool, files, hidden, invoke=None):
     invoke = invoke or launch
     if not job.get("leader_plan") or not job.get("check") or job.get("managed"):
         raise ValueError("native requires local plan and independent check")
+    if job.get("local_checks") or job.get("local_files"):
+        if not job.get("local_checks") or job.get("mode")=="RESOLVE":
+            raise ValueError("invalid project check scope")
+        occupied={str(Path(n)).casefold() for n in [*files,*job.get("inputs",{})]}
+        for name in job.get("local_files",{}):
+            path=Path(name)
+            if (path.anchor or ":" in name or not path.name or ".." in path.parts or path.is_reserved()
+                    or any(part.endswith((" ",".")) for part in path.parts)
+                    or str(path).casefold() in occupied):
+                raise ValueError("invalid project check input")
+            occupied.add(str(path).casefold())
+        names=[g["name"] for g in job["local_checks"]]
+        if len(names)!=len(set(names)) or any(not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}",n) for n in names):
+            raise ValueError("invalid project check name")
     spec = job.get("worker_acceptance")
     if spec is not None:
         if (not isinstance(spec, dict) or type(spec.get("min_cases")) is not int
@@ -280,6 +318,11 @@ def execute(job, pool, files, hidden, invoke=None):
                 set(job.get("workers",[])) != {"doubao-dsflash",lean_mixed.CN,lean_mixed.INTL}):
             raise ValueError("mixed requires WB and Doubao with a blind matrix")
     single = job.get("mode") == "SINGLE"
+    c11=job.get("language")=="c11"
+    if c11 and (spec or job.get("mode") not in ("SINGLE","TEAM") or job.get("inspect")
+                or job.get("native_roles") or not job.get("baseline_test") or
+                (not single and set(job.get("workers",[]))!={"doubao-dsflash","cn-deepseek","intl-deepseek"})):
+        raise ValueError("invalid C11 worker team")
     external = job.get("external_verification",False)
     if type(external) is not bool or (external and not single):
         raise ValueError("external_verification requires SINGLE")
@@ -289,7 +332,7 @@ def execute(job, pool, files, hidden, invoke=None):
     pool.second_lane = single or mixed
     slots = 1 if single else 2
     roles = ({"complex"} if single else {"complex", "review"}) | ({"plan"} if job.get("inspect") or spec else set())
-    if mixed or dispute:
+    if mixed or dispute or c11:
         roles = {"complex"}
     selection = job.get("native_roles", {})
     if (not isinstance(selection, dict) or not set(selection) <= roles or
@@ -470,6 +513,16 @@ def execute(job, pool, files, hidden, invoke=None):
                 info = dict(status="COMPATIBILITY_FAILED", exit_code=extra["exit_code"])
         matrix = None
         findings = []
+        if passed and c11:
+            log=(folder/f"check-{idx}.txt").read_text(encoding="utf8",errors="replace")
+            if job.get("c11_symbol_gate"):
+                log=log.partition("AH_NEW_SUITE\n")[2]
+            matrix=case_report(log,10)
+            atomic_write_json(folder/f"matrix-{idx}.json",matrix)
+            passed=matrix["status"]=="PASS"
+            if not passed:
+                info=dict(status="C11_CHECKS_INVALID",exit_code=info["exit_code"],
+                          diagnostics=["Report at least 10 distinct AH_CASE <id> PASS lines and fail nonzero on errors"])
         if passed and suite:
             key = f"matrix-{idx}"
             with tempfile.TemporaryDirectory() as tmp:
@@ -501,6 +554,12 @@ def execute(job, pool, files, hidden, invoke=None):
             if not passed:
                 info = dict(status="WORKER_MATRIX_FAILED", exit_code=result["exit_code"],
                             failed=matrix["failed"], total=matrix["total"])
+        project_passed=[]
+        if passed and job.get("local_checks"):
+            project_passed,failure=project_checks(folder,job,visible,data,idx,files)
+            if failure:
+                passed=False
+                info=failure
         implementation = [dict(e, path=files[0]) for e in pool.events
                           if e["role"] == "complex" and e["status"] == "ok"]
         pool.schedule.verdict(implementation, str(idx), passed, files)
@@ -514,7 +573,8 @@ def execute(job, pool, files, hidden, invoke=None):
             review_file = folder/f"review-{idx}.json"
             if single:
                 answer = "PASS"  # Gate passed. The lead still owns review.
-            elif mixed:
+            elif mixed or c11:
+                from . import lean_mixed
                 row = lean_mixed.review(pool,brief,visible,data,suite)
                 atomic_write_json(review_file,row)
                 answer = "PASS" if row["verdict"]=="PASS" else "FIX "+row["reason"]
@@ -534,7 +594,7 @@ def execute(job, pool, files, hidden, invoke=None):
                 atomic_write_json(folder/"module-evidence.json", dict(check=info, sha256=digest(data),
                                   inspected=bool(inspection), reviewed=not single, repairs=idx, routes=pool.native_routes,
                                   harness=job["harness"], differential=differential, compatibility=extra, matrix=matrix,
-                                  lessons=list(experience), external_verification=external,
+                                  project_checks=project_passed, lessons=list(experience), external_verification=external,
                                   text_roles=[dict(role=e["role"],worker=e["worker"]) for e in pool.events
                                               if e.get("worker") and e["status"]=="ok"]))
                 report = dict(status="CHECK_EXIT_ZERO", outputs=files, reviewed=not single, repairs=idx)

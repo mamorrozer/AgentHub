@@ -1,3 +1,5 @@
+C11 复用 submit 简报，headers、sources 可含待新建路径，context 中只读 .c 参与链接，regression 和 test 均在 tests/ 下。先确认可用 WSL GCC。independent=true 由豆包实施和自测，WB DeepSeek Flash 独立审查。C11 主机通过不等于硬件验收。用户已授权的本地检查可用 --gates 配置路径接入，先确认命令、输入和退出码约定可信。检查与输入不发 Worker。仅明确约定的断言失败可触发预算内返工，成功须匹配整行标记。自动分流 DIRECT 时本地自行执行检查。详见 docs/lean-submit.md。
+
 submit 附录
 
 Python 仅支持现有源文件和标准库 unittest，默认 SINGLE 或 DIRECT。必须独立审查的 Python 任务用显式受控流程，不能降低要求。C++17 的 --mode mixed --reference 本地目录 适合有参考实现的独立验收。无参考且需要判定固定顺序 JSON 断言可用 --mode mixed --reconcile，已有争议矩阵用 --resolve acceptance.cpp --reconcile。仅在明确允许两路 WB 和豆包时使用，分别上限 8 / 5 次。SINGLE 的 --external-verification 仅约束提示。省略 --wait 只启动控制器，不承诺唤醒客户端。

@@ -1,4 +1,4 @@
-# Local C++17 and Python controller
+# Local C11, C++17 and Python controller
 
 For a Python job use the same submit command and a brief with existing
 Python sources, an existing unittest and a new test path. For example
@@ -170,3 +170,49 @@ corrected matrix, review and delivery checks remain mandatory for RESOLVE.
 Read dispute.json, votes.json and optional recheck.json for local diagnostics.
 An independent holdout remains valuable. See edge-vision-rtsp-cpp
 evidence/disputes for a recorded run and offline replay.
+
+
+## C11 host verification
+
+Use the same submit brief. Set test and regression to tests/*.c. Supply editable
+headers and sources with .h and .c suffixes, respectively. They may be new.
+Use context for frozen headers and C dependencies. Include roots and file
+parents are inferred. This profile is for heap-free embedded C built on WSL.
+It requires gcc, nm and awk. It checks allocation symbols on a relocatable
+production object, links the original and new suites separately and runs both
+with Werror, ASan and UBSan. The new test must emit at least ten distinct
+AH_CASE lines. Exit zero by itself cannot complete this check.
+
+SINGLE is the inexpensive option. Set independent=true for TEAM with a WB
+DeepSeek Flash code and test review after the local checks. The C tests
+belong to the implementer. A separate hidden verifier can use --gates.
+The cap is two launches for SINGLE or four for TEAM with one repair permitted.
+Hardware is marked NOT_RUN. See docs/evidence/c11 for the recorded experiment.
+
+## Local project checks
+
+Add `--gates checks.json` to a delegated submit command. Use only trusted
+local commands and scripts. The files and commands stay local, separate from
+Worker prompts and candidate outputs. Checks run on temporary copies, with the
+same OS permissions as the caller. DIRECT does not launch checks or workers.
+RESOLVE does not accept this option.
+
+```json
+{"files":["tests/oracle.py"],"checks":[{"name":"wire",
+ "argv":["wsl.exe","--exec","python3","tests/oracle.py"],
+ "success":"WIRE PASSED","repair_exit":22,"hint":"Recheck byte ordering",
+ "timeout":90}]}
+```
+
+Use a dedicated assertion exit and a short public hint together, or omit both.
+A zero exit must include the configured complete success line. The first
+mapped failure requests repair within the existing cap. Missing markers,
+unmapped exits and environment failures stop before review. A retry reruns the
+checks against the new candidate. Local inputs are frozen on submission.
+Keep the check files separate from sources and context. Check names and hints
+are public. Do not place private data there. No raw check output is forwarded.
+These checks protect hidden tests from routine context sharing, not from code
+executing on the host. Review the diff before application.
+
+The terminal receipt includes sum_seconds for Worker calls, verification copy
+and local check durations. Parallel times can overlap. Unknown timings are null.

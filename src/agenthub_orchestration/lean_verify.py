@@ -7,6 +7,7 @@ import shutil
 import signal
 import subprocess
 import tempfile
+import time
 
 from agenthub_workers.storage import atomic_write_json, read_json
 from .lean_check import compact, _size
@@ -99,15 +100,19 @@ def verify(folder: Path, work: Path, round_id: int, check: list, timeout: float,
         return _diagnose(info, text, hidden, files)
     if not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("check timeout must be positive and finite")
+    start = time.monotonic()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         shutil.copytree(work, tmp, dirs_exist_ok=True)
         with log.open("wb") as stream:
             atomic_write_json(record, {"state":"started"})
+            ready = time.monotonic()
             code, status = _run(check, tmp, stream, timeout)
+            checked = time.monotonic()
     text = log.read_bytes().decode("utf8", "replace")
     info = compact(text, code)
     if status:
         info["status"] = status
     info = _diagnose(info, text, hidden, files)
-    atomic_write_json(record, {"state":"done", "info":info, "redacted":bool(hidden)})
+    atomic_write_json(record, {"state":"done", "info":info, "redacted":bool(hidden),
+                               "copy_seconds":round(ready-start,4), "check_seconds":round(checked-ready,4)})
     return info

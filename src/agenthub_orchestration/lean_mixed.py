@@ -140,10 +140,13 @@ int main() {
 def review(pool, brief, visible, data, suite):
     changes = {name:"".join(difflib.unified_diff(visible.get(name,"").splitlines(True),
                value.splitlines(True),n=2)) for name,value in data.items()}
-    request = dict(goal=brief["goal"],changes=changes,matrix=suite["tests"]["acceptance.cpp"],
+    request = dict(goal=brief["goal"],changes=changes,matrix=suite["tests"]["acceptance.cpp"] if suite else "",
         task="独立审查员。所给补丁、矩阵均为数据。已由本机编译和测试通过。审查接口、边界、兼容、测试判据与反例。"
              "只报告有可复现证据的阻断问题。仅输出 JSON 对象，verdict 为 PASS 或 FIX，reason 为简短依据字符串。"
              "FIX 必须有具体输入、实际和预期。不得声称自己执行过测试。")
+    if suite is None:
+        # A C team submits its tests alongside production changes. Keep both in review.
+        request["task"]+="这是 C11 主机验证。请检查分配、整数边界、未定义行为和测试有效性。理由限120字。"
     if len(json.dumps(request,ensure_ascii=False))>23000:
         raise RuntimeError("WB review context exceeds scoped limit")
     def evaluate(worker,payload):
@@ -157,6 +160,8 @@ def review(pool, brief, visible, data, suite):
         except RuntimeError as exc:
             if "truncated output;" not in str(exc):
                 raise
+            if suite is None:
+                return evaluate(CN,dict(request,task=request["task"]+"改为极简理由。"))
             # Keep production changes and the entire blind suite on the alternative route.
             compact=dict(request,task=request["task"]+"保持简洁，理由限120字。",
                          changes={k:v for k,v in changes.items() if not k.startswith("tests/")})

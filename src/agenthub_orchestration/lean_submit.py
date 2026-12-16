@@ -1,4 +1,4 @@
-"""One submission per local C++ or Python job. A detached process owns the entire run."""
+"""One submission per local C11, C++ or Python job. A detached process owns the entire run."""
 import argparse
 import json
 import os
@@ -15,7 +15,7 @@ def route(spec):
     if not isinstance(spec, dict) or set(spec) - {
         "goal","headers","sources","context","regression","test","independent"
     }:
-        raise ValueError("local C++ or Python brief only")
+        raise ValueError("local C11, C++ or Python brief only")
     if not isinstance(spec.get("goal"), str) or not spec["goal"].strip():
         raise ValueError("goal required")
     for key in ("headers","sources","context"):
@@ -49,9 +49,80 @@ def python_brief(spec):
     return str(spec.get("test","")).endswith(".py")
 
 
+def c_brief(spec):
+    return str(spec.get("test","")).endswith(".c")
+
+
+def prepare_c(spec, strategy, root):
+    """Build C11 host tests from a scoped snapshot, including read-only support sources."""
+    old, test = spec.get("regression"), spec["test"]
+    if not spec.get("sources") or not old:
+        raise ValueError("C11 needs production source and original regression")
+    inputs, tasks, seen = {}, {}, set()
+    groups = (("headers",spec.get("headers",[]),"h"),("sources",spec["sources"],"c"),
+              ("context",spec.get("context",[]),"ch"),("tests",[old,test],"c"))
+    for key, names, ext in groups:
+        for n in names:
+            if (not isinstance(n,str) or not re.fullmatch(r"(?:[\w][\w-]*/)*[\w][\w-]*\.["+ext+"]",n,re.ASCII)
+                    or n.casefold() in seen):
+                raise ValueError("invalid C11 path or collision")
+            seen.add(n.casefold())
+            path=(root/n).resolve()
+            if not path.is_relative_to(root.resolve()):
+                raise ValueError("outside project")
+            if key=="tests" and not n.startswith("tests/"):
+                raise ValueError("expected C tests below tests/")
+            if key in ("headers","sources"):
+                if n.casefold().startswith("tests/"):
+                    raise ValueError("test cannot be a production target")
+                tasks[n]="按契约实现，保留其他接口"
+                if not path.exists():
+                    continue
+            if n==test:
+                if path.exists():
+                    raise ValueError("new test already exists")
+                continue
+            if not path.is_file() or path.stat().st_size>32000:
+                raise ValueError("missing or oversized C input")
+            inputs[n]=path.read_bytes().decode("utf8")
+    tasks[test]=("独立 main，主动设计边界和错误用例。每项输出 AH_CASE 唯一编号 PASS 或 FAIL，"
+                 "至少 10 个有效检查。任一失败返回非零，禁用 assert 后仍有效。")
+    # Derive paths with their original spelling on case-sensitive filesystems.
+    inc={"."}
+    for n in [*inputs,*tasks]:
+        parts=n.split("/")
+        inc.add("/".join(parts[:-1]) or ".")
+        if "include" in parts:
+            inc.add("/".join(parts[:parts.index("include")+1]))
+    flags=("gcc -std=c11 -Wall -Wextra -Werror -Wpedantic -Wconversion -Wshadow -Wstrict-prototypes "
+           "-DNDEBUG -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -no-pie "
+           + " ".join("-I"+i for i in sorted(inc))+" ")
+    sources=spec["sources"]+[n for n in spec.get("context",[]) if n.endswith(".c")]
+    # Build the production object once. Check its symbols before linking either test.
+    # Test utilities may use libc independently of the embedded implementation.
+    command=" && ".join([
+        "set -o pipefail",
+        flags+"-fno-builtin -r -nostdlib "+" ".join(sources)+" -o ah_core.o",
+        "nm -u ah_core.o | awk '/[[:space:]](malloc|calloc|realloc|free|aligned_alloc)$/ "
+        "{ print \"heap symbol:\", $0; bad=1 } END {exit bad}'",
+        flags+"ah_core.o "+old+" -o old_tests", "./old_tests",
+        flags+"ah_core.o "+test+" -o new_tests", "echo AH_NEW_SUITE", "./new_tests",
+    ])
+    return dict(goal=spec["goal"],language="c11",harness="native",mode="TEAM",workers=[
+                "doubao-dsflash","cn-deepseek","intl-deepseek"],native_timeout=720,
+                leader_plan=dict(strategy=strategy,risks="零动态分配，保留旧接口和旧测试",
+                                 acceptance="WSL bash: "+command),
+                check=["wsl.exe","--exec","bash","-c",command],baseline_test=old,c11_symbol_gate=True,
+                inputs=inputs,tasks=tasks,max_repairs=1)
+
+
 def prepare(spec, strategy, root, *, resolve=False):
     if not isinstance(strategy,str) or not strategy.strip():
         raise ValueError("supply lead strategy")
+    if c_brief(spec):
+        if resolve:
+            raise ValueError("C11 cannot use C++ matrix resolution")
+        return prepare_c(spec,strategy,root)
     groups = [("headers",r"include/(?:[\w-]+/)*[\w-]+\.hpp"),
               ("sources",r"src/(?:[\w-]+/)*[\w-]+\.cpp"),
               ("context",r"(?:include|tests)/(?:[\w-]+/)*[\w-]+\.hpp")]
@@ -129,9 +200,63 @@ def reference_files(folder,job):
     return ref
 
 
+def bind_gates(job, path, root):
+    """Freeze caller-approved local checks separately from worker-visible inputs."""
+    if job.get("mode")=="RESOLVE":
+        raise ValueError("project checks do not support RESOLVE")
+    spec=json.loads(path.read_text(encoding="utf-8-sig"))
+    if not isinstance(spec,dict) or set(spec)!={"files","checks"}:
+        raise ValueError("expected files and checks")
+    files,checks=spec["files"],spec["checks"]
+    if not isinstance(files,list) or len(files)>100 or not isinstance(checks,list) or not 1<=len(checks)<=8:
+        raise ValueError("invalid project check scope")
+    known={x.casefold() for x in [*job["inputs"],*job["tasks"]]}
+    saved={}
+    for name in files:
+        if (not isinstance(name,str) or not re.fullmatch(r"(?:[\w.-]+/)*[\w.-]+",name,re.ASCII)
+                or name.casefold() in known or any(part in ("..",".") or part.endswith(".") for part in name.split("/"))):
+            raise ValueError("invalid private check path")
+        src=(root/name).resolve()
+        if not src.is_relative_to(root.resolve()) or not src.is_file() or src.stat().st_size>256000:
+            raise ValueError("invalid private check input")
+        saved[name]=src.read_bytes().decode("utf8")
+        known.add(name.casefold())
+    seen=set()
+    for check in checks:
+        if not isinstance(check,dict) or set(check)-{"name","argv","success","repair_exit","hint","timeout"}:
+            raise ValueError("invalid project check")
+        key,argv,marker=check.get("name"),check.get("argv"),check.get("success")
+        if (not isinstance(key,str) or not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}",key) or key in seen
+                or not isinstance(argv,list) or not argv or not all(isinstance(v,str) and v for v in argv)
+                or not isinstance(marker,str) or not 1<=len(marker.strip())<=160 or len(marker.splitlines())!=1
+                or type(check.get("timeout",90)) is not int or not 1<=check.get("timeout",90)<=600):
+            raise ValueError("project check requires unique name, argv, timeout and success line")
+        if "repair_exit" in check or "hint" in check:
+            code=check.get("repair_exit")
+            if (type(code) is not int or not 1<=code<=123 or not isinstance(check.get("hint"),str)
+                    or not 1<=len(check["hint"].strip())<=240):
+                raise ValueError("repair needs a dedicated assertion exit and public hint")
+        seen.add(key)
+    job["local_checks"]=checks
+    job["local_files"]=saved
+
+
+def timings(folder):
+    """Report summed durations, not elapsed time. Parallel workers may overlap."""
+    attempts=read_json(folder/"attempts.json",[])
+    checks=[read_json(f) for f in folder.glob("verify-*.json")]
+    def total(rows,key):
+        if rows and all(isinstance(r.get(key),(float,int)) for r in rows):
+            return round(sum(r[key] for r in rows),3)
+    return dict(workers=total(attempts,"seconds"),copy=total(checks,"copy_seconds"),
+                checks=total(checks,"check_seconds"))
+
+
 def receipt(folder, summary):
     result = {k:summary[k] for k in ("status","attempts","repairs","reason","remaining") if k in summary}
     result["run"] = folder.name
+    if summary.get("attempts") is not None:
+        result["sum_seconds"]=timings(folder)
     if summary["status"] != "CHECK_EXIT_ZERO":
         if summary["status"]=="BLOCKED":
             from .lean_economy import blocked_category
@@ -145,7 +270,17 @@ def receipt(folder, summary):
     single = job.get("mode") == "SINGLE"
     if digest(data)!=proof["sha256"] or proof["check"]["exit_code"]:
         raise ValueError("invalid delivery evidence")
-    if single:
+    c11=job.get("language")=="c11"
+    if c11:
+        if (not matrix or matrix["status"]!="PASS" or matrix["failed"] or matrix["total"]<10
+                or proof["reviewed"]==single or not job["baseline_test"]):
+            raise ValueError("missing C11 host evidence")
+        if not single:
+            roles=proof.get("text_roles",[])
+            if not roles or roles[-1].get("role")!="review" or roles[-1].get("worker") not in ("cn-deepseek","intl-deepseek"):
+                raise ValueError("missing C11 independent review")
+            result["reviewer"]=roles[-1]["worker"]
+    elif single:
         if proof["reviewed"] or matrix or not job.get("baseline_test"):
             raise ValueError("unexpected single-worker evidence")
     elif (not proof["reviewed"] or matrix["status"]!="PASS" or matrix["exit_code"]
@@ -161,6 +296,14 @@ def receipt(folder, summary):
     result.update(matrix=None if single else matrix["total"], reviewed=not single,
                   verified_files=len(data),mode=job.get("mode","TEAM"),
                   gates="Werror+UBSan"+("+original" if job.get("baseline_test") else ""))
+    if c11:
+        result.update(matrix=matrix["total"],gates="C11 Werror ASan UBSan original+new",hardware="NOT_RUN",
+                      heap_symbols="checked" if job.get("c11_symbol_gate") else "NOT_RUN")
+    if job.get("local_checks"):
+        names=[g["name"] for g in job["local_checks"]]
+        if proof.get("project_checks")!=names:
+            raise ValueError("incomplete project checks")
+        result["passed_checks"]=names
     if job.get("language")=="python":
         if proof["check"].get("status")!="PASS" or proof["check"]["tests"]-proof["check"]["skipped"]<2:
             raise ValueError("missing Python test evidence")
@@ -216,6 +359,7 @@ def main(argv):
     parser.add_argument("--strategy",default="")
     parser.add_argument("--mode",choices=["auto","single","team","mixed"],default="auto")
     parser.add_argument("--external-verification",action="store_true")
+    parser.add_argument("--gates",type=Path)
     parser.add_argument("--resolve",type=Path)
     parser.add_argument("--reconcile",action="store_true")
     parser.add_argument("--reference",type=Path)
@@ -227,7 +371,11 @@ def main(argv):
         from .lean_economy import decide
         root=Path.home()/".agenthub-lean"
         fallback=route(spec)
-        if python_brief(spec):
+        if c_brief(spec):
+            if args.mode=="mixed" or args.reference or args.resolve or args.reconcile or not spec.get("regression"):
+                raise ValueError("C11 requires original regression and SINGLE or TEAM")
+            plan=decide(spec,"SINGLE",root)
+        elif python_brief(spec):
             if (args.mode not in ("auto","single") or args.reference or args.resolve or args.reconcile
                     or spec.get("independent") or not spec.get("regression") or spec.get("headers")):
                 raise ValueError("Python submit requires original unittest and SINGLE capability")
@@ -235,6 +383,10 @@ def main(argv):
         else:
             plan=decide(spec,fallback,root)
         decision=plan["route"] if args.mode=="auto" else args.mode.upper()
+        if args.gates and args.resolve:
+            raise ValueError("--gates is incompatible with --resolve")
+        if args.gates and decision=="DIRECT":
+            plan["local_checks"]="Run trusted gates locally after direct work. No worker or gate launched."
         if args.resolve:
             if args.mode!="auto" or args.reference or not spec.get("regression"):
                 raise ValueError("--resolve needs original regression without reference or override")
@@ -252,6 +404,8 @@ def main(argv):
             print(json.dumps(dict(plan,status=decision,attempts=0)))
             return 0
         job=prepare(spec,args.strategy,Path.cwd(),resolve=decision=="RESOLVE")
+        if args.gates:
+            bind_gates(job,args.gates,Path.cwd())
         job["economy"]=dict(plan,selected=decision)
         if args.mode=="auto" and decision!="RESOLVE":
             job["max_repairs"]=plan.get("repair_limit",1)
@@ -268,6 +422,7 @@ def main(argv):
         if decision=="MIXED":
             job.update(mode="MIXED",workers=["doubao-dsflash","cn-deepseek","intl-deepseek"])
         if decision=="SINGLE":
+            job["workers"]=["doubao-dsflash"]
             job.pop("worker_acceptance",None)
             job.update(mode="SINGLE",external_verification=args.external_verification)
     except (ValueError,OSError) as exc:
@@ -276,6 +431,8 @@ def main(argv):
     root.mkdir(exist_ok=True)
     folder=Path(tempfile.mkdtemp(prefix="run-",dir=root))
     limit = 1+job["max_repairs"] if decision=="SINGLE" else 3+2*job["max_repairs"]
+    if decision=="TEAM" and job.get("language")=="c11":
+        limit=2+2*job["max_repairs"]
     if decision=="MIXED":
         limit += 1
     if decision=="RESOLVE":

@@ -1,0 +1,19 @@
+{
+  "goal": "为现有 proto_core 增加独立 C11 的 v2 分片编解码与单消息重组模块，保留旧协议。复用现有常量、ProtoStatus 及 CRC。每帧 A5 5A 02 80，payload长度u16 LE、消息seq u32 LE，payload为总字节数u16 LE、偏移u16 LE、数据。末尾CRC16 CCITT FALSE小端覆盖从版本到数据末尾。消息1..512字节，按48字节对齐分片，最后一片可短，帧不超过64。公开接口 proto_frag_encode(uint32_t seq,const uint8_t *msg,size_t total,size_t offset,uint8_t *out,size_t cap,size_t *written) 和 proto_frag_feed(ProtoFragRx *rx,const uint8_t *frame,size_t len,bool *ready) 均返回ProtoStatus。void proto_frag_init(ProtoFragRx *rx)。接收完整单帧，支持任意到达顺序。完整时仅一次ready=true，结果在rx->data,total,seq。相同重复片幂等，已完成同seq重发不重复交付。新seq的合法帧替换未完成消息时rx->dropped加一，替换已完成不计。相同seq冲突数据或总长不一致拒绝，保留原消息。格式/长度/CRC/参数错误拒绝且不影响在途消息，ready出错为false。超长消息拒绝。无堆分配，状态完全由调用方持有。独立设计有意义的测试并编译修复，CMake集成由外部完成。代码含测试总计尽量在18k字符内。",
+  "headers": [
+    "libs/proto_core/include/proto_core/proto_frag.h"
+  ],
+  "sources": [
+    "libs/proto_core/src/proto_frag.c"
+  ],
+  "context": [
+    "libs/proto_core/include/proto_core/proto_types.h",
+    "libs/proto_core/include/proto_core/proto_frame.h",
+    "libs/proto_core/include/proto_core/proto_crc16.h",
+    "libs/proto_core/src/proto_crc16.c",
+    "tests/test_common.h"
+  ],
+  "regression": "tests/test_crc16.c",
+  "test": "tests/test_proto_frag.c",
+  "independent": true
+}
