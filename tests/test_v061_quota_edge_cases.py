@@ -140,8 +140,10 @@ class _TempRootMixin:
             cache.write_text(payload, encoding="utf-8")
         else:
             cache.write_text(json.dumps(payload), encoding="utf-8")
-        stamp = time.time() - age_seconds
-        os.utime(cache, (stamp, stamp))
+        # A float round trip through os.utime can move a zero-age fixture
+        # ahead of the clock by one or two Windows file ticks.
+        stamp_ns = time.time_ns() - round(age_seconds * 1_000_000_000)
+        os.utime(cache, ns=(stamp_ns, stamp_ns))
         return cache
 
 

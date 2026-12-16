@@ -332,7 +332,24 @@ class HostTeamTests(unittest.TestCase, E05Case):
         self.config.raw["projects"][self.project_id].pop("synthetic_team")
         self.config_path.write_text(json.dumps(self.config.raw))
         resume.touch()
-        view = self.wait(key, {"BLOCKED", "FAILED", "COMPLETED", "UNCERTAIN"})
+        # Engine publishes the marker first. While N02 is still RUNNING
+        # the only acceptable uncertainty is the blocked handoff itself.
+        deadline = time.monotonic() + 15
+        while True:
+            view = service.status(key)
+            # launch_id is recorded with the result, after the planner exits.
+            self.assertFalse(any(u["launch_id"] for u in view["units"] if u["unit_id"] != "plan"))
+            if view["task_state"] != "RUNNING":
+                break
+            if view["state"] == "UNCERTAIN":
+                self.assertEqual((view["terminal"] or {}).get("status"), "BLOCKED")
+                self.assertFalse(service.verify(key)["verified"])
+            else:
+                self.assertIn(view["state"], {"RUNNING", "BLOCKED"})
+            self.assertLess(time.monotonic(), deadline, view["state"])
+            time.sleep(.02)
+        self.assertEqual(view["task_state"], "FAILED")
+        self.assertEqual(view["terminal"]["status"], "BLOCKED")
         self.assertEqual(view["state"], "BLOCKED")
         self.assertEqual([u["unit_id"] for u in view["units"] if u["launch_id"]], ["plan"])
         self.assertFalse(service.verify(key)["verified"])
