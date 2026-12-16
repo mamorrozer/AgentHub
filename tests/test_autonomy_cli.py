@@ -72,3 +72,17 @@ class LocalGoalTests(unittest.TestCase):
         self.assertFalse(result["verified"])
         self.assertFalse(flag.exists())
         self.assertFalse(self.out.exists())
+
+    def test_copy_must_match_planner_even_if_checkout_was_restored(self):
+        from agenthub_orchestration.repo_execution import compile_repair
+        from n02.protocol import DraftError
+        import hashlib
+
+        goal = "fix failing tests"
+        snapshot = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in self.repo.iterdir()}
+        plan = compile_repair(self.repo, goal)
+        self.assertEqual(compile_repair(self.repo, goal, expected_hashes=snapshot), plan)
+        snapshot[self.source.name] = hashlib.sha256(b"different").hexdigest()
+        with self.assertRaises(DraftError) as err:
+            compile_repair(self.repo, goal, expected_hashes=snapshot)
+        self.assertEqual(err.exception.code, "SOURCE_CHANGED")

@@ -12,7 +12,7 @@ from tests.e05_harness import E05Case, ROOT
 class WaveRecoveryTests(unittest.TestCase, E05Case):
     setUp = E05Case.setup
 
-    def interrupted(self, *, gap=False, dependent=True):
+    def interrupted(self, *, gap=False, dependent=True, last=False):
         service = self.service()
         job = service.submit(self.job([
             self.unit("first"), self.unit("second", depends_on=["first"] if dependent else [])
@@ -25,13 +25,14 @@ import execution_supervisor as host
 orig = host.finish_step if GAP else host._record_unit_result
 def lose_process(*args, **kw):
     orig(*args, **kw)
-    os._exit(74)
+    if not LAST or args[2] == "second":
+        os._exit(74)
 if GAP:
     host.finish_step = lose_process
 else:
     host._record_unit_result = lose_process
 host.main()
-""".replace("GAP", str(gap))
+""".replace("GAP", str(gap)).replace("LAST", str(last))
         argv = self.supervisor_argv(lease=1)
         stopped = subprocess.run([argv[0], "-c", code, *argv[3:]], cwd=ROOT,
                                  env=self.env(), text=True, capture_output=True, timeout=30)
@@ -40,7 +41,7 @@ host.main()
         view = service.status(key)
         self.assertEqual(view["task_state"], "RUNNING")
         self.assertEqual(view["units"][0]["state"], "COMPLETED")
-        self.assertEqual(view["units"][1]["state"], "QUEUED")
+        self.assertEqual(view["units"][1]["state"], "COMPLETED" if last else "QUEUED")
         time.sleep(1.1)
         return key, view["units"][0]
 
@@ -81,4 +82,29 @@ host.main()
         self.assertEqual(view["state"], "BLOCKED")
         self.assertIsNone(view["units"][1]["launch_id"])
         self.assertEqual(view["units"][1]["reason_code"], "RECOVERY_EVIDENCE_INVALID")
+        self.assertFalse(self.service().verify(key)["verified"])
+
+    def test_final_wave_conflict_cannot_publish_success(self):
+        key, first = self.interrupted(last=True)
+        with closing(sqlite3.connect(self.plans)) as db:
+            db.execute("UPDATE plan_events SET detail=json_set(detail,'$.launch_id','changed') "
+                       "WHERE event='ASYNC_UNIT_RESULT' AND step_id='second'")
+            db.commit()
+        for _ in range(2):
+            view = self.resume(key)
+            self.assertEqual(view["state"], "UNCERTAIN")
+            self.assertEqual(view["units"][0], first)
+            self.assertFalse(self.service().verify(key)["verified"])
+
+    def test_final_wave_clean_receipts_allow_publication(self):
+        key, first = self.interrupted(last=True)
+        view = self.resume(key)
+        self.assertEqual(view["state"], "COMPLETED")
+        self.assertEqual(view["units"][0], first)
+        self.assertTrue(self.service().verify(key)["verified"])
+
+    def test_final_wave_input_drift_prevents_publication(self):
+        key, _ = self.interrupted(last=True)
+        (self.project / "files/input.txt").write_text("changed")
+        self.assertEqual(self.resume(key)["state"], "UNCERTAIN")
         self.assertFalse(self.service().verify(key)["verified"])

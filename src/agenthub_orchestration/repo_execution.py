@@ -35,7 +35,7 @@ def deadline_policy(cfg, project_id, marker):
         raise p.DraftError("REPOSITORY_POLICY", "host registration missing or changed") from exc
 
 
-def compile_repair(root: Path, goal: str):
+def compile_repair(root: Path, goal: str, *, expected_hashes=None):
     from n02.async_protocol import MAX_UNIT_INPUTS, MAX_PROMPT, repair_fingerprint
     try:
         analysis = plan_repository(root, goal)
@@ -52,6 +52,8 @@ def compile_repair(root: Path, goal: str):
         if (not re.fullmatch(r"(?:[A-Za-z_]\w*/)*[A-Za-z_]\w*\.py", name)
                 or p.scope_file(root, name)["sha256"] != analysis["inventory"]["hashes"][name]):
             raise p.DraftError("REPOSITORY_INPUT", "unsupported path or changed input")
+    if expected_hashes is not None and expected_hashes != analysis["inventory"]["hashes"]:
+        raise p.DraftError("SOURCE_CHANGED", "copied bytes differ from planned inputs")
     probes = ["probe1", "probe2"][:len(pairs)]
     spec = dict(schema="agenthub.repo-repair/1", goal=goal, complexity=analysis["complexity"],
                 risk=analysis["risk"], signals=analysis["signals"], acceptance=analysis["acceptance"],

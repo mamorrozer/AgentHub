@@ -83,7 +83,8 @@ def execute(repo, goal, output, report):
         if hashlib.sha256(data).hexdigest() != meta["sha256"]:
             raise client.GoalError("SOURCE_CHANGED")
         files[name] = data
-    if compile_repair(repo, goal) != plan:
+    copied = {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}
+    if compile_repair(repo, goal, expected_hashes=copied) != plan:
         raise client.GoalError("SOURCE_CHANGED")
     with tempfile.TemporaryDirectory(prefix="agenthub-offline-") as tmp:
         home = Path(tmp).resolve()

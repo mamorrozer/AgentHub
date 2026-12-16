@@ -437,7 +437,7 @@ def _write_result(root: Path, job_id: str, payload: dict) -> tuple[Path, str, in
     return target, protocol.sha256_text(text), len(text.encode("utf-8"))
 
 
-def finalize_job(c, plan_id: str, n02_store, cfg) -> dict | None:
+def finalize_job(c, plan_id: str, n02_store, cfg, *, recovery_error=None) -> dict | None:
     """Project a fully settled plan into one N02 terminal row, idempotently."""
     admission = None
     row = c.execute("SELECT detail FROM plan_events WHERE plan_id=? AND event=? "
@@ -490,6 +490,8 @@ def finalize_job(c, plan_id: str, n02_store, cfg) -> dict | None:
     else:
         overall = "FAILED"
 
+    if recovery_error:
+        overall = "UNCERTAIN"
     root = Path(cfg.data_root)
     result_payload = {
         "schema": "agenthub.async-job-result/1",
@@ -508,6 +510,8 @@ def finalize_job(c, plan_id: str, n02_store, cfg) -> dict | None:
         "replay": "FORBIDDEN",
         "at": protocol.now_utc().isoformat(timespec="milliseconds").replace("+00:00", "Z"),
     }
+    if recovery_error:
+        result_payload["recovery_error"] = recovery_error
     path, sha, size = _write_result(root, job_id, result_payload)
     terminal = {
         "status": overall,
@@ -595,7 +599,7 @@ def finalize_job(c, plan_id: str, n02_store, cfg) -> dict | None:
                          controller_status="ASYNC_COMPLETED", result=result)
     elif overall == "UNCERTAIN":
         n02_store.mark_uncertain(
-            job_id, reason="async supervisor lost the launch; no replay",
+            job_id, reason=recovery_error or "async supervisor lost the launch; no replay",
             controller_status="ASYNC_UNCERTAIN", actor="async-supervisor")
     else:
         n02_store.finish(job_id, state="FAILED",

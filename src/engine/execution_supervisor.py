@@ -751,7 +751,8 @@ def sweep_async(c, root, n02_store, cfg, lease=3,
             if async_execution.finalize_job(c, key, n02_store, cfg):
                 worked = True
             continue
-        if event(c, key, ASYNC_CANCEL):
+        finished = bool(steps) and all(step["status"] == "COMPLETED" for step in steps)
+        if not finished and event(c, key, ASYNC_CANCEL):
             # A queued job (or a wave boundary) that was cancelled before the
             # next process started.  Mark every unstarted unit explicitly so
             # finalize_job has one terminal event per unit.
@@ -785,6 +786,18 @@ def sweep_async(c, root, n02_store, cfg, lease=3,
                     verified = False
                 if not verified:
                     gate = {"ok": False, "code": "RECOVERY_EVIDENCE_INVALID"}
+            if finished:
+                # No pending unit remains to enforce the approval or report a
+                # refusal. Never derive success from unit projections alone.
+                if gate.get("ok"):
+                    gate = async_execution.approval.check_running_unit(
+                        cfg, n02_store, admission["job_id"])
+                if not gate.get("ok"):
+                    async_execution.finalize_job(
+                        c, key, n02_store, cfg,
+                        recovery_error=gate.get("code") or "RECOVERY_EVIDENCE_INVALID")
+                    worked = True
+                    continue
             if not gate.get("ok"):
                 status = "TIMEOUT" if gate.get("timeout") else "BLOCKED"
                 for unit in admission["units"]:
