@@ -14,7 +14,7 @@
   },
   "components": {
     "controller": {
-      "digest": "sha256:55c17fb05f6250c94b1ac3a525b390457cbab878a4bde396ccb84a2266500991",
+      "digest": "sha256:fcfb5293b56c91ff32e57d1884a63efb8933eeb5c443d33a790410d26e16ebb1",
       "entry": "src/personal/controller/mcp_server.py",
       "files": 13,
       "kind": "python",
@@ -26,9 +26,9 @@
       "version_source": "src/personal/controller/__init__.py:VERSION"
     },
     "engine": {
-      "digest": "sha256:b9c67d59d4727dfa169f824ad302523a3eafd35d4ae6747d68149342667569b6",
+      "digest": "sha256:d4947608b0610ba1dec7602ac9f61572949595327df20e8103e3f694f4ec5605",
       "entry": "src/engine/agenthub.py",
-      "files": 110,
+      "files": 114,
       "kind": "python",
       "module": "engine.agenthub",
       "path": "src/engine",
@@ -50,7 +50,7 @@
       "version_source": null
     },
     "l01": {
-      "digest": "sha256:14c14a9801d090438037f72be297a530f406e8c200d798b49f1d28fc8a9512fb",
+      "digest": "sha256:2d6e9f28ad90bc563cd13ad2ecbc3db7ccefd6669e0006ea88e99f77d047851c",
       "entry": "src/l01/bootstrap.py",
       "files": 18,
       "kind": "python",
@@ -110,9 +110,9 @@
       "version_source": "src/app/l05/l05_views.py:APP_VERSION"
     },
     "n02": {
-      "digest": "sha256:c9c411167e258f3a3133948c6e387f4ad5425793e42f8b814e59f3bdccbf1756",
+      "digest": "sha256:4f34f52ed0d7c4d647c57fe8215ce5038b3e5027ab5cf3445fa9cd743f3bbefa",
       "entry": "src/n02/cli.py",
-      "files": 12,
+      "files": 13,
       "kind": "python",
       "module": "n02",
       "path": "src/n02",
