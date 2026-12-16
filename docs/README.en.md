@@ -54,6 +54,8 @@ Start by replaying the failing input locally. Limit the proposed change to the t
 
 For a **matching candidate ZIP**, use CPython 3.12 x64 and Command Prompt. Historical releases differ. In a source checkout, secondary launchers live in `scripts/bin/`.
 
+For source checkouts, point your Worker MCP client to `scripts/bin/agenthub-mcp.cmd`. Windows packages retain the root launcher.
+
 ```bat
 install.cmd
 wizard.cmd --client local --mode offline --yes --data-root "%LOCALAPPDATA%\AgentHub\preview-data"

@@ -301,7 +301,7 @@ class AgentHubMcpTests(unittest.TestCase):
     def test_templates_skill_and_launcher_contracts(self):
         cfg = json.loads((ROOT / "config" / "templates" / "agenthub_mcp.mcp_config.json").read_text(encoding="utf-8"))
         self.assertIn("agenthub", cfg["mcpServers"])
-        self.assertIn("agenthub-mcp.cmd", cfg["mcpServers"]["agenthub"]["command"])
+        self.assertEqual("<AGENTHUB_ROOT>/scripts/bin/agenthub-mcp.cmd", cfg["mcpServers"]["agenthub"]["command"])
 
         skill_text = (ROOT / "adapters" / "antigravity" / "configs" / "skills" / "agenthub-cross-review" / "SKILL.md").read_text(
             encoding="utf-8"
@@ -309,7 +309,7 @@ class AgentHubMcpTests(unittest.TestCase):
         self.assertTrue(skill_text.startswith("---\nname: agenthub-cross-review\n"))
         self.assertIn("ah_review_git_diff", skill_text)
 
-        cmd_text = (ROOT / "agenthub-mcp.cmd").read_text(encoding="utf-8")
+        cmd_text = (ROOT / "scripts" / "bin" / "agenthub-mcp.cmd").read_text(encoding="utf-8")
         self.assertIn('"%PYEXE%" -B -X utf8 -m agenthub_workers.agenthub_mcp %*', cmd_text)
 
 

@@ -6,7 +6,7 @@ Codex、AGY（Antigravity）与 Claude Code 可互换担任 AgentHub **主控（
 
 - **主控（Leader）**：Codex / AGY / Claude，负责任务拆解、DAG 编排与结果核验。
 - **Agent Runtime**：两套独立 MCP 服务与 Local/Worker 执行环境：
-  - **Worker MCP（`ah_*`）**：`<AGENTHUB_ROOT>/agenthub-mcp.cmd`（`python -m agenthub_workers.agenthub_mcp`，9 个工具），轻量调用入口。
+  - **Worker MCP（`ah_*`）**：`<AGENTHUB_ROOT>/scripts/bin/agenthub-mcp.cmd`（`python -m agenthub_workers.agenthub_mcp`，工具以 tools/list 为准），轻量调用入口。
   - **Controller MCP（`agenthub_*`）**：`<AGENTHUB_ROOT>/personal/controller/mcp_server.py`（21 个工具，`AGENTHUB_MCP_PROFILE=readonly` 时 13 个），完整治理入口。
 - **Model Service**：`Neon`（AGY 自动默认）、`Carbon`（禁止自动 fallback/escalate）、`Codex`、`DeepSeek` 等。
 - **Channel**：MCP（`2025-06-18`）、CLI 或 Host/Broker 调度通道。
@@ -20,7 +20,7 @@ Codex、AGY（Antigravity）与 Claude Code 可互换担任 AgentHub **主控（
 
 ## 轻量调用入口、完整治理入口与未来统一协议
 
-- **`ah_*`（Worker MCP 轻量调用入口）**：提供 `ah_status`、`ah_authorize_check`、`ah_run_local_check`、`ah_review_git_diff`、`ah_read_review_report`、`ah_dispatch_task`、`ah_parallel_dispatch`、`ah_workflow_run`、`ah_task_status`（共 9 个工具）。适用于低风险、只读、代码审查或单模块叶节点任务，但**不绕过** `trust-root`、owner 审批、额度或 `Host/Broker` 权限门控。
+- **`ah_*`（Worker MCP 轻量调用入口）**：提供 `ah_status`、`ah_authorize_check`、`ah_run_local_check`、`ah_review_git_diff`、`ah_read_review_report`、`ah_dispatch_task`、`ah_parallel_dispatch`、`ah_workflow_run`、`ah_task_status`（共 工具以 tools/list 为准）。适用于低风险、只读、代码审查或单模块叶节点任务，但**不绕过** `trust-root`、owner 审批、额度或 `Host/Broker` 权限门控。
 - **`agenthub_*`（Controller MCP 完整治理入口）**：提供 `agenthub_list_projects`、`agenthub_read_project`、`agenthub_create_task`、`agenthub_dispatch_batch`、`agenthub_get_status`、`agenthub_get_status_batch`、`agenthub_get_artifacts`、`agenthub_get_execution_evidence`、`agenthub_cancel`、`agenthub_resume`、`agenthub_reconcile`、`agenthub_summarize`、`agenthub_sessions`、`agenthub_memory_handoff`、`agenthub_client_capabilities`、`agenthub_project_init`、`agenthub_project_locate`、`agenthub_project_identity`、`agenthub_project_register`、`agenthub_project_migrate`、`agenthub_read_memory`（共 21 个工具）。适用于高风险、长任务、写文件、并行 DAG、状态恢复与生产执行治理。
 - **`Agent Task Contract` 与 `OrchestrationRouter` 现状声明**：`Agent Task Contract` 是规划中供 `ah_*` 与 `agenthub_*` 两层未来共用的统一任务协议；**目前 `OrchestrationRouter` 尚未接入这两个真实入口**，两套 MCP 入口在运行时仍互相独立。切勿将规划中的目标架构描述为当前已完成的运行时能力。
 - **安全与路由约束**：

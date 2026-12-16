@@ -54,6 +54,8 @@
 
 以下命令适用于**对应版本的候选 ZIP**，需要 CPython 3.12 x64 和 Windows 命令提示符。历史下载版本有差异。源码仓库的辅助命令位于 `scripts/bin/`。
 
+从旧源码升级时，将 Worker MCP 客户端的启动路径更新为 `scripts/bin/agenthub-mcp.cmd`。Windows 发布包保留根目录入口。
+
 ```bat
 install.cmd
 wizard.cmd --client local --mode offline --yes --data-root "%LOCALAPPDATA%\AgentHub\preview-data"

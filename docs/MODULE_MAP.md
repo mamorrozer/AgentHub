@@ -1,6 +1,6 @@
 # AgentHub repository map
 
-## 1. Repository root (21 entries)
+## 1. Repository root (20 entries)
 
 ### Directories (10)
 | Directory | Purpose |
@@ -16,11 +16,11 @@
 | `ui/` | Unified 8-view console frontend + `ui/devops/` static UI |
 | `wheels/` | Pinned offline Python wheels (`cryptography`, `cffi`, `pycparser`) |
 
-### Root Files (11)
+### Root Files (10)
 - **GitHub Landing & Governance**: `README.md`, `AGENTS.md`, `LICENSE`, `.gitignore`
 - **Identity & Dependencies**: `VERSION.json`, `requirements.lock`
 - **Python Authorities & Bootstrap**: `agenthub_data_root.py` (W06 single data-root authority anchored at install root), `sitecustomize.py` (automatic `sys.path` bootstrap for `src/` and `adapters/*/src`, preserving cross-version shadow detection)
-- **Headline Windows Launchers**: `install.cmd`, `start.cmd`, `agenthub-mcp.cmd` (15 secondary launchers live in `scripts/bin/*.cmd`; `build_release.py` materializes thin root forwarding `.cmd` shims in release ZIPs for 100% installed-copy backward compatibility)
+- **Headline Windows Launchers**: `install.cmd`, `start.cmd` (16 secondary launchers including `agenthub-mcp.cmd` live in `scripts/bin/*.cmd`; `build_release.py` materializes thin root forwarding `.cmd` shims in release ZIPs for 100% installed-copy backward compatibility)
 
 ---
 

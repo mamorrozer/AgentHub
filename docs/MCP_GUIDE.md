@@ -1,6 +1,8 @@
-# AgentHub MCP 工具指南（Worker MCP `agenthub-mcp` / 9 工具）
+# AgentHub MCP 工具指南（Worker MCP `agenthub-mcp` / 原有 9 项工具详解）
 
-本文件只描述**当前源码真实实现**的 MCP 服务：`agenthub-mcp`（`SERVER_INFO.version = 0.6.0-cost-router`），
+> **源码接入**　客户端的 command 请指向 `<AGENTHUB_ROOT>/scripts/bin/agenthub-mcp.cmd`。从旧源码升级时需更新这一项。Windows 发布包仍提供根目录入口。工具清单以当前服务的 `tools/list` 为准，下文为早期预览版本记录。
+
+以下记录对应早期预览版的 MCP 服务：`agenthub-mcp`（`SERVER_INFO.version = 0.6.0-cost-router`），
 协议版本 `2025-06-18`，同时接受 `2024-11-05` / `2025-03-26` / `2025-11-25` 的 `initialize`。
 
 事实来源（修改本文件前请先核对这三处，不要以旧文档为准）：
@@ -46,7 +48,7 @@ agenthub-mcp.cmd
 {
   "mcpServers": {
     "agenthub": {
-      "command": "<AGENTHUB_ROOT>\\agenthub-mcp.cmd",
+      "command": "<AGENTHUB_ROOT>\\scripts\\bin\\agenthub-mcp.cmd",
       "args": [],
       "env": { "AGENTHUB_DATA_DIR": "<DATA_ROOT>" }
     }

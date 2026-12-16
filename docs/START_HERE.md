@@ -1,6 +1,6 @@
 # AgentHub v0.6.1-preview · 预览候选（MIT）
 
-基于 v0.4.x–v0.6.0 集成演进，当前版本采用 MIT 协议，提供 9 工具 MCP 矩阵、成本感知自动路由、worktree 并行派单，以及只读的 `agy_quota` 余量采集。
+基于 v0.4.x–v0.6.0 集成演进，当前版本采用 MIT 协议，提供 19 个 Worker MCP 工具、成本感知自动路由、worktree 并行派单，以及只读的 `agy_quota` 余量采集。
 
 额度姿态目前只是**建议**：Gemini 池剩余低于 30% / 20% 时，输出里只多出 `quota_mode` = `THIN_HUB` / `RECOVERY` 与 `thin_hub_recommended=true`，不会自动降级模型、裁剪上下文或暂停派单。真正阻断的只有 `ADVISOR_QUOTA_CIRCUIT_OPEN`（`antigravity-cli` 通道、Claude 池 < 30%，需 `force_override` 才放行）和 `REWORK_CIRCUIT_BREAKER`（异步工作流返工达 3 轮后交回人工）。
 
@@ -71,7 +71,7 @@ Set-Location $ROOT
 
 设置页显示真实 build ID（以 `VERSION.json` 为准）、程序根与当前数据根。MCP、CLI、Panel 读同一个 `project_id`：S03 导入时把 S03 的 id 直接写进身份注册表，不再二次生成。
 
-MCP 客户端接入根目录 `agenthub-mcp.cmd`（Worker MCP）后有 9 个 `ah_*` 工具：`ah_status`、`ah_authorize_check`、`ah_run_local_check`、`ah_review_git_diff`、`ah_read_review_report`、`ah_dispatch_task`、`ah_parallel_dispatch`、`ah_workflow_run`、`ah_task_status`。它不是 `src/personal/controller/mcp_server.py`（Controller MCP，`agenthub_*` 项目/任务/状态工具，接入见 `docs/MCP_GUIDE.md`）。各自作用与模型调用次数见同目录 `README.md` 的「MCP 工具（9 个）」一节。
+源码客户端使用 `scripts/bin/agenthub-mcp.cmd`。Windows 发布包还可使用根目录的同名入口。当前 Worker MCP 返回 19 个工具，涵盖资源查询、本机检查、派单、复核和后台任务管理。请通过 `tools/list` 核对所装版本。Controller MCP 是独立服务，详见 [接入指南](AGENT_INTEGRATION_GUIDE.md)。
 
 ## 7. 本地真实路径（无网页旁路）
 

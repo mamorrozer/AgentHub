@@ -253,7 +253,7 @@ flowchart LR
 
 | 阶段 | 主题 | 内容 | 进入条件 |
 | --- | --- | --- | --- |
-| 当前 · 0.6.1-preview | 能力口径统一 | 9 工具 MCP 矩阵、成本感知路由、worktree 并行派单、真实额度观测与两条熔断 | 本文件与首页表述一致，且不越过已验证边界 |
+| 当前 · 0.6.1-preview | 能力口径统一 | 19 个 Worker MCP 工具、成本感知路由、worktree 并行派单、真实额度观测与两条熔断 | 本文件与首页表述一致，且不越过已验证边界 |
 | 下一步 · 候选轮 | 真实模型链路 | 在授权预算与真实 TTY 下跑通 Worker 派单 → 回归 → 候选分支的完整链路，并把结果写进交付报告 | 用户逐项批准预算并在真实终端确认；失败与截断路径同时留证 |
 | 之后 · 候选轮 | 宿主与隔离 | 部署 Production Host（独立 SID / AppContainer / 签名 launch fact），跑通 canary 资格；Windows VM 与真实浏览器隔离 | `PRODUCTION_HOST_BROKER_ABSENT` 消除，`REAL_LOW_PRIVILEGE` 由 `BLOCKED` 转为实测 PASS |
 | 再评估 | 多客户端编排 | 自动派单、异步回调、跨会话协作等编排能力 | 先有客户端侧的回调通道与权限模型，再谈无人值守 |
@@ -269,4 +269,4 @@ flowchart LR
 .\agenthub.cmd where
 ```
 
-MCP 侧先接根目录 `agenthub-mcp.cmd`（Worker MCP），再按需接 `personal/controller/mcp_server.py`（Controller MCP）；两者不要混用，参数与工具前缀都不同。安装步骤见 [快速开始](START_HERE.md)，验收证据索引见 [TEST_EVIDENCE](TEST_EVIDENCE.md)。
+MCP 侧先接`scripts/bin/agenthub-mcp.cmd`（Worker MCP），再按需接 `personal/controller/mcp_server.py`（Controller MCP）；两者不要混用，参数与工具前缀都不同。安装步骤见 [快速开始](START_HERE.md)，验收证据索引见 [TEST_EVIDENCE](TEST_EVIDENCE.md)。

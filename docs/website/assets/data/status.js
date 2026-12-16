@@ -7,9 +7,7 @@ window.AGENTHUB_STATUS = {
     "migration_cases": "21/21",
     "test_files": 151,
     "test_functions": 1525,
-    "worker_model_tools": 4,
-    "worker_tools": 9,
-    "worker_zero_token_tools": 5
+    "worker_tools": 19
   },
   "demo": {
     "available": false,
