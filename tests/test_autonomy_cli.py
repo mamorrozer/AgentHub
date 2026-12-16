@@ -86,3 +86,34 @@ class LocalGoalTests(unittest.TestCase):
         with self.assertRaises(DraftError) as err:
             compile_repair(self.repo, goal, expected_hashes=snapshot)
         self.assertEqual(err.exception.code, "SOURCE_CHANGED")
+
+    def test_multiple_suites_share_one_assignment_and_disambiguate(self):
+        extra = self.repo / "test_limits.py"
+        # The middle inputs alone do not constrain both endpoints.
+        (self.repo / "test_range_check.py").write_bytes(
+            b"from range_check import inside\nassert inside(2) == True\nassert inside(3) == True\n")
+        extra.write_bytes(
+            b"from range_check import inside\ndef test_limits():\n"
+            b"    assert inside(0) == False\n    assert inside(1) == True\n"
+            b"    assert inside(4) == True\n    assert inside(5) == False\n")
+        rc, report = self.run_cli("fix failing tests for range_check.py")
+        self.assertEqual(rc, 0, report)
+        self.assertEqual(report["launches"], 3)
+        self.assertEqual(report["cases"], 6)
+        with ZipFile(self.out) as z:
+            review = json.loads(z.read("artifacts/certify/review.json"))
+            rows = review["after"]["range_check.py"]
+            self.assertEqual([r["test"] for r in rows],
+                             ["test_limits.py"]*4 + ["test_range_check.py"]*2)
+            with ZipFile(io.BytesIO(z.read("artifacts/certify/candidate.zip"))) as candidate:
+                self.assertEqual(candidate.read(extra.name), extra.read_bytes())
+
+    def test_conflicting_suites_run_but_cannot_publish(self):
+        (self.repo / "test_policy.py").write_bytes(
+            b"from range_check import inside\nassert inside(1) == False\nassert inside(3) == True\n")
+        rc, report = self.run_cli("fix failing tests")
+        self.assertEqual(rc, 1)
+        self.assertEqual(report["state"], "FAILED")
+        self.assertGreaterEqual(report["launches"], 1)
+        self.assertFalse(report["verified"])
+        self.assertFalse(self.out.exists())

@@ -11,10 +11,16 @@ from repair_goal import encode, require
 
 
 def check(kind, source, tests, module, review=False):
-    if kind == "arithmetic":
-        return arithmetic.outcomes(source, tests, module,
-                                   arithmetic.replay if review else arithmetic.evaluate)
-    return semantic.outcomes(source, tests, module, review=review)
+    rows = []
+    for path, suite in tests.items():
+        if kind == "arithmetic":
+            cases = arithmetic.outcomes(source, suite, module,
+                                        arithmetic.replay if review else arithmetic.evaluate)
+        else:
+            cases = semantic.outcomes(source, suite, module, review=review)
+        rows.extend(dict(row, test=path) for row in cases)
+        require(len(rows) <= 64, "combined module case budget exceeded")
+    return rows
 
 
 def classify(source, tests, module, review):
@@ -32,7 +38,17 @@ def allowed(kind, source, data, strategy):
 
 def solve(kind, source, tests, module, strategy):
     solver = arithmetic if kind == "arithmetic" else semantic
-    return solver.propose(source, tests, module, strategy)
+    # Only the intersection of all suites can establish a unique repair.
+    match = None
+    for candidate in solver.variants(source, strategy):
+        try:
+            rows = check(kind, candidate, tests, module)
+        except (SyntaxError, ValueError):
+            continue
+        if all(row["passed"] for row in rows):
+            require(match is None or candidate == match, "ambiguous repair for " + module)
+            match = candidate
+    return match
 
 
 def execute(request, root):
@@ -43,16 +59,20 @@ def execute(request, root):
         data = (root / "inputs" / item["path"]).read_bytes()
         require(sha256(data).hexdigest() == item["sha256"], "input drift")
         files[item["path"]] = data
-    tests = {p["source"]: p["test"] for p in plan["pairs"]}
+    tests = {}
+    for pair in plan["pairs"]:
+        path = pair["test"]
+        tests.setdefault(pair["source"], {})[path] = files[path]
     owners = plan["assignments"]
-    require(set(tests) == set(owners) and set(files) == set(tests) | set(tests.values()),
+    suites = {pair["test"] for pair in plan["pairs"]}
+    require(set(tests) == set(owners) and set(files) == set(tests) | suites,
             "incomplete repository snapshot")
     role = request["unit_id"]
     probes = plan["waves"][0]
 
     def context(name):
         module = name.removeprefix("src/")[:-3].replace("/", ".")
-        return files[name], files[tests[name]], module
+        return files[name], tests[name], module
 
     if role in probes:
         attempts = {}

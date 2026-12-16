@@ -43,22 +43,23 @@ def compile_repair(root: Path, goal: str, *, expected_hashes=None):
         raise p.DraftError("REPOSITORY_SCAN", str(exc)) from exc
     pairs = analysis["repair_pairs"]
     paths = sorted({name for pair in pairs for name in pair.values()})
+    sources = sorted({pair["source"] for pair in pairs})
     if (not pairs or analysis["issues"] or len(paths) > MAX_UNIT_INPUTS
-            or len(paths) != len(pairs)*2 or len(analysis["waves"]) != 2
+            or len(paths) != len(sources) + len(pairs) or len(analysis["waves"]) != 2
             or sorted(analysis["inventory"]["hashes"]) != paths):
         raise p.DraftError("REPOSITORY_SCOPE",
-                           "need independent, fully mapped Python modules with one test file each")
+                           "need independent Python modules with all test files mapped")
     for name in paths:
         if (not re.fullmatch(r"(?:[A-Za-z_]\w*/)*[A-Za-z_]\w*\.py", name)
                 or p.scope_file(root, name)["sha256"] != analysis["inventory"]["hashes"][name]):
             raise p.DraftError("REPOSITORY_INPUT", "unsupported path or changed input")
     if expected_hashes is not None and expected_hashes != analysis["inventory"]["hashes"]:
         raise p.DraftError("SOURCE_CHANGED", "copied bytes differ from planned inputs")
-    probes = ["probe1", "probe2"][:len(pairs)]
+    probes = ["probe1", "probe2"][:len(sources)]
     spec = dict(schema="agenthub.repo-repair/1", goal=goal, complexity=analysis["complexity"],
                 risk=analysis["risk"], signals=analysis["signals"], acceptance=analysis["acceptance"],
                 waves=[probes, ["replan"], ["certify"]], pairs=pairs,
-                assignments={pair["source"]: probes[i % len(probes)] for i, pair in enumerate(pairs)},
+                assignments={name: probes[i % len(probes)] for i, name in enumerate(sources)},
                 analysis_sha256=p.sha256_text(p.canonical_json(analysis)))
     prompt = p.canonical_json(spec) + " [" + repair_fingerprint(repository=True) + "]"
     if len(prompt) > MAX_PROMPT:
