@@ -485,10 +485,15 @@ def _recover_wave(c, key, owner, admission, root):
     outcome, published bytes and launch accounting before scheduling new work.
     """
     import async_execution
+    from agenthub_orchestration.async_jobs import digest
 
     with locked(c):
         plan = store._assert_scheduler_fence(c, key, dict(owner, attempt_id=None))
+        if plan["plan_sha256"] != digest(admission):
+            return False
         steps = store.all_steps(c, key)
+        if {step["step_id"] for step in steps} != {u["unit_id"] for u in admission["units"]}:
+            return False
         if plan["launches_reserved"] or any(
                 step["launches_reserved"] or step["status"] in ("RUNNING", "UNCERTAIN")
                 for step in steps):
@@ -789,6 +794,8 @@ def sweep_async(c, root, n02_store, cfg, lease=3,
             if finished:
                 # No pending unit remains to enforce the approval or report a
                 # refusal. Never derive success from unit projections alone.
+                if gate.get("ok") and time.time() >= admission["deadline_at"]:
+                    gate = {"ok": False, "code": "RECOVERY_DEADLINE_EXPIRED"}
                 if gate.get("ok"):
                     gate = async_execution.approval.check_running_unit(
                         cfg, n02_store, admission["job_id"])

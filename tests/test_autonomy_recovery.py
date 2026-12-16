@@ -108,3 +108,32 @@ host.main()
         (self.project / "files/input.txt").write_text("changed")
         self.assertEqual(self.resume(key)["state"], "UNCERTAIN")
         self.assertFalse(self.service().verify(key)["verified"])
+
+    def test_recovery_requires_original_plan_hash_before_next_launch(self):
+        key, first = self.interrupted()
+        with closing(sqlite3.connect(self.plans)) as db:
+            db.execute("UPDATE plans SET plan_sha256=?", ("0"*64,))
+            db.commit()
+        view = self.resume(key)
+        self.assertEqual(view["state"], "BLOCKED")
+        self.assertEqual(first, view["units"][0])
+        self.assertIsNone(view["units"][1]["launch_id"])
+        self.assertFalse(self.service().verify(key)["verified"])
+
+    def test_final_wave_expired_deadline_requires_reconciliation(self):
+        key, _ = self.interrupted(last=True)
+        argv = self.supervisor_argv(lease=1)
+        code = """
+import time,sys
+sys.path.insert(0,'src/engine')
+import execution_supervisor as host
+clock = time.time
+time.time = lambda: clock() + 180
+host.main()
+"""
+        run = subprocess.run([argv[0], "-c", code, *argv[3:]], cwd=ROOT,
+                             env=self.env(), capture_output=True, timeout=30)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        view = self.service().status(key)
+        self.assertEqual(view["state"], "UNCERTAIN")
+        self.assertFalse(self.service().verify(key)["verified"])
