@@ -100,6 +100,7 @@ class E05Case:
         env.pop("AGENTHUB_DATA_DIR", None)
         env["AGENTHUB_N02_CONFIG"] = str(self.config_path)
         env["AGENTHUB_JOB_DATA_ROOT"] = str(self.root)
+        env["AGENTHUB_TEST_DATA_ROOT"] = str(self.root / "test-runtime")
         env["AGENTHUB_JOB_MODE"] = "queued"
         env["AGENTHUB_ASYNC_EXECUTION"] = "synthetic"
         env.update({key: str(value) for key, value in extra.items()})
@@ -133,9 +134,9 @@ class E05Case:
 
     def mcp_process(self, module, env=None):
         return subprocess.Popen([PYTHON, "-m", module], cwd=str(ROOT),
-                                env=env or self.env(), stdin=subprocess.PIPE,
+                                env=dict(env or self.env(), PYTHONIOENCODING="utf-8"), stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                text=True, bufsize=1)
+                                text=True, encoding="utf-8", bufsize=1)
 
     def rpc(self, proc, method, params=None, req_id=1):
         message = {"jsonrpc": "2.0", "id": req_id, "method": method}

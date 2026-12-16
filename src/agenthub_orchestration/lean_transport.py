@@ -1,0 +1,138 @@
+"""Text-only, one-attempt transports for the local economy worker."""
+import http.client
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+import time
+
+
+class TransportError(Exception):
+    def __init__(self, code):
+        self.code = code
+        super().__init__(code)
+
+
+def _error(value):
+    message = str(value).lower()
+    if "providermodelnotfounderror" in message:
+        return TransportError("model_not_found")
+    if re.search(r"\b429\b|quota|rate.limit|free usage limit|too many requests|限流|额度不足", message):
+        return TransportError("429")
+    if re.search(r"\b(401|403)\b|unauthorized|authentication|unauthenticated", message):
+        return TransportError("auth")
+    return TransportError("unavailable")
+
+
+def _decode(body):
+    text = body.decode("utf-8-sig").strip()
+    stream = text.startswith(("data:", "event:", ":"))
+    records = [line[5:].strip() for line in text.splitlines() if line.startswith("data:")] if stream else [text]
+    parts = []
+    complete = False
+    for record in records:
+        if record == "[DONE]":
+            complete = True
+            break
+        if not record:
+            continue
+        obj = json.loads(record)
+        if obj.get("error") or obj.get("code") not in (None, 0, 200):
+            raise _error(obj)
+        if not obj.get("choices"):
+            continue
+        choice = obj["choices"][0]
+        reason = choice.get("finish_reason")
+        if reason and reason != "stop":
+            raise TransportError("invalid")
+        complete |= reason == "stop"
+        message = choice.get("delta") or choice.get("message") or {}
+        parts.append(message.get("content") or "")
+    if stream and not complete:
+        raise TransportError("invalid")
+    return "".join(parts)
+
+
+def _chat(channel, model, prompt, timeout):
+    body = json.dumps({"model": model, "messages": [{"role": "user", "content": prompt}],
+                       "stream": False, "max_tokens": 2048}, ensure_ascii=False).encode()
+    deadline = time.monotonic() + timeout
+    conn = http.client.HTTPConnection("127.0.0.1", {"cn": 8790, "intl": 8788}[channel], timeout=timeout)
+    try:
+        conn.request("POST", "/v1/chat/completions", body, {"Content-Type": "application/json"})
+        response = conn.getresponse()
+        if response.status != 200:
+            raise _error(response.status)
+        raw = bytearray()
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TransportError("timeout")
+            if conn.sock:
+                conn.sock.settimeout(remaining)
+            chunk = response.read1(65536)
+            if not chunk:
+                break
+            raw.extend(chunk)
+            if len(raw) > 2 * 1024 * 1024:
+                raise TransportError("invalid")
+        return _decode(raw)
+    finally:
+        conn.close()
+
+
+def _opencode(model, prompt, timeout):
+    if not re.fullmatch(r"opencode/[a-z0-9.-]+-free", model):
+        raise TransportError("invalid")
+    exe = shutil.which("opencode")
+    if not exe:
+        raise TransportError("unavailable")
+    if os.name == "nt" and not exe.lower().endswith(".exe"):
+        exe = str(Path(exe).parent / "node_modules/opencode-ai/bin/opencode.exe")
+    with tempfile.TemporaryDirectory() as root:
+        work = Path(root) / "work"
+        work.mkdir()
+        env = {k: v for k, v in os.environ.items() if k.upper() in
+               {"SYSTEMROOT", "WINDIR", "PATH", "PATHEXT", "TEMP", "TMP", "USERPROFILE",
+                "LOCALAPPDATA", "APPDATA", "HOME", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY"}}
+        for name in ("CONFIG", "DATA", "STATE", "CACHE"):
+            env[f"XDG_{name}_HOME"] = str(Path(root) / name.lower())
+        env.update(OPENCODE_DISABLE_PROJECT_CONFIG="1", OPENCODE_DISABLE_AUTOUPDATE="true",
+                   OPENCODE_CONFIG_CONTENT=json.dumps({"permission": {"*": "deny"}, "mcp": {},
+                                                       "plugin": [], "share": "disabled", "autoupdate": False}))
+        proc = subprocess.run([exe, "--pure", "--print-logs", "--log-level", "ERROR",
+                               "run", "--title", "AgentHub worker", "--format", "json", "--model", model],
+                              input=prompt.encode(), cwd=work, env=env, capture_output=True, timeout=timeout)
+    if proc.returncode:
+        raise _error(proc.stdout + proc.stderr)
+    parts = []
+    for line in proc.stdout.splitlines():
+        if not line.strip():
+            continue
+        item = json.loads(line)
+        if item.get("type") == "error":
+            raise _error(item)
+        if item.get("type") == "text":
+            parts.append(item["part"]["text"])
+    return "".join(parts)
+
+
+def send(channel, model, prompt, timeout):
+    """Return final text only. Never propagate provider responses on errors."""
+    try:
+        if channel == "opencode":
+            text = _opencode(model, prompt, timeout)
+        else:
+            text = _chat(channel, model, prompt, timeout)
+        if not text.strip():
+            raise TransportError("invalid")
+        return text.strip()
+    except (TimeoutError, subprocess.TimeoutExpired):
+        raise TransportError("timeout") from None
+    except (OSError, http.client.HTTPException):
+        raise TransportError("unavailable") from None
+    except (ValueError, TypeError, KeyError, IndexError, AttributeError, OverflowError):
+        raise TransportError("invalid") from None
