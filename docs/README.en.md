@@ -1,11 +1,11 @@
 <div align="center">
   <a href="https://mamorrozer.github.io/AgentHub/?lang=en"><img width="100%" src="website/assets/img/agenthub-cover-en.svg" alt="AgentHub · Many agents. One local workspace."></a>
-  <p><strong>Run checks locally, approve model tasks and review diffs, tests and artifacts in one Windows workbench.</strong></p>
+  <br><strong><a href="https://mamorrozer.github.io/AgentHub/?lang=en">Click the cover to visit AgentHub ↗</a></strong> · <a href="https://mamorrozer.github.io/AgentHub/?lang=en#walkthrough">Try the interactive demo →</a>
+  <p>Run checks locally, approve model tasks and review diffs, tests and artifacts in one Windows workbench.</p>
   <p>
     <a href="START_HERE.md">Getting started</a> ·
     <a href="AGENTHUB_CAPABILITIES.md">Capabilities</a> ·
     <a href="INSTALL_AND_USAGE_en.md">Installation guide</a> ·
-    <a href="https://mamorrozer.github.io/AgentHub/?lang=en">Online showcase</a> ·
     <a href="https://github.com/mamorrozer/AgentHub/releases">Releases and past downloads</a> ·
     <a href="../README.md">简体中文</a>
   </p>
@@ -19,10 +19,10 @@
 ## Target architecture
 
 <div align="center">
-  <a href="assets/agenthub-architecture.png" title="Click to view full 4K image (3840×2160)">
+  <a href="https://mamorrozer.github.io/AgentHub/?lang=en#architecture" title="Explore the two-layer architecture">
     <img src="assets/agenthub-architecture.png" alt="AgentHub target architecture and staged capability overview" width="960">
   </a><br>
-  <sub>Target architecture · Open the 4K image for detail. See Capabilities for verified features.</sub>
+  <sub><a href="https://mamorrozer.github.io/AgentHub/?lang=en#architecture">Click the diagram to explore the architecture ↗</a> · <a href="assets/agenthub-architecture.png">4K image</a> · <a href="AGENTHUB_CAPABILITIES.md">Verified capabilities</a></sub>
 </div>
 
 ## Walk through a task
@@ -37,7 +37,9 @@ Start by replaying the failing input locally. Limit the proposed change to the t
 
 | Task Center · scope and progress | Test workbench · synthetic loopback |
 | --- | --- |
-| [![Task Center](assets/agenthub-workbench.jpg)](assets/agenthub-workbench.jpg) | [![Test workbench](assets/agenthub-testing.jpg)](assets/agenthub-testing.jpg) |
+| [![Task Center](assets/agenthub-workbench.jpg)](https://mamorrozer.github.io/AgentHub/?lang=en#walkthrough) | [![Test workbench](assets/agenthub-testing.jpg)](https://mamorrozer.github.io/AgentHub/?lang=en#walkthrough) |
+
+Click either screenshot to [try the demo ↗](https://mamorrozer.github.io/AgentHub/?lang=en#walkthrough) · Full size [Task Center](assets/agenthub-workbench.jpg) / [Test workbench](assets/agenthub-testing.jpg)
 
 ## From project to result
 

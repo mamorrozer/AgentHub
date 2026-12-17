@@ -1,11 +1,11 @@
 <div align="center">
   <a href="https://mamorrozer.github.io/AgentHub/"><img width="100%" src="docs/website/assets/img/agenthub-cover.svg" alt="AgentHub · 本地优先的多 Agent 协作工作台"></a>
-  <p><strong>在 Windows 上先跑本地检查，按需授权多个 Agent 执行任务，再逐项核对代码差异、测试和产物。</strong></p>
+  <br><strong><a href="https://mamorrozer.github.io/AgentHub/">点击封面，进入 AgentHub 项目主页 ↗</a></strong>　·　<a href="https://mamorrozer.github.io/AgentHub/#walkthrough">体验交互演示 →</a>
+  <p>在 Windows 上先跑本地检查，按需授权多个 Agent 执行任务，再逐项核对代码差异、测试和产物。</p>
   <p>
     <a href="docs/START_HERE.md">快速开始</a> ·
     <a href="docs/AGENTHUB_CAPABILITIES.md">能力总览</a> ·
     <a href="docs/INSTALL_AND_USAGE_zh.md">安装指南</a> ·
-    <a href="https://mamorrozer.github.io/AgentHub/">在线展示页</a> ·
     <a href="https://github.com/mamorrozer/AgentHub/releases">版本与历史下载</a> ·
     <a href="docs/README.en.md">English</a>
   </p>
@@ -19,10 +19,10 @@
 ## 目标架构
 
 <div align="center">
-  <a href="docs/assets/agenthub-architecture.png" title="点击查看 4K 高清原图 (3840×2160)">
+  <a href="https://mamorrozer.github.io/AgentHub/#architecture" title="在项目主页查看双层执行架构">
     <img src="docs/assets/agenthub-architecture.png" alt="AgentHub 目标架构与阶段性能力总览图" width="960">
   </a><br>
-  <sub>目标架构图 · 点击查看 4K 原图。已验证范围见能力总览。</sub>
+  <sub><a href="https://mamorrozer.github.io/AgentHub/#architecture">点击图片查看架构详解 ↗</a>　·　<a href="docs/assets/agenthub-architecture.png">4K 原图</a>　·　<a href="docs/AGENTHUB_CAPABILITIES.md">已验证能力</a></sub>
 </div>
 
 ## 一个任务，怎么交给 Agent？
@@ -37,7 +37,9 @@
 
 | 任务中心 · 查看范围和进度 | 测试工作台 · 合成回环示例 |
 | --- | --- |
-| [![Task Center](docs/assets/agenthub-workbench.jpg)](docs/assets/agenthub-workbench.jpg) | [![Test workbench](docs/assets/agenthub-testing.jpg)](docs/assets/agenthub-testing.jpg) |
+| [![任务中心](docs/assets/agenthub-workbench.jpg)](https://mamorrozer.github.io/AgentHub/#walkthrough) | [![测试工作台](docs/assets/agenthub-testing.jpg)](https://mamorrozer.github.io/AgentHub/#walkthrough) |
+
+点击任一截图进入[交互演示 ↗](https://mamorrozer.github.io/AgentHub/#walkthrough)　·　查看原图 [任务中心](docs/assets/agenthub-workbench.jpg) / [测试工作台](docs/assets/agenthub-testing.jpg)
 
 ## 从项目到结果
 
