@@ -162,10 +162,31 @@ def verify(folder: Path, work: Path, round_id: int, check: list, timeout: float,
 
 
 _OLD_UNITTEST = """import sys, unittest
+from pathlib import Path
 sys.path[:0] = ['src', '.']
+class LocatedFailure(unittest.TextTestResult):
+    line = None
+    source = Path('tests', sys.argv[1]).resolve()
+    def locate(self, err):
+        tb = err[2]
+        if self.line is None:
+            while tb:
+                if Path(tb.tb_frame.f_code.co_filename) == self.source:
+                    self.line = tb.tb_lineno
+                    break  # Show the failing case before entering a shared helper.
+                tb = tb.tb_next
+    def addFailure(self, test, err):
+        self.locate(err)
+        super().addFailure(test,err)
+    def addSubTest(self, test, subtest, err):
+        if err is not None and issubclass(err[0],test.failureException):
+            self.locate(err)
+        super().addSubTest(test,subtest,err)
 suite = unittest.TestLoader().discover('tests', pattern=sys.argv[1])
-result = unittest.TextTestRunner().run(suite)
+result = unittest.TextTestRunner(resultclass=LocatedFailure).run(suite)
 if result.testsRun and result.failures and not result.errors and not result.unexpectedSuccesses:
+    if result.line:
+        print('AH_TEST_LINE', result.line)
     print('AH_TEST_ASSERTION')
     sys.exit(42)
 sys.exit(0 if result.wasSuccessful() else 1)
@@ -195,7 +216,8 @@ def fix_command(job):
            + " ".join([*sources, test]) + " -o repro || exit 125; "
            "./repro >repro.log 2>&1; rc=$?; "
            "if [[ $rc == 134 || $rc == 1 ]] && "
-           f"grep -Eq '{marker}' repro.log; then printf '\\nAH_TEST_ASSERTION\\n'; exit 42; fi; "
+           f"hit=$(grep -m1 -Eo '{marker}' repro.log); then "
+           "n=${hit##*:}; printf '\\nAH_TEST_LINE %s\\nAH_TEST_ASSERTION\\n' \"${n%% *}\"; exit 42; fi; "
            "if [[ $rc == 0 ]]; then exit 0; fi; exit 1")
     return ["wsl.exe", "--exec", "bash", "-c", cmd]
 
@@ -205,6 +227,17 @@ def fix_asserted(folder, idx, info):
         return False
     path = folder / f"check-baseline-{idx}.txt"
     return path.is_file() and path.read_bytes().splitlines()[-1:] == [b"AH_TEST_ASSERTION"]
+
+
+def reported_line(folder, idx):
+    """Optional navigation hint from the wrapper, never an acceptance condition."""
+    with (folder / f"check-baseline-{idx}.txt").open("rb") as stream:
+        stream.seek(max(0,stream.seek(0,os.SEEK_END)-96))
+        tail = stream.read().splitlines()
+    if len(tail)>=2 and tail[-1] == b"AH_TEST_ASSERTION":
+        match = re.fullmatch(rb"AH_TEST_LINE ([1-9][0-9]{0,6})",tail[-2])
+        if match:
+            return int(match[1])
 
 
 def coverage_command(spec):

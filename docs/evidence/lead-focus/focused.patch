@@ -1,0 +1,11 @@
+--- a/include/edge_vision/ring_buffer.hpp
++++ b/include/edge_vision/ring_buffer.hpp
+@@ -47 +47,5 @@
+-        if (queue_.size() >= capacity_) {
++        // Insert first so a throwing element move leaves the queue, contents,
++        // order and all counters untouched. Only commit eviction after the
++        // insertion has succeeded.
++        queue_.push_back(std::move(item));
++        if (queue_.size() > capacity_) {
+@@ -54 +57,0 @@
+-        queue_.push_back(std::move(item));

@@ -3,3 +3,4 @@ alarm/*.sh text eol=lf
 queue/*.sh text eol=lf
 decoded/*.sh text eol=lf
 queue-push/*.sh text eol=lf
+lead-focus/*.sh text eol=lf

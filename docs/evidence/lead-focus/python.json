@@ -1,0 +1,58 @@
+{
+  "direct": {
+    "input_tokens": 381990,
+    "cached_input_tokens": 366110,
+    "output_tokens": 5851,
+    "seconds": 176.012,
+    "samples": 13,
+    "tool_calls": 12,
+    "uncached_input": 15880,
+    "uncached_plus_output": 21731,
+    "first_uncached_input": 207
+  },
+  "delegated": {
+    "input_tokens": 189848,
+    "cached_input_tokens": 180814,
+    "output_tokens": 1348,
+    "seconds": 278.914,
+    "samples": 8,
+    "tool_calls": 7,
+    "uncached_input": 9034,
+    "uncached_plus_output": 10382,
+    "first_uncached_input": 322
+  },
+  "billed_quota": null,
+  "run": "run-9ge1u4rb",
+  "route": "doubao/person-deepseek-v4-1-flash-261017",
+  "review_id": "d7f06963a08261e37247",
+  "command_sha256": "884d9d3d0780eb72f9a0f6113f3e404d489c643452049f511be2bedc14567689",
+  "comparable": false,
+  "applications": [
+    {
+      "status": "ROLLED_BACK",
+      "check": {
+        "errors": 0,
+        "exit_code": 1,
+        "failures": 1,
+        "seconds": 0.17,
+        "sha256": "c76fb33f9ead06845b70db1226bf2c76ee7aca4b375b76ab7a1ef53b228b5ef7",
+        "skipped": 0,
+        "status": "FAILED",
+        "tests": 25
+      }
+    },
+    {
+      "status": "APPLIED",
+      "check": {
+        "errors": 0,
+        "exit_code": 0,
+        "failures": 0,
+        "seconds": 0.12,
+        "sha256": "a691750bbe571898253171a33c98f22006abb8e1ff722d95059627ea3312e0ae",
+        "skipped": 0,
+        "status": "PASS",
+        "tests": 25
+      }
+    }
+  ]
+}

@@ -329,6 +329,9 @@ def receipt(folder, summary):
         if summary["status"]=="BLOCKED":
             from .lean_economy import blocked_category
             result["category"]=blocked_category(summary.get("reason"))
+            interrupted = read_json(folder/"controller-exit.json", {})
+            if type(interrupted.get("code")) is int:
+                result["controller_exit"] = interrupted["code"]
         return result
     result["final_review"] = "REQUIRED"
     from .lean_native import digest
@@ -344,8 +347,15 @@ def receipt(folder, summary):
         idx = proof["repairs"]
         old = read_json(folder/f"verify-baseline-{idx}.json", {})
         green = read_json(folder/f"verify-{idx}.json", {})
+        expected = dict(baseline_exit=42, candidate_exit=0, assertion_exit=42)
+        if job.get("fix_location"):
+            from .lean_verify import reported_line
+            from .lean_focus import test_excerpt
+            expected["line"] = reported_line(folder,idx)
+            name = job["fix_test"]
+            result["test_review"] = test_excerpt(name,data[name],expected["line"])
         if (not single or summary.get("repairs") != idx or
-                proof.get("differential") != dict(baseline_exit=42, candidate_exit=0, assertion_exit=42)
+                proof.get("differential") != expected
                 or old.get("state") != "done" or not fix_asserted(folder, idx, old.get("info", {}))
                 or green.get("state") != "done" or green.get("info") != proof["check"]
                 or proof["check"]["status"] not in ("PASS", "EXIT_ZERO")):
@@ -482,6 +492,19 @@ def own(folder):
     return 0 if finalize(folder)["status"]=="CHECK_EXIT_ZERO" else 2
 
 
+def wait_receipt(folder, code):
+    """Distinguish controller loss from a native CLI error. Never replay work here."""
+    delivery = read_json(folder/"delivery.json")
+    if delivery is not None:
+        return delivery
+    # Leave delivery and summary to the controller (including concurrent resume).
+    # Persist only the controller status, never its logs or command line.
+    atomic_write_json(folder/"controller-exit.json", dict(code=code))
+    return receipt(folder, dict(status="BLOCKED",
+        reason="controller exited without delivery; checkpoint uncertain",
+        attempts=len(read_json(folder/"attempts.json", []))))
+
+
 def main(argv):
     parser=argparse.ArgumentParser()
     parser.add_argument("brief", type=Path)
@@ -493,11 +516,15 @@ def main(argv):
     parser.add_argument("--reconcile",action="store_true")
     parser.add_argument("--reference",type=Path)
     parser.add_argument("--explain",action="store_true")
+    parser.add_argument("--focus",metavar="FUNCTION",help="offline source window and route preview")
+    parser.add_argument("--expect",metavar="SNAPSHOT",help="require the previewed work inputs")
     parser.add_argument("--local-headers",action="store_true")
     parser.add_argument("--ctest",action="store_true")
     parser.add_argument("--prove-fix",action="store_true")
     parser.add_argument("--wait",action="store_true")
     args=parser.parse_args(argv)
+    if args.focus is not None:
+        args.explain = True
     try:
         spec=json.loads(args.brief.read_text(encoding="utf-8-sig"))
         from .lean_economy import decide
@@ -546,17 +573,17 @@ def main(argv):
             plan["shadow"]=shadow(spec,plan["route"])
             if args.local_headers:
                 plan["added_headers"]=added
-        if args.explain or decision=="DIRECT":
-            print(json.dumps(dict(plan,status=decision,attempts=0)))
+        preview = args.explain or decision=="DIRECT"
+        if preview and args.focus is None and args.expect is None:
+            print(json.dumps(dict(plan,status=decision,attempts=0),ensure_ascii=False,separators=(",",":")))
             return 0
-        job=prepare(spec,args.strategy,Path.cwd(),resolve=decision=="RESOLVE")
+        job=prepare(spec,"preview" if preview else args.strategy,Path.cwd(),resolve=decision=="RESOLVE")
         if args.gates:
             bind_gates(job,args.gates,Path.cwd())
         if args.ctest:
             if "CMakeLists.txt" in job.get("local_files",{}):
                 raise ValueError("CMakeLists.txt already in local gates")
             job["ctest"]=cmake
-        job["economy"]=dict(plan,selected=decision)
         if args.mode=="auto" and decision!="RESOLVE":
             job["max_repairs"]=plan.get("repair_limit",1)
         if args.reference:
@@ -569,6 +596,19 @@ def main(argv):
                 raise ValueError("expected separate local WB acceptance file")
             job.update(mode=decision,workers=["doubao-dsflash","cn-deepseek","intl-deepseek"],
                        dispute_test=spec["test"],dispute_source=args.resolve.read_text(encoding="utf8"))
+        if args.focus is not None or args.expect is not None:
+            from .lean_focus import focus, stamp
+            options = [decision,args.prove_fix,args.external_verification,args.reconcile,
+                       bool(spec.get("independent")),job["max_repairs"]]
+            plan["snapshot"]=stamp(job,options=options)
+            if args.expect is not None and plan["snapshot"] != args.expect:
+                raise ValueError("preview inputs changed; inspect the scoped files again")
+            if args.focus is not None:
+                plan["focus"]=focus(job,args.focus)
+            if preview:
+                print(json.dumps(dict(plan,status=decision,attempts=0),ensure_ascii=False,separators=(",",":")))
+                return 0
+        job["economy"]=dict(plan,selected=decision)
         if decision=="MIXED":
             job.update(mode="MIXED",workers=["doubao-dsflash","cn-deepseek","intl-deepseek"])
         if decision=="SINGLE":
@@ -577,6 +617,7 @@ def main(argv):
             job.update(mode="SINGLE",external_verification=args.external_verification)
             if args.prove_fix:
                 job["fix_test"] = spec["test"]
+                job["fix_location"] = True
                 if not python_brief(spec):
                     # JSON persistence sorts object keys. Retain the actual link order.
                     job["fix_sources"] = [*spec.get("sources",[]),
@@ -600,17 +641,21 @@ def main(argv):
         job["reconcile"]=True
         limit+=1 if decision=="RESOLVE" else 2
     atomic_write_json(folder/"request.json",dict(job=job,limit=limit,agy=None))
-    env=dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1]))
+    # Keep the checkout on the controller's path only. An exported PYTHONPATH
+    # can make the target's tests import an unrelated copy of the same package.
+    bootstrap = ("import sys,runpy; sys.path.insert(0,sys.argv.pop(1)); "
+                 "runpy.run_module(sys.argv.pop(1),run_name='__main__')")
     flags=(subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP) if os.name=="nt" else 0
     with (folder/"controller.log").open("wb") as log:
-        proc=subprocess.Popen([sys.executable,"-P","-m",__spec__.name,str(folder)],
-            cwd=folder,creationflags=flags,start_new_session=os.name!="nt",env=env,
+        proc=subprocess.Popen([sys.executable,"-I","-X","utf8","-c",bootstrap,
+            str(Path(__file__).resolve().parents[1]),__spec__.name,str(folder)],
+            cwd=folder,creationflags=flags,start_new_session=os.name!="nt",
             stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT)
     if not args.wait:
         print(json.dumps(dict(status="SUBMITTED",run=folder.name,pid=proc.pid)))
         return 0
     code=proc.wait()
-    result=read_json(folder/"delivery.json",dict(status="BLOCKED",run=folder.name))
+    result=wait_receipt(folder,code)
     line=json.dumps(result, ensure_ascii=False, separators=(",",":"))
     (folder/"last-response.txt").write_text(line,encoding="utf8")
     print(line)

@@ -5,14 +5,14 @@ description: 当前聊天主导工程开发、调试、测试、压缩长日志�
 
 # AgentHub
 
-主模型负责理解目标、技术取舍、关键接口和终审。把模块实现、测试设计、编译和返工一起交给 Worker，本地控制器负责验收。先查局部事实，只问影响方案、验收或授权的问题。普通问答、极小改动直接做。仅向获准的 Worker 提供必要文件，禁发整仓、私密数据和原始日志。临时副本不提供 OS 隔离。受管任务走原 MCP，不绕过指定模型、预算、授权或拒绝。Worker 禁止转派。
+主模型定目标、关键方案、接口与终审。Worker 负责实现、设计测试、编译和返工。控制器验收。只问影响决策的问题，极小改动直接做。仅发送获准的必要文件，禁发整仓、私密数据或原始日志。副本无 OS 隔离。受管任务走原 MCP，遵守授权、指定模型和预算。Worker 禁止转派。
 
-已有回归的 C11、C++17 或 Python unittest 任务，在目标根写 brief.json。Python 不写 headers，路径换成 .py。test 必须是新文件。
+C11、C++17、Python unittest 在目标根写 brief.json，test 须新建。Python 仅写 .py，省略 headers。
 
-    {"goal":"目标、契约、约束","headers":["include/a.hpp"],"sources":["src/a.cpp"],"regression":"tests/old.cpp","test":"tests/new.cpp"}
+    {"goal":"契约与约束","headers":["include/a.hpp"],"sources":["src/a.cpp"],"regression":"tests/old.cpp","test":"tests/new.cpp"}
 
     AH.cmd submit brief.json --strategy "关键方案" --wait
 
-提交一次。可通知时后台执行整条命令，保留 --wait，勿轮询。--explain 预览，DIRECT 自己做。默认豆包 DS Flash。修复已有行为时 Python/C++ SINGLE 加 --prove-fix 验证旧错新对。独立复核加 independent=true（C/C++）。C++ 获准发送依赖头时加 --local-headers。--ctest 注册、--gates 验收见 engineering.md。
+默认豆包 DS Flash。已有行为修复优先在 submit 加 --focus 函数名 离线预览局部和旧测试索引，避免整读。DIRECT 自己做。派单换成 --expect 回执snapshot，保留原参数。Python/C++ SINGLE 修复加 --prove-fix。C++ 获准发送依赖头加 --local-headers。独立复核 independent=true（C/C++）。--ctest 注册、--gates 验收见 engineering.md。
 
-终审回执生产差异，必要时读 ~/.agenthub-lean/run-编号/review.patch。授权写入且已通过终审时，在目标根用 AH.cmd apply run-编号 --reviewed 回执review_id -- 可信测试命令 应用并复测，详见 engineering.md。中断用 AH.cmd --resume run-编号，不重开单或加预算。只有重大歧义、方案变化、预算不足、无法解决或不可逆决策才上报。AH.cmd check 程序 参数 压缩长日志。AH.cmd stats --runs 查阻断。管理模型先 AH.cmd workers list。
+提交一次，后台保留 --wait，勿轮询。终审生产差异和 test_review，证据不足再看 ~/.agenthub-lean/run-编号/review.patch。获准且通过后在目标根用 AH.cmd apply run-编号 --reviewed 回执review_id -- 可信测试命令 应用复测。中断 AH.cmd --resume run-编号，不重开或加预算。仅上报重大歧义、方案变化、预算不足、无法解决或不可逆决策。AH.cmd check 程序 参数 压缩日志。管理模型先 AH.cmd workers list。

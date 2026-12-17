@@ -15,39 +15,102 @@ def _json(row):
 
 _CTEST_PROGRESS_HEAD = re.compile(
     r"[ \t]*(\d+)/(\d+)[ \t]+Test[ \t]+#(\d+):[ \t]+")
-_CTEST_TIME = re.compile(r"\d+(?:\.\d+)?")
 
 
-def _ctest_skipped_progress(body):
-    """Parse a CTest progress line in linear time; return (seq, total, test_no)."""
+def _decimal_key(digits):
+    """Canonical decimal string: arbitrary length, leading zeros removed."""
+    stripped = digits.lstrip("0")
+    return stripped if stripped else "0"
+
+
+def _decimal_leq(left, right):
+    return len(left) < len(right) or (
+        len(left) == len(right) and left <= right)
+
+
+def _ctest_skipped_suffix(body, start):
+    """Check the strict skipped-progress suffix in linear time without copying."""
+    end = len(body)
+    while end > start and body[end - 1] in " \t":
+        end -= 1
+    marker = "***Skipped"
+    marker_len = len(marker)
+    if end - start >= marker_len and body[end - marker_len:end] == marker:
+        return True
+    if end - start < 3 or body[end - 3:end] != "sec":
+        return False
+    before_sec = end - 3
+    trim_end = before_sec
+    while trim_end > start and body[trim_end - 1] in " \t":
+        trim_end -= 1
+    if trim_end == before_sec:
+        return False
+    time_start = trim_end
+    while time_start > start and (
+            body[time_start - 1].isdigit() or body[time_start - 1] == "."):
+        time_start -= 1
+    i = time_start
+    if i >= trim_end or not body[i].isdigit():
+        return False
+    while i < trim_end and body[i].isdigit():
+        i += 1
+    if i < trim_end:
+        if body[i] != ".":
+            return False
+        i += 1
+        if i >= trim_end or not body[i].isdigit():
+            return False
+        while i < trim_end and body[i].isdigit():
+            i += 1
+        if i != trim_end:
+            return False
+    if time_start == start or body[time_start - 1] not in " \t":
+        return False
+    prefix_end = time_start
+    while prefix_end > start and body[prefix_end - 1] in " \t":
+        prefix_end -= 1
+    if prefix_end - start < marker_len:
+        return False
+    return body[prefix_end - marker_len:prefix_end] == marker
+
+
+def _ctest_progress(body):
+    """Return (seq, total, test_no, skipped) for any CTest progress line."""
     head = _CTEST_PROGRESS_HEAD.match(body)
     if not head:
         return None
-    rest = body[head.end():].rstrip(" \t")
-    marker = "***Skipped"
-    if not rest.endswith(marker):
-        if not rest.endswith("sec"):
-            return None
-        before_sec = rest[:-3]
-        trimmed = before_sec.rstrip(" \t")
-        if len(trimmed) == len(before_sec):
-            return None
-        end = len(trimmed)
-        start = end
-        while start > 0 and (trimmed[start - 1].isdigit() or trimmed[start - 1] == "."):
-            start -= 1
-        if not _CTEST_TIME.fullmatch(trimmed[start:end]):
-            return None
-        prefix = trimmed[:start]
-        if not prefix or prefix[-1] not in " \t":
-            return None
-        prefix = prefix.rstrip(" \t")
-        if not prefix.endswith(marker):
-            return None
-    try:
-        return int(head[1]), int(head[2]), int(head[3])
-    except ValueError:
-        return None
+    return (_decimal_key(head[1]), _decimal_key(head[2]),
+            _decimal_key(head[3]), _ctest_skipped_suffix(body, head.end()))
+
+
+def _unittest_counts(text):
+    """Linear equivalent of findall(r"([a-z ]+)=(\\d+)") over one result line."""
+    counts = {}
+    i = 0
+    n = len(text)
+    while i < n:
+        char = text[i]
+        if "a" <= char <= "z" or char == " ":
+            j = i + 1
+            while j < n and ("a" <= text[j] <= "z" or text[j] == " "):
+                j += 1
+            if j < n and text[j] == "=":
+                k = j + 1
+                while k < n and text[k].isdigit():
+                    k += 1
+                if k > j + 1:
+                    try:
+                        value = int(text[j + 1:k])
+                    except ValueError:
+                        i = k
+                        continue
+                    counts[text[i:j].strip()] = value
+                    i = k
+                    continue
+            i = j
+        else:
+            i += 1
+    return counts
 
 
 def _size(row):
@@ -72,7 +135,7 @@ def compact(text: str, code: int) -> dict:
             failures += int(summary[2])
             total = int(summary[3])
             tests += total
-            progress = ctest_progress.get(total)
+            progress = ctest_progress.get(_decimal_key(summary[3]))
             if progress is not None:
                 skipped += min(progress[2], total)
             ctest_progress = {}
@@ -82,10 +145,11 @@ def compact(text: str, code: int) -> dict:
             found = True
             ctest_progress = {}
             continue
-        progress = _ctest_skipped_progress(body)
+        progress = _ctest_progress(body)
         if progress is not None:
-            seq, progress_total, test_no = progress
-            if progress_total > 0 and 1 <= seq <= progress_total and test_no >= 1:
+            seq, progress_total, test_no, is_skipped = progress
+            if (is_skipped and progress_total != "0" and seq != "0"
+                    and test_no != "0" and _decimal_leq(seq, progress_total)):
                 entry = ctest_progress.get(progress_total)
                 if entry is None:
                     entry = [set(), set(), 0]
@@ -123,13 +187,14 @@ def compact(text: str, code: int) -> dict:
             tests += pending
         elif pending is not None and body.strip():
             result = body.strip()
-            counts = {k.strip(): int(v) for k, v in re.findall(r"([a-z ]+)=(\d+)", result)}
+            counts = _unittest_counts(result)
             seg_skipped = counts.get("skipped", 0) + counts.get("expected failures", 0)
             skipped += seg_skipped
             failures += counts.get("failures", 0) + counts.get("unexpected successes", 0)
             errors += counts.get("errors", 0)
             if pending > seg_skipped:
-                if re.fullmatch(r"OK(?: \(.*\))?", result):
+                if result == "OK" or (
+                        result.startswith("OK (") and result.endswith(")")):
                     passed = True
                 else:
                     unverified = True

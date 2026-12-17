@@ -23,9 +23,12 @@ on PATH or replaced with the full path to the local launcher. For managed
 jobs configure AGENTHUB_LEAN_CLIENT as the absolute path to the installed
 ah.py in the local launcher. A missing client blocks without invoking a worker.
 The Windows launcher must forward
-`if /i "%~1"=="submit" goto lean` before its MCP fallback. The Python entry point
-is `python -m agenthub_orchestration.lean submit brief.json --strategy "plan" --wait`
-with this checkout's src directory on PYTHONPATH.
+`if /i "%~1"=="submit" goto lean` before its MCP fallback. Run the checkout
+launcher with its own interpreter. Leave PYTHONPATH set to the target
+project's value. Exporting AgentHub's src directory can make the target
+test command exercise a different version of a same-named module.
+
+    "%root%\.venv\Scripts\python.exe" -I -X utf8 "%root%\scripts\lean_entry.py" %*
 
 Give goal, headers, sources, read-only context headers or support sources, one optional original
 regression test and a new test path. The working root is the caller's current
@@ -376,9 +379,9 @@ suffix. Private diagnostic text remains local.
 
 The local Windows launcher forwards `apply` to the Lean CLI, alongside
 `submit`. On another installation add `if /i "%~1"=="apply" goto lean`
-before the launcher falls back to MCP. Direct Python invocation uses
-`python -m agenthub_orchestration.lean apply` from the project root
-with the AgentHub src directory on PYTHONPATH.
+before the launcher falls back to MCP. The same checkout launcher accepts
+`apply` from the project root. For a Python src layout, pass the target
+src path to the test runner, e.g. `$env:PYTHONPATH="$PWD/src"` in PowerShell.
 
 C++ support files under src ending in .cpp can go in context. They
 link into the new, original and blind checks without becoming editable.
@@ -444,6 +447,51 @@ indicate inconclusive coverage and do not certify test relevance.
 They leave the original check and lead review requirements in effect.
 The probe uses the existing WSL toolchain. No new dependency is installed.
 See [queue validation](evidence/queue/README.md).
+
+## Inspect one function before delegating
+
+When a brief identifies an existing function, preview the relevant lines.
+On the archived C++ queue checkout with the queue-push brief in the root
+you can run the following command.
+
+    AH.cmd submit brief.json --focus push --local-headers --ctest --prove-fix
+
+Focus always runs locally and exits with zero provider attempts. A DIRECT
+decision means work locally. If delegation is selected, replace the focus
+option with the returned snapshot, preserving the same acceptance options.
+
+    AH.cmd submit brief.json --expect SNAPSHOT --local-headers --ctest --prove-fix --strategy "Keep eviction atomic with successful insertion" --wait
+
+Use an unqualified function name. This only searches the declared production
+targets. Python uses AST positions. C and C++ use ordinary function headers
+and approximate end positions. WINDOW is a bounded reading aid, never proof
+of a complete function or of executed test cases. For clipped sections,
+overloads, macros, missing definitions or uncertain invariants, inspect
+the required lines locally. NOT_FOUND and AMBIGUOUS never trigger a launch.
+The test index lists source symbols. Check the execution report for test counts.
+
+The snapshot covers the goal, ordered inputs and targets, baseline suite,
+selected execution mode and repair limit, verification options, registered
+CMake content, references and local gates. A change stops dispatch before
+spending. The lead can refine the strategy between preview and launch.
+The preview snippet stays local. Only the digest is retained alongside
+the usual dispatch metadata. The submission and apply checks are separate.
+
+For newly submitted prove-fix jobs, test_review lists a bounded index of
+the new suite. If the wrapper identifies a failure location, it shows the
+corresponding lines from the verified candidate, without stderr or traceback
+contents. The test reports the location. The lead still assesses its meaning.
+Inspect the verified review.patch when the evidence is
+incomplete. A source location cannot make an otherwise failed check pass.
+
+If the controller exits under --wait without a delivery file, the launcher
+records controller_exit and the number of attempts. The exit code belongs to
+the controller process. A zero exit alone cannot prove a successful delivery.
+Use --resume with the original run ID. An uncertain native implementation
+attempt without a usable checkpoint remains blocked. The launcher does not
+resend the request or change the budget.
+
+See [controlled comparisons](evidence/lead-focus/README.md).
 
 ## Regression evidence on a frozen implementation
 

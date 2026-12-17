@@ -641,6 +641,9 @@ def execute(job, pool, files, hidden, invoke=None):
                 data[n] != visible[n] for n in files if n != fix)
             if passed:
                 differential = dict(baseline_exit=42, candidate_exit=0, assertion_exit=42)
+                if job.get("fix_location"):
+                    from .lean_verify import reported_line
+                    differential["line"] = reported_line(folder,idx)
             else:
                 info = dict(status="REGRESSION_NOT_PROVEN", exit_code=old["exit_code"], targets=[fix],
                             diagnostics=["仅修改新增测试，不改生产代码。旧代码也通过，需构造实际反例。"

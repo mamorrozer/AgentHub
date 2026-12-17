@@ -1,0 +1,44 @@
+--- a/src/agenthub_orchestration/lean_check.py
++++ b/src/agenthub_orchestration/lean_check.py
+@@ -1,0 +2 @@
++from collections import defaultdict
+@@ -11,0 +13,7 @@
++# One required separator, then a single scan over the name and padding.
++# Overlapping whitespace/dot quantifiers here make near misses expensive.
++_CTEST_PROGRESS = re.compile(
++    r"[ \t]*([0-9]+)/([0-9]+)[ \t]+Test[ \t]+#([0-9]+):[ \t]")
++_CTEST_SKIP = re.compile(r".*\*{3}Skipped(?:[ \t]+\d+(?:\.\d+)?[ \t]+sec)?[ \t]*")
++
++
+@@ -29 +37,2 @@
+-    ctest_segment_skips = 0
++    # Interleaved or incomplete runs can advertise different totals.
++    ctest_skips = defaultdict(lambda: (set(), set()))
+@@ -38,2 +47,3 @@
+-            skipped += min(ctest_segment_skips, total)
+-            ctest_segment_skips = 0
++            positions, _ = ctest_skips[str(total)]
++            skipped += len(positions)
++            ctest_skips.clear()
+@@ -44,6 +54,15 @@
+-            ctest_segment_skips = 0
+-            continue
+-        if re.fullmatch(
+-                r"[ \t]*\d+/\d+[ \t]+Test[ \t]+#\d+:[ \t]+.*?[ \t.]*\*{3}Skipped"
+-                r"(?:[ \t]+\d+(?:\.\d+)?[ \t]+sec)?[ \t]*", body):
+-            ctest_segment_skips += 1
++            ctest_skips.clear()
++            continue
++        progress = _CTEST_PROGRESS.match(body)
++        if progress:
++            # Even non-skips are CTest output, never a pending unittest result.
++            if not _CTEST_SKIP.fullmatch(body, progress.end()):
++                continue
++            # Compare normalized decimals without converting unbounded fields to int.
++            position, count, number = (s.lstrip("0") for s in progress.groups())
++            if not position or not number or (len(position), position) > (len(count), count):
++                continue
++            positions, numbers = ctest_skips[count]
++            if position not in positions and number not in numbers:
++                positions.add(position)
++                numbers.add(number)

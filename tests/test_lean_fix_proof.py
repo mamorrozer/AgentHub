@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from agenthub_orchestration import lean_native, lean_submit as submit
 from agenthub_orchestration.lean import run
-from agenthub_orchestration.lean_verify import fix_asserted, fix_command
+from agenthub_orchestration.lean_verify import fix_asserted, fix_command, reported_line
 
 
 SUITE = """import unittest, mod
@@ -70,6 +70,33 @@ class TestProof(unittest.TestCase):
         self.assertEqual(row["status"], "FAILED", row)
         self.assertIn("REGRESSION_NOT_PROVEN", row["reason"])
         self.assertFalse((self.folder/"module-evidence.json").exists())
+
+    def test_review_hints_come_from_verified_test_and_bound_line(self):
+        self.job["fix_location"] = True
+        row = self.exercise([RED])
+        report = submit.receipt(self.folder,row)
+        self.assertEqual(report["test_review"]["reported_line"],4)
+        self.assertIn("mod.f(-2)",report["test_review"]["snippet"])
+        self.assertNotIn("Traceback",str(report))
+        log = self.folder/"check-baseline-0.txt"
+        log.write_bytes(log.read_bytes().replace(b"AH_TEST_LINE 4",b"AH_TEST_LINE 2"))
+        with self.assertRaisesRegex(ValueError,"assertion-to-pass"):
+            submit.receipt(self.folder,row)
+
+    def test_locate_call_site_over_shared_assertion_helper(self):
+        self.job["fix_location"] = True
+        table = RED.replace("self.assertEqual(mod.f(-2), 2)",
+            "self.compare(mod.f(-2), 2)\n    def compare(self, got, expected):\n        self.assertEqual(got, expected)")
+        review = submit.receipt(self.folder,self.exercise([table]))["test_review"]
+        self.assertEqual(review["reported_line"],4)
+        self.assertIn("self.compare(mod.f(-2), 2)",review["snippet"])
+
+    def test_locate_the_first_failed_table_row(self):
+        self.job["fix_location"] = True
+        row = self.exercise([RED.replace("self.assertEqual", "with self.subTest(x=-2):\n            self.assertEqual")])
+        report = submit.receipt(self.folder,row)
+        self.assertEqual(report["test_review"]["reported_line"],5)
+        self.assertIn("with self.subTest", report["test_review"]["snippet"])
 
     def test_missing_marker_cannot_authorize_apply(self):
         row = self.exercise([RED])
@@ -163,3 +190,5 @@ class TestProof(unittest.TestCase):
                                          stderr=subprocess.STDOUT, timeout=30)
                 info = dict(status="FAILED", exit_code=res.returncode)
                 self.assertEqual(fix_asserted(self.folder, 0, info), red, res)
+                if red:
+                    self.assertIn(reported_line(self.folder,0), (4,5))

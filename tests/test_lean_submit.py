@@ -89,16 +89,18 @@ class Submit(unittest.TestCase):
             "import json\npath_lock=None\ndef read_json(p, default=None): return json.loads(p.read_bytes()) if p.exists() else default\n"
             "def atomic_write_json(p,d): p.write_text(json.dumps(d))\n")
         (package/"lean.py").write_text(
-            "import time\ndef run(folder):\n"
+            "import os,time\ndef run(folder):\n"
+            " assert os.environ.get('PYTHONPATH')=='project src'\n"
             " for i in range(200):\n"
             "  if (folder/'release').exists(): return dict(status='BLOCKED',reason='stand-in finished')\n"
             "  time.sleep(.05)\n")
         (self.root/"brief.json").write_text(json.dumps(self.spec))
-        result=subprocess.run([sys.executable,"-P","-c",
+        result=subprocess.run([sys.executable,"-I","-c",
+            "import sys; sys.path.insert(0,sys.argv[1]);"
             "from agenthub_orchestration.lean_submit import main;"
-            "main(['brief.json','--strategy','plan'])"],cwd=self.root,timeout=10,
+            "main(['brief.json','--strategy','plan'])",str(self.root)],cwd=self.root,timeout=10,
             capture_output=True,check=True,env=dict(os.environ,HOME=str(self.root),
-            USERPROFILE=str(self.root),PYTHONPATH=str(self.root)))
+            USERPROFILE=str(self.root),PYTHONPATH="project src"))
         folder=self.root/".agenthub-lean"/json.loads(result.stdout)["run"]
         self.assertFalse((folder/"delivery.json").exists())
         (folder/"release").touch()
@@ -109,12 +111,69 @@ class Submit(unittest.TestCase):
         time.sleep(.2)
         self.assertEqual(json.loads((folder/"delivery.json").read_bytes())["reason"],"stand-in finished")
 
+    def test_project_check_does_not_import_hub_instead_of_target(self):
+        project = self.root/"project src"
+        package = project/"agenthub_orchestration"
+        package.mkdir(parents=True)
+        (package/"__init__.py").touch()
+        (package/"lean_check.py").write_text("target = 123\n")
+        launcher = Path(controller.__file__).resolve().parents[2]/"scripts"/"lean_entry.py"
+        result = subprocess.run([sys.executable,"-I","-X","utf8",str(launcher),
+            "check",sys.executable,"-B","-c",
+            "from agenthub_orchestration.lean_check import target; print(target)"],
+            capture_output=True,cwd=self.root,timeout=15,
+            env=dict(os.environ,HOME=str(self.root),USERPROFILE=str(self.root),PYTHONPATH=str(project)))
+        self.assertEqual(result.returncode,0,result.stderr[-400:])
+        row=json.loads(result.stdout)
+        self.assertEqual(Path(row["log"]).read_bytes().strip(),b"123")
+
     def test_cpp_worker_gets_full_public_check_chain(self):
         command=self.job["check"][-1]
         self.assertIn(command,self.job["leader_plan"]["acceptance"])
         self.assertNotIn("acceptance.cpp",self.job["leader_plan"]["acceptance"])
         self.assertIn("tests/old.cpp",command)
         self.assertIn("-fsanitize=undefined",command)
+
+    def test_wait_records_interrupted_controller_without_redispatch(self):
+        from agenthub_orchestration import lean_native
+        folder = self.root/"run-interrupted"
+        folder.mkdir()
+        (self.root/"src/foo.py").write_text("foo = 1")
+        (self.root/"tests/old.py").write_text("import foo")
+        job = controller.prepare(dict(goal="fix foo", sources=["src/foo.py"],
+            regression="tests/old.py", test="tests/new.py"), "plan", self.root)
+        (folder/"request.json").write_text(json.dumps(dict(job=job,limit=2,agy=None)))
+        # Die after the durable launch debit, before native CLI completion.
+        code = subprocess.call([sys.executable, "-c",
+            "import os, pathlib; from agenthub_orchestration import lean, lean_native; "
+            "lean_native.launch=lambda *a: os._exit(23); lean.run(pathlib.Path.cwd())"],
+            env=dict(os.environ,PYTHONPATH=str(Path(controller.__file__).resolve().parents[1])),
+            cwd=folder,timeout=15)
+        self.assertEqual(code,23)
+        self.assertFalse((folder/"delivery.json").exists())
+        old = (folder/"budget.json").read_bytes()
+        with patch.object(lean_native,"launch",side_effect=AssertionError("duplicate")):
+            result = controller.wait_receipt(folder,code)
+            resumed = controller.finalize(folder)
+        self.assertIn("checkpoint",resumed["reason"])
+        for row in (result,resumed):
+            self.assertEqual((row["status"],row["category"],row["attempts"],row["controller_exit"]),
+                             ("BLOCKED","uncertain",1,23))
+            self.assertNotIn("ticket",json.dumps(row))
+        self.assertEqual(old,(folder/"budget.json").read_bytes())
+
+    def test_wait_missing_delivery_is_not_success_even_on_clean_exit(self):
+        result = controller.wait_receipt(self.root,0)
+        self.assertEqual(result["status"],"BLOCKED")
+        self.assertEqual(result["controller_exit"],0)
+        self.assertEqual(result["attempts"],0)
+        self.assertNotIn("review_id",result)
+
+    def test_wait_preserves_normal_delivery(self):
+        delivery = dict(status="BLOCKED",reason="ordinary refusal")
+        (self.root/"delivery.json").write_text(json.dumps(delivery))
+        self.assertEqual(controller.wait_receipt(self.root,2),delivery)
+        self.assertFalse((self.root/"controller-exit.json").exists())
 
     def incomplete_team(self,limit):
         from agenthub_orchestration import lean_native,lean
