@@ -25,3 +25,5 @@ C++ 的 context 可包含不允许 Worker 修改的 src/*.cpp，原回归和新�
 验收命令必须覆盖本次变更并输出可计数的 unittest、pytest 或 CTest 摘要。默认超时 600 秒，可在 -- 前用 --timeout 秒数指定。只有 APPLIED 表示本次写入并通过。ALREADY_APPLIED 是历史结果，需要复测就单独 AH.cmd check。ROLLED_BACK 已回退本次写入。CONFLICT 必须核对用户改动。PENDING 表示中断，确保测试可安全重跑后再传同一命令。只回退候选文件，构建目录等命令副作用不在回退范围。绝不从 Worker 文本粘贴命令，不自动提交。没有 review_id 时保留手动终审与复测。
 
 CMake 项目若根 CMakeLists.txt 内定义了 add_*_test(目标 源文件) 辅助函数，且已有旧回归同名注册，可在 submit 加 --ctest。先按需 --explain，控制器仅在本地生成与旧回归相邻的注册行。终审核对回执中的 ctest.insert，获准写入后用 apply，选择能重新配置、构建并输出新旧两个测试名的 CTest 命令。不要加 --quiet。未见两项明确通过会回退。该选项不把构建文件交给 Worker，不自动提交。DIRECT 时只提供注册建议。
+
+单条命令设置 AGENTHUB_LEAN_VIEW=lead 可减少 Python/C++ SINGLE 修复回执重复，原 JSON 留在运行目录。required_read 必须展开。有 takeover 时仅指向未验收文件，先核对原输入与差异，按授权在副本修正并完整复测，严禁沿用旧 review_id 或跳过独立复核。不确定或超时状态不重发。新 Python 任务核对宿主解释器。apply 直接调用 python 会使用派单时的环境，包装脚本内部另起的解释器仍需检查。管理模型先 AH.cmd workers list。

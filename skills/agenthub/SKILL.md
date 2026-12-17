@@ -15,4 +15,4 @@ C11、C++17、Python unittest 在目标根写 brief.json，test 须新建。Pyth
 
 默认豆包 DS Flash。路径未知时只写 goal，加 --focus 函数名 离线定位，重名可填 path。核准建议路径后写完整简报。修复优先用 --focus 函数名 预览局部及旧测试索引。DIRECT 自己做。派单换成 --expect 回执snapshot，保留原参数。Python/C++ SINGLE 修复加 --prove-fix。C++ 获准发送依赖头加 --local-headers。独立复核 independent=true（C/C++）。--ctest 注册、--gates 验收见 engineering.md。
 
-提交一次，后台保留 --wait，勿轮询。终审生产差异和 test_review，full 须读完整 review.patch，有 review_tail 时即 production 拼 review_tail，否则读 ~/.agenthub-lean/run-编号/review.patch。证据不足展开核查。获准且通过后在目标根用 AH.cmd apply run-编号 --reviewed 回执review_id -- 可信测试命令 应用复测。中断 AH.cmd --resume run-编号，不重开或加预算。上报重大歧义、方案变化、预算不足、阻断或不可逆决策。AH.cmd check 程序 参数 压缩日志。管理模型先 AH.cmd workers list。
+单次 submit --wait，勿轮询。可设进程变量 AGENTHUB_LEAN_VIEW=lead。终审生产差异和断言，full 必审全文（complete_review 或 production 拼 review_tail，否则读 ~/.agenthub-lean/run-编号/review.patch）。失败同会话接管，候选须重验。获准且通过后在目标根用 AH.cmd apply run-编号 --reviewed 回执review_id -- 可信测试命令 应用复测。中断 AH.cmd --resume run-编号，不重开或加预算。上报重大歧义、方案变化、预算不足、阻断或不可逆决策。AH.cmd check 程序 参数 压缩日志。

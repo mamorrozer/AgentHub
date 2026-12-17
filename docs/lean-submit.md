@@ -38,3 +38,9 @@ C11 的 independent 任务可按需加入 `"advisor":"cn-deepseek"`。该角色�
     AH.cmd --resume <run>
 
 首次 apply 不带 reviewed 只预览。复测要求实际执行且通过。失败回滚后再试会归档先前记录。中断沿用原编号，未知结果不重发。统计里的 weighted_shadow 仅用于观察同组总量收益。没有摘要的接管保留已知成本，单列于 interrupted。实际订阅扣费未知。
+
+### 复测环境和接管
+
+新 Python 任务绑定本机解释器、版本、prefix 和 base_prefix。控制器在启动前及合入复测前核对。用 python 或 python.exe 直接启动复测时沿用绑定解释器，显式不同的 Python 路径在写入前拒绝。项目包装脚本自行调用的解释器及依赖版本仍需另行验证。历史任务保持原行为。
+
+仅供终端人工审查时，可在单次 submit --wait 的进程环境设置 AGENTHUB_LEAN_VIEW=lead。默认 JSON 不变。complete_review 表示后接完整已核验补丁，required_read 列出必须打开的路径。失败时 takeover 仅列已核对检查点哈希的候选路径。保留同一会话核对候选、修正并从头验收，不给失败候选签发通过标识。中断或未知扣费状态不重复提交。
