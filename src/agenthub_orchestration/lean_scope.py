@@ -60,7 +60,7 @@ def merge(job,data):
     if len(part.encode())>24000 or region(part,s["symbol"])[1]!=part:
         raise ValueError("outside scoped function")
     if body.endswith("\n") and not part.endswith("\n"):
-        raise ValueError("missing function newline")
+        part += "\n"  # The controller owns the original line boundary.
     if "\r\n" in body:
         part=part.replace("\r\n","\n").replace("\n","\r\n")
     full=before+part+after
@@ -68,6 +68,24 @@ def merge(job,data):
         raise ValueError("scoped boundary drift")
     data[path]=full
     return dict(original=sha(old),region=sha(body),replacement=sha(part),candidate=sha(full))
+
+
+def feedback(info, test):
+    # Never echo tracebacks, assertion text, source paths or hidden test names.
+    result={k:info[k] for k in ("status","exit_code","errors","failures","gate","hint") if k in info}
+    try:
+        names={n.name for n in ast.walk(ast.parse(test)) if isinstance(n,ast.FunctionDef)}
+    except (SyntaxError,RecursionError):
+        return result
+    failures=[]
+    for line in info.get("diagnostics",[]):
+        words=line.split()
+        if (len(words)>=2 and words[0] in ("FAIL:","ERROR:") and words[1] in names
+                and words[1] not in failures and len(words[1])<=80):
+            failures.append(words[1])
+    if failures:
+        result["failed_tests"]=failures[:4]
+    return result
 
 
 def request(job,work,folder,pool,idx,slots):

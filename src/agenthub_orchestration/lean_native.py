@@ -385,6 +385,7 @@ def execute(job, pool, files, hidden, invoke=None):
     if single and (spec or job.get("inspect") or job.get("regression") or
                    not job.get("baseline_test") or job.get("workers") != ["doubao-dsflash"]):
         raise ValueError("single requires local DS Flash with original tests and no independent roles")
+    from . import lean_scope
     scoped=job.get("scope")
     if scoped and (not single or job.get("language")!="python" or hidden or len(files)!=2):
         raise ValueError("scoped edits require Python SINGLE")
@@ -532,10 +533,9 @@ def execute(job, pool, files, hidden, invoke=None):
             with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
                 work = Path(tmp)
                 if scoped:
-                    from . import lean_scope
                     original_view=lean_scope.window(job,original)
                     prompt+=" 生产文件是单函数片段，仅编辑该函数，保留名称及末尾换行。完整测试由控制器运行。"
-                    if not idx and scoped["lookup"] and len(pool.events)+2<=pool.limit:
+                    if not idx and job.get("max_repairs",1) and scoped["lookup"] and len(pool.events)+2<=pool.limit:
                         prompt+=' 如确有必要，可仅写 AH_CONTEXT.json 为 {"function":"名称"} 、{"references":"名称"} 或 {"interface":"名称"} 并结束本轮。消耗一次返工。可选名称：'+json.dumps(scoped["lookup"])
                 materialize(work, original_view if scoped else original)
                 partial = folder/f"partial-{idx}.json"
@@ -758,7 +758,7 @@ def execute(job, pool, files, hidden, invoke=None):
         pool.schedule.verdict(implementation, str(idx), passed, files)
         if not passed:
             if scoped:
-                info={k:info[k] for k in ("status","exit_code","errors","failures","gate","hint") if k in info}
+                info=lean_scope.feedback(info,next(v for k,v in data.items() if k.startswith("tests/")))
             problem = json.dumps(info, ensure_ascii=False)[:850]
             if findings:
                 problem = "仅修复生产实现，不更改测试。已独立复现：" + json.dumps(findings,ensure_ascii=False)[:1800]
@@ -788,7 +788,6 @@ def execute(job, pool, files, hidden, invoke=None):
             if answer.strip().upper() == "PASS":
                 scope_proof=None
                 if scoped:
-                    from . import lean_scope
                     reduced=lean_scope.window(job,data)
                     compact=review_files(folder,lean_scope.window(job,visible),reduced)
                     scope_proof=lean_scope.merge(job,reduced)

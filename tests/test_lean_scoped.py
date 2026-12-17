@@ -65,3 +65,21 @@ class Scoped(unittest.TestCase):
         self.path.write_bytes((self.text+"def f(x): return x").encode())
         with self.assertRaises(ValueError):
             lean_submit.prepare(self.spec,"p",self.root)
+
+    def test_restore_boundary_without_absorbing_next_line(self):
+        from agenthub_orchestration.lean_scope import merge
+        for end in ("\n","\r\n"):
+            source="def f(): return 1"+end+"x = 0"+end
+            job={"scope":{"path":"m","symbol":"f"},"inputs":{"m":source}}
+            output={"m":"def f(): return 2"}
+            merge(job,output)
+            self.assertEqual(output["m"],source.replace("return 1","return 2"))
+            with self.assertRaises(ValueError):
+                merge(job,{"m":"def f(): return 2\nx = 3"})
+
+    def test_scoped_diagnostics_only_return_owned_names(self):
+        from agenthub_orchestration.lean_scope import feedback
+        info=dict(status="FAILED",diagnostics=["FAIL: test_wrap (a.T.test_wrap)",
+                  "FAIL: test_private (secret)", "hidden detail"])
+        self.assertEqual(feedback(info,"def test_wrap(): pass"),
+                         dict(status="FAILED",failed_tests=["test_wrap"]))
