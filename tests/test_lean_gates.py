@@ -56,6 +56,12 @@ class Gates(unittest.TestCase):
         self.assertFalse((self.folder/"candidate/private.py").exists())
         proof=json.loads((self.folder/"module-evidence.json").read_bytes())
         self.assertEqual(proof["project_checks"],["wire","proof"])
+        rejected=json.loads((self.folder/"rejected-0.json").read_bytes())
+        self.assertEqual(rejected["outputs"],{"lib.py":"bug"})
+        self.assertEqual(rejected["sha256"],lean_native.digest(rejected["outputs"]))
+        self.assertNotEqual(rejected["sha256"],proof["sha256"])
+        self.assertNotIn("private",str(rejected))
+        self.assertFalse((self.folder/"rejected-1.json").exists())
 
     def test_unmapped_environment_error_does_not_request_rewrite(self):
         self.bind(dict(self.check,argv=[sys.executable,"-c","exit(3)"]))

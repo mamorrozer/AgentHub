@@ -337,6 +337,15 @@ def project_checks(folder,job,visible,data,idx,files):
         code=report["exit_code"]
         status=report["status"]
         if code or status not in ("PASS","EXIT_ZERO"):
+            # The next repair overwrites candidate/. Keep only worker outputs,
+            # never private tests, and never use this snapshot to authorize apply.
+            rejected = folder/f"rejected-{idx}.json"
+            snapshot_record = dict(gate=name,binding=binding,sha256=digest(data),outputs=data)
+            if rejected.exists():
+                if read_json(rejected) != snapshot_record:
+                    raise RuntimeError("rejected candidate evidence changed")
+            else:
+                atomic_write_json(rejected,snapshot_record)
             if code and status=="FAILED" and code==gate.get("repair_exit"):
                 return passed,dict(status="PROJECT_ASSERTION",gate=name,exit_code=code,hint=gate["hint"])
             raise RuntimeError(f"project check {name} stopped: {status} exit {code}")
