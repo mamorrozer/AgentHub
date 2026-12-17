@@ -29,7 +29,10 @@ try:
 finally:
     del sys.path[:2]
 
-CLI = [sys._base_executable, "-I", "-B", str(ROOT / "src" / "engine" / "execution_supervisor.py")]
+# The supervisor child must run under the same interpreter as the test process:
+# the installed .venv carries the credentials/port dependencies, while the bare
+# setup-python base interpreter used by CI does not.  Keep -I/-B for isolation.
+CLI = [sys.executable, "-I", "-B", str(ROOT / "src" / "engine" / "execution_supervisor.py")]
 PROBE = str(ROOT / "tests" / "d04_supervisor_probe.py")
 
 

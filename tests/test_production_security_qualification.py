@@ -730,9 +730,41 @@ class PolicySignatureAndGateTests(unittest.TestCase):
             )
             self.assertEqual(gate_same_user["status"], QualificationStatus.BLOCKED.value)
             self.assertFalse(gate_same_user["production_eligible"])
-            self.assertIn("LIVE_EXECUTOR_SID_MISMATCH", gate_same_user["blockers"])
+            # The real process token is only a *denial* oracle: its shape depends
+            # on the host.  On a developer desktop it is Medium/non-elevated and
+            # yields SID_MISMATCH; on GitHub-hosted runners it is elevated/High
+            # and is refused earlier as TOKEN_INVALID.  Both are fail-closed
+            # refusals of an unauthorised executor identity -- never grant.
+            self.assertTrue(any(
+                blocker in gate_same_user["blockers"]
+                for blocker in ("LIVE_EXECUTOR_SID_MISMATCH",
+                                "LIVE_EXECUTOR_TOKEN_INVALID",
+                                "LIVE_EXECUTOR_TOKEN_UNMEASURED",
+                                "LIVE_PRINCIPAL_SEPARATION_MISSING")
+            ), gate_same_user["blockers"])
         finally:
             native.kernel32.CloseHandle(tok)
+
+        # Keep exact coverage of the SID_MISMATCH branch with a shape-valid but
+        # wrong-SID observation, independent of the ambient token's elevation.
+        with (
+            patch("agenthub_host.windows.measure_current_process",
+                  return_value=self._live_host_obs()),
+            patch("agenthub_host.windows.measure_token",
+                  return_value=self._live_exec_token_obs(
+                      sid="S-1-5-21-777-666-555-4002")),
+        ):
+            gate_wrong_sid = CanaryQualificationGate.evaluate(
+                proof,
+                host_catalogue=self.host_cat,
+                security_policy=self.policy,
+                now=now,
+                expected_scope=scope,
+                executor_token_handle=1,
+            )
+        self.assertEqual(gate_wrong_sid["status"], QualificationStatus.BLOCKED.value)
+        self.assertFalse(gate_wrong_sid["production_eligible"])
+        self.assertIn("LIVE_EXECUTOR_SID_MISMATCH", gate_wrong_sid["blockers"])
 
     def test_expected_scope_none_is_blocked_in_protocol_and_gate(self):
         proof, _scope = self._qualify_real_via_patched_os_boundary()
