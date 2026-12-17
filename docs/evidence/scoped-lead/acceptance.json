@@ -1,0 +1,271 @@
+{
+  "snapshot": "6ed20cc",
+  "scope": "SYNTHETIC",
+  "outcome": "PASS",
+  "report_sha256": "4d94c1ea25763da05643a37decff8d18e02c6d39fce652ec897721fafc4ffa9c",
+  "commands": [
+    {
+      "label": "doctor",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "doctor_passed": 5,
+        "warnings": 1
+      },
+      "log_sha256": "ba4084f4d247324ab9e608a143ca09dd14af46b941362cfc687f05b691c69a76",
+      "duration_ms": 2969
+    },
+    {
+      "label": "focused",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "run": 50,
+        "pass": 50,
+        "ok": true,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "expected failures": 0,
+        "unexpected successes": 0
+      },
+      "log_sha256": "1ef47c5d300b920393b42615d13a82335dcfb9e34713c9fa3753a78fbbb4ee74",
+      "duration_ms": 7859
+    },
+    {
+      "label": "key_subset",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "run": 38,
+        "pass": 38,
+        "ok": true,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "expected failures": 0,
+        "unexpected successes": 0
+      },
+      "log_sha256": "dc1d02ed99c96ff687be59909295f7a2baaf8b45c106533227151bcef0baefb1",
+      "duration_ms": 3312
+    },
+    {
+      "label": "full_unit",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "run": 1807,
+        "pass": 1801,
+        "ok": true,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 6,
+        "expected failures": 0,
+        "unexpected successes": 0
+      },
+      "log_sha256": "b6ab8a936313446ead9c97841b454314d3f5b79a2d01e14f79b133f8740da6eb",
+      "duration_ms": 508157
+    },
+    {
+      "label": "clients",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "run": 131,
+        "pass": 131,
+        "ok": true,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "expected failures": 0,
+        "unexpected successes": 0
+      },
+      "log_sha256": "9be6ca35730c72badf06db9f1dce9e910fa9099c7a177df1704c2682bde5385e",
+      "duration_ms": 7047
+    },
+    {
+      "label": "antigravity",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "run": 21,
+        "pass": 21,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "log_sha256": "ebe2489eaf4f939266e2d261252acc599327896e7143b8f8741aa1fdb2bb0bcd",
+      "duration_ms": 1453
+    },
+    {
+      "label": "af05_recovery",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "run": 22,
+        "pass": 22,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "basis": "suite JSON summary",
+        "ok": true
+      },
+      "log_sha256": "4836327083c718b4f3b3e88b92a2c4c817dd0564a01d2aba1670198ab2d06e48",
+      "duration_ms": 25360
+    },
+    {
+      "label": "af05_integration",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "run": 10,
+        "pass": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "basis": "suite JSON summary",
+        "ok": true
+      },
+      "log_sha256": "fb0f7b4a89fe4ef2ef72c05603563859e5dd4d2d26a8050df2acf7ba929fc0ef",
+      "duration_ms": 10140
+    },
+    {
+      "label": "af05_bypass",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "run": 10,
+        "pass": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "basis": "suite JSON summary",
+        "ok": true
+      },
+      "log_sha256": "c67555d8c36501b7d95c240ef07c1f63f1268a436411447bf16a4a15eb6c0f9d",
+      "duration_ms": 9688
+    },
+    {
+      "label": "ui_time",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "tests": 2,
+        "pass": 2,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "log_sha256": "c6f23bee94eb9b3767b3e762f74f9c574f8691a4344af50b45a4ce4f9645cc66",
+      "duration_ms": 187
+    },
+    {
+      "label": "ui_lifecycle",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "log_sha256": "96ec546669cb5cf4f6f80f73ffb4974bdf2ae600f676d121444244c8de451959",
+      "duration_ms": 203
+    },
+    {
+      "label": "browser_probe_contract",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "log_sha256": "21bf4cf3720570d3de790c21641e89e38a44b67a92439306e6635701dadf871f",
+      "duration_ms": 188
+    },
+    {
+      "label": "panel_browser",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "log_sha256": "2693de214ae670eb1af171dd1a95731e69d8ea52f367410a54f6c71037db370d",
+      "duration_ms": 6219
+    },
+    {
+      "label": "local_bridge",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "tests": 45,
+        "pass": 45,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "log_sha256": "deab8b8ceb98878e89cf8cff44267939a52911e9c2ae2492b1a89cf8db3c04fc",
+      "duration_ms": 1141
+    },
+    {
+      "label": "unified_tools",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "tests": 15,
+        "pass": 15,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "log_sha256": "3c7a65abde8d5921b0dab8064464c77aa6c75a22f9acac9926d96196cf32ea8e",
+      "duration_ms": 22875
+    },
+    {
+      "label": "browser_adapter",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "tests": 23,
+        "pass": 23,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "log_sha256": "dac994a5bf2a972b06eafdb5cd5ac987abdf95b9201066290e4d5dca77de94f7",
+      "duration_ms": 12312
+    }
+  ],
+  "supplemental_sha256": "832e0d7e6ed954ba3b599b9216fa76e2dbd66875e7e75ea0076d0bb78bae7cb6"
+}

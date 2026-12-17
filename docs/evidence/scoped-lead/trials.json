@@ -1,0 +1,215 @@
+{
+  "runs": [
+    {
+      "run": "run-mwzs67my",
+      "attempts": 1,
+      "repairs": 0,
+      "fix_proof": "ASSERTION_TO_PASS",
+      "matched_failures": null,
+      "review_id": "4837903c1a68390891c9",
+      "passed_checks": [
+        "oracle"
+      ],
+      "sum_seconds": {
+        "checks": 11.11,
+        "copy": 0.047,
+        "queue": 0.0,
+        "workers": 111.05
+      },
+      "review_scope": null,
+      "status": "CHECK_EXIT_ZERO",
+      "routes": [
+        "doubao/person-deepseek-v4-1-flash-261017"
+      ],
+      "selection": {
+        "route": "DIRECT",
+        "selection": "manual",
+        "selected": "SINGLE",
+        "stage": "project_ctest"
+      },
+      "checks": [
+        {
+          "status": "ROLLED_BACK",
+          "exit_code": 2,
+          "seconds": 55.14,
+          "tests": 19,
+          "skipped": 0,
+          "sha256": "80464b60013edef3693315be3383390692f4ae4db69f57ce2e9ab2d3f0f667fa"
+        },
+        {
+          "status": "APPLIED",
+          "exit_code": 0,
+          "seconds": 63.3,
+          "tests": 19,
+          "skipped": 0,
+          "sha256": "58f9c51f11ac98217459149c8e975f317a03c8113f21f5f5e2e352759fc56475"
+        }
+      ],
+      "lead_tokens": null,
+      "worker_tokens": null,
+      "candidate": {
+        "include/edge_vision/ring_buffer.hpp": "60178fb1164613494a3845a88f70ec8c5a49b6329296b2fdd3b74989bcdd134e",
+        "tests/test_push_exception.cpp": "d3f21c4f5cf8052305eac48d15c9180d504611bf6efcdc0b4689a6b2e1bf20f9"
+      }
+    },
+    {
+      "run": "run-p2sq91az",
+      "attempts": 1,
+      "repairs": 0,
+      "fix_proof": "ASSERTION_TO_PASS",
+      "matched_failures": 3,
+      "review_id": "3759ce6e15a97f55eee7",
+      "passed_checks": [
+        "boundary"
+      ],
+      "sum_seconds": {
+        "checks": 0.484,
+        "copy": 0.031,
+        "queue": 0.0,
+        "workers": 68.95
+      },
+      "review_scope": "full",
+      "status": "CHECK_EXIT_ZERO",
+      "routes": [
+        "doubao/person-deepseek-v4-1-flash-261017"
+      ],
+      "selection": {
+        "route": "SINGLE",
+        "selection": "auto",
+        "selected": "SINGLE",
+        "stage": "candidate"
+      },
+      "checks": [
+        {
+          "status": "APPLIED",
+          "exit_code": 0,
+          "seconds": 0.11,
+          "tests": 11,
+          "skipped": 0,
+          "sha256": "72d81d7267291f77f96b52fab4b70a652d9051dcc912d781978829581b031b1b"
+        }
+      ],
+      "lead_tokens": null,
+      "worker_tokens": null,
+      "candidate": {
+        "src/agenthub_orchestration/lean_focus.py": "71b32c8b6cdf1eea6bd429a1dd72c91db1c8dc0d0e6a896cc8de0d49479266b0",
+        "tests/test_oneline.py": "4f033577d45c2b25be34c042174c4df2bdea9dd33dfd03e70c915718f9eef7cb"
+      }
+    },
+    {
+      "run": "run-3zmqrc3k",
+      "review_id": "c6ad2f7e1a5b37d5f44c",
+      "status": "CHECK_EXIT_ZERO",
+      "hardware": "NOT_RUN",
+      "matrix": 24,
+      "gates": "C11 Werror ASan UBSan original+new",
+      "attempts": 1,
+      "repairs": 0,
+      "sum_seconds": {
+        "checks": 2.406,
+        "copy": 0.032,
+        "queue": 0.0,
+        "workers": 116.11
+      },
+      "passed_checks": [
+        "traces"
+      ],
+      "routes": [
+        "doubao/person-deepseek-v4-1-flash-261017"
+      ],
+      "selection": {
+        "route": "SINGLE",
+        "selected": "SINGLE",
+        "selection": "auto",
+        "stage": "candidate"
+      },
+      "candidate": {
+        "src/button.c": "0343a8aff8a44a852616992b7f760b24a2d6573bf2946a2a0e5320a655f308da",
+        "tests/test_button.c": "e4d054dccc564c44e60de69aea933d32513a1446547410c657f3350bac8f6585"
+      },
+      "lead_tokens": null,
+      "worker_tokens": null,
+      "trace_samples": 61440,
+      "baseline_exit": 22,
+      "scoped_failures": 6,
+      "scoped_tests": 23
+    }
+  ],
+  "windows": [
+    {
+      "file": "lean_native",
+      "symbol": "execute",
+      "status": "WINDOW",
+      "source_bytes": 47331,
+      "output_bytes": 2028,
+      "ms": 578,
+      "tests": [
+        "tests/test_lean_c11.py",
+        "tests/test_lean_dispute.py",
+        "tests/test_lean_gates.py",
+        "tests/test_lean_mixed.py",
+        "tests/autonomy_soak.py"
+      ]
+    },
+    {
+      "file": "lean_submit",
+      "symbol": "prepare",
+      "status": "WINDOW",
+      "source_bytes": 37329,
+      "output_bytes": 2045,
+      "ms": 482,
+      "tests": [
+        "tests/test_lean_submit.py",
+        "tests/test_lean_apply.py",
+        "tests/test_lean_c11.py",
+        "tests/test_lean_coverage.py",
+        "tests/test_lean_dependencies.py"
+      ]
+    },
+    {
+      "file": "lean",
+      "symbol": "run",
+      "status": "WINDOW",
+      "source_bytes": 30698,
+      "output_bytes": 1990,
+      "ms": 487,
+      "tests": [
+        "tests/test_lean.py",
+        "tests/test_lean_apply.py",
+        "tests/test_lean_c11.py",
+        "tests/test_lean_catalog.py",
+        "tests/test_lean_cli.py"
+      ]
+    },
+    {
+      "file": "lean_check",
+      "symbol": "compact",
+      "status": "WINDOW",
+      "source_bytes": 12183,
+      "output_bytes": 1914,
+      "ms": 509,
+      "tests": [
+        "tests/test_lean_check.py",
+        "tests/test_lean_compact.py",
+        "tests/test_lean_ctest.py",
+        "tests/test_lean_ctest_mixed.py",
+        "tests/test_lean_ctest_progress.py"
+      ]
+    },
+    {
+      "file": "lean_verify",
+      "symbol": "fix_asserted",
+      "status": "WINDOW",
+      "source_bytes": 16448,
+      "output_bytes": 839,
+      "ms": 527,
+      "tests": [
+        "tests/test_lean_fix_proof.py",
+        "tests/test_lean_verify.py",
+        "tests/test_lean_coverage.py",
+        "tests/test_lean_diagnostic_targets.py",
+        "tests/test_lean_submit.py"
+      ]
+    }
+  ]
+}

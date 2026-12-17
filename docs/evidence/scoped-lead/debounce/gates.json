@@ -1,0 +1,1 @@
+{"files":["oracle.c"],"checks":[{"name":"traces","argv":["wsl.exe","--","bash","-c","gcc -std=c11 -Iinclude src/button.c oracle.c -o test_trace && ./test_trace"],"success":"SAMPLES 61440","repair_exit":22,"hint":"Check noisy transitions over counter wrap, both edges and dwell=0."}]}

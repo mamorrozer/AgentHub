@@ -1,0 +1,1 @@
+{"goal":"修复嵌入式按键去抖的毫秒计数回绕问题。初始结构清零，raw 变化重新计时，连续稳定达到 dwell 才更新 stable 并仅在当次返回 true，按下和释放均如此。dwell=0 立即生效。相邻调用及同一候选等待不超过一个 uint32_t 周期。保留接口，无堆。自主设计回归。","sources":["src/button.c"],"context":["include/button.h"],"regression":"tests/old.c","test":"tests/test_button.c"}
