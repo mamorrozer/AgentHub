@@ -91,6 +91,19 @@ class CancellableHostBroker(HostBroker):
         # flushing their output. Join them without closing the poller's handles.
         if empty:
             deadline = time.monotonic() + 5.0
+            # The Windows backend can inherit files directly with no readers.
+            # Job accounting alone does not synchronize process teardown.
+            process = getattr(getattr(control, "spawn", None), "process", None)
+            if os.name == "nt" and process:
+                from launch_broker.backends import winapi
+                try:
+                    exited = winapi.wait_process(process, 5000)
+                except OSError:
+                    exited = False
+                if not exited:
+                    return {"status": "UNKNOWN", "state": "UNKNOWN",
+                            "launch_id": launch_id, "tree_empty": True,
+                            "reason_code": "PROCESS_EXIT_UNCONFIRMED"}
             for attr in ("_stdout_reader", "_stderr_reader"):
                 reader = getattr(control, attr, None)
                 if reader is not None and reader.is_alive():

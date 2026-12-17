@@ -169,6 +169,35 @@ class CodexCancelTests(unittest.TestCase):
         self.assertEqual(result["state"], "CANCELLED")
         self.assertFalse(any(r.is_alive() for r in readers))
 
+    @unittest.skipUnless(os.name == "nt", "Windows inherited output files")
+    def test_cancel_waits_for_process_without_pipe_readers(self):
+        from client_integration.broker_bridge import CancellableHostBroker
+        from types import SimpleNamespace
+
+        control = SimpleNamespace(terminate_tree=mock.Mock(), tree_state=lambda: (0, True, "job"),
+                                  spawn=SimpleNamespace(process=123))
+        host = SimpleNamespace(_controls={"run": control}, store=mock.Mock())
+        host.store.get_launch.return_value = {"started": True}
+        with mock.patch("launch_broker.backends.winapi.wait_process", side_effect=[False, True]) as wait:
+            result = CancellableHostBroker.cancel(host, "run")
+            self.assertEqual(result["state"], "UNKNOWN")
+            self.assertIn("run", host._controls)
+            self.assertEqual(CancellableHostBroker.cancel(host, "run")["state"], "CANCELLED")
+            self.assertEqual(wait.call_args_list, [mock.call(123, 5000)] * 2)
+
+    def test_cancel_does_not_downgrade_unconfirmed_exit_to_a_pid_check(self):
+        broker = mock.Mock()
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
+                codex_bridge, "_active_root", return_value=Path(tmp)), mock.patch.dict(
+                codex_bridge._ACTIVE_BRIDGES, {"run": broker}), mock.patch.object(
+                codex_bridge, "_pid_alive", return_value=False) as alive:
+            (Path(tmp) / "run.json").write_text(json.dumps(
+                dict(status="RUNNING", launch_id="launch", pid=123, run_root=tmp)))
+            for reason in ("PROCESS_EXIT_UNCONFIRMED", "OUTPUT_DRAIN_TIMEOUT"):
+                broker.cancel.return_value = dict(state="UNKNOWN", status="UNKNOWN", reason_code=reason)
+                self.assertEqual(codex_bridge._cancel_codex("run")["reason_code"], reason)
+            alive.assert_not_called()
+
     def test_cancel_unknown_run_is_not_found(self):
         agenthub_data_root.reset_entries()
         with tempfile.TemporaryDirectory(prefix="ah-b2-") as tmp:
