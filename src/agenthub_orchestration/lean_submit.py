@@ -354,7 +354,7 @@ def review_tail(report, changes):
     return dict(report, review_tail=changes[len(patch):], test_review=index)
 
 
-def receipt(folder, summary):
+def receipt(folder, summary, *, review_text=None):
     result = {k:summary[k] for k in ("status","attempts","repairs","reason","remaining") if k in summary}
     result["run"] = folder.name
     if summary.get("attempts") is not None:
@@ -411,7 +411,7 @@ def receipt(folder, summary):
     patch = (folder/"production.patch").read_bytes().decode("utf8")
     changes = None
     if proof.get("patch_hashes") is not None:
-        changes = (folder/"review.patch").read_bytes().decode("utf8")
+        changes = (folder/"review.patch").read_bytes().decode("utf8") if review_text is None else review_text
         if digest({"production.patch":patch,"review.patch":changes}) != proof["patch_hashes"]:
             raise ValueError("review patch changed after verification")
         result["patches_verified"] = True

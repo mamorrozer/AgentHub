@@ -80,3 +80,23 @@ class Gates(unittest.TestCase):
         for change in (dict(name="../bad"),dict(argv="cmd"),dict(repair_exit=0),dict(success="")):
             with self.assertRaises(ValueError):
                 self.bind(dict(self.check,**change))
+
+    def test_same_round_reuse_bound_to_candidate_gate_private_inputs_and_log(self):
+        self.bind(self.check)
+        def verify(data="fixed"):
+            return lean_native.project_checks(self.folder,self.job,self.job["inputs"],
+                                              {"lib.py":data},0,["lib.py"])
+        self.assertEqual(verify(),(["wire"],None))
+        with patch("agenthub_orchestration.lean_verify._run",side_effect=AssertionError):
+            self.assertEqual(verify(),(["wire"],None))
+            with self.assertRaisesRegex(RuntimeError,"binding changed"):
+                verify("different")
+            with patch.dict(self.job["local_files"],{"private.py":"other"}):
+                with self.assertRaisesRegex(RuntimeError,"binding changed"):
+                    verify()
+            with patch.dict(self.job["local_checks"][0],{"success":"other"}):
+                with self.assertRaisesRegex(RuntimeError,"binding changed"):
+                    verify()
+            (self.folder/"check-project-0-wire.txt").write_text("changed")
+            with self.assertRaisesRegex(RuntimeError,"binding changed"):
+                verify()

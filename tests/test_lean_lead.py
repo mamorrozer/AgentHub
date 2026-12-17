@@ -59,3 +59,24 @@ class Lead(unittest.TestCase):
             view=lean_lead.render(report,self.root)
             self.assertIn("diff",view)
             self.assertIn(snippet,view)
+
+    def test_verified_gate_receipt_does_not_repeat_machine_fields(self):
+        report=dict(self.report,passed_checks=["frame"],production="prod",review_tail="test")
+        self.patch.write_bytes(b"x"*7100)
+        with patch.object(lean_submit,"receipt",return_value=report) as get:
+            header,changes=lean_lead.render(report,self.root).split("\n",1)
+            self.assertEqual(json.loads(header)["passed_checks"],["frame"])
+            self.assertNotIn("review_tail",header)
+            self.assertEqual(changes,get.call_args.kwargs["review_text"])
+            self.assertEqual(changes.encode(),self.patch.read_bytes())
+            self.assertIn("BLOCKED",lean_lead.render(dict(report,passed_checks=["wrong"]),self.root))
+
+    def test_contract_locations_use_only_authorized_visible_definitions(self):
+        from agenthub_orchestration.lean_focus import contract_locations
+        inputs={"src/a.py":"def read_data(): pass\ndef other(): pass",
+                "src/b.cpp":"bool check_data() { return true; }",
+                "tests/test.py":"def check_data(): pass",
+                "src/context.py":"def read_data(): pass"}
+        rows=contract_locations("read_data and check_data",inputs,
+                                ["src/a.py","src/b.cpp","tests/test.py","src/hidden.py"])
+        self.assertEqual(rows,["src/a.py:1 read_data","src/b.cpp:1 check_data"])

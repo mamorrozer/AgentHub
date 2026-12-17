@@ -39,25 +39,25 @@ def render(report, root=None):
         return json.dumps(row,ensure_ascii=False)
     if (report.get("status")!="CHECK_EXIT_ZERO" or not report.get("patches_verified")
             or report.get("mode")!="SINGLE" or report.get("fix_proof")!="ASSERTION_TO_PASS"
-            or not report.get("review_id") or report.get("ctest") or report.get("passed_checks")):
+            or not report.get("review_id") or report.get("ctest")):
         return json.dumps(report,ensure_ascii=False)
     # Only display a freshly reverified receipt. Full diffs are never abbreviated.
     from .lean_submit import receipt
     try:
-        checked=receipt(folder,json.loads((folder/"summary.json").read_bytes()))
+        patch=(folder/"review.patch").read_bytes().decode("utf8")
+        checked=receipt(folder,json.loads((folder/"summary.json").read_bytes()),review_text=patch)
         if checked!=report:
             raise ValueError("stale receipt")
-        patch=(folder/"review.patch").read_bytes().decode("utf8")
     except (ValueError,KeyError,TypeError,OSError,RuntimeError):
         return json.dumps(dict(run=run,status="BLOCKED",reason="recheck receipt and artifacts"))
     keys=("run","review_id","review_scope","final_review","repairs","fix_proof","tests",
-          "matched_failures","new_test_lines","skipped","status")
+          "matched_failures","new_test_lines","skipped","status","passed_checks")
     header={k:checked[k] for k in keys if k in checked}
     test=checked.get("test_review",{})
     if checked.get("review_scope")=="focused" and test.get("snippet"):
         header["test_review"]={k:v for k,v in test.items() if k!="snippet"}
         patch=checked["production"]+"\nReported test excerpt:\n"+test["snippet"]
-    elif len(patch)>7000:
+    elif len(patch)>(12000 if checked.get("passed_checks") else 7000):
         header["required_read"]=str(folder/"review.patch")
         patch=""
     else:

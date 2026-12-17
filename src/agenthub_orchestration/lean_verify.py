@@ -129,7 +129,7 @@ def _diagnose(info, text, hidden, files, *, root=None):
 
 
 def verify(folder: Path, work: Path, round_id: int, check: list, timeout: float,
-           hidden: set, files: list) -> dict:
+           hidden: set, files: list, *, binding=None) -> dict:
     """Run once under the enclosing run lock, or retrieve its terminal result."""
     record = folder / f"verify-{round_id}.json"
     log = folder / f"check-{round_id}.txt"
@@ -137,6 +137,9 @@ def verify(folder: Path, work: Path, round_id: int, check: list, timeout: float,
         saved = read_json(record)
         if saved.get("state") != "done":
             raise RuntimeError("uncertain check; inspect work before retry")
+        if binding is not None and (saved.get("binding") != binding or not log.is_file()
+                or saved.get("log_sha256") != hashlib.sha256(log.read_bytes()).hexdigest()):
+            raise RuntimeError("project check binding changed; inspect without replay")
         info = saved["info"]
         if "targets" in info and saved.get("redacted") == bool(hidden):
             return info
@@ -152,12 +155,15 @@ def verify(folder: Path, work: Path, round_id: int, check: list, timeout: float,
             ready = time.monotonic()
             code, status = _run(check, tmp, stream, timeout)
             checked = time.monotonic()
-    text = log.read_bytes().decode("utf8", "replace")
+    raw = log.read_bytes()
+    text = raw.decode("utf8", "replace")
     info = compact(text, code)
     if status:
         info["status"] = status
     info = _diagnose(info, text, hidden, files, root=tmp)
     atomic_write_json(record, {"state":"done", "info":info, "redacted":bool(hidden),
+                               **({"binding":binding, "log_sha256":hashlib.sha256(raw).hexdigest()}
+                                  if binding is not None else {}),
                                "copy_seconds":round(ready-start,4), "check_seconds":round(checked-ready,4)})
     return info
 

@@ -148,8 +148,8 @@ def preserves_lines(original, candidate):
     return all(line.strip() in remaining for line in original.splitlines() if line.strip())
 
 
-def _checked(*args):
-    info = verify(*args)
+def _checked(*args, **kwargs):
+    info = verify(*args, **kwargs)
     if info["status"] == "TIMEOUT":
         raise RuntimeError("check timed out; inspect without re-dispatch")
     if info["status"] == "START_FAILED":
@@ -311,13 +311,17 @@ def review_files(folder, visible, data):
 def project_checks(folder,job,visible,data,idx,files):
     """Each local gate gets a fresh copy. Only explicitly mapped failures can request rework."""
     passed=[]
+    snapshot = {**visible, **data, **job["local_files"]}
+    hashes = digest(snapshot)
     for gate in job.get("local_checks",[]):
         name=gate["name"]
         key=f"project-{idx}-{name}"
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             work=Path(tmp)
-            materialize(work,{**visible,**data,**job["local_files"]})
-            report=_checked(folder,work,key,gate["argv"],gate.get("timeout",90),{"local"},files)
+            materialize(work,snapshot)
+            binding = hashlib.sha256(json.dumps([hashes,gate],sort_keys=True).encode()).hexdigest()
+            report=_checked(folder,work,key,gate["argv"],gate.get("timeout",90),{"local"},files,
+                            binding=binding)
         code=report["exit_code"]
         status=report["status"]
         if code or status not in ("PASS","EXIT_ZERO"):
@@ -545,6 +549,13 @@ def execute(job, pool, files, hidden, invoke=None):
         brief["engineering_checks"] = experience
     if external:
         brief["leader_plan"] = dict(brief["leader_plan"],acceptance="由外部验收程序验证，禁止自行运行命令。")
+    if fix and single and not scoped and len(files)>2:
+        from .lean_focus import contract_locations
+        locations = contract_locations(job["goal"],visible,job["tasks"])
+        if locations:
+            brief["baseline_locations"] = locations
+        brief["consistency"] = ("先核对跨文件调用方与边界，保持同一规则。表驱动分别测各入口、异常和未变行为。"
+                                "每个输入仅一份预期，勿复制实现推导结果。")
     if fix and single:
         brief["self_review"] = ("交付前按契约反推一个能击穿当前修复的合法边界输入，检查表示与真实语义是否一致。"
                                 "覆盖该边界，不扩需求。测试优先约30行，复杂场景可超出，勿压行或牺牲覆盖。")

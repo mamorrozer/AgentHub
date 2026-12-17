@@ -46,6 +46,22 @@ def _functions(name, text):
         yield match[1],i+1,None
 
 
+def contract_locations(goal, visible, tasks):
+    """Hints from names already in the public contract, never read the project."""
+    tokens = set(re.findall(r"\b[A-Za-z_]\w{2,79}\b", goal, re.ASCII))
+    hits = []
+    for path in tasks:
+        if path not in visible or path.startswith("tests/"):
+            continue
+        for name, line, _ in _functions(path, visible[path]):
+            if name in tokens:
+                hit = f"{path}:{line} {name}"
+                if len(hits) >= 6 or sum(map(len,hits)) + len(hit) > 300:
+                    return hits
+                hits.append(hit)
+    return hits
+
+
 def _simple_oneline(text):
     """True only for a function whose complete, unambiguous body is on one line."""
     stripped = text.rstrip()
