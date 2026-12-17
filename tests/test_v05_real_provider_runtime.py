@@ -412,6 +412,19 @@ class V05RealProviderRuntimeTests(unittest.TestCase):
              patch("builtins.input", return_value=f"RUN ANTIGRAVITY-CLI-ADAPTER {request['attempt_id']}"):
             return core._run_antigravity_step(self.project, request)
 
+    def test_timeout_tree_requires_bound_host_outcome(self):
+        from personal.core import _agy_timeout_tree
+        from unittest.mock import Mock
+        broker = Mock(launches={"a": {"broker_fact_sha256": "bound"}})
+        status = {"launch": {"launch_id": "a", "fact_sha256": "bound"}}
+        broker.host.status.return_value = status
+        self.assertIsNone(_agy_timeout_tree(broker))
+        for empty in (False, True):
+            status["outcome"] = {"tree_empty": empty, "timed_out": True}
+            self.assertIs(_agy_timeout_tree(broker), empty)
+        status["launch"]["fact_sha256"] = "changed"
+        self.assertIsNone(_agy_timeout_tree(broker))
+
     def test_antigravity_success_cancel_timeout_and_errors(self):
         # Success
         res = self._run_agy("success")
@@ -456,7 +469,7 @@ class V05RealProviderRuntimeTests(unittest.TestCase):
         quota.circuit_success(self.project, "antigravity")
         to_res = self._run_agy("sleep_with_child", timeout_seconds=2, run_tag="timeout")
         self.assertEqual(to_res["status"], "TIMEOUT", to_res)
-        self.assertTrue(to_res.get("tree_empty"))
+        self.assertIs(to_res.get("tree_empty"), True, to_res)
 
     # ------------------------------------------------------------------ 3. Codex CLI Lifecycle
     def _run_codex(self, fake_mode: str = "success", *, auth_mode: str = "api_key",

@@ -625,6 +625,21 @@ def _antigravity_config_denied(entry: dict) -> list[str]:
     return [name for name in required if entry.get(name, False) is not True]
 
 
+def _agy_timeout_tree(broker):
+    """One bridge per attempt. Read the matching Host outcome before cleanup drops its handle."""
+    if len(broker.launches) != 1:
+        return None
+    launch_id, record = next(iter(broker.launches.items()))
+    status = broker.host.status(launch_id)
+    launch = status.get("launch") or {}
+    outcome = status.get("outcome") or {}
+    if (launch.get("launch_id") == launch_id and record.get("broker_fact_sha256")
+            and launch.get("fact_sha256") == record["broker_fact_sha256"]
+            and outcome.get("timed_out") is True and type(outcome.get("tree_empty")) is bool):
+        return outcome["tree_empty"]
+    return None
+
+
 def _run_antigravity_step(project: Path, request: dict) -> dict:
     """Run one native agy.exe attempt with cancellation and session continuation.
 
@@ -783,14 +798,14 @@ def _run_antigravity_step(project: Path, request: dict) -> dict:
                             append_event(project, {"kind": "ANTIGRAVITY_STOP_WATCH_HIT",
                                                    "step_id": request["step_id"]})
                             try:
-                                record(adapter.cancel(task))
+                                cancel_reply = record(adapter.cancel(task))
+                                cancelled = cancel_reply.get("status") == "CANCELLED"
                             except Exception as exc:
                                 # The run may have finished in the same instant.
                                 # Do not turn that benign race into a BLOCKED result.
                                 append_event(project, {"kind": "ANTIGRAVITY_CANCEL_RACE",
                                                        "step_id": request["step_id"],
                                                        "error": f"{type(exc).__name__}: {exc}"})
-                            cancelled = True
                             break
                         poll_thread.join(0.5)
                     poll_thread.join(5.0)
@@ -818,6 +833,10 @@ def _run_antigravity_step(project: Path, request: dict) -> dict:
                             task, actor="agenthub-task39",
                             note="terminal state unresolved; reconcile without replay"))
                     run_result["final_status"] = terminal.get("status")
+                    if run_result["final_status"] == "TIMEOUT":
+                        observed = _agy_timeout_tree(broker)
+                        if observed is not None:
+                            run_result["tree_empty"] = observed
                     run_result["poll_count"] = poll_count
                     collected = record(adapter.collect_artifacts(task))
                     if collected.get("status") == "RESULT_READY" and run_result["final_status"] != "RESULT_READY":
@@ -853,8 +872,8 @@ def _run_antigravity_step(project: Path, request: dict) -> dict:
         result["stdout_sha256"] = (run_result.get("terminal") or {}).get("stdout_sha256")
         result["stderr_sha256"] = (run_result.get("terminal") or {}).get("stderr_sha256")
         tree_empty = (
-            terminal.get("tree_empty") if isinstance(terminal, dict) and "tree_empty" in terminal
-            else run_result.get("tree_empty")
+            run_result["tree_empty"] if "tree_empty" in run_result
+            else (terminal or {}).get("tree_empty")
         )
         if tree_empty is None and result.get("status") == "TIMEOUT" and any(
             str(op.get("operation") or "") == "cancel"

@@ -4,7 +4,7 @@
 目标：不依赖维护者的私人目录、账号或登录状态，装完即可离线看 demo。
 
 文中身份（版本 / build_id）一律以包内 `VERSION.json` 为准，不要照抄文档里的字符串；源码树当前记录为
-`version = 0.6.1-preview-candidate`、`build_id = v061-r22-rc1`、`python_tested = 3.12.10`，用
+`version = 0.6.1-preview-candidate`、`build_id = v061-r22-rc2`、`python_tested = 3.12.10`，用
 `start.cmd --version` 或 `agenthub-admin.cmd status` 读到的才是你这份包的真实值。
 
 ## 0. 当前状态（先读）
