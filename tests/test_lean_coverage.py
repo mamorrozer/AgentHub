@@ -1,10 +1,9 @@
 import json
-import os
 from pathlib import Path
-import shutil
 import sys
 import tempfile
 import unittest
+from tests.lean_compiler_host import compiler_case
 from unittest.mock import patch
 
 from agenthub_orchestration import lean_native, lean_submit as submit
@@ -101,7 +100,7 @@ class ChangeCoverage(unittest.TestCase):
         self.assertEqual(row["status"],"BLOCKED")
         self.assertIn("test-only",row["reason"])
 
-    @unittest.skipUnless(os.name=="nt" and shutil.which("wsl.exe"), "requires WSL GCC and gcov")
+    @compiler_case
     def test_real_gcov_rejects_empty_new_test_then_rechecks_repair(self):
         row,n = self.exercise(native=True)
         self.assertEqual((row["status"],n),("CHECK_EXIT_ZERO",2),row)

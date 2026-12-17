@@ -1,10 +1,9 @@
-import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from tests.lean_compiler_host import compiler_case
 from unittest.mock import patch
 
 from agenthub_orchestration import lean_native, lean_submit
@@ -95,7 +94,7 @@ class C11Submit(unittest.TestCase):
         self.assertEqual(self.execute(1)["status"],"BLOCKED")
         self.assertEqual(self.calls,[])
 
-    @unittest.skipUnless(os.name=="nt" and shutil.which("wsl.exe"),"Windows WSL host required")
+    @compiler_case
     def test_real_gcc_and_no_heap(self):
         self.write(self.root,"","",0)
         def compile_host():

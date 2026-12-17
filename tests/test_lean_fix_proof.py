@@ -1,12 +1,11 @@
 from contextlib import redirect_stdout, redirect_stderr
 import io
 import json
-import os
 from pathlib import Path
-import shutil
 import subprocess
 import tempfile
 import unittest
+from tests.lean_compiler_host import compiler_case
 from unittest.mock import patch
 
 from agenthub_orchestration import lean_native, lean_submit as submit
@@ -260,7 +259,7 @@ class TestProof(unittest.TestCase):
                 res = subprocess.run(fix_command(self.job), cwd=self.root, capture_output=True)
                 self.assertNotEqual(res.returncode, 42)
 
-    @unittest.skipUnless(os.name=="nt" and shutil.which("wsl.exe"), "requires WSL GCC")
+    @compiler_case
     def test_cpp_assertion_requires_test_location_and_expected_code(self):
         job = dict(fix_test="tests/new.cpp", inputs={"src/f.cpp":"", "tests/orig.cpp":""})
         (self.root/"src/f.cpp").write_text("int f() {return 0;}")

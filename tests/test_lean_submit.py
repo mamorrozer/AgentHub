@@ -7,6 +7,7 @@ import sys
 import tempfile
 import time
 import unittest
+from tests.lean_compiler_host import compiler_case
 from unittest.mock import patch
 
 from agenthub_orchestration import lean_submit as controller
@@ -215,7 +216,7 @@ class Submit(unittest.TestCase):
         self.assertEqual((row["status"],calls),("BLOCKED",2))
         self.assertFalse((folder/"module-evidence.json").exists())
 
-    @unittest.skipUnless(os.name=="nt" and shutil.which("wsl.exe"),"Windows WSL required")
+    @compiler_case
     def test_missing_team_test_real_cpp_chain(self):
         folder,row,calls=self.incomplete_team(4)
         self.assertEqual(row["status"],"CHECK_EXIT_ZERO",row)
