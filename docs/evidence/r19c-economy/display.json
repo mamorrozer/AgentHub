@@ -1,0 +1,68 @@
+[
+  {
+    "name": "box",
+    "kind": "apply",
+    "before": 372,
+    "after": 54
+  },
+  {
+    "name": "box",
+    "kind": "send",
+    "before": 5072,
+    "after": 5037
+  },
+  {
+    "name": "counter",
+    "kind": "apply",
+    "before": 365,
+    "after": 54
+  },
+  {
+    "name": "counter",
+    "kind": "send",
+    "before": 1892,
+    "after": 1824
+  },
+  {
+    "name": "focus",
+    "kind": "send",
+    "before": 3630,
+    "after": 3595
+  },
+  {
+    "name": "iou",
+    "kind": "send",
+    "before": 6228,
+    "after": 6193
+  },
+  {
+    "name": "ipv6",
+    "kind": "send",
+    "before": 347,
+    "after": 312
+  },
+  {
+    "name": "nms",
+    "kind": "apply",
+    "before": 372,
+    "after": 54
+  },
+  {
+    "name": "nms",
+    "kind": "send",
+    "before": 347,
+    "after": 312
+  },
+  {
+    "name": "uri",
+    "kind": "apply",
+    "before": 367,
+    "after": 54
+  },
+  {
+    "name": "uri",
+    "kind": "send",
+    "before": 2281,
+    "after": 2246
+  }
+]

@@ -1,6 +1,6 @@
 # 共享工作模型
 
-从当前项目使用 D:\AgentHub\AH.cmd workers 子命令，WSL 入口为 agenthub workers。所有客户端共享 %USERPROFILE%\.agenthub-lean\workers.json。用户只需自然语言表达意图。修改前查看 list，修改后再次回读。不要展示密钥。仅在用户允许接入和发送数据的范围内操作。
+从当前项目使用 AH.cmd workers 子命令，WSL 入口为 agenthub workers。所有客户端共享 %USERPROFILE%\.agenthub-lean\workers.json。用户只需自然语言表达意图。修改前查看 list，修改后再次回读。不要展示密钥。仅在用户允许接入和发送数据的范围内操作。
 
 - list 查看清单。内置 intl-flash、intl-deepseek、cn-flash、cn-deepseek、agy、opencode。
 - disable 名称 暂停。enable 名称 恢复。reset 内置名 重置覆盖项。remove 自定义名 删除自定义配置，不删除软件。

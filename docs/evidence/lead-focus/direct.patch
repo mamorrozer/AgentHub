@@ -1,0 +1,9 @@
+--- a/include/edge_vision/ring_buffer.hpp
++++ b/include/edge_vision/ring_buffer.hpp
+@@ -47 +47,3 @@
+-        if (queue_.size() >= capacity_) {
++        // Append under the lock before committing any eviction or statistics.
++        queue_.push_back(std::move(item));
++        if (queue_.size() > capacity_) {
+@@ -54 +55,0 @@
+-        queue_.push_back(std::move(item));

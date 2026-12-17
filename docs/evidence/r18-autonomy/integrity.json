@@ -1,0 +1,209 @@
+[
+  {
+    "run": "run-i69d8vf2",
+    "negative": {
+      "candidate/src/sensor.c": "invalid delivery evidence",
+      "candidate/tests/test_adc.c": "invalid delivery evidence",
+      "advisor.json": "candidate verification artifacts changed",
+      "check-0.txt": "candidate verification artifacts changed",
+      "check-project-0-hidden.txt": "candidate verification artifacts changed",
+      "review-0.json": "candidate verification artifacts changed",
+      "verify-0.json": "candidate verification artifacts changed",
+      "verify-project-0-hidden.json": "candidate verification artifacts changed",
+      "worker-0.json": "candidate verification artifacts changed"
+    },
+    "forced_failure": "ROLLED_BACK"
+  },
+  {
+    "run": "run-jgap04wi",
+    "negative": {
+      "candidate/src/sensor.c": "invalid delivery evidence",
+      "candidate/tests/test_temperature.c": "invalid delivery evidence",
+      "check-0.txt": "candidate verification artifacts changed",
+      "check-project-0-hidden.txt": "candidate verification artifacts changed",
+      "review-0.json": "candidate verification artifacts changed",
+      "verify-0.json": "candidate verification artifacts changed",
+      "verify-project-0-hidden.json": "candidate verification artifacts changed",
+      "worker-0.json": "candidate verification artifacts changed"
+    },
+    "forced_failure": "ROLLED_BACK"
+  },
+  {
+    "run": "run-zz9wwedm",
+    "negative": {
+      "candidate/src/sensor.c": "invalid delivery evidence",
+      "candidate/tests/test_encoder.c": "invalid delivery evidence",
+      "check-0.txt": "candidate verification artifacts changed",
+      "check-project-0-hidden.txt": "candidate verification artifacts changed",
+      "review-0.json": "candidate verification artifacts changed",
+      "verify-0.json": "candidate verification artifacts changed",
+      "verify-project-0-hidden.json": "candidate verification artifacts changed",
+      "worker-0.json": "candidate verification artifacts changed"
+    },
+    "forced_failure": "ROLLED_BACK"
+  },
+  {
+    "run": "run-lp8sfrw6",
+    "negative": {
+      "candidate/src/sensor.c": "invalid delivery evidence",
+      "candidate/tests/test_alarm.c": "invalid delivery evidence",
+      "check-0.txt": "candidate verification artifacts changed",
+      "check-project-0-hidden.txt": "candidate verification artifacts changed",
+      "review-0.json": "candidate verification artifacts changed",
+      "verify-0.json": "candidate verification artifacts changed",
+      "verify-project-0-hidden.json": "candidate verification artifacts changed",
+      "worker-0.json": "candidate verification artifacts changed"
+    },
+    "forced_failure": "ROLLED_BACK"
+  },
+  {
+    "run": "run-ayr9_dm6",
+    "negative": {
+      "candidate/src/vision.cpp": "invalid delivery evidence",
+      "candidate/tests/test_stride.cpp": "invalid delivery evidence",
+      "check-0.txt": "candidate verification artifacts changed",
+      "check-project-0-hidden.txt": "candidate verification artifacts changed",
+      "verify-0.json": "candidate verification artifacts changed",
+      "verify-project-0-hidden.json": "candidate verification artifacts changed",
+      "worker-0.json": "candidate verification artifacts changed"
+    },
+    "forced_failure": "ROLLED_BACK"
+  },
+  {
+    "run": "run-om0kkdu_",
+    "negative": {
+      "candidate/src/vision.cpp": "invalid delivery evidence",
+      "candidate/tests/test_crop.cpp": "invalid delivery evidence",
+      "check-0.txt": "candidate verification artifacts changed",
+      "check-project-0-hidden.txt": "candidate verification artifacts changed",
+      "verify-0.json": "candidate verification artifacts changed",
+      "verify-project-0-hidden.json": "candidate verification artifacts changed",
+      "worker-0.json": "candidate verification artifacts changed"
+    },
+    "forced_failure": "ROLLED_BACK"
+  },
+  {
+    "run": "run-1lexbl8r",
+    "negative": {
+      "candidate/src/vision.cpp": "invalid delivery evidence",
+      "candidate/tests/test_playout.cpp": "invalid delivery evidence",
+      "check-0.txt": "candidate verification artifacts changed",
+      "check-project-0-hidden.txt": "candidate verification artifacts changed",
+      "verify-0.json": "candidate verification artifacts changed",
+      "verify-project-0-hidden.json": "candidate verification artifacts changed",
+      "worker-0.json": "candidate verification artifacts changed"
+    },
+    "forced_failure": "ROLLED_BACK"
+  },
+  {
+    "run": "run-o4dv5r3x",
+    "negative": {
+      "candidate/src/vision.cpp": "invalid delivery evidence",
+      "candidate/tests/test_sequence.cpp": "invalid delivery evidence",
+      "check-0.txt": "candidate verification artifacts changed",
+      "check-project-0-hidden.txt": "candidate verification artifacts changed",
+      "verify-0.json": "candidate verification artifacts changed",
+      "verify-project-0-hidden.json": "candidate verification artifacts changed",
+      "worker-0.json": "candidate verification artifacts changed"
+    },
+    "forced_failure": "ROLLED_BACK"
+  },
+  {
+    "run": "run-pdpy2941",
+    "negative": {
+      "candidate/src/serial_frames.py": "invalid delivery evidence",
+      "candidate/tests/test_crc.py": "invalid delivery evidence",
+      "check-0.txt": "candidate verification artifacts changed",
+      "check-project-0-hidden.txt": "candidate verification artifacts changed",
+      "verify-0.json": "candidate verification artifacts changed",
+      "verify-project-0-hidden.json": "candidate verification artifacts changed",
+      "worker-0.json": "candidate verification artifacts changed"
+    },
+    "forced_failure": "ROLLED_BACK"
+  },
+  {
+    "run": "run-pasmmppt",
+    "negative": {
+      "candidate/src/serial_frames.py": "invalid delivery evidence",
+      "candidate/tests/test_escape.py": "invalid delivery evidence",
+      "check-0.txt": "candidate verification artifacts changed",
+      "check-project-0-hidden.txt": "candidate verification artifacts changed",
+      "verify-0.json": "candidate verification artifacts changed",
+      "verify-project-0-hidden.json": "candidate verification artifacts changed",
+      "worker-0.json": "candidate verification artifacts changed"
+    },
+    "forced_failure": "ROLLED_BACK"
+  },
+  {
+    "run": "run-m0g_k44k",
+    "negative": {
+      "candidate/src/serial_frames.py": "invalid delivery evidence",
+      "candidate/tests/test_frames.py": "invalid delivery evidence",
+      "check-0.txt": "candidate verification artifacts changed",
+      "check-project-0-hidden.txt": "candidate verification artifacts changed",
+      "verify-0.json": "candidate verification artifacts changed",
+      "verify-project-0-hidden.json": "candidate verification artifacts changed",
+      "worker-0.json": "candidate verification artifacts changed"
+    },
+    "forced_failure": "ROLLED_BACK"
+  },
+  {
+    "run": "run-gtjwqcp6",
+    "negative": {
+      "candidate/src/serial_frames.py": "invalid delivery evidence",
+      "candidate/tests/test_length.py": "invalid delivery evidence",
+      "check-0.txt": "candidate verification artifacts changed",
+      "check-project-0-hidden.txt": "candidate verification artifacts changed",
+      "verify-0.json": "candidate verification artifacts changed",
+      "verify-project-0-hidden.json": "candidate verification artifacts changed",
+      "worker-0.json": "candidate verification artifacts changed"
+    },
+    "forced_failure": "ROLLED_BACK"
+  },
+  {
+    "run": "run-zauu3e24",
+    "negative": {
+      "candidate/src/sensor.c": "invalid delivery evidence",
+      "candidate/tests/test_temperature.c": "invalid delivery evidence",
+      "check-0.txt": "candidate verification artifacts changed",
+      "check-project-0-hidden.txt": "candidate verification artifacts changed",
+      "check-project-0-mutation.txt": "candidate verification artifacts changed",
+      "review-0.json": "candidate verification artifacts changed",
+      "verify-0.json": "candidate verification artifacts changed",
+      "verify-project-0-hidden.json": "candidate verification artifacts changed",
+      "verify-project-0-mutation.json": "candidate verification artifacts changed",
+      "worker-0.json": "candidate verification artifacts changed"
+    },
+    "forced_failure": "ROLLED_BACK"
+  },
+  {
+    "run": "run-kmrs6sm0",
+    "negative": {
+      "candidate/src/sensor.c": "invalid delivery evidence",
+      "candidate/tests/test_alarm.c": "invalid delivery evidence",
+      "check-1.txt": "candidate verification artifacts changed",
+      "check-project-1-hidden.txt": "candidate verification artifacts changed",
+      "check-project-1-mutation.txt": "candidate verification artifacts changed",
+      "review-1.json": "candidate verification artifacts changed",
+      "verify-1.json": "candidate verification artifacts changed",
+      "verify-project-1-hidden.json": "candidate verification artifacts changed",
+      "verify-project-1-mutation.json": "candidate verification artifacts changed",
+      "worker-1.json": "candidate verification artifacts changed"
+    },
+    "forced_failure": "ROLLED_BACK"
+  },
+  {
+    "run": "run-ypf0znq9",
+    "negative": {
+      "candidate/src/timing.py": "invalid delivery evidence",
+      "candidate/tests/test_new.py": "invalid delivery evidence",
+      "check-1.txt": "candidate verification artifacts changed",
+      "check-project-1-hidden.txt": "candidate verification artifacts changed",
+      "context.json": "candidate verification artifacts changed",
+      "verify-1.json": "candidate verification artifacts changed",
+      "verify-project-1-hidden.json": "candidate verification artifacts changed",
+      "worker-1.json": "candidate verification artifacts changed"
+    },
+    "forced_failure": "ROLLED_BACK"
+  }
+]

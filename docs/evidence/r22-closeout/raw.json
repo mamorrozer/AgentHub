@@ -1,0 +1,339 @@
+{
+  "d": {
+    "interrupted": false,
+    "model": "gpt-6.3-astra",
+    "start": "2026-12-17T08:55:11.056Z",
+    "finish": "2026-12-17T08:55:59.201Z",
+    "total": {
+      "input_tokens": 128356,
+      "cached_input_tokens": 125087,
+      "output_tokens": 1149,
+      "seconds": 48.147,
+      "samples": 6,
+      "tool_calls": 5,
+      "uncached_input": 3269,
+      "uncached_plus_output": 4418,
+      "first_uncached_input": 143
+    },
+    "samples": [
+      {
+        "phase": "locate",
+        "ms": 6303,
+        "last": {
+          "input_tokens": 19805,
+          "cached_input_tokens": 19662,
+          "output_tokens": 99
+        },
+        "cumulative": {
+          "input_tokens": 19805,
+          "cached_input_tokens": 19662,
+          "output_tokens": 99
+        }
+      },
+      {
+        "phase": "locate",
+        "ms": 4924,
+        "last": {
+          "input_tokens": 20062,
+          "cached_input_tokens": 19662,
+          "output_tokens": 37
+        },
+        "cumulative": {
+          "input_tokens": 39867,
+          "cached_input_tokens": 39324,
+          "output_tokens": 136
+        }
+      },
+      {
+        "phase": "implement",
+        "ms": 24860,
+        "last": {
+          "input_tokens": 21262,
+          "cached_input_tokens": 20059,
+          "output_tokens": 900
+        },
+        "cumulative": {
+          "input_tokens": 61129,
+          "cached_input_tokens": 59383,
+          "output_tokens": 1036
+        }
+      },
+      {
+        "phase": "test",
+        "ms": 3493,
+        "last": {
+          "input_tokens": 22185,
+          "cached_input_tokens": 21259,
+          "output_tokens": 41
+        },
+        "cumulative": {
+          "input_tokens": 83314,
+          "cached_input_tokens": 80642,
+          "output_tokens": 1077
+        }
+      },
+      {
+        "phase": "review",
+        "ms": 3145,
+        "last": {
+          "input_tokens": 22266,
+          "cached_input_tokens": 22182,
+          "output_tokens": 36
+        },
+        "cumulative": {
+          "input_tokens": 105580,
+          "cached_input_tokens": 102824,
+          "output_tokens": 1113
+        }
+      },
+      {
+        "phase": "report",
+        "ms": 5397,
+        "last": {
+          "input_tokens": 22776,
+          "cached_input_tokens": 22263,
+          "output_tokens": 36
+        },
+        "cumulative": {
+          "input_tokens": 128356,
+          "cached_input_tokens": 125087,
+          "output_tokens": 1149
+        }
+      }
+    ],
+    "phases": {
+      "plan": null,
+      "locate": {
+        "ms": 11227,
+        "uncached_plus_output": 679,
+        "input_tokens": 39867,
+        "cached_input_tokens": 39324,
+        "output_tokens": 136
+      },
+      "implement": {
+        "ms": 24860,
+        "uncached_plus_output": 2103,
+        "input_tokens": 21262,
+        "cached_input_tokens": 20059,
+        "output_tokens": 900
+      },
+      "test": {
+        "ms": 3493,
+        "uncached_plus_output": 967,
+        "input_tokens": 22185,
+        "cached_input_tokens": 21259,
+        "output_tokens": 41
+      },
+      "review": {
+        "ms": 3145,
+        "uncached_plus_output": 120,
+        "input_tokens": 22266,
+        "cached_input_tokens": 22182,
+        "output_tokens": 36
+      },
+      "repair": null,
+      "takeover": null,
+      "apply": null,
+      "retest": null,
+      "report": {
+        "ms": 5397,
+        "uncached_plus_output": 549,
+        "input_tokens": 22776,
+        "cached_input_tokens": 22263,
+        "output_tokens": 36
+      },
+      "unknown": null
+    },
+    "terminal_error": false,
+    "sha256": "6897aa33f5fc62790565edaa3c6c7ac221c5f7d43053a396d6a60768c44a38da",
+    "cross": 0,
+    "hidden": 0
+  },
+  "w": {
+    "interrupted": false,
+    "model": "gpt-6.3-astra",
+    "start": "2026-12-17T08:56:28.297Z",
+    "finish": "2026-12-17T08:59:09.364Z",
+    "total": {
+      "input_tokens": 61607,
+      "cached_input_tokens": 60042,
+      "output_tokens": 287,
+      "seconds": 161.069,
+      "samples": 4,
+      "tool_calls": 3,
+      "uncached_input": 1565,
+      "uncached_plus_output": 1852,
+      "first_uncached_input": 265
+    },
+    "samples": [
+      {
+        "phase": "locate",
+        "ms": 5070,
+        "last": {
+          "input_tokens": 19927,
+          "cached_input_tokens": 19662,
+          "output_tokens": 105
+        },
+        "cumulative": {
+          "input_tokens": 19927,
+          "cached_input_tokens": 19662,
+          "output_tokens": 105
+        }
+      },
+      {
+        "phase": "implement",
+        "ms": 36171,
+        "last": {
+          "input_tokens": 20721,
+          "cached_input_tokens": 19662,
+          "output_tokens": 154
+        },
+        "cumulative": {
+          "input_tokens": 40648,
+          "cached_input_tokens": 39324,
+          "output_tokens": 259
+        }
+      },
+      {
+        "phase": "unknown",
+        "ms": 119376,
+        "last": {
+          "input_tokens": 20959,
+          "cached_input_tokens": 20718,
+          "output_tokens": 28
+        },
+        "cumulative": {
+          "input_tokens": 61607,
+          "cached_input_tokens": 60042,
+          "output_tokens": 287
+        }
+      },
+      {
+        "phase": "unknown",
+        "ms": 445,
+        "last": {
+          "input_tokens": 20959,
+          "cached_input_tokens": 20718,
+          "output_tokens": 28
+        },
+        "cumulative": {
+          "input_tokens": 61607,
+          "cached_input_tokens": 60042,
+          "output_tokens": 287
+        },
+        "repeat": true
+      }
+    ],
+    "phases": {
+      "plan": null,
+      "locate": {
+        "ms": 5070,
+        "uncached_plus_output": 370,
+        "input_tokens": 19927,
+        "cached_input_tokens": 19662,
+        "output_tokens": 105
+      },
+      "implement": {
+        "ms": 36171,
+        "uncached_plus_output": 1213,
+        "input_tokens": 20721,
+        "cached_input_tokens": 19662,
+        "output_tokens": 154
+      },
+      "test": null,
+      "review": null,
+      "repair": null,
+      "takeover": null,
+      "apply": null,
+      "retest": null,
+      "report": null,
+      "unknown": {
+        "ms": 119821,
+        "uncached_plus_output": 269,
+        "input_tokens": 20959,
+        "cached_input_tokens": 20718,
+        "output_tokens": 28
+      }
+    },
+    "terminal_error": true,
+    "sha256": "301bd97f86112ed4a2c303c6b6129f89499fa82574ae7e1b2df3aabe36a87354",
+    "cross": 1,
+    "hidden": 0
+  },
+  "attempts": [
+    {
+      "cli_ms": {
+        "created": 47,
+        "drained": 7766,
+        "exit_observed": 7766,
+        "first_assistant": 7750,
+        "first_event": 2750,
+        "first_tool": null,
+        "last_tool": null,
+        "result": 7750
+      },
+      "input_sha256": "df81c99b271408efe8471fcdb75ac6e2745e25f525cb0b075cde589549a6eb1a",
+      "lane": "doubao-native-single",
+      "prompt_chars": 1486,
+      "queue_seconds": 0.0,
+      "request_sha256": "053e8ccf50b048035adb8f81d4c0db4841e0b64bf47beb30f5f2ef2732266e27",
+      "role": "complex",
+      "round": 0,
+      "route": "doubao/person-deepseek-v4-1-flash-261017",
+      "seconds": 7.77,
+      "status": "ok",
+      "tools": {}
+    },
+    {
+      "cli_ms": {
+        "created": 32,
+        "drained": 140438,
+        "exit_observed": 140438,
+        "first_assistant": 4250,
+        "first_event": 1063,
+        "first_tool": 4250,
+        "last_tool": 132735,
+        "result": 140422
+      },
+      "input_sha256": "df81c99b271408efe8471fcdb75ac6e2745e25f525cb0b075cde589549a6eb1a",
+      "lane": "doubao-native-single",
+      "prompt_chars": 1523,
+      "queue_seconds": 0.016,
+      "request_sha256": "053e8ccf50b048035adb8f81d4c0db4841e0b64bf47beb30f5f2ef2732266e27",
+      "role": "complex",
+      "round": 1,
+      "route": "doubao/person-deepseek-v4-1-flash-261017",
+      "seconds": 140.45,
+      "status": "ok",
+      "tools": {
+        "Edit": 1,
+        "Glob": 1,
+        "Read": 2,
+        "Write": 1
+      }
+    }
+  ],
+  "run": "run-75psh4_2",
+  "verdict": "REJECTED_CROSS_TEST_AND_LEAD_INTERRUPTION",
+  "worker_tokens": null,
+  "fees": null,
+  "savings": null,
+  "baseline": "5088799",
+  "contract": {
+    "goal": "Fix lean_compare.measure only. Preserve output, existing counter checks and valid usage. Handle arbitrary JSON whitespace/key order and long fields for event_msg and response_item, count only actual tool calls inside turn. Ignore unrelated objects and nonobjects. Reject aborted turns, blank/nonstring start ids, unmatched/duplicate completion, invalid duration_ms (nonnegative integer required), malformed JSON with ValueError. Add unittest regressions. No new dependencies.",
+    "sources": [
+      "src/lean_compare.py"
+    ],
+    "regression": "tests/test_public.py",
+    "test": "tests/test_new.py"
+  },
+  "hashes": {
+    "oracle.py": "c3e082ce2f479b5bba102a065e6cd41a8034fd85662d779593cb1d6116dd704d",
+    "base/src/lean_compare.py": "60acf8ab4e49fef6a4e6b2ea880a11202ff210eba0acd502b850ccbfab69f024",
+    "base/tests/test_public.py": "e5b54028e8ab44bbb772061e5f72b85e691e9a6cdffa8638628ef739c77cf4e3",
+    "d-cross.log": "877f22456d81234f4059cada46aaf5ea47b7084fdbdcf8c30ef5f538a8de4ebe",
+    "w-cross.log": "08f462426b348d679d9f3c96b1133c334f4b33ccd30614f4aeea226d884d4e34",
+    "w-hidden.log": "d9fe0b3016918b4c6f4dcdb088f21442297a5d2dd5195fb654d51f50b96dd1b4",
+    "d-hidden.log": "d9fe0b3016918b4c6f4dcdb088f21442297a5d2dd5195fb654d51f50b96dd1b4"
+  }
+}

@@ -5,12 +5,14 @@ description: 当前聊天主导工程开发、调试、测试、压缩长日志�
 
 # AgentHub
 
-当前聊天做主模型，负责关键决策、接口、派单与终验。先看局部代码及约束，普通问答和极小操作直接处理。只对获准外发的本地任务使用临时副本（不是 OS 沙箱），不发整仓、私密数据和原始日志，不绕过受管授权、拒绝、指定模型或预算。受管任务走原 MCP。Worker 内禁止转派。
+主模型定目标、关键方案、接口与终审。Worker 负责实现、设计测试、编译和返工。控制器验收。小改直接做。仅发送获准的必要文件，禁发整仓、私密数据或原始日志。副本无 OS 隔离。受管任务走原 MCP，遵守授权、指定模型和预算。Worker 禁止转派。
 
-小改直接完成。独立 C++17 模块涉及多个生产文件且有多项验收时，在工程根目录创建 brief.json，仅给契约、允许的文件和新测试名。主模型只定方案和终验。
+C11、C++17、Python unittest 在目标根写 brief.json，test 须新建。Python 仅写 .py，省略 headers。
 
-    {"goal":"用户需求及接口","headers":["include/a.hpp"],"sources":["src/b.cpp"],"context":["include/types.hpp"],"regression":"tests/old.cpp","test":"tests/new.cpp"}
+    {"goal":"契约与约束","headers":["include/a.hpp"],"sources":["src/a.cpp"],"regression":"tests/old.cpp","test":"tests/new.cpp"}
 
-Windows 仅执行一次 D:/AgentHub/AH.cmd submit brief.json --strategy "关键方案" --wait。独立控制器负责豆包 DS Flash 验收设计、实施、复测、审查和返工。工具内部等待退出，只读一次终态，勿按间隔向模型汇报。省略 --wait 可后台提交，结果在 ~/.agenthub-lean/run-编号/delivery.json，不会自动唤醒聊天。DIRECT 表示零启动，自己完成。明确要求独立验收才加 independent=true 覆盖小任务分流。
+    AH.cmd submit brief.json --strategy "关键方案" --wait
 
-成功先读生产差异，有疑问再读完整证据。在授权范围内合入 candidate 复测。不要自动追加预算或重复开单。其他语言、巡检、恢复及高级用法按需读 engineering.md，管理资源先 AH.cmd workers list。长日志 AH.cmd check 程序 参数。
+默认豆包 DS Flash。路径未知时只写 goal，加 --focus 函数名 离线定位，重名填 path。核准后补简报。修复优先用 --focus 函数名 预览局部及旧测试索引。DIRECT 自己做。派单换成 --expect 回执snapshot，保留原参数。Python/C++ SINGLE 修复加 --prove-fix。C++ 获准发送依赖头加 --local-headers。独立复核 independent=true（C/C++）。--ctest 注册、--gates 验收见 engineering.md。
+
+单次 submit --wait，长等待复用原进程，勿轮询。人工审查和合入设进程变量 AGENTHUB_LEAN_VIEW=lead，机器读取用默认 JSON。终审生产差异和断言，full 必审全文（complete_review 或 production 拼 review_tail，否则读 ~/.agenthub-lean/run-编号/review.patch）。证据充分不重复读。失败同会话核对 takeover.folder，候选须重验。获准且通过后在目标根用 AH.cmd apply run-编号 --reviewed 回执review_id -- 可信测试命令 应用复测。中断 AH.cmd --resume run-编号，不重开或加预算。重大歧义、方案变化、预算不足、阻断或不可逆决策上报。AH.cmd check 程序 参数 压缩日志。

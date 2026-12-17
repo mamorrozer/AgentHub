@@ -1,0 +1,52 @@
+{
+  "focus": {
+    "arm": "d",
+    "first": {
+      "src/lean_focus.py": "d4716ea68516fff1fa3114a4d3d0eb66eadaa053e885809e3dcdb43e0b13b1ca",
+      "tests/test_new.py": "fe0e8cf15743813ebcf51c68884882b863d4d584a92a6027836b19461a081da8"
+    },
+    "failed": {
+      "task": "focus",
+      "implementation": "d",
+      "tests": "w",
+      "code": 1,
+      "log_sha256": "a565d6f073e991fa256980af96f663bf13b8255b7935657a624008a8e6218f30"
+    },
+    "extra": {
+      "input_tokens": 154241,
+      "cached_input_tokens": 150515,
+      "output_tokens": 575,
+      "seconds": 42.698,
+      "samples": 7,
+      "tool_calls": 6,
+      "uncached_input": 3726,
+      "uncached_plus_output": 4301,
+      "first_uncached_input": 182
+    }
+  },
+  "ipv6": {
+    "arm": "w",
+    "first": {
+      "src/rtsp_source.cpp": "eed2b1684fa0842afb848754d8a582223b310dcabe97f2815e83fd90068fdad1",
+      "tests/test_new.cpp": "af946b288df5a36f55b872dd51e0a68770caf7dd6775ad465087a373efbe0f63"
+    },
+    "failed": {
+      "task": "ipv6",
+      "implementation": "w",
+      "tests": "d",
+      "code": 1,
+      "log_sha256": "d53c677cec4160978de8eeed14523d245b0a6cd3e58797e82f3f5512654a2a0b"
+    },
+    "extra": {
+      "input_tokens": 200167,
+      "cached_input_tokens": 192250,
+      "output_tokens": 734,
+      "seconds": 72.201,
+      "samples": 8,
+      "tool_calls": 7,
+      "uncached_input": 7917,
+      "uncached_plus_output": 8651,
+      "first_uncached_input": 192
+    }
+  }
+}

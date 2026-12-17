@@ -91,3 +91,31 @@ class Matrix(unittest.TestCase):
         with patch.object(native, "launch", self.fake):
             row = run(self.folder,self.job,limit=5)
         self.assertIn("case set changed",row["reason"])
+
+    def test_blind_repair_receives_only_fixed_categories(self):
+        self.job["worker_acceptance"]["check"][-1] = (
+            "from pathlib import Path as P;bad=P('mod').read_text()!='good';"
+            "print('AH_CASE normal.0 PASS');print('AH_CASE state.secret FAIL' if bad else 'AH_CASE state.secret PASS');"
+            "print('AH_CASE state.private FAIL' if bad else 'AH_CASE state.private PASS');"
+            "print('AH_CASE arbitrary.xyz FAIL' if bad else 'AH_CASE arbitrary.xyz PASS');"
+            "exit(int(bad))")
+        prompts=[]
+        def worker(work,model,prompt,timeout):
+            prompts.append(prompt)
+            return self.fake(work,model,prompt,timeout)
+        with patch.object(native,"launch",worker):
+            result=run(self.folder,self.job,limit=4)
+        self.assertEqual(result["status"],"CHECK_EXIT_ZERO",result)
+        self.assertIn("state.",prompts[0])
+        self.assertNotIn("failed_groups",prompts[1])
+        self.assertIn('"failed_groups": {"state": 2, "other": 1}',prompts[2])
+        for value in ("state.secret","private","arbitrary","xyz","AH_CASE"):
+            self.assertNotIn(value,prompts[2])
+
+    def test_group_summary_uses_exact_prefix_and_stable_case_identity(self):
+        log="AH_CASE edge.12 FAIL\nAH_CASE edgecase.12 FAIL\nAH_CASE state FAIL"
+        report=native.case_report(log,3)
+        self.assertEqual(report["failed_groups"],{"edge":1,"other":2})
+        passed=native.case_report(log.replace("FAIL","PASS"),3)
+        self.assertEqual(passed["ids_sha256"],report["ids_sha256"])
+        self.assertNotIn("failed_groups",passed)

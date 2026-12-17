@@ -1,0 +1,3666 @@
+{
+  "schema": "r19-paired-1",
+  "cases": {
+    "counter": {
+      "symbol": "windows",
+      "level": "easy",
+      "brief": {
+        "goal": "windows must ignore a sample if cached_input_tokens exceeds input_tokens. Preserve legitimate zero counters, grouping, and invalid row handling. Preserve other behavior and interfaces. Add compact independent regression tests.",
+        "sources": [
+          "src/lean_counters.py"
+        ],
+        "regression": "tests/test_public.py",
+        "test": "tests/test_new.py"
+      },
+      "oracle": "b743c9f181b89db4411f11d85725d8f40153e0bb3ad46b86218f494778246e34",
+      "baseline": {
+        "brief.json": "b5a293c3406fed5dfcf3b710c66c3218a83478bb9d0d49116cb682bd38cc1866",
+        "src/lean_counters.py": "8a97d1df2cbdeb27908009721b4499c7a9bbbc0d73d4694131e4742df587e0e2",
+        "tests/test_public.py": "967c70efd94cc1bd6c0efeb17b70721cae29429697db3c9f5d7d08872bde6aee"
+      }
+    },
+    "focus": {
+      "symbol": "_functions",
+      "level": "medium",
+      "brief": {
+        "goal": "For Python functions, focus must include all decorators, including multiline and async, start at first decorator with correct 1-based line, preserve ambiguity and clipping. Preserve other behavior and interfaces. Add compact independent regression tests.",
+        "sources": [
+          "src/lean_focus.py"
+        ],
+        "regression": "tests/test_public.py",
+        "test": "tests/test_new.py"
+      },
+      "oracle": "c5dca6479646e770680227cbf53675ababbd6c04f8600fb5d0b9f27a803626c0",
+      "baseline": {
+        "brief.json": "a642f867313d0efe7f11bd2e3ba7d972e878c27d1341bca5cd2e74add1a0bda3",
+        "src/lean_focus.py": "8e5c2b758ff3a7e04add4326765088cb31767edd5e624abda7881e3a3d3bbaca",
+        "tests/test_public.py": "8ea005d2f3f72e24a877d36a08b1f9cb8c3f63405f570e945669dbd8ea5307a9"
+      }
+    },
+    "pair": {
+      "symbol": "normalized_pair",
+      "level": "medium",
+      "brief": {
+        "goal": "normalized_pair must reject invalid raw counters with ValueError. Validate uncached_plus_output and first_uncached_input as nonnegative exact ints with first <= total for both arms. Absent or null first still returns None. Keep valid cache normalization. Preserve other behavior and interfaces. Add compact independent regression tests.",
+        "sources": [
+          "src/lean_compare.py"
+        ],
+        "regression": "tests/test_public.py",
+        "test": "tests/test_new.py"
+      },
+      "oracle": "a674e1faf7cf477a4bdd2677126e2653cd7f815bf5bc042a6d625502747d64ef",
+      "baseline": {
+        "brief.json": "554611823b0b8df187e962620d4d97728d0f0a747e4c8f755affd883e315ae3f",
+        "src/lean_compare.py": "60acf8ab4e49fef6a4e6b2ea880a11202ff210eba0acd502b850ccbfab69f024",
+        "tests/test_public.py": "e621248a3dbdba668fcded59a6f0b7786f93b8cf09d5680ce6ab62a36ccacb24"
+      }
+    },
+    "uri": {
+      "symbol": "is_valid_rtsp_uri",
+      "level": "easy",
+      "brief": {
+        "goal": "Reject more than one raw @ in the RTSP authority only. Preserve percent-encoded userinfo, IPv6, and @ in paths, queries and fragments. Preserve other behavior and interfaces. Add compact independent regression tests.",
+        "sources": [
+          "src/rtsp_source.cpp"
+        ],
+        "regression": "tests/test_public.cpp",
+        "test": "tests/test_new.cpp"
+      },
+      "oracle": "35ad738b0ac73b830f168dd78f2cae7026df044f280cf1109d85c5c4ad302453",
+      "baseline": {
+        "brief.json": "b7f32dfc530cc2c33ada294fbf560f5664e5abaab9f2376ecac28e33c6eb3337",
+        "CMakeLists.txt": "22d0890327917033866934f07096a248e1662839f8f5d2fad2d3ac9d089581bd",
+        "src/inference_engine.cpp": "35f871b4f95235d936543b63a2c696fd0aaf3598207426718b24b6136d6e62e4",
+        "src/main.cpp": "dc6a42f437826b068c1963c73e5688199fc040ce2c3fc05a605d612a433036a9",
+        "src/pipeline.cpp": "6178e6b16b7f23a260844fd02e800cfd8ffc845610d829b07cc277d73b88dce4",
+        "src/rtsp_source.cpp": "a041e796d9c045ce27efda7e80aa2fdc1a18a48309538bd6f549438d4dcecaf0",
+        "tests/test_edge_vision.cpp": "91efb3ea1b79e2387152c05ea409b668dc9e2a2d667655433834491bfcc1fb06",
+        "tests/test_public.cpp": "a07a79bd58546207d38dfd6732386534e590afddd8477b9921f0d6e9f5b2a2cd",
+        "include/edge_vision/inference_engine.hpp": "caac39a43e5ed70d0c1bb97127690ab97f9eb002cabe97c5eb43546e137450d7",
+        "include/edge_vision/pipeline.hpp": "90c298b6492bd4a2798eaf0114648cb9c5365f6b4a280c1fe27c1938a2804bb4",
+        "include/edge_vision/ring_buffer.hpp": "9542e3b781bba6843dee32acae82ad6b3ae1023fde2553188c3aabdb0c6a557e",
+        "include/edge_vision/rtsp_source.hpp": "8bd949bb7df5cc34029e43de52cff96bd92f4c7eead6ad19ad888603183a1a8c",
+        "include/edge_vision/types.hpp": "69b7d01ec0521737af56f1101534d1084c7b10d86e09a6264354dd7bd5807416"
+      }
+    },
+    "box": {
+      "symbol": "unproject_letterbox_box",
+      "level": "medium",
+      "brief": {
+        "goal": "Return the all-zero box from unproject_letterbox_box for any nonfinite box component or nonfinite scale. Preserve valid clipping and invalid dimensions. Preserve other behavior and interfaces. Add compact independent regression tests.",
+        "sources": [
+          "src/inference_engine.cpp"
+        ],
+        "regression": "tests/test_public.cpp",
+        "test": "tests/test_new.cpp"
+      },
+      "oracle": "6a452ba6da8ba2655fe470d7d3b817e5c7791f542126467ba575ea99d4bbce5b",
+      "baseline": {
+        "brief.json": "9c35e021a464f0667790f0cf979cbf55ba6831961956c0ae98f6e621f8364b45",
+        "CMakeLists.txt": "22d0890327917033866934f07096a248e1662839f8f5d2fad2d3ac9d089581bd",
+        "src/inference_engine.cpp": "35f871b4f95235d936543b63a2c696fd0aaf3598207426718b24b6136d6e62e4",
+        "src/main.cpp": "dc6a42f437826b068c1963c73e5688199fc040ce2c3fc05a605d612a433036a9",
+        "src/pipeline.cpp": "6178e6b16b7f23a260844fd02e800cfd8ffc845610d829b07cc277d73b88dce4",
+        "src/rtsp_source.cpp": "a041e796d9c045ce27efda7e80aa2fdc1a18a48309538bd6f549438d4dcecaf0",
+        "tests/test_edge_vision.cpp": "91efb3ea1b79e2387152c05ea409b668dc9e2a2d667655433834491bfcc1fb06",
+        "tests/test_public.cpp": "dab331e567cabfa449d47c441aa0e7cfa0652e5c8a464337dc6b81e415bff630",
+        "include/edge_vision/inference_engine.hpp": "caac39a43e5ed70d0c1bb97127690ab97f9eb002cabe97c5eb43546e137450d7",
+        "include/edge_vision/pipeline.hpp": "90c298b6492bd4a2798eaf0114648cb9c5365f6b4a280c1fe27c1938a2804bb4",
+        "include/edge_vision/ring_buffer.hpp": "9542e3b781bba6843dee32acae82ad6b3ae1023fde2553188c3aabdb0c6a557e",
+        "include/edge_vision/rtsp_source.hpp": "8bd949bb7df5cc34029e43de52cff96bd92f4c7eead6ad19ad888603183a1a8c",
+        "include/edge_vision/types.hpp": "69b7d01ec0521737af56f1101534d1084c7b10d86e09a6264354dd7bd5807416"
+      }
+    },
+    "iou": {
+      "symbol": "compute_iou",
+      "level": "hard",
+      "brief": {
+        "goal": "Fix compute_iou for very small normalized boxes down to positive subnormal widths. Identical valid boxes even at nonzero origin must have IoU 1, tiny partial overlaps proportional. Preserve invalid and disjoint behavior. Avoid endpoint cancellation, underflow and overflow. Preserve other behavior and interfaces. Add compact independent regression tests.",
+        "sources": [
+          "src/inference_engine.cpp"
+        ],
+        "regression": "tests/test_public.cpp",
+        "test": "tests/test_new.cpp"
+      },
+      "oracle": "f9b40a1759a39ffc27b61dd63039c02fbfdd0b71fd8cfc873c73641baa8ace71",
+      "baseline": {
+        "brief.json": "60b7436c215dcce372abae1577b39e7f517952c647f995d99e99336f0d9178ce",
+        "CMakeLists.txt": "22d0890327917033866934f07096a248e1662839f8f5d2fad2d3ac9d089581bd",
+        "src/inference_engine.cpp": "35f871b4f95235d936543b63a2c696fd0aaf3598207426718b24b6136d6e62e4",
+        "src/main.cpp": "dc6a42f437826b068c1963c73e5688199fc040ce2c3fc05a605d612a433036a9",
+        "src/pipeline.cpp": "6178e6b16b7f23a260844fd02e800cfd8ffc845610d829b07cc277d73b88dce4",
+        "src/rtsp_source.cpp": "a041e796d9c045ce27efda7e80aa2fdc1a18a48309538bd6f549438d4dcecaf0",
+        "tests/test_edge_vision.cpp": "91efb3ea1b79e2387152c05ea409b668dc9e2a2d667655433834491bfcc1fb06",
+        "tests/test_public.cpp": "0ff144b6061abecc0ab4ff0fb518fe6d9aeaddc95fee9bdab64c11a6f2c0dee9",
+        "include/edge_vision/inference_engine.hpp": "caac39a43e5ed70d0c1bb97127690ab97f9eb002cabe97c5eb43546e137450d7",
+        "include/edge_vision/pipeline.hpp": "90c298b6492bd4a2798eaf0114648cb9c5365f6b4a280c1fe27c1938a2804bb4",
+        "include/edge_vision/ring_buffer.hpp": "9542e3b781bba6843dee32acae82ad6b3ae1023fde2553188c3aabdb0c6a557e",
+        "include/edge_vision/rtsp_source.hpp": "8bd949bb7df5cc34029e43de52cff96bd92f4c7eead6ad19ad888603183a1a8c",
+        "include/edge_vision/types.hpp": "69b7d01ec0521737af56f1101534d1084c7b10d86e09a6264354dd7bd5807416"
+      }
+    }
+  },
+  "rows": {
+    "counter": {
+      "d": {
+        "segments": [
+          {
+            "interrupted": false,
+            "model": "gpt-6.3-astra",
+            "start": "2026-12-17T06:28:27.906Z",
+            "finish": "2026-12-17T06:29:28.664Z",
+            "total": {
+              "input_tokens": 134477,
+              "cached_input_tokens": 132329,
+              "output_tokens": 846,
+              "seconds": 60.76,
+              "samples": 6,
+              "tool_calls": 5,
+              "uncached_input": 2148,
+              "uncached_plus_output": 2994,
+              "first_uncached_input": 178
+            },
+            "samples": [
+              {
+                "phase": "plan",
+                "ms": 9871,
+                "last": {
+                  "input_tokens": 21429,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 130
+                },
+                "cumulative": {
+                  "input_tokens": 21429,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 130
+                }
+              },
+              {
+                "phase": "locate",
+                "ms": 9631,
+                "last": {
+                  "input_tokens": 21661,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 38
+                },
+                "cumulative": {
+                  "input_tokens": 43090,
+                  "cached_input_tokens": 42502,
+                  "output_tokens": 168
+                }
+              },
+              {
+                "phase": "test",
+                "ms": 16789,
+                "last": {
+                  "input_tokens": 22221,
+                  "cached_input_tokens": 21658,
+                  "output_tokens": 406
+                },
+                "cumulative": {
+                  "input_tokens": 65311,
+                  "cached_input_tokens": 64160,
+                  "output_tokens": 574
+                }
+              },
+              {
+                "phase": "implement",
+                "ms": 9858,
+                "last": {
+                  "input_tokens": 22830,
+                  "cached_input_tokens": 22218,
+                  "output_tokens": 152
+                },
+                "cumulative": {
+                  "input_tokens": 88141,
+                  "cached_input_tokens": 86378,
+                  "output_tokens": 726
+                }
+              },
+              {
+                "phase": "retest",
+                "ms": 10820,
+                "last": {
+                  "input_tokens": 23127,
+                  "cached_input_tokens": 22827,
+                  "output_tokens": 38
+                },
+                "cumulative": {
+                  "input_tokens": 111268,
+                  "cached_input_tokens": 109205,
+                  "output_tokens": 764
+                }
+              },
+              {
+                "phase": "report",
+                "ms": 3745,
+                "last": {
+                  "input_tokens": 23209,
+                  "cached_input_tokens": 23124,
+                  "output_tokens": 82
+                },
+                "cumulative": {
+                  "input_tokens": 134477,
+                  "cached_input_tokens": 132329,
+                  "output_tokens": 846
+                }
+              }
+            ],
+            "phases": {
+              "plan": {
+                "ms": 9871,
+                "uncached_plus_output": 308,
+                "input_tokens": 21429,
+                "cached_input_tokens": 21251,
+                "output_tokens": 130
+              },
+              "locate": {
+                "ms": 9631,
+                "uncached_plus_output": 448,
+                "input_tokens": 21661,
+                "cached_input_tokens": 21251,
+                "output_tokens": 38
+              },
+              "implement": {
+                "ms": 9858,
+                "uncached_plus_output": 764,
+                "input_tokens": 22830,
+                "cached_input_tokens": 22218,
+                "output_tokens": 152
+              },
+              "test": {
+                "ms": 16789,
+                "uncached_plus_output": 969,
+                "input_tokens": 22221,
+                "cached_input_tokens": 21658,
+                "output_tokens": 406
+              },
+              "review": null,
+              "repair": null,
+              "takeover": null,
+              "apply": null,
+              "retest": {
+                "ms": 10820,
+                "uncached_plus_output": 338,
+                "input_tokens": 23127,
+                "cached_input_tokens": 22827,
+                "output_tokens": 38
+              },
+              "report": {
+                "ms": 3745,
+                "uncached_plus_output": 167,
+                "input_tokens": 23209,
+                "cached_input_tokens": 23124,
+                "output_tokens": 82
+              },
+              "unknown": null
+            },
+            "archive_sha256": "c2d8b5f4755aa9d741d0b648c99954930d310496016f1c3646fa341083dda5e5"
+          }
+        ],
+        "timeline": [
+          {
+            "tag": "hidden",
+            "code": 0,
+            "start": 1797488964.0023286,
+            "end": 1797488964.123133
+          },
+          {
+            "tag": "red",
+            "code": 1,
+            "start": 1797488964.137141,
+            "end": 1797488964.2976224
+          },
+          {
+            "tag": "public",
+            "code": 0,
+            "start": 1797488964.3130345,
+            "end": 1797488964.4688828
+          },
+          {
+            "tag": "new",
+            "code": 0,
+            "start": 1797488964.4825652,
+            "end": 1797488964.6332
+          }
+        ],
+        "verified": {
+          "src/lean_counters.py": "e23f74870af39c1842e70c469831935f101f51171623d7f5873f57e90f026323",
+          "tests/test_new.py": "4b1d5bbaf2483c96c09b86cfacca4b745d46c4284e03dbafe45fd802ec0ff1e8"
+        },
+        "logs": {
+          "hidden-1797488964122134600.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "new-1797488964632197500.log": "4cd49ad0c73a8aa832fab522c6a78b7c7920d0020aa82b81b4234fa118a1a5f0",
+          "public-1797488964467873700.log": "1a52ff93b2b7c8bc576900f70c9062f5baedb573cf55507ec33070c999cd9b12",
+          "red-1797488964295614900.log": "ba14a98476c1aa5e91b2f8cdf87bf08538624cfbc25af4981983b664d01fbc3d"
+        }
+      },
+      "w": {
+        "segments": [
+          {
+            "interrupted": false,
+            "model": "gpt-6.3-astra",
+            "start": "2026-12-17T06:29:20.810Z",
+            "finish": "2026-12-17T06:30:55.032Z",
+            "total": {
+              "input_tokens": 135346,
+              "cached_input_tokens": 131955,
+              "output_tokens": 383,
+              "seconds": 94.224,
+              "samples": 6,
+              "tool_calls": 5,
+              "uncached_input": 3391,
+              "uncached_plus_output": 3774,
+              "first_uncached_input": 248
+            },
+            "samples": [
+              {
+                "phase": "plan",
+                "ms": 9050,
+                "last": {
+                  "input_tokens": 21499,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 95
+                },
+                "cumulative": {
+                  "input_tokens": 21499,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 95
+                }
+              },
+              {
+                "phase": "plan",
+                "ms": 35308,
+                "last": {
+                  "input_tokens": 21662,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 111
+                },
+                "cumulative": {
+                  "input_tokens": 43161,
+                  "cached_input_tokens": 42502,
+                  "output_tokens": 206
+                }
+              },
+              {
+                "phase": "unknown",
+                "ms": 5626,
+                "last": {
+                  "input_tokens": 21803,
+                  "cached_input_tokens": 21659,
+                  "output_tokens": 21
+                },
+                "cumulative": {
+                  "input_tokens": 64964,
+                  "cached_input_tokens": 64161,
+                  "output_tokens": 227
+                }
+              },
+              {
+                "phase": "review",
+                "ms": 29661,
+                "last": {
+                  "input_tokens": 21974,
+                  "cached_input_tokens": 21800,
+                  "output_tokens": 38
+                },
+                "cumulative": {
+                  "input_tokens": 86938,
+                  "cached_input_tokens": 85961,
+                  "output_tokens": 265
+                }
+              },
+              {
+                "phase": "apply",
+                "ms": 10916,
+                "last": {
+                  "input_tokens": 24055,
+                  "cached_input_tokens": 21955,
+                  "output_tokens": 87
+                },
+                "cumulative": {
+                  "input_tokens": 110993,
+                  "cached_input_tokens": 107916,
+                  "output_tokens": 352
+                }
+              },
+              {
+                "phase": "report",
+                "ms": 3628,
+                "last": {
+                  "input_tokens": 24353,
+                  "cached_input_tokens": 24039,
+                  "output_tokens": 31
+                },
+                "cumulative": {
+                  "input_tokens": 135346,
+                  "cached_input_tokens": 131955,
+                  "output_tokens": 383
+                }
+              }
+            ],
+            "phases": {
+              "plan": {
+                "ms": 44358,
+                "uncached_plus_output": 865,
+                "input_tokens": 43161,
+                "cached_input_tokens": 42502,
+                "output_tokens": 206
+              },
+              "locate": null,
+              "implement": null,
+              "test": null,
+              "review": {
+                "ms": 29661,
+                "uncached_plus_output": 212,
+                "input_tokens": 21974,
+                "cached_input_tokens": 21800,
+                "output_tokens": 38
+              },
+              "repair": null,
+              "takeover": null,
+              "apply": {
+                "ms": 10916,
+                "uncached_plus_output": 2187,
+                "input_tokens": 24055,
+                "cached_input_tokens": 21955,
+                "output_tokens": 87
+              },
+              "retest": null,
+              "report": {
+                "ms": 3628,
+                "uncached_plus_output": 345,
+                "input_tokens": 24353,
+                "cached_input_tokens": 24039,
+                "output_tokens": 31
+              },
+              "unknown": {
+                "ms": 5626,
+                "uncached_plus_output": 165,
+                "input_tokens": 21803,
+                "cached_input_tokens": 21659,
+                "output_tokens": 21
+              }
+            },
+            "archive_sha256": "bc116dd095474a0d0bcf6653bd954f40cb8e31f4cb114b43718ce188098aba19"
+          }
+        ],
+        "timeline": [
+          {
+            "tag": "send",
+            "code": 0,
+            "start": 1797488981.5217137,
+            "end": 1797489040.1299016
+          },
+          {
+            "tag": "hidden",
+            "code": 0,
+            "start": 1797489050.6102307,
+            "end": 1797489050.7052472
+          },
+          {
+            "tag": "red",
+            "code": 1,
+            "start": 1797489050.7195604,
+            "end": 1797489050.852648
+          },
+          {
+            "tag": "public",
+            "code": 0,
+            "start": 1797489050.8659897,
+            "end": 1797489051.004551
+          },
+          {
+            "tag": "new",
+            "code": 0,
+            "start": 1797489051.0149398,
+            "end": 1797489051.1496198
+          },
+          {
+            "tag": "apply",
+            "code": 0,
+            "start": 1797489050.071408,
+            "end": 1797489051.204004
+          }
+        ],
+        "verified": {
+          "src/lean_counters.py": "8c8da9c7fb61936b48f6eb728ef775158174314ec1ac761f4410012c71ce1428",
+          "tests/test_new.py": "930f42353cfee5adaa471761fa93e39004dbaa2ddf9b698836914cba1c2ba139"
+        },
+        "logs": {
+          "hidden-1797489050705247300.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "new-1797489051148103100.log": "4a203f958ef9d765ff1f89816631e1bdf553b4acf1d56449f1d10ad92bb46ff3",
+          "public-1797489051002548700.log": "1a52ff93b2b7c8bc576900f70c9062f5baedb573cf55507ec33070c999cd9b12",
+          "red-1797489050852028600.log": "d1a3e8527c63a3f2d163f68992c36fa1a842f91d4d1f7302f8558a41af40b0cb"
+        },
+        "route": {
+          "available": 2,
+          "basis": "fallback",
+          "family": "general",
+          "fix_proof": "ASSERTION_TO_PASS",
+          "reason": "no comparable task",
+          "route": "SINGLE",
+          "samples": 0,
+          "scope": "py-one",
+          "selected": "SINGLE",
+          "selection": "manual",
+          "shadow": {
+            "reason": "no additional signal",
+            "route": "SINGLE"
+          },
+          "stage": "candidate"
+        },
+        "limit": 2,
+        "worker": {
+          "run_id": "run-gzf7ljcr",
+          "status": "CHECK_EXIT_ZERO",
+          "accepted": null,
+          "planning": {
+            "input_tokens": null,
+            "output_tokens": null,
+            "cost": null
+          },
+          "acceptance": {
+            "input_tokens": null,
+            "output_tokens": null,
+            "cost": null
+          },
+          "summary_tokens": null,
+          "attempts_complete": true,
+          "workers": [
+            {
+              "route": "doubao/person-deepseek-v4-1-flash-261017",
+              "status": "ok",
+              "input_tokens": null,
+              "output_tokens": null,
+              "cost": null,
+              "role": "complex",
+              "round": 0,
+              "seconds": 33.23,
+              "queue_seconds": 0.016,
+              "tools": {
+                "Edit": 1,
+                "Read": 2,
+                "Write": 1
+              }
+            },
+            {
+              "route": "doubao/person-deepseek-v4-1-flash-261017",
+              "status": "ok",
+              "input_tokens": null,
+              "output_tokens": null,
+              "cost": null,
+              "role": "complex",
+              "round": 1,
+              "seconds": 22.53,
+              "queue_seconds": 0.0,
+              "tools": {
+                "Edit": 1,
+                "Glob": 1,
+                "Read": 3
+              }
+            }
+          ],
+          "worker_tokens": null,
+          "total_tokens": null,
+          "currency": null,
+          "total_cost": null,
+          "cost_per_success": null
+        },
+        "handoffs": [
+          {
+            "run": "run-gzf7ljcr",
+            "review_id": "8423f101eafb858eef2e",
+            "files": [
+              "src/lean_counters.py",
+              "tests/test_new.py"
+            ],
+            "check": {
+              "status": "PASS",
+              "exit_code": 0,
+              "tests": 4,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0,
+              "sha256": "9cfe04c35ce8ec22d0214b349def3aa43ff3a983d5e9a04f3dc20fd8bbc5fa10",
+              "seconds": 0.69
+            },
+            "status": "APPLIED"
+          }
+        ],
+        "candidate": {
+          "src/lean_counters.py": "8c8da9c7fb61936b48f6eb728ef775158174314ec1ac761f4410012c71ce1428",
+          "tests/test_new.py": "930f42353cfee5adaa471761fa93e39004dbaa2ddf9b698836914cba1c2ba139"
+        },
+        "receipt": {
+          "status": "CHECK_EXIT_ZERO",
+          "review_id": "8423f101eafb858eef2e",
+          "sum_seconds": {
+            "workers": 55.76,
+            "copy": 0.046,
+            "checks": 1.079,
+            "queue": 0.016
+          },
+          "repairs": 1,
+          "attempts": 2,
+          "fix_proof": "ASSERTION_TO_PASS",
+          "review_scope": "full"
+        }
+      }
+    },
+    "focus": {
+      "d": {
+        "segments": [
+          {
+            "interrupted": false,
+            "model": "gpt-6.3-astra",
+            "start": "2026-12-17T06:29:49.990Z",
+            "finish": "2026-12-17T06:30:58.290Z",
+            "total": {
+              "input_tokens": 165576,
+              "cached_input_tokens": 161450,
+              "output_tokens": 1196,
+              "seconds": 68.303,
+              "samples": 7,
+              "tool_calls": 6,
+              "uncached_input": 4126,
+              "uncached_plus_output": 5322,
+              "first_uncached_input": 178
+            },
+            "samples": [
+              {
+                "phase": "plan",
+                "ms": 12366,
+                "last": {
+                  "input_tokens": 21429,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 130
+                },
+                "cumulative": {
+                  "input_tokens": 21429,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 130
+                }
+              },
+              {
+                "phase": "locate",
+                "ms": 5748,
+                "last": {
+                  "input_tokens": 21659,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 37
+                },
+                "cumulative": {
+                  "input_tokens": 43088,
+                  "cached_input_tokens": 42502,
+                  "output_tokens": 167
+                }
+              },
+              {
+                "phase": "implement",
+                "ms": 16224,
+                "last": {
+                  "input_tokens": 23710,
+                  "cached_input_tokens": 21656,
+                  "output_tokens": 429
+                },
+                "cumulative": {
+                  "input_tokens": 66798,
+                  "cached_input_tokens": 64158,
+                  "output_tokens": 596
+                }
+              },
+              {
+                "phase": "test",
+                "ms": 6676,
+                "last": {
+                  "input_tokens": 24216,
+                  "cached_input_tokens": 23707,
+                  "output_tokens": 57
+                },
+                "cumulative": {
+                  "input_tokens": 91014,
+                  "cached_input_tokens": 87865,
+                  "output_tokens": 653
+                }
+              },
+              {
+                "phase": "repair",
+                "ms": 13223,
+                "last": {
+                  "input_tokens": 24405,
+                  "cached_input_tokens": 24213,
+                  "output_tokens": 359
+                },
+                "cumulative": {
+                  "input_tokens": 115419,
+                  "cached_input_tokens": 112078,
+                  "output_tokens": 1012
+                }
+              },
+              {
+                "phase": "retest",
+                "ms": 9941,
+                "last": {
+                  "input_tokens": 24973,
+                  "cached_input_tokens": 24402,
+                  "output_tokens": 131
+                },
+                "cumulative": {
+                  "input_tokens": 140392,
+                  "cached_input_tokens": 136480,
+                  "output_tokens": 1143
+                }
+              },
+              {
+                "phase": "report",
+                "ms": 4093,
+                "last": {
+                  "input_tokens": 25184,
+                  "cached_input_tokens": 24970,
+                  "output_tokens": 53
+                },
+                "cumulative": {
+                  "input_tokens": 165576,
+                  "cached_input_tokens": 161450,
+                  "output_tokens": 1196
+                }
+              }
+            ],
+            "phases": {
+              "plan": {
+                "ms": 12366,
+                "uncached_plus_output": 308,
+                "input_tokens": 21429,
+                "cached_input_tokens": 21251,
+                "output_tokens": 130
+              },
+              "locate": {
+                "ms": 5748,
+                "uncached_plus_output": 445,
+                "input_tokens": 21659,
+                "cached_input_tokens": 21251,
+                "output_tokens": 37
+              },
+              "implement": {
+                "ms": 16224,
+                "uncached_plus_output": 2483,
+                "input_tokens": 23710,
+                "cached_input_tokens": 21656,
+                "output_tokens": 429
+              },
+              "test": {
+                "ms": 6676,
+                "uncached_plus_output": 566,
+                "input_tokens": 24216,
+                "cached_input_tokens": 23707,
+                "output_tokens": 57
+              },
+              "review": null,
+              "repair": {
+                "ms": 13223,
+                "uncached_plus_output": 551,
+                "input_tokens": 24405,
+                "cached_input_tokens": 24213,
+                "output_tokens": 359
+              },
+              "takeover": null,
+              "apply": null,
+              "retest": {
+                "ms": 9941,
+                "uncached_plus_output": 702,
+                "input_tokens": 24973,
+                "cached_input_tokens": 24402,
+                "output_tokens": 131
+              },
+              "report": {
+                "ms": 4093,
+                "uncached_plus_output": 267,
+                "input_tokens": 25184,
+                "cached_input_tokens": 24970,
+                "output_tokens": 53
+              },
+              "unknown": null
+            },
+            "archive_sha256": "b58ffaf09664377ea078616c2b3c9c47763a2b9450ea0723d51f75c405206041"
+          }
+        ],
+        "timeline": [
+          {
+            "tag": "hidden",
+            "code": 0,
+            "start": 1797489053.479867,
+            "end": 1797489053.5794806
+          },
+          {
+            "tag": "red",
+            "code": 1,
+            "start": 1797489053.5898592,
+            "end": 1797489053.723881
+          },
+          {
+            "tag": "public",
+            "code": 0,
+            "start": 1797489053.7339647,
+            "end": 1797489053.873309
+          },
+          {
+            "tag": "new",
+            "code": 0,
+            "start": 1797489053.8850272,
+            "end": 1797489054.014144
+          }
+        ],
+        "verified": {
+          "src/lean_focus.py": "384654ea8b8fae362bf63369d2f770af3986937ff38c962df77295af3ce35edd",
+          "tests/test_new.py": "7be078cbd8fae6fc632e313b616e419414d6d6c78188df538defe5344f2e5139"
+        },
+        "logs": {
+          "hidden-1797489053577917600.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "new-1797489054012635600.log": "4a203f958ef9d765ff1f89816631e1bdf553b4acf1d56449f1d10ad92bb46ff3",
+          "public-1797489053872301600.log": "1a52ff93b2b7c8bc576900f70c9062f5baedb573cf55507ec33070c999cd9b12",
+          "red-1797489053722878800.log": "6ce639714b06f3688c8f22294c0d0cbd61c3c25f5c614b350ffdc9aa680248df"
+        }
+      },
+      "w": {
+        "segments": [
+          {
+            "interrupted": false,
+            "model": "gpt-6.3-astra",
+            "start": "2026-12-17T06:29:40.759Z",
+            "finish": "2026-12-17T06:32:01.038Z",
+            "total": {
+              "input_tokens": 340524,
+              "cached_input_tokens": 334742,
+              "output_tokens": 1409,
+              "seconds": 140.287,
+              "samples": 14,
+              "tool_calls": 13,
+              "uncached_input": 5782,
+              "uncached_plus_output": 7191,
+              "first_uncached_input": 248
+            },
+            "samples": [
+              {
+                "phase": "plan",
+                "ms": 39110,
+                "last": {
+                  "input_tokens": 21499,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 127
+                },
+                "cumulative": {
+                  "input_tokens": 21499,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 127
+                }
+              },
+              {
+                "phase": "unknown",
+                "ms": 6160,
+                "last": {
+                  "input_tokens": 21656,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 28
+                },
+                "cumulative": {
+                  "input_tokens": 43155,
+                  "cached_input_tokens": 42502,
+                  "output_tokens": 155
+                }
+              },
+              {
+                "phase": "plan",
+                "ms": 5635,
+                "last": {
+                  "input_tokens": 21838,
+                  "cached_input_tokens": 21653,
+                  "output_tokens": 70
+                },
+                "cumulative": {
+                  "input_tokens": 64993,
+                  "cached_input_tokens": 64155,
+                  "output_tokens": 225
+                }
+              },
+              {
+                "phase": "plan",
+                "ms": 8328,
+                "last": {
+                  "input_tokens": 21976,
+                  "cached_input_tokens": 21819,
+                  "output_tokens": 99
+                },
+                "cumulative": {
+                  "input_tokens": 86969,
+                  "cached_input_tokens": 85974,
+                  "output_tokens": 324
+                }
+              },
+              {
+                "phase": "review",
+                "ms": 4300,
+                "last": {
+                  "input_tokens": 22640,
+                  "cached_input_tokens": 21973,
+                  "output_tokens": 38
+                },
+                "cumulative": {
+                  "input_tokens": 109609,
+                  "cached_input_tokens": 107947,
+                  "output_tokens": 362
+                }
+              },
+              {
+                "phase": "review",
+                "ms": 7644,
+                "last": {
+                  "input_tokens": 23269,
+                  "cached_input_tokens": 22616,
+                  "output_tokens": 94
+                },
+                "cumulative": {
+                  "input_tokens": 132878,
+                  "cached_input_tokens": 130563,
+                  "output_tokens": 456
+                }
+              },
+              {
+                "phase": "review",
+                "ms": 8252,
+                "last": {
+                  "input_tokens": 25450,
+                  "cached_input_tokens": 23253,
+                  "output_tokens": 68
+                },
+                "cumulative": {
+                  "input_tokens": 158328,
+                  "cached_input_tokens": 153816,
+                  "output_tokens": 524
+                }
+              },
+              {
+                "phase": "unknown",
+                "ms": 3667,
+                "last": {
+                  "input_tokens": 25550,
+                  "cached_input_tokens": 25447,
+                  "output_tokens": 74
+                },
+                "cumulative": {
+                  "input_tokens": 183878,
+                  "cached_input_tokens": 179263,
+                  "output_tokens": 598
+                }
+              },
+              {
+                "phase": "takeover",
+                "ms": 10396,
+                "last": {
+                  "input_tokens": 25636,
+                  "cached_input_tokens": 25547,
+                  "output_tokens": 45
+                },
+                "cumulative": {
+                  "input_tokens": 209514,
+                  "cached_input_tokens": 204810,
+                  "output_tokens": 643
+                }
+              },
+              {
+                "phase": "takeover",
+                "ms": 7610,
+                "last": {
+                  "input_tokens": 25704,
+                  "cached_input_tokens": 25547,
+                  "output_tokens": 45
+                },
+                "cumulative": {
+                  "input_tokens": 235218,
+                  "cached_input_tokens": 230357,
+                  "output_tokens": 688
+                }
+              },
+              {
+                "phase": "takeover",
+                "ms": 19589,
+                "last": {
+                  "input_tokens": 25776,
+                  "cached_input_tokens": 25701,
+                  "output_tokens": 587
+                },
+                "cumulative": {
+                  "input_tokens": 260994,
+                  "cached_input_tokens": 256058,
+                  "output_tokens": 1275
+                }
+              },
+              {
+                "phase": "retest",
+                "ms": 10146,
+                "last": {
+                  "input_tokens": 26386,
+                  "cached_input_tokens": 25773,
+                  "output_tokens": 61
+                },
+                "cumulative": {
+                  "input_tokens": 287380,
+                  "cached_input_tokens": 281831,
+                  "output_tokens": 1336
+                }
+              },
+              {
+                "phase": "retest",
+                "ms": 6063,
+                "last": {
+                  "input_tokens": 26531,
+                  "cached_input_tokens": 26383,
+                  "output_tokens": 42
+                },
+                "cumulative": {
+                  "input_tokens": 313911,
+                  "cached_input_tokens": 308214,
+                  "output_tokens": 1378
+                }
+              },
+              {
+                "phase": "report",
+                "ms": 3340,
+                "last": {
+                  "input_tokens": 26613,
+                  "cached_input_tokens": 26528,
+                  "output_tokens": 31
+                },
+                "cumulative": {
+                  "input_tokens": 340524,
+                  "cached_input_tokens": 334742,
+                  "output_tokens": 1409
+                }
+              }
+            ],
+            "phases": {
+              "plan": {
+                "ms": 53073,
+                "uncached_plus_output": 886,
+                "input_tokens": 65313,
+                "cached_input_tokens": 64723,
+                "output_tokens": 296
+              },
+              "locate": null,
+              "implement": null,
+              "test": null,
+              "review": {
+                "ms": 20196,
+                "uncached_plus_output": 3717,
+                "input_tokens": 71359,
+                "cached_input_tokens": 67842,
+                "output_tokens": 200
+              },
+              "repair": null,
+              "takeover": {
+                "ms": 37595,
+                "uncached_plus_output": 998,
+                "input_tokens": 77116,
+                "cached_input_tokens": 76795,
+                "output_tokens": 677
+              },
+              "apply": null,
+              "retest": {
+                "ms": 16209,
+                "uncached_plus_output": 864,
+                "input_tokens": 52917,
+                "cached_input_tokens": 52156,
+                "output_tokens": 103
+              },
+              "report": {
+                "ms": 3340,
+                "uncached_plus_output": 116,
+                "input_tokens": 26613,
+                "cached_input_tokens": 26528,
+                "output_tokens": 31
+              },
+              "unknown": {
+                "ms": 9827,
+                "uncached_plus_output": 610,
+                "input_tokens": 47206,
+                "cached_input_tokens": 46698,
+                "output_tokens": 102
+              }
+            },
+            "archive_sha256": "4f174d2b1f61f65fa28b9bba2f30a6e9032eda1426d6896ccaed2d162cd00a4c"
+          }
+        ],
+        "timeline": [
+          {
+            "tag": "send",
+            "code": 0,
+            "start": 1797488996.7819123,
+            "end": 1797489035.208982
+          },
+          {
+            "tag": "hidden",
+            "code": 0,
+            "start": 1797489110.793965,
+            "end": 1797489110.9215157
+          },
+          {
+            "tag": "red",
+            "code": 1,
+            "start": 1797489110.9337869,
+            "end": 1797489111.0819538
+          },
+          {
+            "tag": "public",
+            "code": 0,
+            "start": 1797489111.0938435,
+            "end": 1797489111.2474856
+          },
+          {
+            "tag": "new",
+            "code": 0,
+            "start": 1797489111.2589817,
+            "end": 1797489111.421132
+          }
+        ],
+        "verified": {
+          "src/lean_focus.py": "fb06abf7c8faaad8779115a75f43d6f58c83210b01d18fade9a45f7af93345d9",
+          "tests/test_new.py": "91c604827c44cae0947ace78a2ffebfa1f3b97a962fcf3bfc2a3d03aaf4773c5"
+        },
+        "logs": {
+          "hidden-1797489110920515500.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "new-1797489111418072600.log": "1b6f69157102cc03f5264c937d138171570f1a3f06ab9ba2d8345507e1df7261",
+          "public-1797489111246484800.log": "1a52ff93b2b7c8bc576900f70c9062f5baedb573cf55507ec33070c999cd9b12",
+          "red-1797489111080873500.log": "e1e37b5b808d945396bfb0d4ec0d9e21c6c648d2ba0747054383c9af5e50e713"
+        },
+        "route": {
+          "available": 2,
+          "basis": "fallback",
+          "family": "general",
+          "fix_proof": "ASSERTION_TO_PASS",
+          "reason": "no comparable task",
+          "route": "SINGLE",
+          "samples": 0,
+          "scope": "py-one",
+          "selected": "SINGLE",
+          "selection": "manual",
+          "shadow": {
+            "reason": "no additional signal",
+            "route": "SINGLE"
+          },
+          "stage": "candidate"
+        },
+        "limit": 2,
+        "worker": {
+          "run_id": "run-8zn4lgcc",
+          "status": "CHECK_EXIT_ZERO",
+          "accepted": null,
+          "planning": {
+            "input_tokens": null,
+            "output_tokens": null,
+            "cost": null
+          },
+          "acceptance": {
+            "input_tokens": null,
+            "output_tokens": null,
+            "cost": null
+          },
+          "summary_tokens": null,
+          "attempts_complete": true,
+          "workers": [
+            {
+              "route": "doubao/person-deepseek-v4-1-flash-261017",
+              "status": "ok",
+              "input_tokens": null,
+              "output_tokens": null,
+              "cost": null,
+              "role": "complex",
+              "round": 0,
+              "seconds": 36.41,
+              "queue_seconds": 0.0,
+              "tools": {
+                "Edit": 1,
+                "Glob": 1,
+                "Read": 2,
+                "Write": 1
+              }
+            }
+          ],
+          "worker_tokens": null,
+          "total_tokens": null,
+          "currency": null,
+          "total_cost": null,
+          "cost_per_success": null
+        },
+        "handoffs": [],
+        "candidate": {
+          "src/lean_focus.py": "182df88b0126e54635e58b5dac5f873bd9dfd3483f3261f156c0ec51239e03c4",
+          "tests/test_new.py": "aa34f57d8b4b904f25a1a9e5bff0262eef1215667959cab6bdfa16498a1ab89e"
+        },
+        "receipt": {
+          "status": "CHECK_EXIT_ZERO",
+          "review_id": "7a2252a27cf7587dae22",
+          "sum_seconds": {
+            "workers": 36.41,
+            "copy": 0.031,
+            "checks": 0.515,
+            "queue": 0.0
+          },
+          "repairs": 0,
+          "attempts": 1,
+          "fix_proof": "ASSERTION_TO_PASS",
+          "review_scope": "focused"
+        }
+      }
+    },
+    "pair": {
+      "d": {
+        "segments": [
+          {
+            "interrupted": false,
+            "model": "gpt-6.3-astra",
+            "start": "2026-12-17T06:31:11.481Z",
+            "finish": "2026-12-17T06:32:28.623Z",
+            "total": {
+              "input_tokens": 186240,
+              "cached_input_tokens": 182829,
+              "output_tokens": 1104,
+              "seconds": 77.144,
+              "samples": 8,
+              "tool_calls": 7,
+              "uncached_input": 3411,
+              "uncached_plus_output": 4515,
+              "first_uncached_input": 178
+            },
+            "samples": [
+              {
+                "phase": "plan",
+                "ms": 10581,
+                "last": {
+                  "input_tokens": 21429,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 123
+                },
+                "cumulative": {
+                  "input_tokens": 21429,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 123
+                }
+              },
+              {
+                "phase": "locate",
+                "ms": 6467,
+                "last": {
+                  "input_tokens": 21669,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 37
+                },
+                "cumulative": {
+                  "input_tokens": 43098,
+                  "cached_input_tokens": 42502,
+                  "output_tokens": 160
+                }
+              },
+              {
+                "phase": "test",
+                "ms": 13787,
+                "last": {
+                  "input_tokens": 22872,
+                  "cached_input_tokens": 21666,
+                  "output_tokens": 365
+                },
+                "cumulative": {
+                  "input_tokens": 65970,
+                  "cached_input_tokens": 64168,
+                  "output_tokens": 525
+                }
+              },
+              {
+                "phase": "implement",
+                "ms": 13946,
+                "last": {
+                  "input_tokens": 23292,
+                  "cached_input_tokens": 22869,
+                  "output_tokens": 281
+                },
+                "cumulative": {
+                  "input_tokens": 89262,
+                  "cached_input_tokens": 87037,
+                  "output_tokens": 806
+                }
+              },
+              {
+                "phase": "retest",
+                "ms": 13042,
+                "last": {
+                  "input_tokens": 23908,
+                  "cached_input_tokens": 23289,
+                  "output_tokens": 46
+                },
+                "cumulative": {
+                  "input_tokens": 113170,
+                  "cached_input_tokens": 110326,
+                  "output_tokens": 852
+                }
+              },
+              {
+                "phase": "repair",
+                "ms": 8342,
+                "last": {
+                  "input_tokens": 24219,
+                  "cached_input_tokens": 23905,
+                  "output_tokens": 143
+                },
+                "cumulative": {
+                  "input_tokens": 137389,
+                  "cached_input_tokens": 134231,
+                  "output_tokens": 995
+                }
+              },
+              {
+                "phase": "retest",
+                "ms": 7088,
+                "last": {
+                  "input_tokens": 24385,
+                  "cached_input_tokens": 24216,
+                  "output_tokens": 37
+                },
+                "cumulative": {
+                  "input_tokens": 161774,
+                  "cached_input_tokens": 158447,
+                  "output_tokens": 1032
+                }
+              },
+              {
+                "phase": "report",
+                "ms": 3852,
+                "last": {
+                  "input_tokens": 24466,
+                  "cached_input_tokens": 24382,
+                  "output_tokens": 72
+                },
+                "cumulative": {
+                  "input_tokens": 186240,
+                  "cached_input_tokens": 182829,
+                  "output_tokens": 1104
+                }
+              }
+            ],
+            "phases": {
+              "plan": {
+                "ms": 10581,
+                "uncached_plus_output": 301,
+                "input_tokens": 21429,
+                "cached_input_tokens": 21251,
+                "output_tokens": 123
+              },
+              "locate": {
+                "ms": 6467,
+                "uncached_plus_output": 455,
+                "input_tokens": 21669,
+                "cached_input_tokens": 21251,
+                "output_tokens": 37
+              },
+              "implement": {
+                "ms": 13946,
+                "uncached_plus_output": 704,
+                "input_tokens": 23292,
+                "cached_input_tokens": 22869,
+                "output_tokens": 281
+              },
+              "test": {
+                "ms": 13787,
+                "uncached_plus_output": 1571,
+                "input_tokens": 22872,
+                "cached_input_tokens": 21666,
+                "output_tokens": 365
+              },
+              "review": null,
+              "repair": {
+                "ms": 8342,
+                "uncached_plus_output": 457,
+                "input_tokens": 24219,
+                "cached_input_tokens": 23905,
+                "output_tokens": 143
+              },
+              "takeover": null,
+              "apply": null,
+              "retest": {
+                "ms": 20130,
+                "uncached_plus_output": 871,
+                "input_tokens": 48293,
+                "cached_input_tokens": 47505,
+                "output_tokens": 83
+              },
+              "report": {
+                "ms": 3852,
+                "uncached_plus_output": 156,
+                "input_tokens": 24466,
+                "cached_input_tokens": 24382,
+                "output_tokens": 72
+              },
+              "unknown": null
+            },
+            "archive_sha256": "1802ee137d4322429bbcaf963e980f1465654c138e013249dc1a699306f7adf5"
+          }
+        ],
+        "timeline": [
+          {
+            "tag": "hidden",
+            "code": 0,
+            "start": 1797489128.4934962,
+            "end": 1797489128.6137202
+          },
+          {
+            "tag": "red",
+            "code": 2,
+            "start": 1797489128.6284342,
+            "end": 1797489128.807418
+          },
+          {
+            "tag": "public",
+            "code": 0,
+            "start": 1797489128.818183,
+            "end": 1797489128.9421325
+          },
+          {
+            "tag": "new",
+            "code": 0,
+            "start": 1797489128.9523034,
+            "end": 1797489129.0840695
+          },
+          {
+            "tag": "hidden",
+            "code": 0,
+            "start": 1797489143.889745,
+            "end": 1797489143.9980922
+          },
+          {
+            "tag": "red",
+            "code": 1,
+            "start": 1797489144.0112143,
+            "end": 1797489144.1533065
+          },
+          {
+            "tag": "public",
+            "code": 0,
+            "start": 1797489144.1634755,
+            "end": 1797489144.2913477
+          },
+          {
+            "tag": "new",
+            "code": 0,
+            "start": 1797489144.3021066,
+            "end": 1797489144.4431956
+          }
+        ],
+        "verified": {
+          "src/lean_compare.py": "a0aaab526aeee9b60c788c1d3ed2b56bfa22861ccc8ed6e07acf7662659ac79b",
+          "tests/test_new.py": "70998cd2c9d3990dd1fa6c9520f98e9b4772281b395a87219ea3f1a888bdd936"
+        },
+        "logs": {
+          "hidden-1797489128612719900.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "hidden-1797489143996013800.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "new-1797489129082996400.log": "8ee4669655aaed29bbc70e28a8ef25f73d1ebe2b002448e637699b5a2cbcaa41",
+          "new-1797489144442196400.log": "8ee4669655aaed29bbc70e28a8ef25f73d1ebe2b002448e637699b5a2cbcaa41",
+          "public-1797489128941133000.log": "1a52ff93b2b7c8bc576900f70c9062f5baedb573cf55507ec33070c999cd9b12",
+          "public-1797489144289345800.log": "1a52ff93b2b7c8bc576900f70c9062f5baedb573cf55507ec33070c999cd9b12",
+          "red-1797489128805817100.log": "2e34d41576e636d49bb76c74928228d45c23ba43393ce1d53ab507437ac5932c",
+          "red-1797489144152146500.log": "1cf31b40f6c9f7635e956bc3805c2a6bc335ecef13831556b0d46a50a9308436"
+        }
+      },
+      "w": {
+        "segments": [
+          {
+            "interrupted": false,
+            "model": "gpt-6.3-astra",
+            "start": "2026-12-17T06:31:05.813Z",
+            "finish": "2026-12-17T06:33:14.370Z",
+            "total": {
+              "input_tokens": 229756,
+              "cached_input_tokens": 225857,
+              "output_tokens": 1098,
+              "seconds": 128.558,
+              "samples": 10,
+              "tool_calls": 9,
+              "uncached_input": 3899,
+              "uncached_plus_output": 4997,
+              "first_uncached_input": 248
+            },
+            "samples": [
+              {
+                "phase": "plan",
+                "ms": 36291,
+                "last": {
+                  "input_tokens": 21499,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 129
+                },
+                "cumulative": {
+                  "input_tokens": 21499,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 129
+                }
+              },
+              {
+                "phase": "unknown",
+                "ms": 3828,
+                "last": {
+                  "input_tokens": 21658,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 21
+                },
+                "cumulative": {
+                  "input_tokens": 43157,
+                  "cached_input_tokens": 42502,
+                  "output_tokens": 150
+                }
+              },
+              {
+                "phase": "plan",
+                "ms": 6221,
+                "last": {
+                  "input_tokens": 21850,
+                  "cached_input_tokens": 21655,
+                  "output_tokens": 54
+                },
+                "cumulative": {
+                  "input_tokens": 65007,
+                  "cached_input_tokens": 64157,
+                  "output_tokens": 204
+                }
+              },
+              {
+                "phase": "plan",
+                "ms": 7071,
+                "last": {
+                  "input_tokens": 21972,
+                  "cached_input_tokens": 21831,
+                  "output_tokens": 85
+                },
+                "cumulative": {
+                  "input_tokens": 86979,
+                  "cached_input_tokens": 85988,
+                  "output_tokens": 289
+                }
+              },
+              {
+                "phase": "review",
+                "ms": 28437,
+                "last": {
+                  "input_tokens": 22601,
+                  "cached_input_tokens": 21969,
+                  "output_tokens": 38
+                },
+                "cumulative": {
+                  "input_tokens": 109580,
+                  "cached_input_tokens": 107957,
+                  "output_tokens": 327
+                }
+              },
+              {
+                "phase": "takeover",
+                "ms": 9776,
+                "last": {
+                  "input_tokens": 22906,
+                  "cached_input_tokens": 22598,
+                  "output_tokens": 130
+                },
+                "cumulative": {
+                  "input_tokens": 132486,
+                  "cached_input_tokens": 130555,
+                  "output_tokens": 457
+                }
+              },
+              {
+                "phase": "takeover",
+                "ms": 7533,
+                "last": {
+                  "input_tokens": 23813,
+                  "cached_input_tokens": 22890,
+                  "output_tokens": 47
+                },
+                "cumulative": {
+                  "input_tokens": 156299,
+                  "cached_input_tokens": 153445,
+                  "output_tokens": 504
+                }
+              },
+              {
+                "phase": "takeover",
+                "ms": 14469,
+                "last": {
+                  "input_tokens": 24022,
+                  "cached_input_tokens": 23810,
+                  "output_tokens": 386
+                },
+                "cumulative": {
+                  "input_tokens": 180321,
+                  "cached_input_tokens": 177255,
+                  "output_tokens": 890
+                }
+              },
+              {
+                "phase": "repair",
+                "ms": 11799,
+                "last": {
+                  "input_tokens": 24586,
+                  "cached_input_tokens": 24019,
+                  "output_tokens": 184
+                },
+                "cumulative": {
+                  "input_tokens": 204907,
+                  "cached_input_tokens": 201274,
+                  "output_tokens": 1074
+                }
+              },
+              {
+                "phase": "report",
+                "ms": 3096,
+                "last": {
+                  "input_tokens": 24849,
+                  "cached_input_tokens": 24583,
+                  "output_tokens": 24
+                },
+                "cumulative": {
+                  "input_tokens": 229756,
+                  "cached_input_tokens": 225857,
+                  "output_tokens": 1098
+                }
+              }
+            ],
+            "phases": {
+              "plan": {
+                "ms": 49583,
+                "uncached_plus_output": 852,
+                "input_tokens": 65321,
+                "cached_input_tokens": 64737,
+                "output_tokens": 268
+              },
+              "locate": null,
+              "implement": null,
+              "test": null,
+              "review": {
+                "ms": 28437,
+                "uncached_plus_output": 670,
+                "input_tokens": 22601,
+                "cached_input_tokens": 21969,
+                "output_tokens": 38
+              },
+              "repair": {
+                "ms": 11799,
+                "uncached_plus_output": 751,
+                "input_tokens": 24586,
+                "cached_input_tokens": 24019,
+                "output_tokens": 184
+              },
+              "takeover": {
+                "ms": 31778,
+                "uncached_plus_output": 2006,
+                "input_tokens": 70741,
+                "cached_input_tokens": 69298,
+                "output_tokens": 563
+              },
+              "apply": null,
+              "retest": null,
+              "report": {
+                "ms": 3096,
+                "uncached_plus_output": 290,
+                "input_tokens": 24849,
+                "cached_input_tokens": 24583,
+                "output_tokens": 24
+              },
+              "unknown": {
+                "ms": 3828,
+                "uncached_plus_output": 428,
+                "input_tokens": 21658,
+                "cached_input_tokens": 21251,
+                "output_tokens": 21
+              }
+            },
+            "archive_sha256": "540c8a4d898ca7ebbe18d8b488d9fed8ef6c133bfe272fe3c8864eef3696c9c3"
+          }
+        ],
+        "timeline": [
+          {
+            "tag": "send",
+            "code": 2,
+            "start": 1797489076.5207343,
+            "end": 1797489147.390869
+          },
+          {
+            "tag": "hidden",
+            "code": 0,
+            "start": 1797489190.1714516,
+            "end": 1797489190.3196821
+          },
+          {
+            "tag": "red",
+            "code": 1,
+            "start": 1797489190.3389263,
+            "end": 1797489190.5563977
+          },
+          {
+            "tag": "public",
+            "code": 0,
+            "start": 1797489190.571563,
+            "end": 1797489190.7686963
+          },
+          {
+            "tag": "new",
+            "code": 0,
+            "start": 1797489190.7836213,
+            "end": 1797489190.9785385
+          }
+        ],
+        "verified": {
+          "src/lean_compare.py": "6e845eafefe29e12c6e1d9fecd3f92e8a42009964deb531239cc1ff0657cc91b",
+          "tests/test_new.py": "a39afc90cec75cc4131a08b9c0cf0ecfcd5c214269f6b5aeb304d542cef52704"
+        },
+        "logs": {
+          "hidden-1797489190317359000.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "new-1797489190977313400.log": "8ee4669655aaed29bbc70e28a8ef25f73d1ebe2b002448e637699b5a2cbcaa41",
+          "public-1797489190765800400.log": "1a52ff93b2b7c8bc576900f70c9062f5baedb573cf55507ec33070c999cd9b12",
+          "red-1797489190554390100.log": "bb83d2ff7fa3142668961a82ab58e27e012d2c0b152e4db929c21872025eb00c"
+        },
+        "route": {
+          "available": 2,
+          "basis": "fallback",
+          "family": "general",
+          "fix_proof": "ASSERTION_TO_PASS",
+          "reason": "no comparable task",
+          "route": "SINGLE",
+          "samples": 0,
+          "scope": "py-one",
+          "selected": "SINGLE",
+          "selection": "manual",
+          "shadow": {
+            "reason": "no additional signal",
+            "route": "SINGLE"
+          },
+          "stage": "candidate"
+        },
+        "limit": 2,
+        "worker": {
+          "run_id": "run-0h6lfzec",
+          "status": "FAILED",
+          "accepted": false,
+          "planning": {
+            "input_tokens": null,
+            "output_tokens": null,
+            "cost": null
+          },
+          "acceptance": {
+            "input_tokens": null,
+            "output_tokens": null,
+            "cost": null
+          },
+          "summary_tokens": null,
+          "attempts_complete": true,
+          "workers": [
+            {
+              "route": "doubao/person-deepseek-v4-1-flash-261017",
+              "status": "ok",
+              "input_tokens": null,
+              "output_tokens": null,
+              "cost": null,
+              "role": "complex",
+              "round": 0,
+              "seconds": 42.75,
+              "queue_seconds": 0.0,
+              "tools": {
+                "Edit": 2,
+                "Glob": 1,
+                "Read": 3,
+                "Write": 1
+              }
+            },
+            {
+              "route": "doubao/person-deepseek-v4-1-flash-261017",
+              "status": "ok",
+              "input_tokens": null,
+              "output_tokens": null,
+              "cost": null,
+              "role": "complex",
+              "round": 1,
+              "seconds": 25.14,
+              "queue_seconds": 0.0,
+              "tools": {
+                "Edit": 1,
+                "Read": 2
+              }
+            }
+          ],
+          "worker_tokens": null,
+          "total_tokens": null,
+          "currency": null,
+          "total_cost": null,
+          "cost_per_success": null
+        },
+        "handoffs": [],
+        "candidate": null,
+        "receipt": {
+          "status": "FAILED",
+          "review_id": null,
+          "sum_seconds": {
+            "workers": 67.89,
+            "copy": 0.093,
+            "checks": 1.421,
+            "queue": 0.0
+          },
+          "repairs": null,
+          "attempts": 2,
+          "fix_proof": null,
+          "review_scope": null
+        }
+      }
+    },
+    "uri": {
+      "d": {
+        "segments": [
+          {
+            "interrupted": false,
+            "model": "gpt-6.3-astra",
+            "start": "2026-12-17T06:32:35.815Z",
+            "finish": "2026-12-17T06:33:49.749Z",
+            "total": {
+              "input_tokens": 134593,
+              "cached_input_tokens": 132059,
+              "output_tokens": 710,
+              "seconds": 73.936,
+              "samples": 6,
+              "tool_calls": 5,
+              "uncached_input": 2534,
+              "uncached_plus_output": 3244,
+              "first_uncached_input": 203
+            },
+            "samples": [
+              {
+                "phase": "plan",
+                "ms": 7407,
+                "last": {
+                  "input_tokens": 21454,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 111
+                },
+                "cumulative": {
+                  "input_tokens": 21454,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 111
+                }
+              },
+              {
+                "phase": "plan",
+                "ms": 9315,
+                "last": {
+                  "input_tokens": 21633,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 107
+                },
+                "cumulative": {
+                  "input_tokens": 43087,
+                  "cached_input_tokens": 42502,
+                  "output_tokens": 218
+                }
+              },
+              {
+                "phase": "locate",
+                "ms": 8574,
+                "last": {
+                  "input_tokens": 21900,
+                  "cached_input_tokens": 21630,
+                  "output_tokens": 61
+                },
+                "cumulative": {
+                  "input_tokens": 64987,
+                  "cached_input_tokens": 64132,
+                  "output_tokens": 279
+                }
+              },
+              {
+                "phase": "implement",
+                "ms": 16425,
+                "last": {
+                  "input_tokens": 22572,
+                  "cached_input_tokens": 21897,
+                  "output_tokens": 361
+                },
+                "cumulative": {
+                  "input_tokens": 87559,
+                  "cached_input_tokens": 86029,
+                  "output_tokens": 640
+                }
+              },
+              {
+                "phase": "test",
+                "ms": 28467,
+                "last": {
+                  "input_tokens": 23464,
+                  "cached_input_tokens": 22569,
+                  "output_tokens": 25
+                },
+                "cumulative": {
+                  "input_tokens": 111023,
+                  "cached_input_tokens": 108598,
+                  "output_tokens": 665
+                }
+              },
+              {
+                "phase": "report",
+                "ms": 3706,
+                "last": {
+                  "input_tokens": 23570,
+                  "cached_input_tokens": 23461,
+                  "output_tokens": 45
+                },
+                "cumulative": {
+                  "input_tokens": 134593,
+                  "cached_input_tokens": 132059,
+                  "output_tokens": 710
+                }
+              }
+            ],
+            "phases": {
+              "plan": {
+                "ms": 16722,
+                "uncached_plus_output": 803,
+                "input_tokens": 43087,
+                "cached_input_tokens": 42502,
+                "output_tokens": 218
+              },
+              "locate": {
+                "ms": 8574,
+                "uncached_plus_output": 331,
+                "input_tokens": 21900,
+                "cached_input_tokens": 21630,
+                "output_tokens": 61
+              },
+              "implement": {
+                "ms": 16425,
+                "uncached_plus_output": 1036,
+                "input_tokens": 22572,
+                "cached_input_tokens": 21897,
+                "output_tokens": 361
+              },
+              "test": {
+                "ms": 28467,
+                "uncached_plus_output": 920,
+                "input_tokens": 23464,
+                "cached_input_tokens": 22569,
+                "output_tokens": 25
+              },
+              "review": null,
+              "repair": null,
+              "takeover": null,
+              "apply": null,
+              "retest": null,
+              "report": {
+                "ms": 3706,
+                "uncached_plus_output": 154,
+                "input_tokens": 23570,
+                "cached_input_tokens": 23461,
+                "output_tokens": 45
+              },
+              "unknown": null
+            },
+            "archive_sha256": "5f948fc8aaff56046ae3e365173ce27f41082aac8ca6414b5d33024f1d6a4b4a"
+          }
+        ],
+        "timeline": [
+          {
+            "tag": "hidden-build",
+            "code": 0,
+            "start": 1797489205.6912928,
+            "end": 1797489207.4958782
+          },
+          {
+            "tag": "hidden",
+            "code": 0,
+            "start": 1797489207.4958782,
+            "end": 1797489207.7555618
+          },
+          {
+            "tag": "red-build",
+            "code": 0,
+            "start": 1797489207.7783556,
+            "end": 1797489209.4201047
+          },
+          {
+            "tag": "red",
+            "code": 1,
+            "start": 1797489209.4201047,
+            "end": 1797489209.6565914
+          },
+          {
+            "tag": "project-build",
+            "code": 0,
+            "start": 1797489209.6797466,
+            "end": 1797489221.1996148
+          },
+          {
+            "tag": "public-build",
+            "code": 0,
+            "start": 1797489221.263698,
+            "end": 1797489223.0955334
+          },
+          {
+            "tag": "public",
+            "code": 0,
+            "start": 1797489223.0955334,
+            "end": 1797489223.4151473
+          },
+          {
+            "tag": "new-build",
+            "code": 0,
+            "start": 1797489223.457654,
+            "end": 1797489225.4664607
+          },
+          {
+            "tag": "new",
+            "code": 0,
+            "start": 1797489225.466518,
+            "end": 1797489225.7681637
+          }
+        ],
+        "verified": {
+          "src/rtsp_source.cpp": "27162baea375aa46b69549d57a1a0a1af61b20dfd61bc558aa75d687bfa9cb3d",
+          "tests/test_new.cpp": "4c0d1f11087bf28ebead08162aaffa50599ed27432a459e7ebed244cd4a57642"
+        },
+        "logs": {
+          "hidden-1797489207754518000.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "hidden-build-1797489207494695700.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "new-1797489225766436800.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "new-build-1797489225464822800.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "project-build-1797489221198102400.log": "f603df2fcd8f2877b76d792f025707df361d3d10f5eeabe3357b434d9bf4369b",
+          "public-1797489223412634800.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "public-build-1797489223093445300.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "red-1797489209655195800.log": "e860c1b144b402ce1fee3ddc5196c66927d1c997467d6db1258914086cae132d",
+          "red-build-1797489209419027200.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca"
+        }
+      },
+      "w": {
+        "segments": [
+          {
+            "interrupted": false,
+            "model": "gpt-6.3-astra",
+            "start": "2026-12-17T06:32:12.838Z",
+            "finish": "2026-12-17T06:34:01.817Z",
+            "total": {
+              "input_tokens": 111435,
+              "cached_input_tokens": 108996,
+              "output_tokens": 374,
+              "seconds": 108.993,
+              "samples": 5,
+              "tool_calls": 4,
+              "uncached_input": 2439,
+              "uncached_plus_output": 2813,
+              "first_uncached_input": 248
+            },
+            "samples": [
+              {
+                "phase": "plan",
+                "ms": 36671,
+                "last": {
+                  "input_tokens": 21499,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 129
+                },
+                "cumulative": {
+                  "input_tokens": 21499,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 129
+                }
+              },
+              {
+                "phase": "unknown",
+                "ms": 3607,
+                "last": {
+                  "input_tokens": 21658,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 21
+                },
+                "cumulative": {
+                  "input_tokens": 43157,
+                  "cached_input_tokens": 42502,
+                  "output_tokens": 150
+                }
+              },
+              {
+                "phase": "implement",
+                "ms": 31905,
+                "last": {
+                  "input_tokens": 21835,
+                  "cached_input_tokens": 21655,
+                  "output_tokens": 38
+                },
+                "cumulative": {
+                  "input_tokens": 64992,
+                  "cached_input_tokens": 64157,
+                  "output_tokens": 188
+                }
+              },
+              {
+                "phase": "apply",
+                "ms": 34186,
+                "last": {
+                  "input_tokens": 23039,
+                  "cached_input_tokens": 21816,
+                  "output_tokens": 153
+                },
+                "cumulative": {
+                  "input_tokens": 88031,
+                  "cached_input_tokens": 85973,
+                  "output_tokens": 341
+                }
+              },
+              {
+                "phase": "report",
+                "ms": 2568,
+                "last": {
+                  "input_tokens": 23404,
+                  "cached_input_tokens": 23023,
+                  "output_tokens": 33
+                },
+                "cumulative": {
+                  "input_tokens": 111435,
+                  "cached_input_tokens": 108996,
+                  "output_tokens": 374
+                }
+              }
+            ],
+            "phases": {
+              "plan": {
+                "ms": 36671,
+                "uncached_plus_output": 377,
+                "input_tokens": 21499,
+                "cached_input_tokens": 21251,
+                "output_tokens": 129
+              },
+              "locate": null,
+              "implement": {
+                "ms": 31905,
+                "uncached_plus_output": 218,
+                "input_tokens": 21835,
+                "cached_input_tokens": 21655,
+                "output_tokens": 38
+              },
+              "test": null,
+              "review": null,
+              "repair": null,
+              "takeover": null,
+              "apply": {
+                "ms": 34186,
+                "uncached_plus_output": 1376,
+                "input_tokens": 23039,
+                "cached_input_tokens": 21816,
+                "output_tokens": 153
+              },
+              "retest": null,
+              "report": {
+                "ms": 2568,
+                "uncached_plus_output": 414,
+                "input_tokens": 23404,
+                "cached_input_tokens": 23023,
+                "output_tokens": 33
+              },
+              "unknown": {
+                "ms": 3607,
+                "uncached_plus_output": 428,
+                "input_tokens": 21658,
+                "cached_input_tokens": 21251,
+                "output_tokens": 21
+              }
+            },
+            "archive_sha256": "d9a5c2faddf4a0dc052adfcccfabd0ffc51335f3a904d9c6408edb81be9fed2f"
+          }
+        ],
+        "timeline": [
+          {
+            "tag": "send",
+            "code": 0,
+            "start": 1797489143.6565647,
+            "end": 1797489204.7179196
+          },
+          {
+            "tag": "hidden-build",
+            "code": 0,
+            "start": 1797489216.7275724,
+            "end": 1797489218.6164773
+          },
+          {
+            "tag": "hidden",
+            "code": 0,
+            "start": 1797489218.6164773,
+            "end": 1797489218.864256
+          },
+          {
+            "tag": "red-build",
+            "code": 0,
+            "start": 1797489218.8884692,
+            "end": 1797489220.6359212
+          },
+          {
+            "tag": "red",
+            "code": 1,
+            "start": 1797489220.6364422,
+            "end": 1797489220.9176557
+          },
+          {
+            "tag": "project-build",
+            "code": 0,
+            "start": 1797489220.9460714,
+            "end": 1797489234.4083838
+          },
+          {
+            "tag": "public-build",
+            "code": 0,
+            "start": 1797489234.4729795,
+            "end": 1797489236.437152
+          },
+          {
+            "tag": "public",
+            "code": 0,
+            "start": 1797489236.437152,
+            "end": 1797489236.7389543
+          },
+          {
+            "tag": "new-build",
+            "code": 0,
+            "start": 1797489236.7770996,
+            "end": 1797489238.5961041
+          },
+          {
+            "tag": "new",
+            "code": 0,
+            "start": 1797489238.5961041,
+            "end": 1797489238.8899193
+          },
+          {
+            "tag": "apply",
+            "code": 0,
+            "start": 1797489216.1903996,
+            "end": 1797489238.9626472
+          }
+        ],
+        "verified": {
+          "src/rtsp_source.cpp": "1d1c6be83a97b6446ece6a149a0b88437ea823b345089160cc24d23227193dad",
+          "tests/test_new.cpp": "e6c9cde7f9bd28b67c0ca0fe943296695211b55709e28441a6ef68b3bb161e83"
+        },
+        "logs": {
+          "hidden-1797489218863253400.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "hidden-build-1797489218614414300.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "new-1797489238888716300.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "new-build-1797489238595098600.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "project-build-1797489234407049500.log": "04555d2ea336263da3d0ab9eb24e49390a050edbbdba537f981ae385388367e5",
+          "public-1797489236738413000.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "public-build-1797489236436152600.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "red-1797489220916655200.log": "8ef91dd44e24809af3cce96418f0533a6bb3648e8afad1469d9b2a6a96f78938",
+          "red-build-1797489220634220500.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca"
+        },
+        "route": {
+          "available": 4,
+          "basis": "fallback",
+          "family": "protocol",
+          "fix_proof": "ASSERTION_TO_PASS",
+          "reason": "no comparable task",
+          "route": "DIRECT",
+          "samples": 0,
+          "scope": "one",
+          "selected": "SINGLE",
+          "selection": "manual",
+          "shadow": {
+            "reason": "no additional signal",
+            "route": "DIRECT"
+          },
+          "stage": "candidate"
+        },
+        "limit": 2,
+        "worker": {
+          "run_id": "run-h9y709vf",
+          "status": "CHECK_EXIT_ZERO",
+          "accepted": null,
+          "planning": {
+            "input_tokens": null,
+            "output_tokens": null,
+            "cost": null
+          },
+          "acceptance": {
+            "input_tokens": null,
+            "output_tokens": null,
+            "cost": null
+          },
+          "summary_tokens": null,
+          "attempts_complete": true,
+          "workers": [
+            {
+              "route": "doubao/person-deepseek-v4-1-flash-261017",
+              "status": "ok",
+              "input_tokens": null,
+              "output_tokens": null,
+              "cost": null,
+              "role": "complex",
+              "round": 0,
+              "seconds": 41.58,
+              "queue_seconds": 0.015,
+              "tools": {
+                "Edit": 2,
+                "Glob": 1,
+                "Read": 6,
+                "Write": 1
+              }
+            }
+          ],
+          "worker_tokens": null,
+          "total_tokens": null,
+          "currency": null,
+          "total_cost": null,
+          "cost_per_success": null
+        },
+        "handoffs": [
+          {
+            "run": "run-h9y709vf",
+            "review_id": "6d973cc5920f4c77fdcf",
+            "files": [
+              "src/rtsp_source.cpp",
+              "tests/test_new.cpp"
+            ],
+            "check": {
+              "status": "PASS",
+              "exit_code": 0,
+              "tests": 5,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0,
+              "sha256": "a7386b53edc88ca50ff6085407fb83961deddc38f2e3e074cc7c052eeaa0c9e9",
+              "seconds": 22.42
+            },
+            "status": "APPLIED"
+          }
+        ],
+        "candidate": {
+          "src/rtsp_source.cpp": "1d1c6be83a97b6446ece6a149a0b88437ea823b345089160cc24d23227193dad",
+          "tests/test_new.cpp": "e6c9cde7f9bd28b67c0ca0fe943296695211b55709e28441a6ef68b3bb161e83"
+        },
+        "receipt": {
+          "status": "CHECK_EXIT_ZERO",
+          "review_id": "6d973cc5920f4c77fdcf",
+          "sum_seconds": {
+            "workers": 41.58,
+            "copy": 0.064,
+            "checks": 18.156,
+            "queue": 0.015
+          },
+          "repairs": 0,
+          "attempts": 1,
+          "fix_proof": "ASSERTION_TO_PASS",
+          "review_scope": "full"
+        }
+      }
+    },
+    "box": {
+      "d": {
+        "segments": [
+          {
+            "interrupted": false,
+            "model": "gpt-6.3-astra",
+            "start": "2026-12-17T06:33:57.458Z",
+            "finish": "2026-12-17T06:35:33.167Z",
+            "total": {
+              "input_tokens": 161639,
+              "cached_input_tokens": 157844,
+              "output_tokens": 1189,
+              "seconds": 95.711,
+              "samples": 7,
+              "tool_calls": 6,
+              "uncached_input": 3795,
+              "uncached_plus_output": 4984,
+              "first_uncached_input": 203
+            },
+            "samples": [
+              {
+                "phase": "plan",
+                "ms": 6997,
+                "last": {
+                  "input_tokens": 21454,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 115
+                },
+                "cumulative": {
+                  "input_tokens": 21454,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 115
+                }
+              },
+              {
+                "phase": "plan",
+                "ms": 9585,
+                "last": {
+                  "input_tokens": 21628,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 84
+                },
+                "cumulative": {
+                  "input_tokens": 43082,
+                  "cached_input_tokens": 42502,
+                  "output_tokens": 199
+                }
+              },
+              {
+                "phase": "locate",
+                "ms": 8701,
+                "last": {
+                  "input_tokens": 21869,
+                  "cached_input_tokens": 21625,
+                  "output_tokens": 104
+                },
+                "cumulative": {
+                  "input_tokens": 64951,
+                  "cached_input_tokens": 64127,
+                  "output_tokens": 303
+                }
+              },
+              {
+                "phase": "review",
+                "ms": 12508,
+                "last": {
+                  "input_tokens": 23248,
+                  "cached_input_tokens": 21866,
+                  "output_tokens": 82
+                },
+                "cumulative": {
+                  "input_tokens": 88199,
+                  "cached_input_tokens": 85993,
+                  "output_tokens": 385
+                }
+              },
+              {
+                "phase": "implement",
+                "ms": 20776,
+                "last": {
+                  "input_tokens": 23968,
+                  "cached_input_tokens": 23245,
+                  "output_tokens": 619
+                },
+                "cumulative": {
+                  "input_tokens": 112167,
+                  "cached_input_tokens": 109238,
+                  "output_tokens": 1004
+                }
+              },
+              {
+                "phase": "test",
+                "ms": 32586,
+                "last": {
+                  "input_tokens": 24644,
+                  "cached_input_tokens": 23965,
+                  "output_tokens": 105
+                },
+                "cumulative": {
+                  "input_tokens": 136811,
+                  "cached_input_tokens": 133203,
+                  "output_tokens": 1109
+                }
+              },
+              {
+                "phase": "report",
+                "ms": 4516,
+                "last": {
+                  "input_tokens": 24828,
+                  "cached_input_tokens": 24641,
+                  "output_tokens": 80
+                },
+                "cumulative": {
+                  "input_tokens": 161639,
+                  "cached_input_tokens": 157844,
+                  "output_tokens": 1189
+                }
+              }
+            ],
+            "phases": {
+              "plan": {
+                "ms": 16582,
+                "uncached_plus_output": 779,
+                "input_tokens": 43082,
+                "cached_input_tokens": 42502,
+                "output_tokens": 199
+              },
+              "locate": {
+                "ms": 8701,
+                "uncached_plus_output": 348,
+                "input_tokens": 21869,
+                "cached_input_tokens": 21625,
+                "output_tokens": 104
+              },
+              "implement": {
+                "ms": 20776,
+                "uncached_plus_output": 1342,
+                "input_tokens": 23968,
+                "cached_input_tokens": 23245,
+                "output_tokens": 619
+              },
+              "test": {
+                "ms": 32586,
+                "uncached_plus_output": 784,
+                "input_tokens": 24644,
+                "cached_input_tokens": 23965,
+                "output_tokens": 105
+              },
+              "review": {
+                "ms": 12508,
+                "uncached_plus_output": 1464,
+                "input_tokens": 23248,
+                "cached_input_tokens": 21866,
+                "output_tokens": 82
+              },
+              "repair": null,
+              "takeover": null,
+              "apply": null,
+              "retest": null,
+              "report": {
+                "ms": 4516,
+                "uncached_plus_output": 267,
+                "input_tokens": 24828,
+                "cached_input_tokens": 24641,
+                "output_tokens": 80
+              },
+              "unknown": null
+            },
+            "archive_sha256": "3d980162522defd8b8ff81be95c6bc5cd65ace07241f80465dab0de5c3664a45"
+          }
+        ],
+        "timeline": [
+          {
+            "tag": "hidden-build",
+            "code": 0,
+            "start": 1797489307.26365,
+            "end": 1797489309.1950424
+          },
+          {
+            "tag": "hidden",
+            "code": 0,
+            "start": 1797489309.1959624,
+            "end": 1797489309.5192764
+          },
+          {
+            "tag": "red-build",
+            "code": 0,
+            "start": 1797489309.550891,
+            "end": 1797489311.4623008
+          },
+          {
+            "tag": "red",
+            "code": 1,
+            "start": 1797489311.4623008,
+            "end": 1797489311.7726426
+          },
+          {
+            "tag": "project-build",
+            "code": 0,
+            "start": 1797489311.799582,
+            "end": 1797489323.8704686
+          },
+          {
+            "tag": "public-build",
+            "code": 0,
+            "start": 1797489323.9437282,
+            "end": 1797489325.875903
+          },
+          {
+            "tag": "public",
+            "code": 0,
+            "start": 1797489325.875903,
+            "end": 1797489326.1827188
+          },
+          {
+            "tag": "new-build",
+            "code": 0,
+            "start": 1797489326.2250433,
+            "end": 1797489328.134026
+          },
+          {
+            "tag": "new",
+            "code": 0,
+            "start": 1797489328.134026,
+            "end": 1797489328.3980095
+          }
+        ],
+        "verified": {
+          "src/inference_engine.cpp": "2c87cd9814a8882aececa91ccfc97d4371dff6603aab9a278d6f1bf0b7d7eb28",
+          "tests/test_new.cpp": "91aed0f1eb63c258f030a08990063a41d0d37ea9e745dadf2e0b29a91f65a483"
+        },
+        "logs": {
+          "hidden-1797489309517983100.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "hidden-build-1797489309192439100.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "new-1797489328397000600.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "new-build-1797489328131584200.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "project-build-1797489323869126300.log": "2eb42f2c33ee522b3198c7a2d08367554c3eb1f9ccbd7f5fb4be15d2bb3dc431",
+          "public-1797489326181693700.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "public-build-1797489325874896800.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "red-1797489311771514700.log": "d98970fde3d05c24d3ded73f2a2e2cc9d2ea4c2519cd02c5e6a0f6e5a5e9a4e2",
+          "red-build-1797489311459881500.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca"
+        }
+      },
+      "w": {
+        "segments": [
+          {
+            "interrupted": false,
+            "model": "gpt-6.3-astra",
+            "start": "2026-12-17T06:33:24.279Z",
+            "finish": "2026-12-17T06:35:28.482Z",
+            "total": {
+              "input_tokens": 159217,
+              "cached_input_tokens": 155200,
+              "output_tokens": 429,
+              "seconds": 124.204,
+              "samples": 7,
+              "tool_calls": 6,
+              "uncached_input": 4017,
+              "uncached_plus_output": 4446,
+              "first_uncached_input": 248
+            },
+            "samples": [
+              {
+                "phase": "plan",
+                "ms": 8281,
+                "last": {
+                  "input_tokens": 21499,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 98
+                },
+                "cumulative": {
+                  "input_tokens": 21499,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 98
+                }
+              },
+              {
+                "phase": "plan",
+                "ms": 35102,
+                "last": {
+                  "input_tokens": 21656,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 111
+                },
+                "cumulative": {
+                  "input_tokens": 43155,
+                  "cached_input_tokens": 42502,
+                  "output_tokens": 209
+                }
+              },
+              {
+                "phase": "unknown",
+                "ms": 3917,
+                "last": {
+                  "input_tokens": 21797,
+                  "cached_input_tokens": 21653,
+                  "output_tokens": 21
+                },
+                "cumulative": {
+                  "input_tokens": 64952,
+                  "cached_input_tokens": 64155,
+                  "output_tokens": 230
+                }
+              },
+              {
+                "phase": "plan",
+                "ms": 13158,
+                "last": {
+                  "input_tokens": 21973,
+                  "cached_input_tokens": 21794,
+                  "output_tokens": 47
+                },
+                "cumulative": {
+                  "input_tokens": 86925,
+                  "cached_input_tokens": 85949,
+                  "output_tokens": 277
+                }
+              },
+              {
+                "phase": "review",
+                "ms": 29025,
+                "last": {
+                  "input_tokens": 22634,
+                  "cached_input_tokens": 21954,
+                  "output_tokens": 38
+                },
+                "cumulative": {
+                  "input_tokens": 109559,
+                  "cached_input_tokens": 107903,
+                  "output_tokens": 315
+                }
+              },
+              {
+                "phase": "apply",
+                "ms": 31701,
+                "last": {
+                  "input_tokens": 24682,
+                  "cached_input_tokens": 22631,
+                  "output_tokens": 83
+                },
+                "cumulative": {
+                  "input_tokens": 134241,
+                  "cached_input_tokens": 130534,
+                  "output_tokens": 398
+                }
+              },
+              {
+                "phase": "report",
+                "ms": 2983,
+                "last": {
+                  "input_tokens": 24976,
+                  "cached_input_tokens": 24666,
+                  "output_tokens": 31
+                },
+                "cumulative": {
+                  "input_tokens": 159217,
+                  "cached_input_tokens": 155200,
+                  "output_tokens": 429
+                }
+              }
+            ],
+            "phases": {
+              "plan": {
+                "ms": 56541,
+                "uncached_plus_output": 1088,
+                "input_tokens": 65128,
+                "cached_input_tokens": 64296,
+                "output_tokens": 256
+              },
+              "locate": null,
+              "implement": null,
+              "test": null,
+              "review": {
+                "ms": 29025,
+                "uncached_plus_output": 718,
+                "input_tokens": 22634,
+                "cached_input_tokens": 21954,
+                "output_tokens": 38
+              },
+              "repair": null,
+              "takeover": null,
+              "apply": {
+                "ms": 31701,
+                "uncached_plus_output": 2134,
+                "input_tokens": 24682,
+                "cached_input_tokens": 22631,
+                "output_tokens": 83
+              },
+              "retest": null,
+              "report": {
+                "ms": 2983,
+                "uncached_plus_output": 341,
+                "input_tokens": 24976,
+                "cached_input_tokens": 24666,
+                "output_tokens": 31
+              },
+              "unknown": {
+                "ms": 3917,
+                "uncached_plus_output": 165,
+                "input_tokens": 21797,
+                "cached_input_tokens": 21653,
+                "output_tokens": 21
+              }
+            },
+            "archive_sha256": "921430925526ccab73b24178db3720ea630cd2657cc17c2d8f9f523eaf6bcdf0"
+          }
+        ],
+        "timeline": [
+          {
+            "tag": "send",
+            "code": 0,
+            "start": 1797489222.3032594,
+            "end": 1797489293.4748924
+          },
+          {
+            "tag": "hidden-build",
+            "code": 0,
+            "start": 1797489303.7491972,
+            "end": 1797489305.6102614
+          },
+          {
+            "tag": "hidden",
+            "code": 0,
+            "start": 1797489305.6102614,
+            "end": 1797489305.8516183
+          },
+          {
+            "tag": "red-build",
+            "code": 0,
+            "start": 1797489305.8762338,
+            "end": 1797489307.9194298
+          },
+          {
+            "tag": "red",
+            "code": 1,
+            "start": 1797489307.9194298,
+            "end": 1797489308.1995015
+          },
+          {
+            "tag": "project-build",
+            "code": 0,
+            "start": 1797489308.2252808,
+            "end": 1797489320.4605565
+          },
+          {
+            "tag": "public-build",
+            "code": 0,
+            "start": 1797489320.5336566,
+            "end": 1797489322.5631657
+          },
+          {
+            "tag": "public",
+            "code": 0,
+            "start": 1797489322.5631657,
+            "end": 1797489322.8958557
+          },
+          {
+            "tag": "new-build",
+            "code": 0,
+            "start": 1797489322.9331434,
+            "end": 1797489324.8874347
+          },
+          {
+            "tag": "new",
+            "code": 0,
+            "start": 1797489324.8879833,
+            "end": 1797489325.1825514
+          },
+          {
+            "tag": "apply",
+            "code": 0,
+            "start": 1797489303.1957183,
+            "end": 1797489325.2686853
+          }
+        ],
+        "verified": {
+          "src/inference_engine.cpp": "89a8717eeb5707a8888ee4da0547fa7d5d9e95210fc22493f462e8193b0d55cd",
+          "tests/test_new.cpp": "90ba696117991f8535f7032cb8a2dfb08ebe77898d7d17fb93a253571f838f53"
+        },
+        "logs": {
+          "hidden-1797489305850208800.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "hidden-build-1797489305608168200.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "new-1797489325180357200.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "new-build-1797489324885258400.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "project-build-1797489320458893400.log": "a9f53189d870a464ae5cc529c394373056f9a992669ffd63eef4838a67aa4e70",
+          "public-1797489322893652000.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "public-build-1797489322561894800.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "red-1797489308198470100.log": "f852f9c73a7b36fccbce242849229941692510dc1332658410ab342d33afc252",
+          "red-build-1797489307917646600.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca"
+        },
+        "route": {
+          "available": 4,
+          "basis": "fallback",
+          "family": "general",
+          "fix_proof": "ASSERTION_TO_PASS",
+          "reason": "no comparable task",
+          "route": "DIRECT",
+          "samples": 0,
+          "scope": "one",
+          "selected": "SINGLE",
+          "selection": "manual",
+          "shadow": {
+            "reason": "no additional signal",
+            "route": "DIRECT"
+          },
+          "stage": "candidate"
+        },
+        "limit": 2,
+        "worker": {
+          "run_id": "run-kebw5at0",
+          "status": "CHECK_EXIT_ZERO",
+          "accepted": null,
+          "planning": {
+            "input_tokens": null,
+            "output_tokens": null,
+            "cost": null
+          },
+          "acceptance": {
+            "input_tokens": null,
+            "output_tokens": null,
+            "cost": null
+          },
+          "summary_tokens": null,
+          "attempts_complete": true,
+          "workers": [
+            {
+              "route": "doubao/person-deepseek-v4-1-flash-261017",
+              "status": "ok",
+              "input_tokens": null,
+              "output_tokens": null,
+              "cost": null,
+              "role": "complex",
+              "round": 0,
+              "seconds": 53.02,
+              "queue_seconds": 0.0,
+              "tools": {
+                "Edit": 1,
+                "Glob": 4,
+                "Read": 4,
+                "Write": 1
+              }
+            }
+          ],
+          "worker_tokens": null,
+          "total_tokens": null,
+          "currency": null,
+          "total_cost": null,
+          "cost_per_success": null
+        },
+        "handoffs": [
+          {
+            "run": "run-kebw5at0",
+            "review_id": "db862e6dae3bda137201",
+            "files": [
+              "src/inference_engine.cpp",
+              "tests/test_new.cpp"
+            ],
+            "check": {
+              "status": "PASS",
+              "exit_code": 0,
+              "tests": 5,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0,
+              "sha256": "5365784175992c962da5f6e8cf8cff275153d7c677ae1bfa927fdc2b94f5b982",
+              "seconds": 21.64
+            },
+            "status": "APPLIED"
+          }
+        ],
+        "candidate": {
+          "src/inference_engine.cpp": "89a8717eeb5707a8888ee4da0547fa7d5d9e95210fc22493f462e8193b0d55cd",
+          "tests/test_new.cpp": "90ba696117991f8535f7032cb8a2dfb08ebe77898d7d17fb93a253571f838f53"
+        },
+        "receipt": {
+          "status": "CHECK_EXIT_ZERO",
+          "review_id": "db862e6dae3bda137201",
+          "sum_seconds": {
+            "workers": 53.02,
+            "copy": 0.061,
+            "checks": 16.673,
+            "queue": 0.0
+          },
+          "repairs": 0,
+          "attempts": 1,
+          "fix_proof": "ASSERTION_TO_PASS",
+          "review_scope": "full"
+        }
+      }
+    },
+    "iou": {
+      "d": {
+        "segments": [
+          {
+            "interrupted": false,
+            "model": "gpt-6.3-astra",
+            "start": "2026-12-17T06:35:45.588Z",
+            "finish": "2026-12-17T06:37:24.605Z",
+            "total": {
+              "input_tokens": 187877,
+              "cached_input_tokens": 183430,
+              "output_tokens": 1685,
+              "seconds": 99.018,
+              "samples": 8,
+              "tool_calls": 7,
+              "uncached_input": 4447,
+              "uncached_plus_output": 6132,
+              "first_uncached_input": 205
+            },
+            "samples": [
+              {
+                "phase": "plan",
+                "ms": 7932,
+                "last": {
+                  "input_tokens": 21456,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 149
+                },
+                "cumulative": {
+                  "input_tokens": 21456,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 149
+                }
+              },
+              {
+                "phase": "plan",
+                "ms": 7584,
+                "last": {
+                  "input_tokens": 21664,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 32
+                },
+                "cumulative": {
+                  "input_tokens": 43120,
+                  "cached_input_tokens": 42502,
+                  "output_tokens": 181
+                }
+              },
+              {
+                "phase": "locate",
+                "ms": 7913,
+                "last": {
+                  "input_tokens": 21818,
+                  "cached_input_tokens": 21661,
+                  "output_tokens": 76
+                },
+                "cumulative": {
+                  "input_tokens": 64938,
+                  "cached_input_tokens": 64163,
+                  "output_tokens": 257
+                }
+              },
+              {
+                "phase": "locate",
+                "ms": 5976,
+                "last": {
+                  "input_tokens": 23796,
+                  "cached_input_tokens": 21815,
+                  "output_tokens": 58
+                },
+                "cumulative": {
+                  "input_tokens": 88734,
+                  "cached_input_tokens": 85978,
+                  "output_tokens": 315
+                }
+              },
+              {
+                "phase": "implement",
+                "ms": 17623,
+                "last": {
+                  "input_tokens": 24080,
+                  "cached_input_tokens": 23793,
+                  "output_tokens": 582
+                },
+                "cumulative": {
+                  "input_tokens": 112814,
+                  "cached_input_tokens": 109771,
+                  "output_tokens": 897
+                }
+              },
+              {
+                "phase": "test",
+                "ms": 7814,
+                "last": {
+                  "input_tokens": 24685,
+                  "cached_input_tokens": 24077,
+                  "output_tokens": 132
+                },
+                "cumulative": {
+                  "input_tokens": 137499,
+                  "cached_input_tokens": 133848,
+                  "output_tokens": 1029
+                }
+              },
+              {
+                "phase": "implement",
+                "ms": 38067,
+                "last": {
+                  "input_tokens": 24903,
+                  "cached_input_tokens": 24682,
+                  "output_tokens": 532
+                },
+                "cumulative": {
+                  "input_tokens": 162402,
+                  "cached_input_tokens": 158530,
+                  "output_tokens": 1561
+                }
+              },
+              {
+                "phase": "report",
+                "ms": 6068,
+                "last": {
+                  "input_tokens": 25475,
+                  "cached_input_tokens": 24900,
+                  "output_tokens": 124
+                },
+                "cumulative": {
+                  "input_tokens": 187877,
+                  "cached_input_tokens": 183430,
+                  "output_tokens": 1685
+                }
+              }
+            ],
+            "phases": {
+              "plan": {
+                "ms": 15516,
+                "uncached_plus_output": 799,
+                "input_tokens": 43120,
+                "cached_input_tokens": 42502,
+                "output_tokens": 181
+              },
+              "locate": {
+                "ms": 13889,
+                "uncached_plus_output": 2272,
+                "input_tokens": 45614,
+                "cached_input_tokens": 43476,
+                "output_tokens": 134
+              },
+              "implement": {
+                "ms": 55690,
+                "uncached_plus_output": 1622,
+                "input_tokens": 48983,
+                "cached_input_tokens": 48475,
+                "output_tokens": 1114
+              },
+              "test": {
+                "ms": 7814,
+                "uncached_plus_output": 740,
+                "input_tokens": 24685,
+                "cached_input_tokens": 24077,
+                "output_tokens": 132
+              },
+              "review": null,
+              "repair": null,
+              "takeover": null,
+              "apply": null,
+              "retest": null,
+              "report": {
+                "ms": 6068,
+                "uncached_plus_output": 699,
+                "input_tokens": 25475,
+                "cached_input_tokens": 24900,
+                "output_tokens": 124
+              },
+              "unknown": null
+            },
+            "archive_sha256": "46fcd102f0621d2b2f2b6c508c900b8104e7198c0b2356f808026edcce11d18a"
+          }
+        ],
+        "timeline": [
+          {
+            "tag": "hidden-build",
+            "code": 0,
+            "start": 1797489416.448709,
+            "end": 1797489418.7249367
+          },
+          {
+            "tag": "hidden",
+            "code": 0,
+            "start": 1797489418.7254412,
+            "end": 1797489419.008467
+          },
+          {
+            "tag": "red-build",
+            "code": 0,
+            "start": 1797489419.0361748,
+            "end": 1797489421.0659978
+          },
+          {
+            "tag": "red",
+            "code": 1,
+            "start": 1797489421.0659978,
+            "end": 1797489421.3486872
+          },
+          {
+            "tag": "project-build",
+            "code": 0,
+            "start": 1797489421.3732698,
+            "end": 1797489433.657366
+          },
+          {
+            "tag": "public-build",
+            "code": 0,
+            "start": 1797489433.7172225,
+            "end": 1797489435.627244
+          },
+          {
+            "tag": "public",
+            "code": 0,
+            "start": 1797489435.628549,
+            "end": 1797489435.9044247
+          },
+          {
+            "tag": "new-build",
+            "code": 0,
+            "start": 1797489435.933671,
+            "end": 1797489438.0014079
+          },
+          {
+            "tag": "new",
+            "code": 0,
+            "start": 1797489438.0019143,
+            "end": 1797489438.2787988
+          }
+        ],
+        "verified": {
+          "src/inference_engine.cpp": "ec76a09b5758746ab6e611266194f27e5450622813ee7d72f7adbe062879b15c",
+          "tests/test_new.cpp": "1c64fa1a9dd952b79914fc3952d14e790b09080b707fa77006915af88725aa91"
+        },
+        "logs": {
+          "hidden-1797489419006380200.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "hidden-build-1797489418723227000.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "new-1797489438277724000.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "new-build-1797489437999257200.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "project-build-1797489433656027700.log": "70990fc13cce4e07ea6a69cfb7eff132a852c49958ee451d612af107cc29076f",
+          "public-1797489435902912200.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "public-build-1797489435627244100.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "red-1797489421347688500.log": "433e5b2642472dad5d71b50596749e08a1dc144acab930381df67534c55c8bcb",
+          "red-build-1797489421064639000.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca"
+        }
+      },
+      "w": {
+        "segments": [
+          {
+            "interrupted": false,
+            "model": "gpt-6.3-astra",
+            "start": "2026-12-17T06:34:25.040Z",
+            "finish": "2026-12-17T06:38:35.781Z",
+            "total": {
+              "input_tokens": 262783,
+              "cached_input_tokens": 256336,
+              "output_tokens": 682,
+              "seconds": 250.743,
+              "samples": 11,
+              "tool_calls": 10,
+              "uncached_input": 6447,
+              "uncached_plus_output": 7129,
+              "first_uncached_input": 250
+            },
+            "samples": [
+              {
+                "phase": "plan",
+                "ms": 36619,
+                "last": {
+                  "input_tokens": 21501,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 128
+                },
+                "cumulative": {
+                  "input_tokens": 21501,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 128
+                }
+              },
+              {
+                "phase": "unknown",
+                "ms": 3830,
+                "last": {
+                  "input_tokens": 21659,
+                  "cached_input_tokens": 21251,
+                  "output_tokens": 21
+                },
+                "cumulative": {
+                  "input_tokens": 43160,
+                  "cached_input_tokens": 42502,
+                  "output_tokens": 149
+                }
+              },
+              {
+                "phase": "plan",
+                "ms": 5350,
+                "last": {
+                  "input_tokens": 21857,
+                  "cached_input_tokens": 21656,
+                  "output_tokens": 84
+                },
+                "cumulative": {
+                  "input_tokens": 65017,
+                  "cached_input_tokens": 64158,
+                  "output_tokens": 233
+                }
+              },
+              {
+                "phase": "plan",
+                "ms": 9102,
+                "last": {
+                  "input_tokens": 22000,
+                  "cached_input_tokens": 21838,
+                  "output_tokens": 123
+                },
+                "cumulative": {
+                  "input_tokens": 87017,
+                  "cached_input_tokens": 85996,
+                  "output_tokens": 356
+                }
+              },
+              {
+                "phase": "review",
+                "ms": 33883,
+                "last": {
+                  "input_tokens": 23467,
+                  "cached_input_tokens": 21997,
+                  "output_tokens": 38
+                },
+                "cumulative": {
+                  "input_tokens": 110484,
+                  "cached_input_tokens": 107993,
+                  "output_tokens": 394
+                }
+              },
+              {
+                "phase": "unknown",
+                "ms": 89002,
+                "last": {
+                  "input_tokens": 23554,
+                  "cached_input_tokens": 23464,
+                  "output_tokens": 28
+                },
+                "cumulative": {
+                  "input_tokens": 134038,
+                  "cached_input_tokens": 131457,
+                  "output_tokens": 422
+                }
+              },
+              {
+                "phase": "review",
+                "ms": 34874,
+                "last": {
+                  "input_tokens": 23656,
+                  "cached_input_tokens": 23532,
+                  "output_tokens": 92
+                },
+                "cumulative": {
+                  "input_tokens": 157694,
+                  "cached_input_tokens": 154989,
+                  "output_tokens": 514
+                }
+              },
+              {
+                "phase": "unknown",
+                "ms": 4597,
+                "last": {
+                  "input_tokens": 23797,
+                  "cached_input_tokens": 23637,
+                  "output_tokens": 28
+                },
+                "cumulative": {
+                  "input_tokens": 181491,
+                  "cached_input_tokens": 178626,
+                  "output_tokens": 542
+                }
+              },
+              {
+                "phase": "apply",
+                "ms": 18634,
+                "last": {
+                  "input_tokens": 26912,
+                  "cached_input_tokens": 23775,
+                  "output_tokens": 71
+                },
+                "cumulative": {
+                  "input_tokens": 208403,
+                  "cached_input_tokens": 202401,
+                  "output_tokens": 613
+                }
+              },
+              {
+                "phase": "retest",
+                "ms": 12649,
+                "last": {
+                  "input_tokens": 27058,
+                  "cached_input_tokens": 26896,
+                  "output_tokens": 38
+                },
+                "cumulative": {
+                  "input_tokens": 235461,
+                  "cached_input_tokens": 229297,
+                  "output_tokens": 651
+                }
+              },
+              {
+                "phase": "report",
+                "ms": 2168,
+                "last": {
+                  "input_tokens": 27322,
+                  "cached_input_tokens": 27039,
+                  "output_tokens": 31
+                },
+                "cumulative": {
+                  "input_tokens": 262783,
+                  "cached_input_tokens": 256336,
+                  "output_tokens": 682
+                }
+              }
+            ],
+            "phases": {
+              "plan": {
+                "ms": 51071,
+                "uncached_plus_output": 948,
+                "input_tokens": 65358,
+                "cached_input_tokens": 64745,
+                "output_tokens": 335
+              },
+              "locate": null,
+              "implement": null,
+              "test": null,
+              "review": {
+                "ms": 68757,
+                "uncached_plus_output": 1724,
+                "input_tokens": 47123,
+                "cached_input_tokens": 45529,
+                "output_tokens": 130
+              },
+              "repair": null,
+              "takeover": null,
+              "apply": {
+                "ms": 18634,
+                "uncached_plus_output": 3208,
+                "input_tokens": 26912,
+                "cached_input_tokens": 23775,
+                "output_tokens": 71
+              },
+              "retest": {
+                "ms": 12649,
+                "uncached_plus_output": 200,
+                "input_tokens": 27058,
+                "cached_input_tokens": 26896,
+                "output_tokens": 38
+              },
+              "report": {
+                "ms": 2168,
+                "uncached_plus_output": 314,
+                "input_tokens": 27322,
+                "cached_input_tokens": 27039,
+                "output_tokens": 31
+              },
+              "unknown": {
+                "ms": 97429,
+                "uncached_plus_output": 735,
+                "input_tokens": 69010,
+                "cached_input_tokens": 68352,
+                "output_tokens": 77
+              }
+            },
+            "archive_sha256": "3af867bf22290791f35069caf200c1b1ac247d059f90a6a12d4fe482250b53a1"
+          }
+        ],
+        "timeline": [
+          {
+            "tag": "send",
+            "code": 0,
+            "start": 1797489276.0288873,
+            "end": 1797489481.9174821
+          },
+          {
+            "tag": "hidden-build",
+            "code": 0,
+            "start": 1797489492.0673654,
+            "end": 1797489494.1459818
+          },
+          {
+            "tag": "hidden",
+            "code": 0,
+            "start": 1797489494.1459818,
+            "end": 1797489494.435982
+          },
+          {
+            "tag": "red-build",
+            "code": 0,
+            "start": 1797489494.4690938,
+            "end": 1797489496.4630005
+          },
+          {
+            "tag": "red",
+            "code": 1,
+            "start": 1797489496.4630005,
+            "end": 1797489496.7450712
+          },
+          {
+            "tag": "project-build",
+            "code": 0,
+            "start": 1797489496.769815,
+            "end": 1797489508.7639878
+          },
+          {
+            "tag": "public-build",
+            "code": 0,
+            "start": 1797489508.8445668,
+            "end": 1797489510.740919
+          },
+          {
+            "tag": "public",
+            "code": 0,
+            "start": 1797489510.740919,
+            "end": 1797489511.0251346
+          },
+          {
+            "tag": "new-build",
+            "code": 0,
+            "start": 1797489511.0542262,
+            "end": 1797489513.0337148
+          },
+          {
+            "tag": "new",
+            "code": 0,
+            "start": 1797489513.0337148,
+            "end": 1797489513.3331552
+          },
+          {
+            "tag": "apply",
+            "code": 0,
+            "start": 1797489491.5113134,
+            "end": 1797489513.4065607
+          }
+        ],
+        "verified": {
+          "src/inference_engine.cpp": "083dbdc9e6869eea0db0ad94cecd8c5a1405c716428e4f3c9153019ca17fe4da",
+          "tests/test_new.cpp": "1d2ed8f394e49dfeceb2a5e3ae0dbdc46f816660ea5e718aea69c497be0a1ddf"
+        },
+        "logs": {
+          "hidden-1797489494434570200.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "hidden-build-1797489494144935900.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "new-1797489513332153900.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "new-build-1797489513031090300.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "project-build-1797489508761844400.log": "36efbaca10fb12fd46e193ef647131100bcbaf781f90f18fb8181571e38d4a88",
+          "public-1797489511024576300.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "public-build-1797489510739905700.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "red-1797489496744063300.log": "aa4c24250497b3498d33c38a4d95c9f7e26e14256dec59bd9059bab4fb5bee08",
+          "red-build-1797489496461970500.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca"
+        },
+        "route": {
+          "available": 4,
+          "basis": "fallback",
+          "family": "numeric",
+          "fix_proof": "ASSERTION_TO_PASS",
+          "reason": "no comparable task",
+          "route": "DIRECT",
+          "samples": 0,
+          "scope": "one",
+          "selected": "SINGLE",
+          "selection": "manual",
+          "shadow": {
+            "reason": "interface, concurrency or numeric risk",
+            "route": "TEAM"
+          },
+          "stage": "candidate"
+        },
+        "limit": 2,
+        "worker": {
+          "run_id": "run-a8cupoix",
+          "status": "CHECK_EXIT_ZERO",
+          "accepted": null,
+          "planning": {
+            "input_tokens": null,
+            "output_tokens": null,
+            "cost": null
+          },
+          "acceptance": {
+            "input_tokens": null,
+            "output_tokens": null,
+            "cost": null
+          },
+          "summary_tokens": null,
+          "attempts_complete": true,
+          "workers": [
+            {
+              "route": "doubao/person-deepseek-v4-1-flash-261017",
+              "status": "ok",
+              "input_tokens": null,
+              "output_tokens": null,
+              "cost": null,
+              "role": "complex",
+              "round": 0,
+              "seconds": 93.0,
+              "queue_seconds": 0.0,
+              "tools": {
+                "Edit": 1,
+                "Glob": 1,
+                "Read": 5,
+                "Write": 1
+              }
+            },
+            {
+              "route": "doubao/person-deepseek-v4-1-flash-261017",
+              "status": "ok",
+              "input_tokens": null,
+              "output_tokens": null,
+              "cost": null,
+              "role": "complex",
+              "round": 1,
+              "seconds": 88.81,
+              "queue_seconds": 0.0,
+              "tools": {
+                "Edit": 1,
+                "Glob": 1,
+                "Read": 5
+              }
+            }
+          ],
+          "worker_tokens": null,
+          "total_tokens": null,
+          "currency": null,
+          "total_cost": null,
+          "cost_per_success": null
+        },
+        "handoffs": [
+          {
+            "run": "run-a8cupoix",
+            "review_id": "21e400c506e951b714da",
+            "files": [
+              "src/inference_engine.cpp",
+              "tests/test_new.cpp"
+            ],
+            "check": {
+              "status": "PASS",
+              "exit_code": 0,
+              "tests": 5,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0,
+              "sha256": "9e57ef69d9b0a5a67086ec63d03dfd546da9b71e661dc9c0caba74aaabbe98f9",
+              "seconds": 21.5
+            },
+            "status": "APPLIED"
+          }
+        ],
+        "candidate": {
+          "src/inference_engine.cpp": "083dbdc9e6869eea0db0ad94cecd8c5a1405c716428e4f3c9153019ca17fe4da",
+          "tests/test_new.cpp": "1d2ed8f394e49dfeceb2a5e3ae0dbdc46f816660ea5e718aea69c497be0a1ddf"
+        },
+        "receipt": {
+          "status": "CHECK_EXIT_ZERO",
+          "review_id": "21e400c506e951b714da",
+          "sum_seconds": {
+            "workers": 181.81,
+            "copy": 0.079,
+            "checks": 22.547,
+            "queue": 0.0
+          },
+          "repairs": 1,
+          "attempts": 2,
+          "fix_proof": "ASSERTION_TO_PASS",
+          "review_scope": "full"
+        }
+      }
+    }
+  }
+}

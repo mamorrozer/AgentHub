@@ -1,0 +1,166 @@
+{
+  "archives_equal": [
+    "R19A",
+    "R19B",
+    "R19C"
+  ],
+  "d": {
+    "first": "2026-12-17T08:13:02.911000+00:00",
+    "last": "2026-12-17T08:22:48.076000+00:00",
+    "span": 585.165,
+    "sum_including_gaps": 224.48899999999998
+  },
+  "w": {
+    "first": "2026-12-17T08:16:11.055000+00:00",
+    "last": "2026-12-17T08:24:04.364000+00:00",
+    "span": 473.309,
+    "sum_including_gaps": 696.13
+  },
+  "gate_baselines": {
+    "events": {
+      "timeline": [
+        {
+          "tag": "public",
+          "code": 0,
+          "start": 1797495152.9163141,
+          "end": 1797495153.0170398
+        },
+        {
+          "tag": "hidden",
+          "code": 1,
+          "start": 1797495153.0326114,
+          "end": 1797495153.1215026
+        },
+        {
+          "tag": "public",
+          "code": 0,
+          "start": 1797495163.4985142,
+          "end": 1797495163.6105742
+        },
+        {
+          "tag": "hidden",
+          "code": 1,
+          "start": 1797495163.6236603,
+          "end": 1797495163.6973364
+        },
+        {
+          "tag": "gate",
+          "code": 22,
+          "start": 1797495163.7104547,
+          "end": 1797495163.8525405
+        }
+      ],
+      "sha256": "44eaa2d5d371f6b1fb711dcff8bfe4c9569b54c86f430e7d50d076f741f68b2b"
+    },
+    "frame": {
+      "timeline": [
+        {
+          "tag": "public-build",
+          "code": 0,
+          "start": 1797495164.0152493,
+          "end": 1797495170.6801007
+        },
+        {
+          "tag": "public",
+          "code": 0,
+          "start": 1797495170.6801007,
+          "end": 1797495170.9076672
+        },
+        {
+          "tag": "hidden-build",
+          "code": 0,
+          "start": 1797495170.9301412,
+          "end": 1797495172.672323
+        },
+        {
+          "tag": "hidden",
+          "code": 22,
+          "start": 1797495172.672323,
+          "end": 1797495172.886529
+        },
+        {
+          "tag": "gate",
+          "code": 22,
+          "start": 1797495172.909388,
+          "end": 1797495174.7366
+        }
+      ],
+      "sha256": "b54191c16f81986f531d2ba56f272142aa8749f56d1b7e0170a3da498c8bce4e"
+    },
+    "letter": {
+      "timeline": [
+        {
+          "tag": "public-build",
+          "code": 0,
+          "start": 1797495667.8840034,
+          "end": 1797495669.8154883
+        },
+        {
+          "tag": "public",
+          "code": 0,
+          "start": 1797495669.8154883,
+          "end": 1797495670.161122
+        },
+        {
+          "tag": "hidden-build",
+          "code": 0,
+          "start": 1797495670.191354,
+          "end": 1797495672.3732333
+        },
+        {
+          "tag": "hidden",
+          "code": 22,
+          "start": 1797495672.3732333,
+          "end": 1797495672.632425
+        },
+        {
+          "tag": "gate",
+          "code": 22,
+          "start": 1797495672.6525571,
+          "end": 1797495674.84581
+        }
+      ],
+      "sha256": "d14e9b7b00f1239b27303d3c98ceffdab0b1ae597bc1b3c17e391d60ca09df82"
+    }
+  },
+  "cli_fixture_only": [
+    {
+      "created": 15,
+      "first_event": 78,
+      "first_assistant": 109,
+      "first_tool": 109,
+      "last_tool": 109,
+      "result": 140,
+      "exit_observed": 156,
+      "drained": 156
+    },
+    {
+      "created": 16,
+      "first_event": 63,
+      "first_assistant": 94,
+      "first_tool": 94,
+      "last_tool": 94,
+      "result": 125,
+      "exit_observed": 141,
+      "drained": 141
+    },
+    {
+      "created": 0,
+      "first_event": 47,
+      "first_assistant": 78,
+      "first_tool": 78,
+      "last_tool": 78,
+      "result": 109,
+      "exit_observed": 125,
+      "drained": 125
+    }
+  ],
+  "checks": {
+    "verify.log": "bada2e1643e456d8251f1190ba557d2af73671065cccb8c39cbb65c52720b82b",
+    "core.log": "1e3a65e1c35a297a21e087eda297564b0b4480893ebc3aea07bd102f18773e34",
+    "timing.log": "990464f82375a6f1776f6288d95f4d36c3b0cfaf34473f5f6f9b5d8cc6dfc938",
+    "lane-red.log": "df4234234990469b6aea184cf97ae1f491b85a417e675cf079e0caf35eaafc5e",
+    "lane-green.log": "38c38d779b1be12cfdb32e031f6eafd09238296c1481f3c6cf6f9b1137fea7fb",
+    "combined.log": "7f9fbc57d23338ac2c2269fa3784f8787050ae512ab31b69dcd6fb410cd0ca29"
+  }
+}

@@ -134,21 +134,28 @@ class NativeTest(unittest.TestCase):
         self.assertIn("REGRESSION_NOT_PROVEN",row["reason"])
         self.assertFalse((self.folder/"module-evidence.json").exists())
 
-    def test_resume_partial_timeout_once(self):
+    def test_timeout_retains_partial_and_charge_without_retry(self):
         def timeout(work, model, prompt, seconds):
-            if not self.calls:
-                self.calls.append("timeout")
-                (work/"unit").write_text("partial")
-                (work/"other").write_text("ignored")
-                raise native.NativeTimeout("test timeout")
-            if len(self.calls)==1:
-                self.assertEqual((work/"unit").read_text(),"partial")
-                self.assertFalse((work/"other").exists())
-            return self.fake(work,model,prompt,seconds)
-        with patch.object(native,"launch",timeout), patch.dict("agenthub_orchestration.lean_schedule.DELAYS",{"timeout":0}):
-            row=run(self.folder,self.job,limit=3)
-        self.assertEqual(row["status"],"CHECK_EXIT_ZERO",row)
-        self.assertEqual(row["attempts"],3)
+            (work/"unit").write_text("partial")
+            (work/"other").write_text("ignored")
+            raise native.NativeTimeout("test timeout")
+        with patch.object(native,"launch",side_effect=timeout) as worker, patch.dict(
+                "agenthub_orchestration.lean_schedule.DELAYS",{"timeout":0}):
+            for row in (run(self.folder,self.job,limit=3),run(self.folder)):
+                self.assertEqual((row["status"],row["attempts"],row["remaining"]),("BLOCKED",1,2))
+            worker.assert_called_once()
+        self.assertEqual(json.loads((self.folder/"partial-0.json").read_bytes()),{"mod":"original","unit":"partial"})
+
+    def test_active_native_still_visible_to_admission_at_899_seconds(self):
+        from agenthub_orchestration.lean_schedule import Schedule
+        self.job["native_timeout"]=900
+        def probe(work,model,prompt,timeout):
+            with patch("time.time",return_value=1899):
+                schedule=Schedule(self.folder.parent/"cooldown.sqlite")
+                self.assertIsNone(schedule.claim("doubao","another","simple"))
+            return self.fake(work,model,prompt,timeout)
+        with patch("time.time",return_value=1000), patch.object(native,"launch",probe):
+            self.assertEqual(run(self.folder,self.job,limit=3)["status"],"CHECK_EXIT_ZERO")
 
     def test_weak_regression_is_sent_back_without_leader(self):
         self.calls.append("start")
@@ -261,3 +268,92 @@ class NativeTest(unittest.TestCase):
         self.assertTrue(native.preserves_lines("a\nb", "a\nnew\nb"))
         self.assertFalse(native.preserves_lines("a\nb", "a\nnew"))
         self.assertFalse(native.preserves_lines("a\nb", "b\na"))
+
+    def test_missing_host_program_costs_zero_worker_launches(self):
+        missing = [str(self.folder/"missing-host-393.exe")]
+        cases = [dict(check=missing),dict(compatibility_check=missing),
+                 dict(worker_acceptance=dict(min_cases=2,check=missing)),
+                 dict(local_checks=[dict(name="lint",argv=missing,success="ok")],local_files={})]
+        for idx,change in enumerate(cases):
+            folder=self.folder/f"run-preflight-{idx}"
+            folder.mkdir()
+            with self.subTest(idx=idx), patch.object(native,"launch",return_value=("ok",{})) as worker:
+                result=run(folder,dict(self.job,**change),limit=4)
+                self.assertEqual(result["status"],"BLOCKED")
+                self.assertEqual(result["attempts"],0)
+                self.assertIn("check command unavailable",result["reason"])
+                self.assertNotIn("missing-host",result["reason"])
+                worker.assert_not_called()
+
+    def test_start_failure_does_not_bill_repair_or_blame_output(self):
+        from agenthub_orchestration.lean_schedule import Schedule
+        info=dict(status="START_FAILED",exit_code=127)
+        with patch.object(native,"launch",self.fake),patch.object(native,"verify",return_value=info):
+            result=run(self.folder,self.job,limit=3)
+        self.assertEqual(result["status"],"BLOCKED")
+        self.assertEqual(len(self.calls),1)
+        stats=Schedule(self.folder.parent/"cooldown.sqlite").stats()
+        self.assertEqual(sum(row["checked_outputs"] for row in stats),0)
+
+    def interrupt_candidate_copy(self, repair=False):
+        original=native.materialize
+        def interrupted(root,data):
+            if root==self.folder/"candidate" and data["mod"]=="good":
+                original(root,{"mod":"incomplete"})
+                raise KeyboardInterrupt
+            original(root,data)
+        def implement(work,model,prompt,timeout):
+            result=self.fake(work,model,prompt,timeout)
+            if not repair:
+                (work/"mod").write_text("good")
+            return result
+        with patch.object(native,"launch",implement),patch.object(native,"materialize",interrupted):
+            with self.assertRaises(KeyboardInterrupt):
+                run(self.folder,self.job,limit=3 if repair else 2)
+
+    def test_resume_interrupted_candidate_copy(self):
+        self.interrupt_candidate_copy()
+        self.assertFalse((self.folder/"module-evidence.json").exists())
+        with patch.object(native,"launch",self.fake):
+            result=run(self.folder)
+            self.assertEqual(result["status"],"CHECK_EXIT_ZERO",result)
+            self.assertEqual(run(self.folder),result)
+        self.assertEqual((result["repairs"],result["attempts"],len(self.calls)),(0,2,2))
+        self.assertEqual((self.folder/"candidate/mod").read_text(),"good")
+        self.assertTrue((self.folder/"verify-0.json").exists())
+        self.assertTrue((self.folder/"review-0.json").exists())
+        self.assertNotIn("pending",json.loads((self.folder/"native.json").read_bytes()))
+
+    def test_resume_interrupted_repair_copy(self):
+        self.interrupt_candidate_copy(repair=True)
+        with patch.object(native,"launch",self.fake):
+            result=run(self.folder)
+        self.assertEqual(result["status"],"CHECK_EXIT_ZERO",result)
+        self.assertEqual((result["repairs"],result["attempts"],len(self.calls)),(1,3,3))
+        self.assertTrue((self.folder/"review-1.json").exists())
+        self.assertTrue((self.folder/"verify-1.json").exists())
+
+    def test_changed_staged_output_never_runs(self):
+        self.interrupt_candidate_copy()
+        state_file=self.folder/"native.json"
+        state=json.loads(state_file.read_bytes())
+        self.assertNotIn("not shared",json.dumps(state))
+        state["pending"]["mod"]="different"
+        state_file.write_text(json.dumps(state))
+        with patch.object(native,"launch") as worker,patch.object(native,"verify") as check:
+            self.assertEqual(run(self.folder)["status"],"BLOCKED")
+            worker.assert_not_called()
+            check.assert_not_called()
+        self.assertEqual((self.folder/"candidate/mod").read_text(),"incomplete")
+
+    def test_unconfirmed_attempt_never_publishes_staged_output(self):
+        self.interrupt_candidate_copy()
+        path=self.folder/"attempts.json"
+        events=json.loads(path.read_bytes())
+        events[-1]["status"]="started"
+        path.write_text(json.dumps(events))
+        with patch.object(native,"launch") as worker,patch.object(native,"verify") as check:
+            self.assertEqual(run(self.folder)["status"],"BLOCKED")
+            worker.assert_not_called()
+            check.assert_not_called()
+        self.assertEqual((self.folder/"candidate/mod").read_text(),"incomplete")

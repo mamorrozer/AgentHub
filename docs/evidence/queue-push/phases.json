@@ -1,0 +1,60 @@
+{
+  "first": {
+    "tool_cutoffs": [
+      3,
+      7,
+      11
+    ],
+    "counts": {
+      "through_submit": {
+        "uncached": 7411,
+        "output": 453,
+        "combined": 7864
+      },
+      "through_resume": {
+        "uncached": 1138,
+        "output": 341,
+        "combined": 1479
+      },
+      "through_apply": {
+        "uncached": 3925,
+        "output": 688,
+        "combined": 4613
+      },
+      "after_apply": {
+        "uncached": 1030,
+        "output": 467,
+        "combined": 1497
+      }
+    }
+  },
+  "repeat": {
+    "tool_cutoffs": [
+      3,
+      3,
+      5
+    ],
+    "counts": {
+      "through_submit": {
+        "uncached": 6759,
+        "output": 515,
+        "combined": 7274
+      },
+      "through_resume": {
+        "uncached": 0,
+        "output": 0,
+        "combined": 0
+      },
+      "through_apply": {
+        "uncached": 4049,
+        "output": 211,
+        "combined": 4260
+      },
+      "after_apply": {
+        "uncached": 1030,
+        "output": 328,
+        "combined": 1358
+      }
+    }
+  }
+}

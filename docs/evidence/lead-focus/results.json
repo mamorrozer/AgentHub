@@ -1,0 +1,175 @@
+{
+  "observed": {
+    "direct": {
+      "input_tokens": 192198,
+      "cached_input_tokens": 176140,
+      "output_tokens": 2030,
+      "seconds": 144.246,
+      "samples": 8,
+      "tool_calls": 7,
+      "uncached_input": 16058,
+      "uncached_plus_output": 18088,
+      "first_uncached_input": 9018
+    },
+    "control": {
+      "input_tokens": 313030,
+      "cached_input_tokens": 299186,
+      "output_tokens": 2419,
+      "seconds": 240.699,
+      "samples": 11,
+      "tool_calls": 10,
+      "uncached_input": 13844,
+      "uncached_plus_output": 16263,
+      "first_uncached_input": 314
+    },
+    "focused": {
+      "input_tokens": 156175,
+      "cached_input_tokens": 151245,
+      "output_tokens": 1074,
+      "seconds": 171.186,
+      "samples": 7,
+      "tool_calls": 6,
+      "uncached_input": 4930,
+      "uncached_plus_output": 6004,
+      "first_uncached_input": 359
+    }
+  },
+  "comparisons": {
+    "direct_control": {
+      "reductions": {
+        "uncached_plus_output": 10.09,
+        "input_tokens": -62.87,
+        "output_tokens": -19.16,
+        "seconds": -66.87,
+        "tool_calls": -42.86
+      },
+      "equal_start": -38.03
+    },
+    "direct_focused": {
+      "reductions": {
+        "uncached_plus_output": 66.81,
+        "input_tokens": 18.74,
+        "output_tokens": 47.09,
+        "seconds": -18.68,
+        "tool_calls": 14.29
+      },
+      "equal_start": 18.94
+    },
+    "control_focused": {
+      "reductions": {
+        "uncached_plus_output": 63.08,
+        "input_tokens": 50.11,
+        "output_tokens": 55.6,
+        "seconds": 28.88,
+        "tool_calls": 40.0
+      },
+      "equal_start": 63.18
+    }
+  },
+  "control": {
+    "run": "run-4bsdu5i6",
+    "route": "doubao/person-deepseek-v4-1-flash-261017",
+    "tools": {
+      "Bash": 5,
+      "Edit": 4,
+      "Read": 3,
+      "Write": 2
+    },
+    "seconds": 90.78,
+    "review_id": "ea087b7640b0b3d4351f",
+    "verification": {
+      "attempts": 1,
+      "repairs": 0,
+      "fix_proof": "ASSERTION_TO_PASS",
+      "new_test_lines": {
+        "hit": 2,
+        "measured": 2,
+        "status": "HIT"
+      }
+    },
+    "project": {
+      "ctest_passed": [
+        "test_snapshot",
+        "test_push_exception"
+      ],
+      "errors": 0,
+      "exit_code": 0,
+      "failures": 0,
+      "seconds": 53.19,
+      "sha256": "4af849ec3ea5004307d77b24e383cd6a5aa92b7935da192bc282bc79d94c4b52",
+      "skipped": 0,
+      "status": "PASS",
+      "tests": 19
+    },
+    "tool_cutoffs": [
+      3,
+      8
+    ],
+    "by_phase": {
+      "through_submit": 7212,
+      "through_apply": 6796,
+      "after_apply": 2255
+    }
+  },
+  "focused": {
+    "run": "run-fpg5ruie",
+    "route": "doubao/person-deepseek-v4-1-flash-261017",
+    "tools": {
+      "Bash": 5,
+      "Edit": 2,
+      "Read": 3,
+      "Write": 1
+    },
+    "seconds": 67.11,
+    "review_id": "72636049ac848c106684",
+    "verification": {
+      "attempts": 1,
+      "repairs": 0,
+      "fix_proof": "ASSERTION_TO_PASS",
+      "new_test_lines": {
+        "hit": 2,
+        "measured": 2,
+        "status": "HIT"
+      },
+      "test_review": {
+        "path": "tests/test_push_exception.cpp",
+        "lines": 286,
+        "symbols": [
+          "69:expect_contents",
+          "80:test_full_queue_exception_preserves_state",
+          "127:test_failed_push_then_verify_original_order",
+          "158:test_capacity_one_exception_preserves_state",
+          "192:test_non_full_and_empty_queue_exception_preserves_st",
+          "237:test_closed_full_queue_push_never_moves_or_throws",
+          "279:main"
+        ],
+        "more": 0,
+        "reported_line": 110,
+        "snippet": "        EV_ASSERT_TRUE(caught);\n        // The failed push must not report an eviction and must not touch the\n        // queue contents, order, or any snapshot counter.\n        EV_ASSERT_TRUE(!evicted);\n        check_snapshot(q.snapshot(), 3, 3, 3, 3, 0, false);"
+      }
+    },
+    "project": {
+      "ctest_passed": [
+        "test_snapshot",
+        "test_push_exception"
+      ],
+      "errors": 0,
+      "exit_code": 0,
+      "failures": 0,
+      "seconds": 51.08,
+      "sha256": "b4f3f89a95a76b712c518ec4599912d6036adff5b05cbe761ff069ae8a7da70f",
+      "skipped": 0,
+      "status": "PASS",
+      "tests": 19
+    },
+    "tool_cutoffs": [
+      3,
+      6
+    ],
+    "by_phase": {
+      "through_submit": 2579,
+      "through_apply": 2826,
+      "after_apply": 599
+    }
+  }
+}

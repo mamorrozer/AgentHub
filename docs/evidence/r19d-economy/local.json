@@ -1,0 +1,64 @@
+{
+  "events": {
+    "route": "SINGLE",
+    "selected": "SINGLE",
+    "attempts": 1,
+    "local_checks": []
+  },
+  "frame": {
+    "route": "TEAM",
+    "selected": "SINGLE",
+    "attempts": 1,
+    "local_checks": [
+      {
+        "key": "verify-0",
+        "copy_seconds": 0.016,
+        "seconds": 11.359,
+        "status": "EXIT_ZERO",
+        "binding": null,
+        "log": null
+      },
+      {
+        "key": "verify-baseline-0",
+        "copy_seconds": 0.015,
+        "seconds": 2.063,
+        "status": "FAILED",
+        "binding": null,
+        "log": null
+      },
+      {
+        "key": "verify-coverage-0",
+        "copy_seconds": 0.015,
+        "seconds": 3.485,
+        "status": "EXIT_ZERO",
+        "binding": null,
+        "log": null
+      },
+      {
+        "key": "verify-project-0-contract",
+        "copy_seconds": 0.015,
+        "seconds": 1.953,
+        "status": "EXIT_ZERO",
+        "binding": "a0955adc44b31b7eb84a2d39c02aab949d4800deffb2fdef51fd7017a643b33b",
+        "log": "0058d56a67299cc0b40e82e2d326fc98f6ef5a541ed34d9064ea3342669c6f00"
+      }
+    ],
+    "audit": {
+      "check-0.txt": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+      "check-project-0-contract.txt": "0058d56a67299cc0b40e82e2d326fc98f6ef5a541ed34d9064ea3342669c6f00",
+      "verify-0.json": "781dbbd712952cfc6a1bba387ccedd7a23c9758f1fce3b0fe1d578c740dcb82d",
+      "verify-project-0-contract.json": "ceb5541548911c12ca28262d6b39a52a3a5020a573eceb51fe069771f7f91e72",
+      "worker-0.json": "e5a4ee209394724099079bfd6efddc203f1febce6b3d4ac0f166e527d7d6a703"
+    },
+    "patch_hashes": {
+      "production.patch": "43bc3e4ba52a66d4342b15ee0308de175d5ab8c2fb37ccb4c50866b024b9a897",
+      "review.patch": "993a70165254787b7a8f15326de3af9f0210a974eb9b0f6b7d528ccc650a0a8b"
+    }
+  },
+  "letter": {
+    "route": "DIRECT",
+    "selected": "SINGLE",
+    "attempts": 0,
+    "local_checks": []
+  }
+}

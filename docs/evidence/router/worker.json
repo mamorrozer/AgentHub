@@ -1,0 +1,14 @@
+{
+  "prompt_chars": 1036,
+  "role": "complex",
+  "round": 0,
+  "route": "doubao/person-deepseek-v4-1-flash-261017",
+  "seconds": 125.86,
+  "status": "ok",
+  "tools": {
+    "Bash": 4,
+    "Edit": 1,
+    "Read": 2,
+    "Write": 1
+  }
+}

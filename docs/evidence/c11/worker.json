@@ -1,0 +1,52 @@
+{
+  "seconds": 288.66,
+  "attempts": 2,
+  "status": "CHECK_EXIT_ZERO",
+  "reviewed": true,
+  "remaining": 2,
+  "repairs": 0,
+  "limit": 4,
+  "routes": [
+    {
+      "role": "complex",
+      "route": "doubao/person-deepseek-v4-1-flash-261017",
+      "status": "ok",
+      "seconds": 259.22,
+      "usage": null,
+      "tools": {
+        "Bash": 10,
+        "Edit": 5,
+        "Glob": 1,
+        "Read": 7,
+        "Write": 4
+      }
+    },
+    {
+      "role": "review",
+      "route": "intl/deepseek-v4.1-flash",
+      "status": "ok",
+      "seconds": 26.86,
+      "usage": {
+        "input_tokens": 8878,
+        "output_tokens": 5475
+      },
+      "tools": null
+    }
+  ],
+  "review": {
+    "reason": "未发现可复现的阻断问题；分片边界、状态机、幂等与冲突处理、错误隔离及测试判据均与需求一致。",
+    "verdict": "PASS"
+  },
+  "sha256": {
+    "libs/proto_core/include/proto_core/proto_frag.h": "aa90ae58b654bef51ce301fdbc5749901c9baafd6ccaccc85a7c4f60bdf98780",
+    "libs/proto_core/src/proto_frag.c": "0b56c978a359d126dce2738964ef9862fc06aa081a42d091ea7b6ff4a2f56485",
+    "tests/test_proto_frag.c": "472dc30ee533380a832bf7d7d93d7b41f945e558c8eebea0a22ced111603e812"
+  },
+  "matrix": {
+    "failed": 0,
+    "ids_sha256": "737f3334acda773561eb82649582520590d52039a595f434550a8e04a15f44d3",
+    "status": "PASS",
+    "total": 10
+  },
+  "hardware": "NOT_RUN"
+}

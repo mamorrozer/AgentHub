@@ -1,9 +1,12 @@
 """Each request uses a fresh Controller process and a disposable B01 ledger."""
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
+from pathlib import Path
 
 from tests import test_r17_b01_local as fixture
 
@@ -14,13 +17,32 @@ class ControllerJobRPC(unittest.TestCase):
     approve_fixture = fixture.LocalTests.approve_fixture
     tearDown = fixture.LocalTests.tearDown
 
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        # An installed copy carries config/data_root.json from the wizard.  A
+        # child process given only AGENTHUB_DATA_DIR would then see two
+        # conflicting declarations and correctly refuse to start.  Run the
+        # controller against one read-only application copy without that
+        # machine-specific config; each case still gets its own data root and
+        # the production-mode data-root guard stays fully enabled.
+        app_tmp = tempfile.mkdtemp(prefix="b03-app-")
+        cls.addClassCleanup(shutil.rmtree, app_tmp, True)
+        cls.app_root = Path(app_tmp)
+        shutil.copytree(
+            fixture.ROOT, cls.app_root, dirs_exist_ok=True,
+            ignore=shutil.ignore_patterns(
+                "__pycache__", "*.pyc", ".venv", "runtime", "tests",
+                "data_root.json"))
+
     def setUp(self):
         fixture.LocalTests.setUp(self)
         config = self.config.data_root / "rpc-config.json"
         config.write_text(json.dumps(self.config.raw), encoding="utf-8")
         self.env = dict(os.environ, AGENTHUB_N02_CONFIG=str(config),
                         AGENTHUB_JOB_CALLER="b03-test", AGENTHUB_JOB_MODE="local",
-                        AGENTHUB_MCP_PROFILE="all", PYTHONUTF8="1")
+                        AGENTHUB_MCP_PROFILE="all", PYTHONUTF8="1",
+                        PYTHONPATH=str(self.app_root))
 
     def rpc(self, operation, **extra):
         tool = "agenthub_job_" + operation
@@ -37,7 +59,7 @@ class ControllerJobRPC(unittest.TestCase):
         wire = "".join(json.dumps({"jsonrpc": "2.0", **req}) + "\n" for req in requests)
         proc = subprocess.run(
             [sys.executable, "-m", "personal.controller.mcp_server"],
-            cwd=fixture.ROOT, env=self.env, input=wire, capture_output=True,
+            cwd=self.app_root, env=self.env, input=wire, capture_output=True,
             encoding="utf-8", timeout=100)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         replies = [json.loads(line) for line in proc.stdout.splitlines()]

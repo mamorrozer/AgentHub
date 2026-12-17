@@ -43,6 +43,17 @@ class TestCancelReconcileRegression(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_unconfirmed_tree_does_not_confirm_cancel(self):
+        from unittest.mock import Mock
+        control = Mock()
+        control.tree_state.return_value = (1, False, "test")
+        self.bridge.host._controls[self.launch_id] = control
+        with patch.object(self.bridge.host.store, "get_launch", return_value={"started": 1}):
+            response = self.bridge.cancel(self.handle)
+        self.assertEqual(response["state"], "UNKNOWN")
+        self.assertNotIn(self.launch_id, self.bridge.cancelled_launches)
+        self.assertIs(self.bridge.host._controls[self.launch_id], control)
+
     def _confirm_cancel(self):
         cancelled = {"status": "CANCELLED", "state": "CANCELLED",
                      "launch_id": self.launch_id, "started": True,

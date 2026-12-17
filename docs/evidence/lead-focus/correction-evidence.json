@@ -1,0 +1,44 @@
+{
+  "run": "run-36sy6l1u",
+  "attempts": 1,
+  "calls": {
+    "doubao": 1
+  },
+  "fix_proof": "ASSERTION_TO_PASS",
+  "changed": 2,
+  "passed_checks": [
+    "cross"
+  ],
+  "mode": "SINGLE",
+  "repairs": 0,
+  "review_id": "88ec7f912a96d808a82c",
+  "skipped": 0,
+  "status": "CHECK_EXIT_ZERO",
+  "tests": 26,
+  "sum_seconds": {
+    "checks": 11.282,
+    "copy": 0.047,
+    "queue": 0.0,
+    "workers": 296.47
+  },
+  "sha256": {
+    "src/agenthub_orchestration/lean_check.py": "c8d503bb5386f1294119a13b0b8f94ab0c289a19135457144d8fb6cacd33f11e",
+    "tests/test_lean_ctest_mixed.py": "7fd3d16cc313d0d239b0889a58e00bbb10aa250fee17a7653ab2b394a2f46b67"
+  },
+  "route": "doubao/person-deepseek-v4-1-flash-261017",
+  "base": "5b6a0f2",
+  "before_failed": 8,
+  "test_line_before": 9,
+  "test_line_replayed": 114,
+  "project": {
+    "errors": 0,
+    "exit_code": 0,
+    "failures": 0,
+    "seconds": 0.19,
+    "sha256": "091824043695d43aeaef70c956157079d162401971afbdeefe0914389968b89b",
+    "skipped": 0,
+    "status": "PASS",
+    "tests": 55
+  },
+  "billed_quota": null
+}

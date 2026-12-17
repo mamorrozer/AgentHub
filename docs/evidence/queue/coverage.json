@@ -1,0 +1,54 @@
+{
+  "rates": {
+    "empty": {
+      "status": "MISS",
+      "hit": 0,
+      "measured": 36,
+      "locations": [
+        "src/metrics.cpp:62",
+        "src/metrics.cpp:63",
+        "src/metrics.cpp:64",
+        "src/metrics.cpp:65"
+      ]
+    },
+    "worker": {
+      "status": "HIT",
+      "hit": 36,
+      "measured": 36
+    }
+  },
+  "alarm": {
+    "empty": {
+      "status": "MISS",
+      "hit": 0,
+      "measured": 34,
+      "locations": [
+        "include/edge_vision/stream_health.hpp:95",
+        "include/edge_vision/stream_health.hpp:97",
+        "include/edge_vision/stream_health.hpp:99",
+        "include/edge_vision/stream_health.hpp:100"
+      ]
+    },
+    "worker": {
+      "status": "HIT",
+      "hit": 33,
+      "measured": 35
+    }
+  },
+  "queue": {
+    "empty": {
+      "status": "MISS",
+      "hit": 0,
+      "measured": 0,
+      "locations": [
+        "tests/test_snapshot.cpp"
+      ],
+      "reason": "empty test entry point"
+    },
+    "worker": {
+      "status": "HIT",
+      "hit": 10,
+      "measured": 10
+    }
+  }
+}

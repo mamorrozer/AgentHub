@@ -13,6 +13,106 @@ def _json(row):
     return json.dumps(row, ensure_ascii=False, separators=(",", ":"))
 
 
+_CTEST_PROGRESS_HEAD = re.compile(
+    r"[ \t]*(\d+)/(\d+)[ \t]+Test[ \t]+#(\d+):[ \t]+")
+
+
+def _decimal_key(digits):
+    """Canonical decimal string: arbitrary length, leading zeros removed."""
+    stripped = digits.lstrip("0")
+    return stripped if stripped else "0"
+
+
+def _decimal_leq(left, right):
+    return len(left) < len(right) or (
+        len(left) == len(right) and left <= right)
+
+
+def _ctest_skipped_suffix(body, start):
+    """Check the strict skipped-progress suffix in linear time without copying."""
+    end = len(body)
+    while end > start and body[end - 1] in " \t":
+        end -= 1
+    marker = "***Skipped"
+    marker_len = len(marker)
+    if end - start >= marker_len and body[end - marker_len:end] == marker:
+        return True
+    if end - start < 3 or body[end - 3:end] != "sec":
+        return False
+    before_sec = end - 3
+    trim_end = before_sec
+    while trim_end > start and body[trim_end - 1] in " \t":
+        trim_end -= 1
+    if trim_end == before_sec:
+        return False
+    time_start = trim_end
+    while time_start > start and (
+            body[time_start - 1].isdigit() or body[time_start - 1] == "."):
+        time_start -= 1
+    i = time_start
+    if i >= trim_end or not body[i].isdigit():
+        return False
+    while i < trim_end and body[i].isdigit():
+        i += 1
+    if i < trim_end:
+        if body[i] != ".":
+            return False
+        i += 1
+        if i >= trim_end or not body[i].isdigit():
+            return False
+        while i < trim_end and body[i].isdigit():
+            i += 1
+        if i != trim_end:
+            return False
+    if time_start == start or body[time_start - 1] not in " \t":
+        return False
+    prefix_end = time_start
+    while prefix_end > start and body[prefix_end - 1] in " \t":
+        prefix_end -= 1
+    if prefix_end - start < marker_len:
+        return False
+    return body[prefix_end - marker_len:prefix_end] == marker
+
+
+def _ctest_progress(body):
+    """Return (seq, total, test_no, skipped) for any CTest progress line."""
+    head = _CTEST_PROGRESS_HEAD.match(body)
+    if not head:
+        return None
+    return (_decimal_key(head[1]), _decimal_key(head[2]),
+            _decimal_key(head[3]), _ctest_skipped_suffix(body, head.end()))
+
+
+def _unittest_counts(text):
+    """Linear equivalent of findall(r"([a-z ]+)=(\\d+)") over one result line."""
+    counts = {}
+    i = 0
+    n = len(text)
+    while i < n:
+        char = text[i]
+        if "a" <= char <= "z" or char == " ":
+            j = i + 1
+            while j < n and ("a" <= text[j] <= "z" or text[j] == " "):
+                j += 1
+            if j < n and text[j] == "=":
+                k = j + 1
+                while k < n and text[k].isdigit():
+                    k += 1
+                if k > j + 1:
+                    try:
+                        value = int(text[j + 1:k])
+                    except ValueError:
+                        i = k
+                        continue
+                    counts[text[i:j].strip()] = value
+                    i = k
+                    continue
+            i = j
+        else:
+            i += 1
+    return counts
+
+
 def _size(row):
     row["summary_chars"] = 0
     while row["summary_chars"] != len(_json(row)):
@@ -21,44 +121,89 @@ def _size(row):
 
 
 def compact(text: str, code: int) -> dict:
-    """Recognize unittest suites or a single pytest summary. Other commands retain exit semantics."""
+    """Aggregate interleaved unittest, pytest and CTest summaries. Other commands retain exit semantics."""
     clean = re.sub(r"\x1b\[[0-9;]*m", "", text).replace("\r", "")
-    tests = None
-    skipped = failures = errors = 0
-    passed = False
-    runs = list(re.finditer(r"(?m)^Ran (\d+) tests? in [\d.]+s\s*$", clean))
-    if len(runs) > 1:
-        totals = dict(tests=0, skipped=0, failures=0, errors=0)
-        statuses = set()
-        for i, run in enumerate(runs):
-            end = runs[i+1].start() if i+1 < len(runs) else len(clean)
-            part = compact(clean[run.start():end], 0)
-            for key in totals:
-                totals[key] += part[key]
-            statuses.add(part["status"])
-        tests, skipped = totals["tests"], totals["skipped"]
-        failures, errors = totals["failures"], totals["errors"]
-        passed = statuses <= {"PASS", "NO_TESTS_RAN"}
-    if len(runs) == 1:
-        tests = int(runs[0][1])
-        result = clean[runs[0].end():].strip().splitlines()
-        line = result[0] if result else ""
-        counts = dict(re.findall(r"([a-z ]+)=(\d+)", line))
-        counts = {k.strip(): int(v) for k, v in counts.items()}
-        skipped = counts.get("skipped", 0) + counts.get("expected failures", 0)
-        failures = counts.get("failures", 0) + counts.get("unexpected successes", 0)
-        errors = counts.get("errors", 0)
-        passed = bool(re.fullmatch(r"OK(?: \(.*\))?", line))
-    elif not runs:
-        matches = re.findall(r"(?m)^=*\s*((?:\d+ (?:passed|failed|skipped|deselected|xfailed|xpassed|errors?|warnings?)(?:, )?)+|no tests ran) in [\d.]+s\b", clean)
-        if len(matches) == 1:
-            counts = {k: int(v) for v, k in re.findall(r"(\d+) (\w+)", matches[0])}
-            skipped = counts.get("skipped", 0) + counts.get("xfailed", 0)
-            failures = counts.get("failed", 0)
-            errors = counts.get("errors", 0) + counts.get("error", 0)
-            tests = counts.get("passed", 0) + counts.get("xpassed", 0) + skipped + failures + errors
-            passed = counts.get("passed", 0) > 0
+    tests = skipped = failures = errors = 0
+    found = passed = unverified = False
+    pending = None
+    ctest_progress = {}
+    for body in clean.splitlines():
+        summary = re.fullmatch(
+            r"[ \t]*(\d+)% tests passed, (\d+) tests failed out of (\d+)[ \t]*", body)
+        if summary:
+            found = True
+            failures += int(summary[2])
+            total = int(summary[3])
+            tests += total
+            progress = ctest_progress.get(_decimal_key(summary[3]))
+            if progress is not None:
+                skipped += min(progress[2], total)
+            ctest_progress = {}
+            passed |= total > 0
+            continue
+        if re.fullmatch(r"[ \t]*No tests were found!!![ \t]*", body):
+            found = True
+            ctest_progress = {}
+            continue
+        progress = _ctest_progress(body)
+        if progress is not None:
+            seq, progress_total, test_no, is_skipped = progress
+            if (is_skipped and progress_total != "0" and seq != "0"
+                    and test_no != "0" and _decimal_leq(seq, progress_total)):
+                entry = ctest_progress.get(progress_total)
+                if entry is None:
+                    entry = [set(), set(), 0]
+                    ctest_progress[progress_total] = entry
+                if seq not in entry[0] and test_no not in entry[1]:
+                    entry[0].add(seq)
+                    entry[1].add(test_no)
+                    entry[2] += 1
+            continue
 
+        summary = re.match(
+            r"^=*[ \t]*((?:\d+ (?:passed|failed|skipped|deselected|"
+            r"xfailed|xpassed|errors?|warnings?)(?:, )?)+|no tests ran) in [\d.]+s\b", body)
+        if summary:
+            found = True
+            counts = {k: int(v) for v, k in re.findall(r"(\d+) (\w+)", summary[1])}
+            seg_skipped = counts.get("skipped", 0) + counts.get("xfailed", 0)
+            seg_failures = counts.get("failed", 0)
+            seg_errors = counts.get("errors", 0) + counts.get("error", 0)
+            skipped += seg_skipped
+            failures += seg_failures
+            errors += seg_errors
+            tests += counts.get("passed", 0) + counts.get("xpassed", 0) + seg_skipped + seg_failures + seg_errors
+            passed |= counts.get("passed", 0) > 0
+            if counts.get("xpassed") and not counts.get("passed"):
+                unverified = True
+            continue
+
+        # A unittest run needs its own result even if another runner passed.
+        run = re.fullmatch(r"Ran (\d+) tests? in [\d.]+s\s*", body)
+        if run:
+            found = True
+            unverified |= bool(pending)
+            pending = int(run[1])
+            tests += pending
+        elif pending is not None and body.strip():
+            result = body.strip()
+            counts = _unittest_counts(result)
+            seg_skipped = counts.get("skipped", 0) + counts.get("expected failures", 0)
+            skipped += seg_skipped
+            failures += counts.get("failures", 0) + counts.get("unexpected successes", 0)
+            errors += counts.get("errors", 0)
+            if pending > seg_skipped:
+                if result == "OK" or (
+                        result.startswith("OK (") and result.endswith(")")):
+                    passed = True
+                else:
+                    unverified = True
+            pending = None
+
+    if not found:
+        tests = None
+    if pending or unverified:
+        passed = False
     if code or errors or failures:
         status = "FAILED"
     elif tests is None:

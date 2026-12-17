@@ -74,3 +74,13 @@ class VerifyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.check([],timeout=-1)
         self.assertFalse((self.folder/"verify-0.json").exists())
+
+    def test_preflight_preserves_local_programs_and_never_executes(self):
+        from agenthub_orchestration.lean_verify import preflight
+        with patch("subprocess.Popen",side_effect=AssertionError("unexpected launch")):
+            preflight(dict(check=["./tool"]),[])
+            preflight(dict(check=["helper"],inputs={"helper":"x"}),[])
+            preflight(dict(check=["build"]),["build"])
+            preflight(dict(check=[sys.executable,"-c","raise RuntimeError"]),[])
+            with self.assertRaisesRegex(RuntimeError,"primary check command unavailable"):
+                preflight(dict(check=["agenthub-absent-check-7094"]),[])

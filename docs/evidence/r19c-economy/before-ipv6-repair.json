@@ -1,0 +1,114 @@
+[
+  {
+    "task": "counter",
+    "implementation": "d",
+    "tests": "w",
+    "code": 0,
+    "log_sha256": "4cd49ad0c73a8aa832fab522c6a78b7c7920d0020aa82b81b4234fa118a1a5f0"
+  },
+  {
+    "task": "counter",
+    "implementation": "w",
+    "tests": "d",
+    "code": 0,
+    "log_sha256": "4cd49ad0c73a8aa832fab522c6a78b7c7920d0020aa82b81b4234fa118a1a5f0"
+  },
+  {
+    "task": "focus",
+    "implementation": "d",
+    "tests": "w",
+    "code": 0,
+    "log_sha256": "59753171660350c6735ee4b12925f50e7f8606c102caf33752e5551608bad819"
+  },
+  {
+    "task": "focus",
+    "implementation": "w",
+    "tests": "d",
+    "code": 0,
+    "log_sha256": "46a59d823d772c3809446eba836399e2612ba33924b6c71abe8e15b736b8f4b7"
+  },
+  {
+    "task": "pair",
+    "implementation": "d",
+    "tests": "w",
+    "code": 0,
+    "log_sha256": "8ee4669655aaed29bbc70e28a8ef25f73d1ebe2b002448e637699b5a2cbcaa41"
+  },
+  {
+    "task": "pair",
+    "implementation": "w",
+    "tests": "d",
+    "code": 0,
+    "log_sha256": "8ee4669655aaed29bbc70e28a8ef25f73d1ebe2b002448e637699b5a2cbcaa41"
+  },
+  {
+    "task": "uri",
+    "implementation": "d",
+    "tests": "w",
+    "code": 0,
+    "log_sha256": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca"
+  },
+  {
+    "task": "uri",
+    "implementation": "w",
+    "tests": "d",
+    "code": 0,
+    "log_sha256": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca"
+  },
+  {
+    "task": "box",
+    "implementation": "d",
+    "tests": "w",
+    "code": 0,
+    "log_sha256": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca"
+  },
+  {
+    "task": "box",
+    "implementation": "w",
+    "tests": "d",
+    "code": 0,
+    "log_sha256": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca"
+  },
+  {
+    "task": "iou",
+    "implementation": "d",
+    "tests": "w",
+    "code": 0,
+    "log_sha256": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca"
+  },
+  {
+    "task": "iou",
+    "implementation": "w",
+    "tests": "d",
+    "code": 0,
+    "log_sha256": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca"
+  },
+  {
+    "task": "nms",
+    "implementation": "d",
+    "tests": "w",
+    "code": 0,
+    "log_sha256": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca"
+  },
+  {
+    "task": "nms",
+    "implementation": "w",
+    "tests": "d",
+    "code": 0,
+    "log_sha256": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca"
+  },
+  {
+    "task": "ipv6",
+    "implementation": "d",
+    "tests": "w",
+    "code": 0,
+    "log_sha256": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca"
+  },
+  {
+    "task": "ipv6",
+    "implementation": "w",
+    "tests": "d",
+    "code": 1,
+    "log_sha256": "d53c677cec4160978de8eeed14523d245b0a6cd3e58797e82f3f5512654a2a0b"
+  }
+]

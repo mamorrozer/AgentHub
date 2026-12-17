@@ -1,0 +1,441 @@
+{
+  "results": {
+    "counter": {
+      "passed": [
+        true,
+        true
+      ],
+      "applied": true,
+      "lower_bound": false,
+      "rollback": false,
+      "automatic": false,
+      "adjusted": [
+        22775,
+        23870
+      ],
+      "direct": {
+        "input_tokens": 146288,
+        "cached_input_tokens": 124347,
+        "uncached_input": 21941,
+        "output_tokens": 834,
+        "uncached_plus_output": 22775,
+        "tool_calls": 6,
+        "seconds": 41.725,
+        "elapsed_with_gaps": 41.723,
+        "first_uncached_input": 19796
+      },
+      "delegated": {
+        "input_tokens": 230016,
+        "cached_input_tokens": 226372,
+        "uncached_input": 3644,
+        "output_tokens": 661,
+        "uncached_plus_output": 4305,
+        "tool_calls": 10,
+        "seconds": 431.401,
+        "elapsed_with_gaps": 431.398,
+        "first_uncached_input": 231
+      },
+      "reduction_percent": {
+        "uncached_plus_output": 81.1,
+        "input_tokens": -57.24,
+        "output_tokens": 20.74,
+        "seconds": -933.91,
+        "tool_calls": -66.67
+      },
+      "billed_quota": null,
+      "equal_start_saved_pct": -4.81
+    },
+    "focus": {
+      "passed": [
+        true,
+        true
+      ],
+      "applied": false,
+      "lower_bound": false,
+      "rollback": false,
+      "automatic": false,
+      "adjusted": [
+        9299,
+        8904
+      ],
+      "direct": {
+        "input_tokens": 286002,
+        "cached_input_tokens": 278272,
+        "uncached_input": 7730,
+        "output_tokens": 1473,
+        "uncached_plus_output": 9203,
+        "tool_calls": 11,
+        "seconds": 80.93,
+        "elapsed_with_gaps": 1088.368,
+        "first_uncached_input": 154
+      },
+      "delegated": {
+        "input_tokens": 293507,
+        "cached_input_tokens": 286224,
+        "uncached_input": 7283,
+        "output_tokens": 1621,
+        "uncached_plus_output": 8904,
+        "tool_calls": 12,
+        "seconds": 545.973,
+        "elapsed_with_gaps": 545.97,
+        "first_uncached_input": 250
+      },
+      "reduction_percent": {
+        "uncached_plus_output": 3.25,
+        "input_tokens": -2.62,
+        "output_tokens": -10.05,
+        "seconds": -574.62,
+        "tool_calls": -9.09
+      },
+      "billed_quota": null,
+      "equal_start_saved_pct": 4.25
+    },
+    "pair": {
+      "passed": [
+        true,
+        true
+      ],
+      "applied": false,
+      "lower_bound": false,
+      "rollback": false,
+      "automatic": false,
+      "adjusted": [
+        4306,
+        4940
+      ],
+      "direct": {
+        "input_tokens": 172663,
+        "cached_input_tokens": 169443,
+        "uncached_input": 3220,
+        "output_tokens": 1009,
+        "uncached_plus_output": 4229,
+        "tool_calls": 7,
+        "seconds": 55.039,
+        "elapsed_with_gaps": 55.037,
+        "first_uncached_input": 154
+      },
+      "delegated": {
+        "input_tokens": 257784,
+        "cached_input_tokens": 254096,
+        "uncached_input": 3688,
+        "output_tokens": 1252,
+        "uncached_plus_output": 4940,
+        "tool_calls": 11,
+        "seconds": 150.789,
+        "elapsed_with_gaps": 150.786,
+        "first_uncached_input": 231
+      },
+      "reduction_percent": {
+        "uncached_plus_output": -16.81,
+        "input_tokens": -49.3,
+        "output_tokens": -24.08,
+        "seconds": -173.97,
+        "tool_calls": -57.14
+      },
+      "billed_quota": null,
+      "equal_start_saved_pct": -14.72
+    },
+    "uri": {
+      "passed": [
+        true,
+        true
+      ],
+      "applied": true,
+      "lower_bound": false,
+      "rollback": false,
+      "automatic": false,
+      "adjusted": [
+        5712,
+        3746
+      ],
+      "direct": {
+        "input_tokens": 156963,
+        "cached_input_tokens": 152191,
+        "uncached_input": 4772,
+        "output_tokens": 855,
+        "uncached_plus_output": 5627,
+        "tool_calls": 6,
+        "seconds": 88.262,
+        "elapsed_with_gaps": 88.259,
+        "first_uncached_input": 155
+      },
+      "delegated": {
+        "input_tokens": 229151,
+        "cached_input_tokens": 226062,
+        "uncached_input": 3089,
+        "output_tokens": 657,
+        "uncached_plus_output": 3746,
+        "tool_calls": 10,
+        "seconds": 422.082,
+        "elapsed_with_gaps": 422.08,
+        "first_uncached_input": 240
+      },
+      "reduction_percent": {
+        "uncached_plus_output": 33.43,
+        "input_tokens": -45.99,
+        "output_tokens": 23.16,
+        "seconds": -378.21,
+        "tool_calls": -66.67
+      },
+      "billed_quota": null,
+      "equal_start_saved_pct": 34.42
+    },
+    "box": {
+      "passed": [
+        true,
+        true
+      ],
+      "applied": true,
+      "lower_bound": false,
+      "rollback": false,
+      "automatic": false,
+      "adjusted": [
+        5476,
+        3707
+      ],
+      "direct": {
+        "input_tokens": 177036,
+        "cached_input_tokens": 172770,
+        "uncached_input": 4266,
+        "output_tokens": 1125,
+        "uncached_plus_output": 5391,
+        "tool_calls": 7,
+        "seconds": 92.33,
+        "elapsed_with_gaps": 92.328,
+        "first_uncached_input": 155
+      },
+      "delegated": {
+        "input_tokens": 127641,
+        "cached_input_tokens": 124323,
+        "uncached_input": 3318,
+        "output_tokens": 389,
+        "uncached_plus_output": 3707,
+        "tool_calls": 5,
+        "seconds": 112.065,
+        "elapsed_with_gaps": 112.062,
+        "first_uncached_input": 240
+      },
+      "reduction_percent": {
+        "uncached_plus_output": 31.24,
+        "input_tokens": 27.9,
+        "output_tokens": 65.42,
+        "seconds": -21.37,
+        "tool_calls": 28.57
+      },
+      "billed_quota": null,
+      "equal_start_saved_pct": 32.3
+    },
+    "iou": {
+      "passed": [
+        true,
+        true
+      ],
+      "applied": false,
+      "lower_bound": false,
+      "rollback": false,
+      "automatic": false,
+      "adjusted": [
+        6477,
+        5960
+      ],
+      "direct": {
+        "input_tokens": 227318,
+        "cached_input_tokens": 222274,
+        "uncached_input": 5044,
+        "output_tokens": 1348,
+        "uncached_plus_output": 6392,
+        "tool_calls": 9,
+        "seconds": 107.461,
+        "elapsed_with_gaps": 107.459,
+        "first_uncached_input": 157
+      },
+      "delegated": {
+        "input_tokens": 220660,
+        "cached_input_tokens": 215518,
+        "uncached_input": 5142,
+        "output_tokens": 818,
+        "uncached_plus_output": 5960,
+        "tool_calls": 9,
+        "seconds": 265.04,
+        "elapsed_with_gaps": 265.038,
+        "first_uncached_input": 242
+      },
+      "reduction_percent": {
+        "uncached_plus_output": 6.76,
+        "input_tokens": 2.93,
+        "output_tokens": 39.32,
+        "seconds": -146.64,
+        "tool_calls": 0.0
+      },
+      "billed_quota": null,
+      "equal_start_saved_pct": 7.98
+    },
+    "nms": {
+      "passed": [
+        true,
+        true
+      ],
+      "applied": true,
+      "lower_bound": false,
+      "rollback": false,
+      "automatic": false,
+      "adjusted": [
+        7735,
+        6103
+      ],
+      "direct": {
+        "input_tokens": 163002,
+        "cached_input_tokens": 157105,
+        "uncached_input": 5897,
+        "output_tokens": 1753,
+        "uncached_plus_output": 7650,
+        "tool_calls": 6,
+        "seconds": 107.275,
+        "elapsed_with_gaps": 107.273,
+        "first_uncached_input": 157
+      },
+      "delegated": {
+        "input_tokens": 130772,
+        "cached_input_tokens": 125079,
+        "uncached_input": 5693,
+        "output_tokens": 410,
+        "uncached_plus_output": 6103,
+        "tool_calls": 5,
+        "seconds": 181.923,
+        "elapsed_with_gaps": 181.921,
+        "first_uncached_input": 242
+      },
+      "reduction_percent": {
+        "uncached_plus_output": 20.22,
+        "input_tokens": 19.77,
+        "output_tokens": 76.61,
+        "seconds": -69.59,
+        "tool_calls": 16.67
+      },
+      "billed_quota": null,
+      "equal_start_saved_pct": 21.1
+    },
+    "ipv6": {
+      "passed": [
+        true,
+        true
+      ],
+      "applied": false,
+      "lower_bound": false,
+      "rollback": false,
+      "automatic": false,
+      "adjusted": [
+        6935,
+        16004
+      ],
+      "direct": {
+        "input_tokens": 159395,
+        "cached_input_tokens": 154266,
+        "uncached_input": 5129,
+        "output_tokens": 1721,
+        "uncached_plus_output": 6850,
+        "tool_calls": 6,
+        "seconds": 108.08,
+        "elapsed_with_gaps": 108.077,
+        "first_uncached_input": 158
+      },
+      "delegated": {
+        "input_tokens": 466709,
+        "cached_input_tokens": 452523,
+        "uncached_input": 14186,
+        "output_tokens": 1818,
+        "uncached_plus_output": 16004,
+        "tool_calls": 18,
+        "seconds": 643.299,
+        "elapsed_with_gaps": 702.236,
+        "first_uncached_input": 243
+      },
+      "reduction_percent": {
+        "uncached_plus_output": -133.64,
+        "input_tokens": -192.8,
+        "output_tokens": -5.64,
+        "seconds": -495.21,
+        "tool_calls": -200.0
+      },
+      "billed_quota": null,
+      "equal_start_saved_pct": -130.77
+    }
+  },
+  "groups": {
+    "original": {
+      "pairs": 6,
+      "missing": 0,
+      "rejected": 0,
+      "direct": {
+        "uncached_plus_output": 53617,
+        "seconds": 465.747,
+        "tool_calls": 46,
+        "after_initial_input": 33046
+      },
+      "delegated": {
+        "uncached_plus_output": 31562,
+        "seconds": 1927.35,
+        "tool_calls": 57,
+        "after_initial_input": 30128
+      },
+      "observed_saved_pct": 41.13,
+      "equal_start": {
+        "pairs": 6,
+        "direct": 54045,
+        "delegated": 51127,
+        "saved_pct": 5.4,
+        "reversed": 1
+      }
+    },
+    "large": {
+      "pairs": 2,
+      "missing": 0,
+      "rejected": 0,
+      "direct": {
+        "uncached_plus_output": 14500,
+        "seconds": 215.355,
+        "tool_calls": 12,
+        "after_initial_input": 14185
+      },
+      "delegated": {
+        "uncached_plus_output": 22107,
+        "seconds": 825.222,
+        "tool_calls": 23,
+        "after_initial_input": 21622
+      },
+      "observed_saved_pct": -52.46,
+      "equal_start": {
+        "pairs": 2,
+        "direct": 14670,
+        "delegated": 22107,
+        "saved_pct": -50.7,
+        "reversed": 0
+      }
+    },
+    "all": {
+      "pairs": 8,
+      "missing": 0,
+      "rejected": 0,
+      "direct": {
+        "uncached_plus_output": 68117,
+        "seconds": 681.102,
+        "tool_calls": 58,
+        "after_initial_input": 47231
+      },
+      "delegated": {
+        "uncached_plus_output": 53669,
+        "seconds": 2752.572,
+        "tool_calls": 80,
+        "after_initial_input": 51750
+      },
+      "observed_saved_pct": 21.21,
+      "equal_start": {
+        "pairs": 8,
+        "direct": 68715,
+        "delegated": 73234,
+        "saved_pct": -6.58,
+        "reversed": 1
+      }
+    }
+  }
+}

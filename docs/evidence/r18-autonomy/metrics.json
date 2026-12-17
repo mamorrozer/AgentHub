@@ -1,0 +1,34 @@
+{
+  "direct_batch": {
+    "model": "gpt-6.3-astra",
+    "start": "2026-12-17T02:41:17.305Z",
+    "last_event": "2026-12-17T02:43:00.385Z",
+    "first": {
+      "input_tokens": 19893,
+      "cached_input_tokens": 0,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 149,
+      "reasoning_output_tokens": 0,
+      "total_tokens": 20042
+    },
+    "final": {
+      "input_tokens": 193153,
+      "cached_input_tokens": 165670,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 3111,
+      "reasoning_output_tokens": 37,
+      "total_tokens": 196264
+    },
+    "uncached_plus_output": 30594
+  },
+  "delegated_leader_tokens": null,
+  "attempts": 29,
+  "observed_events": 7,
+  "partial_usage": {
+    "input_tokens": 11042,
+    "output_tokens": 13171
+  },
+  "worker_tokens_total": null,
+  "subscription_cost": null,
+  "savings": null
+}

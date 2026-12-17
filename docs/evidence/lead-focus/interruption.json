@@ -1,0 +1,34 @@
+{
+  "direct": {
+    "input_tokens": 274472,
+    "cached_input_tokens": 265263,
+    "output_tokens": 3896,
+    "seconds": 115.846,
+    "samples": 11,
+    "tool_calls": 10,
+    "uncached_input": 9209,
+    "uncached_plus_output": 13105,
+    "first_uncached_input": 222
+  },
+  "focused": {
+    "input_tokens": 248299,
+    "cached_input_tokens": 243267,
+    "output_tokens": 1378,
+    "seconds": 194.719,
+    "samples": 11,
+    "tool_calls": 10,
+    "uncached_input": 5032,
+    "uncached_plus_output": 6410,
+    "first_uncached_input": 310
+  },
+  "base": "6d5ddbf",
+  "brief": "../fix-proof/brief.json",
+  "run": "run-eka7cii7",
+  "outcome": "BLOCKED",
+  "category": "uncertain",
+  "started": 1,
+  "attempts_completed": 0,
+  "controller_exit": null,
+  "comparable": false,
+  "billed_quota": null
+}

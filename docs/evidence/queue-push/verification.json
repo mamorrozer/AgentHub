@@ -1,0 +1,70 @@
+{
+  "code": "5bc9fdc003074b9cdcc34178fb513bada9219b4f",
+  "full": {
+    "log": "verified/verified.log",
+    "sha256": "b33a3b58068da8469ced93d94ad5149cf369d54f626f439e06903887937c1426",
+    "tests": 1753,
+    "first_pass": 1741,
+    "failures": 4,
+    "errors": 2,
+    "skipped": 6,
+    "issues": {
+      "tests.test_ae05_n03_mcp_clients.LifecycleTests.test_diagnose_ok_after_generate": "FAIL",
+      "tests.test_ae05_n03_mcp_clients.ServerProfileTests.test_full_profile_still_available_for_other_tasks": "ERROR",
+      "tests.test_ae05_n03_mcp_clients.ServerProfileTests.test_readonly_profile_hides_execution_tools": "ERROR",
+      "tests.test_autonomy_recovery.WaveRecoveryTests.test_final_wave_clean_receipts_allow_publication": "FAIL",
+      "tests.test_p03_usability.TestDoctors.test_no_fail_in_merged_snapshot": "FAIL",
+      "tests.test_p03_usability.TestLifecycleShape.test_preflight_passes_in_tree": "FAIL",
+      "tests.test_r17_b10_leader_orchestration_doc.DocOnlyDiffGuard.test_only_allowed_paths_added": "skipped 'B10 commit history unavailable'",
+      "tests.test_rc11_budget.BudgetRc11Tests.test_last_budget_is_reserved_once_across_processes_and_restart": "skipped 'codex CLI not configured; fail-closed RUNTIME_NOT_INSTALLED preserved'",
+      "tests.test_rc11_budget.BudgetRc11Tests.test_native_uncertain_keeps_reservation": "skipped 'codex CLI not configured; fail-closed RUNTIME_NOT_INSTALLED preserved'",
+      "tests.test_rc11_budget.BudgetRc11Tests.test_uncertain_must_keep_reservation_after_restart": "skipped 'codex CLI not configured; fail-closed RUNTIME_NOT_INSTALLED preserved'",
+      "tests.test_v141_durability.CrossProcessLedgerTests.test_child_commit_is_visible_to_parent_and_after_cache_reset": "skipped 'codex CLI not configured; fail-closed RUNTIME_NOT_INSTALLED preserved'",
+      "tests.test_v141_entrypoints.OneLedgerTests.test_all_entrypoints_share_the_same_durable_ledger": "skipped 'codex CLI not configured; fail-closed RUNTIME_NOT_INSTALLED preserved'"
+    },
+    "lean_passed": 364,
+    "source_digest": "sha256:b4bdbb3546e323be5a2e49467d81880e36fd3b533456bc431d50ec20036e1b22"
+  },
+  "reruns": {
+    "basic": {
+      "log": "installed/basic.log",
+      "sha256": "2f47c414a7341bb63782db20234567326effcf2fca9f0d606f2faf6a2c866536",
+      "tests": 28,
+      "matched": [
+        "tests.test_ae05_n03_mcp_clients.LifecycleTests.test_diagnose_ok_after_generate",
+        "tests.test_ae05_n03_mcp_clients.ServerProfileTests.test_full_profile_still_available_for_other_tasks",
+        "tests.test_ae05_n03_mcp_clients.ServerProfileTests.test_readonly_profile_hides_execution_tools",
+        "tests.test_autonomy_recovery.WaveRecoveryTests.test_final_wave_clean_receipts_allow_publication"
+      ]
+    },
+    "usability": {
+      "log": "installed/usability.log",
+      "sha256": "1fece54473a2d3afce54bdc4393485cda0002a99c67135adc2388382cb31e5db",
+      "tests": 20,
+      "matched": [
+        "tests.test_p03_usability.TestDoctors.test_no_fail_in_merged_snapshot",
+        "tests.test_p03_usability.TestLifecycleShape.test_preflight_passes_in_tree"
+      ]
+    },
+    "b10": {
+      "log": "installed/b10.log",
+      "sha256": "ccf8fd5cf01100d5542a18036b38447e3207dc9a5072834fc45d73fc076ee5f0",
+      "tests": 16,
+      "matched": [
+        "tests.test_r17_b10_leader_orchestration_doc.DocOnlyDiffGuard.test_only_allowed_paths_added"
+      ]
+    },
+    "codex": {
+      "log": "installed/codex.log",
+      "sha256": "769f4ab8b367321743e75d223a2e0f9896c30e3a89e0390b533e82a71f815fd2",
+      "tests": 14,
+      "matched": [
+        "tests.test_rc11_budget.BudgetRc11Tests.test_last_budget_is_reserved_once_across_processes_and_restart",
+        "tests.test_rc11_budget.BudgetRc11Tests.test_native_uncertain_keeps_reservation",
+        "tests.test_rc11_budget.BudgetRc11Tests.test_uncertain_must_keep_reservation_after_restart",
+        "tests.test_v141_durability.CrossProcessLedgerTests.test_child_commit_is_visible_to_parent_and_after_cache_reset",
+        "tests.test_v141_entrypoints.OneLedgerTests.test_all_entrypoints_share_the_same_durable_ledger"
+      ]
+    }
+  }
+}

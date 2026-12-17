@@ -1,15 +1,15 @@
 # Public release gate — v0.6.1-preview (MIT)
 
-Current candidate: build `v061-r15-785e6d8e`, channel `preview`, product version
+Current candidate: build `see VERSION.json in the tested archive`, channel `preview`, product version
 `0.6.1-preview-candidate`. Licence: MIT declared in the root `LICENSE`; the release guard reads
 it as `LICENSE_OK`. **No official GitHub Release of this candidate has been created.** This file
 describes the checks that must pass before one is created; it is not evidence that a release has
 happened.
 
 Publishable: **NO** until every item below has been executed against the same ZIP on a clean
-machine and the raw evidence is kept. Known blocker: first-run initialization currently fails
+machine and the raw evidence is kept. Historical R15 regression to check: first-run initialization failed
 with `DATA_ROOT_INITIALIZATION_FAILED` / `E_VERSION_UNKNOWN` (see
-[KNOWN_LIMITATIONS](docs/KNOWN_LIMITATIONS.md)); leave the affected item unchecked until fixed.
+[KNOWN_LIMITATIONS](../KNOWN_LIMITATIONS.md)); leave the affected item unchecked until fixed.
 
 ## 0. Preconditions
 
@@ -50,7 +50,7 @@ with `DATA_ROOT_INITIALIZATION_FAILED` / `E_VERSION_UNKNOWN` (see
 
 - [ ] `wizard.cmd --client local --mode offline --data-root <new-empty-directory> --yes` exits 0.
 - [ ] `DATA_ROOT_INITIALIZATION_FAILED` / `E_VERSION_UNKNOWN` does not appear. This item is
-      **currently failing** (R15, 2026-12-15): record the raw error and leave it unchecked.
+      a **historical failure** (R15, 2026-12-15): record the raw error and leave it unchecked.
 - [ ] `config\data_root.json` and `<data-root>\data_root.meta.json` agree with `VERSION.json`
       (`version`, `build_id`, channel); no epoch or migration file was created by hand.
 - [ ] Re-running the wizard on an existing data root does not migrate silently; a missing AF05
@@ -76,7 +76,7 @@ with `DATA_ROOT_INITIALIZATION_FAILED` / `E_VERSION_UNKNOWN` (see
 ## 6. MCP
 
 - [ ] `mcp_ping.cmd` (Controller MCP over stdio) exits 0 and writes `<data-root>\mcp_ping.json`.
-- [ ] Worker MCP starts with `agenthub-mcp.cmd`; `initialize` + `tools/list` returns the nine
+- [ ] Worker MCP starts with `agenthub-mcp.cmd`; `initialize` + `tools/list` includes at least these nine
       documented tools (`ah_status`, `ah_authorize_check`, `ah_review_git_diff`,
       `ah_read_review_report`, `ah_run_local_check`, `ah_dispatch_task`, `ah_parallel_dispatch`,
       `ah_workflow_run`, `ah_task_status`). Record the names actually returned.

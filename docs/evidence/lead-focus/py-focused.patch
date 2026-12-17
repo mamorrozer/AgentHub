@@ -1,0 +1,58 @@
+--- a/src/agenthub_orchestration/lean_check.py
++++ b/src/agenthub_orchestration/lean_check.py
+@@ -22,0 +23,25 @@
++_CTEST_PROGRESS_PREFIX = re.compile(
++    r"[ \t]*(\d+)/(\d+)[ \t]+Test[ \t]+#(\d+):[ \t]+")
++_CTEST_PROGRESS_TIME = re.compile(
++    r"[ \t]+\d+(?:\.\d+)?[ \t]+sec")
++_CTEST_SKIPPED_FLAG = "***Skipped"
++
++
++def _ctest_skip_progress(body):
++    """Parse one CTest skip progress line in linear time, or return None."""
++    prefix = _CTEST_PROGRESS_PREFIX.match(body)
++    if not prefix:
++        return None
++    marker = body.rfind(_CTEST_SKIPPED_FLAG, prefix.end())
++    if marker < 0:
++        return None
++    tail = body[marker + len(_CTEST_SKIPPED_FLAG):].rstrip(" \t")
++    if tail and not _CTEST_PROGRESS_TIME.fullmatch(tail):
++        return None
++    try:
++        index, denominator = int(prefix[1]), int(prefix[2])
++    except ValueError:
++        return None
++    return index, denominator, prefix[3].lstrip("0") or "0"
++
++
+@@ -29 +54 @@
+-    ctest_segment_skips = 0
++    ctest_pending = {}
+@@ -38,2 +63,4 @@
+-            skipped += min(ctest_segment_skips, total)
+-            ctest_segment_skips = 0
++            bucket = ctest_pending.get(total)
++            if bucket is not None:
++                skipped += min(len(bucket[0]), total)
++            ctest_pending = {}
+@@ -44,6 +71,13 @@
+-            ctest_segment_skips = 0
+-            continue
+-        if re.fullmatch(
+-                r"[ \t]*\d+/\d+[ \t]+Test[ \t]+#\d+:[ \t]+.*?[ \t.]*\*{3}Skipped"
+-                r"(?:[ \t]+\d+(?:\.\d+)?[ \t]+sec)?[ \t]*", body):
+-            ctest_segment_skips += 1
++            ctest_pending = {}
++            continue
++        progress = _ctest_skip_progress(body)
++        if progress is not None:
++            index, denominator, number = progress
++            if 1 <= index <= denominator and number != "0":
++                bucket = ctest_pending.get(denominator)
++                if bucket is None:
++                    bucket = ctest_pending[denominator] = (set(), set())
++                indices, numbers = bucket
++                if index not in indices and number not in numbers:
++                    indices.add(index)
++                    numbers.add(number)

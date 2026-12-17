@@ -1,0 +1,33 @@
+{
+  "direct": {
+    "input_tokens": 296066,
+    "cached_input_tokens": 283194,
+    "output_tokens": 2100,
+    "seconds": 126.407,
+    "samples": 11,
+    "tool_calls": 10,
+    "uncached_input": 12872,
+    "uncached_plus_output": 14972,
+    "first_uncached_input": 262
+  },
+  "delegated": {
+    "input_tokens": 216110,
+    "cached_input_tokens": 204272,
+    "output_tokens": 1054,
+    "seconds": 191.012,
+    "samples": 8,
+    "tool_calls": 7,
+    "uncached_input": 11838,
+    "uncached_plus_output": 12892,
+    "first_uncached_input": 295
+  },
+  "reduction_percent": {
+    "uncached_plus_output": 13.89,
+    "input_tokens": 27.01,
+    "output_tokens": 49.81,
+    "seconds": -51.11,
+    "tool_calls": 30.0
+  },
+  "billed_quota": null,
+  "equal_start_saved_pct": 14.08
+}

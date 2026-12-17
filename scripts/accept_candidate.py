@@ -295,7 +295,10 @@ def _accept(archive: Path, work: Path, *, full_tests: bool, port: int | None,
 
     def source_digest(label: str) -> str:
         stdout = run(label, str(installed_python), "-c",
-                     "from agenthub_runtime.version import source_digest; print(source_digest()['sha256'])")
+                     "import sys; from pathlib import Path; "
+                     "sys.path.insert(0, str(Path.cwd() / 'src')); "
+                     "from agenthub_runtime.version import source_digest; "
+                     "print(source_digest()['sha256'])")
         return stdout.strip().splitlines()[-1]
 
     try:

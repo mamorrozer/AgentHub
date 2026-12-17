@@ -1,0 +1,44 @@
+[
+  {
+    "task": "focus",
+    "implementation": "d",
+    "tests": "w",
+    "code": 1,
+    "log_sha256": "a565d6f073e991fa256980af96f663bf13b8255b7935657a624008a8e6218f30"
+  },
+  {
+    "task": "focus",
+    "implementation": "w",
+    "tests": "d",
+    "code": 0,
+    "log_sha256": "4a203f958ef9d765ff1f89816631e1bdf553b4acf1d56449f1d10ad92bb46ff3"
+  },
+  {
+    "task": "counter",
+    "implementation": "d",
+    "tests": "w",
+    "code": 0,
+    "log_sha256": "4cd49ad0c73a8aa832fab522c6a78b7c7920d0020aa82b81b4234fa118a1a5f0"
+  },
+  {
+    "task": "counter",
+    "implementation": "w",
+    "tests": "d",
+    "code": 0,
+    "log_sha256": "4cd49ad0c73a8aa832fab522c6a78b7c7920d0020aa82b81b4234fa118a1a5f0"
+  },
+  {
+    "task": "pair",
+    "implementation": "d",
+    "tests": "w",
+    "code": 0,
+    "log_sha256": "8ee4669655aaed29bbc70e28a8ef25f73d1ebe2b002448e637699b5a2cbcaa41"
+  },
+  {
+    "task": "pair",
+    "implementation": "w",
+    "tests": "d",
+    "code": 0,
+    "log_sha256": "8ee4669655aaed29bbc70e28a8ef25f73d1ebe2b002448e637699b5a2cbcaa41"
+  }
+]

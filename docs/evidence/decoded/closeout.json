@@ -1,0 +1,35 @@
+{
+  "base": "d54f12962acc99ea8da318f99a55ba1c40090942",
+  "files": [
+    "CMakeLists.txt",
+    "src/metrics.cpp",
+    "tests/test_decoded.cpp"
+  ],
+  "issues": {
+    "uint64_t overflow in metrics_json frames_decoded": "f77120e now matches Python exact decimal arithmetic on all probes",
+    "Known external libonnxruntime.so.1 LSan leak": null
+  },
+  "tests": {
+    "Release Werror": [
+      18,
+      18
+    ],
+    "ASan UBSan strict": [
+      17,
+      18
+    ],
+    "ASan UBSan documented ORT exception": [
+      18,
+      18
+    ],
+    "Independent exact JSON checks": [
+      12265,
+      12265
+    ],
+    "New tests reject baseline by assertion": [
+      2,
+      2
+    ]
+  },
+  "reproduce": "WSL bash <AgentHub>/docs/evidence/decoded/replay.sh <edge-vision-rtsp-cpp>"
+}

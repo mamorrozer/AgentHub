@@ -44,7 +44,7 @@ def parse_bundle(raw, targets, spans):
     return body
 
 
-def implement(pool, goal, leader, plan, inputs, hidden, spans, results, targets, feedback):
+def implement(pool, goal, leader, plan, inputs, hidden, spans, results, targets, feedback, *, reserve=1):
     if any(name in inputs and name not in spans for name in plan):
         raise ValueError("module edits require explicit edit_ranges")
     context = {p: v for p, v in inputs.items() if p not in hidden and p not in plan}
@@ -59,4 +59,4 @@ def implement(pool, goal, leader, plan, inputs, hidden, spans, results, targets,
                        "No markdown or commentary. Literal format repeated for each output:\n"
                        "<<<FILE relative/path>>>\ncomplete code\n<<<END>>>"))
     return pool.ask("complex", request, lambda obj: set(obj) == set(targets),
-                    parser=lambda raw: parse_bundle(raw, targets, spans))
+                    parser=lambda raw: parse_bundle(raw, targets, spans), reserve=reserve)

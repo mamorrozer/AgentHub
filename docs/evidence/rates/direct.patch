@@ -1,0 +1,59 @@
+--- a/include/edge_vision/metrics.hpp
++++ b/include/edge_vision/metrics.hpp
+@@ -34,0 +35,2 @@
++std::string window_rates_json(const PipelineMetrics& prev,
++                              const PipelineMetrics& now, uint64_t elapsed_us);
+--- a/src/metrics.cpp
++++ b/src/metrics.cpp
+@@ -9,0 +10 @@
++#include <limits>
+@@ -75,0 +77,28 @@
++}
++
++// One frame per microsecond is 10^9 milliframes per second.
++uint64_t rate_mfps(uint64_t frames, uint64_t elapsed_us) noexcept {
++    constexpr uint32_t scale = 1'000'000'000;
++    constexpr uint64_t max = std::numeric_limits<uint64_t>::max();
++    if (frames <= max / scale) {
++        return frames * scale / elapsed_us;
++    }
++
++    const uint64_t whole = frames / elapsed_us;
++    if (whole > max / scale) {
++        return max;
++    }
++    const uint64_t base = whole * scale;
++    const uint64_t remainder = frames % elapsed_us;
++    // Find floor(remainder * scale / elapsed_us) in at most 30 wide comparisons.
++    uint32_t low = 0;
++    uint32_t high = scale - 1;
++    while (low < high) {
++        const uint32_t middle = low + (high - low + 1) / 2;
++        if (product_leq(elapsed_us, middle, remainder, scale)) {
++            low = middle;
++        } else {
++            high = middle - 1;
++        }
++    }
++    return low > max - base ? max : base + low;
+@@ -155,0 +185,20 @@
++std::string window_rates_json(const PipelineMetrics& prev,
++                              const PipelineMetrics& now, uint64_t elapsed_us) {
++    const bool valid = elapsed_us != 0 &&
++                       now.frames_captured >= prev.frames_captured &&
++                       now.frames_inferred >= prev.frames_inferred;
++    uint64_t capture = 0;
++    uint64_t inference = 0;
++    if (valid) {
++        capture = rate_mfps(now.frames_captured - prev.frames_captured, elapsed_us);
++        inference = rate_mfps(now.frames_inferred - prev.frames_inferred, elapsed_us);
++    }
++
++    std::ostringstream out;
++    out.imbue(std::locale::classic());
++    out << "{\"valid\":" << (valid ? "true" : "false")
++        << ",\"capture_mfps\":" << capture
++        << ",\"inference_mfps\":" << inference << '}';
++    return out.str();
++}
++

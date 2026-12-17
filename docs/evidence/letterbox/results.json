@@ -1,0 +1,338 @@
+{
+  "direct": {
+    "source": "b12579d2ee5e8d481301af58fd1526fa7f1bc442cec2902f71150d2bff31c9ba",
+    "test": "13a8d64c2298717e1a74b5d4904283c6e1508dcaa30c6a0dc19ad337ace004be",
+    "results": {
+      "red": {
+        "code": 1,
+        "sha256": "805c607bce3a07935db68ad8c6725700f6dca81e39e39c0f80d36f97e1e4d65b"
+      },
+      "oracle": {
+        "code": 0,
+        "sha256": "383a1081fe23a152969c7a4dbbda48ee3f4771a95bdd4bd60ba6870fa78ec5e6"
+      },
+      "project": {
+        "code": 0,
+        "sha256": "cb0b013143bedaee194f76f2ee999ba1893ce4c4bd0e856fa954fff0d999ef7a"
+      },
+      "direct": {
+        "code": 0,
+        "sha256": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca"
+      },
+      "delegate": {
+        "code": 0,
+        "sha256": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca"
+      }
+    },
+    "leader": {
+      "input_tokens": 111988,
+      "cached_input_tokens": 98050,
+      "output_tokens": 887,
+      "seconds": 41.512,
+      "samples": 5,
+      "tool_calls": 4,
+      "uncached_input": 13938,
+      "uncached_plus_output": 14825,
+      "first_uncached_input": 9046
+    }
+  },
+  "delegate": {
+    "source": "e1502e9eebc16a0ab3563d20eb0d92c91e63921a7ea07cd6814bec4de212c8ee",
+    "test": "c20f375af7962d3d979b573a686e9b483de5060bdad3281a07d5d9b2c7ebebf6",
+    "results": {
+      "red": {
+        "code": 1,
+        "sha256": "2a27e9aaf164014e7b4aac3977e04bf9c0d45af493ca1ee40bc4cb27b45714ed"
+      },
+      "oracle": {
+        "code": 0,
+        "sha256": "383a1081fe23a152969c7a4dbbda48ee3f4771a95bdd4bd60ba6870fa78ec5e6"
+      },
+      "project": {
+        "code": 0,
+        "sha256": "f4754b6472c26ed58014ef28fbc34eff7bf05d434c7afda47082d4594be3f191"
+      },
+      "direct": {
+        "code": 0,
+        "sha256": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca"
+      },
+      "delegate": {
+        "code": 0,
+        "sha256": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca"
+      }
+    },
+    "leader": {
+      "input_tokens": 264892,
+      "cached_input_tokens": 259896,
+      "output_tokens": 793,
+      "seconds": 432.348,
+      "samples": 12,
+      "tool_calls": 11,
+      "uncached_input": 4996,
+      "uncached_plus_output": 5789,
+      "first_uncached_input": 300
+    },
+    "run": "run-6u3u5uao",
+    "route": {
+      "available": 4,
+      "basis": "fallback",
+      "family": "general",
+      "fix_proof": "ASSERTION_TO_PASS",
+      "reason": "no comparable task",
+      "route": "DIRECT",
+      "samples": 0,
+      "scope": "one",
+      "selected": "SINGLE",
+      "selection": "manual",
+      "shadow": {
+        "reason": "no additional signal",
+        "route": "DIRECT"
+      },
+      "snapshot": "6b5ab66f54616549b2774902",
+      "stage": "candidate"
+    },
+    "attempts": [
+      {
+        "route": "doubao/person-deepseek-v4-1-flash-261017",
+        "status": "ok",
+        "tools": {
+          "Bash": 11,
+          "Edit": 1,
+          "Read": 4,
+          "Write": 6,
+          "other": 1
+        },
+        "seconds": 385.28,
+        "queue_seconds": 0.016,
+        "usage": null
+      }
+    ],
+    "controller": {
+      "workers": 385.28,
+      "copy": 0.048,
+      "checks": 14.859,
+      "queue": 0.016
+    },
+    "repair": 0,
+    "inline": true,
+    "review_id": "a131c30a0f1e583f7ba2",
+    "proof": "ASSERTION_TO_PASS",
+    "comparison": {
+      "direct": {
+        "input_tokens": 111988,
+        "cached_input_tokens": 98050,
+        "output_tokens": 887,
+        "seconds": 41.512,
+        "samples": 5,
+        "tool_calls": 4,
+        "uncached_input": 13938,
+        "uncached_plus_output": 14825,
+        "first_uncached_input": 9046
+      },
+      "delegated": {
+        "input_tokens": 264892,
+        "cached_input_tokens": 259896,
+        "output_tokens": 793,
+        "seconds": 432.348,
+        "samples": 12,
+        "tool_calls": 11,
+        "uncached_input": 4996,
+        "uncached_plus_output": 5789,
+        "first_uncached_input": 300
+      },
+      "reduction_percent": {
+        "uncached_plus_output": 60.95,
+        "input_tokens": -136.54,
+        "output_tokens": 10.6,
+        "seconds": -941.5,
+        "tool_calls": -175.0
+      },
+      "billed_quota": null,
+      "equal_start_saved_pct": 1.96
+    },
+    "handoff": [
+      {
+        "check": {
+          "diagnostics": [
+            "Ran 2 tests",
+            "",
+            "OK"
+          ],
+          "errors": 0,
+          "exit_code": 0,
+          "failures": 0,
+          "seconds": 3.59,
+          "sha256": "65162d3995564f861778c6bb26dd60ffbb53161b19b62406193509ee021c70d0",
+          "skipped": 0,
+          "status": "EXIT_ZERO",
+          "tests": null
+        },
+        "command_sha256": "c58cc8fea78303f2e532abe0b1f999ea3d52c861b84c15e1b877b8fdd26d0500",
+        "conflicts": [],
+        "files": [
+          "src/inference_engine.cpp",
+          "tests/test_precision.cpp"
+        ],
+        "review_id": "a131c30a0f1e583f7ba2",
+        "run": "run-6u3u5uao",
+        "status": "ROLLED_BACK"
+      },
+      {
+        "check": {
+          "errors": 0,
+          "exit_code": 0,
+          "failures": 0,
+          "seconds": 6.45,
+          "sha256": "3121bdf7a4bc7a6c5d039aab9b3c11f2a2d0b5afa07c3977d85fd40f0dabc930",
+          "skipped": 0,
+          "status": "PASS",
+          "tests": 2
+        },
+        "command_sha256": "784e9434e057f2ce0d019cf341ee3a553512d924e4cbb4593aee049969c60880",
+        "files": [
+          "src/inference_engine.cpp",
+          "tests/test_precision.cpp"
+        ],
+        "review_id": "a131c30a0f1e583f7ba2",
+        "run": "run-6u3u5uao",
+        "status": "APPLIED"
+      }
+    ]
+  },
+  "external": {
+    "source": "9cf8bf202b1c35c3a675ae8047406fe694f1c9c0fdd8a78932982edd50fc8281",
+    "test": "8c010ce953fe1210c07347298d1b2a19918039bfd40701602994b5956e5318e1",
+    "results": {
+      "red": {
+        "code": 1,
+        "sha256": "9a466fa2b307f89ca2789e9b4c062e81c92228bf982394a214c1cd58aa914191"
+      },
+      "oracle": {
+        "code": 0,
+        "sha256": "383a1081fe23a152969c7a4dbbda48ee3f4771a95bdd4bd60ba6870fa78ec5e6"
+      },
+      "project": {
+        "code": 0,
+        "sha256": "a56586910d63088907ed4b7a7b2ef5da9cecf15fe042987c3f755a449c349438"
+      },
+      "direct": {
+        "code": 0,
+        "sha256": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca"
+      },
+      "delegate": {
+        "code": 0,
+        "sha256": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca"
+      }
+    },
+    "leader": {
+      "input_tokens": 126385,
+      "cached_input_tokens": 122990,
+      "output_tokens": 411,
+      "seconds": 151.698,
+      "samples": 6,
+      "tool_calls": 5,
+      "uncached_input": 3395,
+      "uncached_plus_output": 3806,
+      "first_uncached_input": 250
+    },
+    "run": "run-a_x9188w",
+    "route": {
+      "available": 4,
+      "basis": "fallback",
+      "family": "general",
+      "fix_proof": "ASSERTION_TO_PASS",
+      "reason": "no comparable task",
+      "route": "DIRECT",
+      "samples": 0,
+      "scope": "one",
+      "selected": "SINGLE",
+      "selection": "manual",
+      "shadow": {
+        "reason": "no additional signal",
+        "route": "DIRECT"
+      },
+      "stage": "candidate"
+    },
+    "attempts": [
+      {
+        "route": "doubao/person-deepseek-v4-1-flash-261017",
+        "status": "ok",
+        "tools": {
+          "Edit": 2,
+          "Glob": 1,
+          "Grep": 1,
+          "Read": 4,
+          "Write": 1
+        },
+        "seconds": 113.28,
+        "queue_seconds": 0.0,
+        "usage": null
+      }
+    ],
+    "controller": {
+      "workers": 113.28,
+      "copy": 0.045,
+      "checks": 16.501,
+      "queue": 0.0
+    },
+    "repair": 0,
+    "inline": true,
+    "review_id": "b27a1a33e672ea4f9144",
+    "proof": "ASSERTION_TO_PASS",
+    "comparison": {
+      "direct": {
+        "input_tokens": 111988,
+        "cached_input_tokens": 98050,
+        "output_tokens": 887,
+        "seconds": 41.512,
+        "samples": 5,
+        "tool_calls": 4,
+        "uncached_input": 13938,
+        "uncached_plus_output": 14825,
+        "first_uncached_input": 9046
+      },
+      "delegated": {
+        "input_tokens": 126385,
+        "cached_input_tokens": 122990,
+        "output_tokens": 411,
+        "seconds": 151.698,
+        "samples": 6,
+        "tool_calls": 5,
+        "uncached_input": 3395,
+        "uncached_plus_output": 3806,
+        "first_uncached_input": 250
+      },
+      "reduction_percent": {
+        "uncached_plus_output": 74.33,
+        "input_tokens": -12.86,
+        "output_tokens": 53.66,
+        "seconds": -265.43,
+        "tool_calls": -25.0
+      },
+      "billed_quota": null,
+      "equal_start_saved_pct": 14.99
+    },
+    "handoff": [
+      {
+        "check": {
+          "errors": 0,
+          "exit_code": 0,
+          "failures": 0,
+          "seconds": 3.55,
+          "sha256": "186a01430a9188208f7f6da22afd29556292143fcc9824fb9a3f9f0a1af89610",
+          "skipped": 0,
+          "status": "PASS",
+          "tests": 2
+        },
+        "command_sha256": "c58cc8fea78303f2e532abe0b1f999ea3d52c861b84c15e1b877b8fdd26d0500",
+        "files": [
+          "src/inference_engine.cpp",
+          "tests/test_precision.cpp"
+        ],
+        "review_id": "b27a1a33e672ea4f9144",
+        "run": "run-a_x9188w",
+        "status": "APPLIED"
+      }
+    ]
+  }
+}

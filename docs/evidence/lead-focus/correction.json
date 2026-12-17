@@ -1,0 +1,8 @@
+{
+  "goal": "修复 compact 处理交错测试日志时的计数及状态判断。CTest 进度行包括非跳过时，不得干扰 unittest 等待中的结果，仍须识别缺失或失败的结果。支持过滤后不受总数限制的超长测试编号和前导零，去重不丢精度。避免很长填充的进度行导致停顿，保留函数签名、各字段、其它框架和现有分段语义。自主补充分辨旧实现的 unittest。",
+  "sources": [
+    "src/agenthub_orchestration/lean_check.py"
+  ],
+  "regression": "tests/test_lean_ctest_progress.py",
+  "test": "tests/test_lean_ctest_mixed.py"
+}

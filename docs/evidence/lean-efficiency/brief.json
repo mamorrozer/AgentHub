@@ -1,0 +1,1 @@
+{"goal": "修复 compact 对同一日志内多段 pytest 汇总的识别。所有可识别 pytest 段按原单段口径合计，任一段有 failed 或 error 或总退出非零都要 FAILED，全部零测试或只跳过则 NO_TESTS_RAN，有 passed 且无失败可 PASS。保留单段、unittest、未知输出、诊断和压缩兼容。只考虑纯 pytest 多段，不混跑框架。新增 unittest 回归，覆盖成功、掩盖失败和无有效测试。", "sources": ["src/agenthub_orchestration/lean_check.py"], "regression": "tests/test_lean_check.py", "test": "tests/test_lean_pytest.py"}

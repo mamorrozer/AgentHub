@@ -40,6 +40,7 @@ for extra in (ROOT, ROOT / "scripts"):
         sys.path.insert(0, str(extra))
 
 import agenthub_data_root as _adr  # noqa: E402
+from agenthub_onboarding import port_owner  # noqa: E402
 
 _SAVED_ENV = {k: os.environ.get(k) for k in _ENV_KEYS}
 _SAVED_ENTRIES = dict(_adr._ENTRIES)
@@ -88,6 +89,13 @@ class OwnershipPredicate(unittest.TestCase):
     def test_port_equals_form_is_accepted(self):
         cmd = '"C:\\a\\app\\server\\l05_server.py" --port=8791'
         self.assertTrue(l05_ctl.cmdline_is_ours(cmd, 8791, "C:\\a"))
+
+    def test_port_owner_resolves_legacy_and_packaged_server_paths(self):
+        for server_path in (
+                "C:\\a\\app\\server\\l05_server.py",
+                "C:\\a\\src\\app\\server\\l05_server.py"):
+            with self.subTest(server_path=server_path):
+                self.assertEqual(port_owner._extract_root('"' + server_path + '"'), "C:\\a")
 
 
 class PortResolution(unittest.TestCase):

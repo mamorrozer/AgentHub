@@ -1,14 +1,18 @@
 # AgentHub 主模型规划与验收
 
-在 D:\AgentHub 直接说目标。其他本机项目的 Codex 或 Antigravity 对话可说“用 AgentHub 给这个项目补齐输入校验和测试”。Codex 可显式指定 $agenthub。统一技能源在 scripts/skills/agenthub/SKILL.md，本机副本分别在 ~/.agents/skills/agenthub 和 ~/.gemini/config/skills/agenthub。旧会话若未刷新，打开新对话。仅本机安装，不适用于云端会话。
+安装后，在程序目录的 PowerShell 中先运行 `& .\scripts\bin\AH.cmd submit --help`。帮助页只在本机显示，不会派单。切到目标工程后用启动器绝对路径执行命令，工作目录应保持在目标工程。受管任务仍须配置已授权的 MCP 客户端。使用线上模型前请核对数据范围和额度。
+
+以下命令假设 AH.cmd 已在 PATH 上，未加入时用启动器完整路径。可用 python scripts/install_agenthub_skill.py --launcher "<启动器完整路径>" 把本机入口写入已安装的技能。
+
+在本地工作区直接说目标。其他本机项目的 Codex 或 Antigravity 对话可说“用 AgentHub 给这个项目补齐输入校验和测试”。Codex 可显式指定 $agenthub。统一技能源在 scripts/agenthub/SKILL.md，本机副本分别在 ~/.agents/skills/agenthub 和 ~/.gemini/config/skills/agenthub。旧会话若未刷新，打开新对话。仅本机安装，不适用于云端会话。
 
 ## 多客户端入口和共享调度
 
-同一台 Windows 机器上的客户端都可从当前项目执行 D:\AgentHub\AH.cmd，用户只需在支持 Skill 的本地对话中说“用 AgentHub 做……”。谁接到目标，谁规划并签收候选。客户端能否自动选中技能取决于自身设置，纯云端聊天无法直接运行本机命令。工作模型不应递归调用本技能。
+同一台 Windows 机器上的客户端都可从当前项目执行 AH.cmd，用户只需在支持 Skill 的本地对话中说“用 AgentHub 做……”。谁接到目标，谁规划并签收候选。客户端能否自动选中技能取决于自身设置，纯云端聊天无法直接运行本机命令。工作模型不应递归调用本技能。
 
-scripts/install_agenthub_skill.py 把技能与管理说明同步到本机已有技能目录。当前已写入 .agents、Gemini、Antigravity、Claude、OpenCode、WorkBuddy、DSH 和 Cursor。配置变更不用重新同步，详见 [工作模型命令](../scripts/skills/agenthub/workers.md)。每次准备派发时读取共享清单，正在执行的请求不会撤销。对单个任务可用 workers 数组限制可用模型，例如 ["intl-deepseek","intl-flash"]。不在清单的 ID 不会被调用。密钥只通过命名的用户环境变量传入，调用自定义地址会发送相关任务材料；多个自定义 ID 的额度分别计数。请勿将同一额度池重复注册。
+scripts/install_agenthub_skill.py 把技能与管理说明同步到本机已有技能目录。支持的客户端目录包括 .agents、Gemini、Antigravity、Claude、OpenCode、WorkBuddy、DSH 和 Cursor。配置变更不用重新同步，详见 [工作模型命令](../scripts/skills/agenthub/workers.md)。每次准备派发时读取共享清单，正在执行的请求不会撤销。对单个任务可用 workers 数组限制可用模型，例如 ["intl-deepseek","intl-flash"]。不在清单的 ID 不会被调用。密钥只通过命名的用户环境变量传入，调用自定义地址会发送相关任务材料；多个自定义 ID 的额度分别计数。请勿将同一额度池重复注册。
 
-默认 free_first 的简单任务首选 intl-flash，复杂任务和审查首选 intl-deepseek，另一款国际模型次之。历史成功率在同优先级候选中生效。国际版单模型 429 只冷却该模型，同时保留通道共享并发、额度快照和认证冷却。旧版本已经写入的通道冷却在到期后自然失效。明确的内容拒绝停止转派。代理可将上游状态转换为普通文本，无法识别所有任意表述。模型实际计费仍由上游决定。
+默认 free_first 的简单任务首选 intl-flash，复杂任务和审查首选 intl-deepseek，另一款国际模型次之。同角色最近 24 小时至多 32 条记录中，排除拒绝和中断后满 5 次、有效成功率不超过三分之一的默认通道降低优先级，已知验收失败计为未成功。历史平滑成功率用于同级排序，不单独发探测请求。明确的优先级和指定 Worker 保留。国际版单模型 429 只冷却该模型，同时保留通道共享并发、额度快照和认证冷却。旧版本已经写入的通道冷却在到期后自然失效。明确的内容拒绝停止转派。代理可将上游状态转换为普通文本，无法识别所有任意表述。模型实际计费仍由上游决定。
 
 WSL 的 ~/.local/bin/agenthub 指向 scripts/agenthub-wsl。agenthub check 在 Linux 原生目录工作，agenthub workers list 和 stats 读取 Windows 同一配置。派单 JSON 与工作项目必须在 Windows 挂载盘，check 字段使用 Windows 命令。Linux 原生命令另用 agenthub check 执行。长日志自动保留原文和 SHA256，check --read 日志路径 500 10 从第 500 行读 10 行。单次最多 100 行、4096 字符。短输出保留，长输出去重并提取首尾及诊断。此功能在本地独立实现，未绑定特定 Bash 插件。
 
@@ -16,9 +20,9 @@ WSL 的 ~/.local/bin/agenthub 指向 scripts/agenthub-wsl。agenthub check 在 L
 
 当前对话负责理解需求、探索项目、提出方案、冻结接口和验收，处理关键风险以及终审。工作模型承担范围清晰的实现。不要让用户写任务文件。主 Agent 按 scripts/leader-ring.json 的例子生成临时 UTF-8 JSON，目标项目根目录下用以下入口。第一条会提交实际工作模型请求。
 
-    D:\AgentHub\AH.cmd scripts/leader-ring.json --limit 5
-    D:\AgentHub\AH.cmd --resume run-编号
-    D:\AgentHub\AH.cmd check .venv\Scripts\python.exe -m unittest -v tests.test_lean
+    AH.cmd scripts/leader-ring.json --limit 5
+    AH.cmd --resume run-编号
+    AH.cmd check .venv\Scripts\python.exe -m unittest -v tests.test_lean
 
 裸 --goal 现在返回 PLAN_REQUIRED，零模型调用。只有明确指定 --worker-plan 才使用旧的工作模型规划。日常调用提供 goal、leader_plan（strategy、risks、acceptance 字符串）与 tasks（输出路径到任务要求的映射）。可省略 outputs。depends_on 定义依赖，同批并发两项，每单最多十二个输出。read_files 读取项目相对路径，inputs 直接附上文件文本。独立测试用 private_inputs 列出对应输入路径，从工作模型输入和检查反馈中排除，测试文件仍保存在本地。不要把私有内容写进 goal、任务说明或输出。check 是可信 argv，临时副本不是系统沙箱。代码在当前用户权限下运行。
 
@@ -36,9 +40,9 @@ check_timeout 默认 90 秒，上限 600。已确认超时记 TIMEOUT，启动�
 
 ## 计量与调度
 
-    D:\AgentHub\AH.cmd stats
-    D:\AgentHub\AH.cmd meter C:\Users\Song\.agenthub-lean\run-编号
-    D:\AgentHub\AH.cmd meter C:\Users\Song\.agenthub-lean\run-编号 --usage usage.json --codex-window 12
+    AH.cmd stats
+    AH.cmd meter %USERPROFILE%\.agenthub-lean\run-编号
+    AH.cmd meter %USERPROFILE%\.agenthub-lean\run-编号 --usage usage.json --codex-window 12
 
 stats 按模型和角色分开统计最近 24 小时的调用次数、协议有效次数、参与检查的输出及其中检查通过的输出。共用测试只能表明组合结果，不能证明每个模型独立成功。启用此版本前的任务无工程计数。计量详见 lean_meter.py 顶部格式。计费不全保留 null。摘要按本机 o200k_base 词表计算，计量器不可用时保留未知。可选 --codex-window 仅读取当前 Codex 线程的用量事件，按请求落盘前、执行期间和摘要落盘后三个时间窗列出累计输入、缓存输入和输出，不将时间窗冒充精确规划和验收账单。若中途发生其他工作，会混入相同时间窗。主模型各阶段准确值需用 --usage 提供。
 
@@ -46,7 +50,7 @@ stats 按模型和角色分开统计最近 24 小时的调用次数、协议有�
 
 ## 真实项目验收记录
 
-- 在 scripts/lean-existing 下执行 D:\AgentHub\AH.cmd task.json --limit 5 可复测已有三文件接口扩展，会实际请求模型。run-59mnytdn 耗时 5.02 秒，三次国内请求，回报 933 输入和 493 输出，独立 GCC -O2 复测覆盖旧用例和新增覆盖写入行为。
+- 在 scripts/lean-existing 下执行 AH.cmd task.json --limit 5 可复测已有三文件接口扩展，会实际请求模型。run-59mnytdn 耗时 5.02 秒，三次国内请求，回报 933 输入和 493 输出，独立 GCC -O2 复测覆盖旧用例和新增覆盖写入行为。
 - AgentHub 自身 lean_check.py 与测试文件的多套件汇总修复，前两次完整上下文截断，两次精确范围尝试未通过全部独立检查，另有一次范围参数无效且未发请求。主模型接手修正并运行独立检查。工作模型不能独立完成此案例。
 
 ## 主模型方案实测
@@ -55,7 +59,7 @@ scripts/leader-ring.json 由主模型侧预先指定头文件 ABI、两组实现
 
 ## 路由与技能
 
-简单任务优先国内混元，复杂依赖优先国内 DeepSeek，复核排除已成功实施的同一路由。可在用户目录 .agenthub-lean/policy.json 设置 {"cheap_hours_hk":[12,13,20,21]}，只作偏好示例，未核实优惠时段。按最近 24 小时同角色最多 32 次协议成功率重排。协议成功不代表工程质量。429 冷却 900 秒（国际版按模型，其他按通道），超时 90 秒，模型缺失 86400 秒，认证失败 1800 秒。国内并发最多 2，其余通道各 1，进程异常后名额 180 秒失效。OpenCode 处于末位，未证明可用。可用同目录 quota.json 提供 {"intl":{"observed_at":时间戳,"expires_at":时间戳,"remaining":剩余请求数}}，时间为 Unix 秒。已配置的快照过期拒绝调用，没有快照只用本地记录；未自动连接上游余额。反代可能切换上游，不承诺免费或模型身份。
+默认 free_first 优先健康的国际免费通道，复核排除已成功实施的同一路由。可在用户目录 .agenthub-lean/policy.json 设置 {"cheap_hours_hk":[12,13,20,21]}，只作偏好示例，未核实优惠时段。按最近 24 小时同角色最多 32 次协议成功率重排。协议成功不代表工程质量。429 冷却 900 秒（国际版按模型，其他按通道），超时 90 秒，模型缺失 86400 秒，认证失败 1800 秒。国内并发最多 2，其余通道各 1，进程异常后名额 180 秒失效。OpenCode 处于末位，未证明可用。可用同目录 quota.json 提供 {"intl":{"observed_at":时间戳,"expires_at":时间戳,"remaining":剩余请求数}}，时间为 Unix 秒。已配置的快照过期拒绝调用，没有快照只用本地记录；未自动连接上游余额。反代可能切换上游，不承诺免费或模型身份。
 
 按已安装版本的内容标记和任务选择 grill-me、grill-with-docs、diagnose、tdd、verification-before-completion、codebase-design、karpathy-guidelines。每次最多两条人工提炼的指导，不执行第三方脚本，不加载整份文档。attempts.json 中 skills 记录选择，无法单凭记录证明质量提升。
 

@@ -1,0 +1,8 @@
+{
+  "goal": "优化 compact 的 CTest 跳过进度识别，使有重复采集、损缺段、并行或筛选编号的混合日志仍能正确统计。只统计本段与汇总总数一致的有效进度，重复记录不能重复计数、进度序号或测试编号无效时忽略，同一序号或编号最多计一次，CTest 的测试编号可以大于总数。保持标准日志和其他框架行为。长进度行须线性处理，避免大量点或空格导致扫描停顿。不改变返回字段，独立设计确定性测试。",
+  "sources": [
+    "src/agenthub_orchestration/lean_check.py"
+  ],
+  "regression": "tests/test_lean_ctest_skips.py",
+  "test": "tests/test_lean_ctest_progress.py"
+}

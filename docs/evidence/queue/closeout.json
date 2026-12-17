@@ -1,0 +1,36 @@
+{
+  "base": "c3c3bccbe8a60f93003e59641d8845745788a61e",
+  "files": [
+    "CMakeLists.txt",
+    "include/edge_vision/ring_buffer.hpp",
+    "src/pipeline.cpp",
+    "tests/test_snapshot.cpp"
+  ],
+  "issues": {
+    "Split queue counter reads combine incompatible moments": "d54f129 uses a single ingest snapshot; verify.sh exercises the old interleaving and stresses readers.",
+    "Known external libonnxruntime.so.1 LSan leak": null
+  },
+  "tests": {
+    "Release Werror": [
+      17,
+      17
+    ],
+    "ASan UBSan strict": [
+      16,
+      17
+    ],
+    "ASan UBSan documented ORT exception": [
+      17,
+      17
+    ],
+    "ASan UBSan queue stress": [
+      3,
+      3
+    ],
+    "Queue mutants caught by new test": [
+      5,
+      5
+    ]
+  },
+  "reproduce": "From edge-vision at d54f129 run bash <AgentHub>/docs/evidence/queue/verify.sh and python3 <AgentHub>/docs/evidence/queue/mutation.py"
+}

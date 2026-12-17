@@ -1,0 +1,13 @@
+{
+  "CMakeLists.txt": "22d0890327917033866934f07096a248e1662839f8f5d2fad2d3ac9d089581bd",
+  "src/inference_engine.cpp": "35f871b4f95235d936543b63a2c696fd0aaf3598207426718b24b6136d6e62e4",
+  "src/main.cpp": "dc6a42f437826b068c1963c73e5688199fc040ce2c3fc05a605d612a433036a9",
+  "src/pipeline.cpp": "6178e6b16b7f23a260844fd02e800cfd8ffc845610d829b07cc277d73b88dce4",
+  "src/rtsp_source.cpp": "a041e796d9c045ce27efda7e80aa2fdc1a18a48309538bd6f549438d4dcecaf0",
+  "tests/test_edge_vision.cpp": "91efb3ea1b79e2387152c05ea409b668dc9e2a2d667655433834491bfcc1fb06",
+  "include/edge_vision/inference_engine.hpp": "caac39a43e5ed70d0c1bb97127690ab97f9eb002cabe97c5eb43546e137450d7",
+  "include/edge_vision/pipeline.hpp": "90c298b6492bd4a2798eaf0114648cb9c5365f6b4a280c1fe27c1938a2804bb4",
+  "include/edge_vision/ring_buffer.hpp": "9542e3b781bba6843dee32acae82ad6b3ae1023fde2553188c3aabdb0c6a557e",
+  "include/edge_vision/rtsp_source.hpp": "8bd949bb7df5cc34029e43de52cff96bd92f4c7eead6ad19ad888603183a1a8c",
+  "include/edge_vision/types.hpp": "69b7d01ec0521737af56f1101534d1084c7b10d86e09a6264354dd7bd5807416"
+}

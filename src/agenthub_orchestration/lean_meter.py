@@ -10,12 +10,14 @@ Include all attempts, even failures. Count summary tokens inside phase inputs.
 One run is one task. No billing rates or inferred token estimates are used.
 """
 import argparse
+import hashlib
 from decimal import Decimal
 import json
 import math
 from pathlib import Path
 
-from agenthub_workers.storage import atomic_write_json
+from agenthub_workers.storage import atomic_write_json, path_lock, read_json
+from agenthub_orchestration.lean_economy import controller_state
 
 
 def _read(path):
@@ -44,15 +46,51 @@ def _total(rows):
     return sum(values) if None not in values else None
 
 
+def handoff(folder, events, status):
+    """Observation only. Never authorizes replay or attests to a candidate."""
+    last = events[-1] if events else {}
+    checkpoint = read_json(folder/"native.json", {})
+    returned = bool(events and (folder/f"return-{len(events)-1}.json").is_file())
+    budget = read_json(folder/"budget.json", {})
+    action = "INSPECT"
+    if any(e.get("status") in ("started","timeout") for e in events):
+        action = "VALIDATE_RETURN" if returned and last.get("status")=="started" else "UNKNOWN_HOLD"
+    elif status == "NO_SUMMARY" and (returned or checkpoint):
+        action = "VALIDATE_CHECKPOINT"
+    elif status == "CHECK_EXIT_ZERO":
+        action = "CHECK_DELIVERY_AND_REVIEW"
+    return dict(action=action, phase=checkpoint.get("phase"), round=last.get("round"),
+                ticket=last.get("ticket"), role=last.get("role"), returned=returned,
+                consumed=budget.get("consumed"), reserved=budget.get("reserved"),
+                limit=budget.get("max_launches"))
+
+
+def _persist(path, report):
+    with path_lock(path):
+        if path.is_file():
+            previous = _read(path)
+            if previous == report:
+                return
+            key = hashlib.sha256(path.read_bytes()).hexdigest()
+            atomic_write_json(path.with_name(f"prior-{path.stem}-{key}.json"), previous)
+        atomic_write_json(path, report)
+
+
 def measure(folder, usage=None):
     folder = Path(folder).resolve()
     if usage is not None and usage.get("run_id") != folder.name:
         raise ValueError("usage run_id must match directory")
     usage = usage or {}
-    summary = _read(folder / "summary.json")
+    path = folder / "summary.json"
+    if not path.exists() and not (folder/"request.json").is_file():
+        raise FileNotFoundError(path)
+    summary = _read(path) if path.exists() else {}
+    delivery = folder / "delivery.json"
+    state = controller_state(summary,_read(delivery) if delivery.exists() else {})
     events_path = folder / "attempts.json"
     events = _read(events_path) if events_path.exists() else []
-    complete = type(summary.get("attempts")) is int and summary["attempts"] == len(events)
+    complete = (state != "NO_SUMMARY" and type(summary.get("attempts")) is int
+                and summary["attempts"] == len(events))
     currency = usage.get("currency")
     if currency is not None and (not isinstance(currency, str) or not currency.strip()):
         raise ValueError("invalid currency")
@@ -60,15 +98,31 @@ def measure(folder, usage=None):
     acceptance = _record(usage.get("acceptance", {}), currency)
     extra = dict(usage.get("workers", {}))
     seen, workers = set(), []
-    for event in events:
+    for index, event in enumerate(events):
         ticket = event.get("ticket")
+        if ticket and event.get("status")=="started" and "cli_ms" not in event:
+            progress = read_json(folder/f"progress-{index}.json", {})
+            if progress.get("ticket")==ticket:
+                event = dict(event,cli_ms=progress["cli_ms"])
         if ticket is None:
             complete = False
         elif ticket in seen:
             raise ValueError("duplicate attempt ticket")
         seen.add(ticket)
         raw = {**(event.get("usage") or {}), **extra.pop(ticket, {})}
+        if "cli_ms" in event:
+            from .lean_cli import MARKS
+            marks = event["cli_ms"]
+            if (not isinstance(marks,dict) or set(marks) not in (set(MARKS),set(MARKS)-{"max_tool_gap"})
+                    or any(v is not None and (type(v) is not int or v<0) for v in marks.values())):
+                raise ValueError("invalid CLI timeline")
+            for chain in (MARKS[:5],("created","first_event","result","drained"),
+                          ("created","exit_observed","drained"),("last_tool","drained")):
+                values=[marks[k] for k in chain if marks[k] is not None]
+                if values!=sorted(values):
+                    raise ValueError("unordered CLI timeline")
         workers.append(dict(ticket=ticket, route=event.get("route"), status=event.get("status"),
+                            **({"cli_ms":event["cli_ms"]} if "cli_ms" in event else {}),
                             **_record(raw, currency)))
     if extra:
         raise ValueError("unmatched worker ticket")
@@ -79,9 +133,10 @@ def measure(folder, usage=None):
     accepted = usage.get("accepted")
     if accepted is not None and type(accepted) is not bool:
         raise ValueError("expected boolean accepted")
-    if summary["status"] not in ("CANDIDATE", "CHECK_EXIT_ZERO", "CANDIDATE_READY", "COMPLETED", "PASSED"):
+    if state not in ("CANDIDATE", "CHECK_EXIT_ZERO", "CANDIDATE_READY", "COMPLETED", "PASSED"):
         accepted = False
-    return dict(run_id=folder.name, status=summary["status"], accepted=accepted,
+    return dict(run_id=folder.name, status=state, accepted=accepted,
+                handoff=handoff(folder,events,state),
                 planning=planning, acceptance=acceptance,
                 summary_tokens=_tokens(usage.get("summary_tokens")),
                 attempts_complete=complete, workers=workers,
@@ -138,8 +193,8 @@ def main(argv=None):
     if args.project_result:
         from .lean_result import closeout
         report["project"] = closeout(_read(args.project_result), Path.cwd())
-        atomic_write_json(args.folder / "project-result.json", report)
-    atomic_write_json(args.folder / "meter.json", report)
+        _persist(args.folder / "project-result.json", report)
+    _persist(args.folder / "meter.json", report)
     report["attempts"] = len(report.pop("workers"))
     print(json.dumps(report, ensure_ascii=False, separators=(",", ":")))
 

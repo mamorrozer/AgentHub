@@ -1,0 +1,100 @@
+[
+  {
+    "run": "run-edljwltp",
+    "mode": "SINGLE",
+    "attempts": 1,
+    "status": "CHECK_EXIT_ZERO",
+    "repairs": 0,
+    "fix_proof": "ASSERTION_TO_PASS",
+    "sum_seconds": {
+      "checks": 0.61,
+      "copy": 0.03,
+      "workers": 143.66
+    },
+    "review_id": "e5bda86a1f0d1dc89faf",
+    "verified_files": 2,
+    "tests": 29,
+    "worker": {
+      "route": "doubao/person-deepseek-v4-1-flash-261017",
+      "tools": {
+        "Bash": 4,
+        "Edit": 1,
+        "Glob": 1,
+        "Read": 3,
+        "Write": 1
+      },
+      "prompt_chars": 1042
+    },
+    "candidate_sha256": {
+      "src/agenthub_orchestration/lean_check.py": "91a90383ed9d5b41f5a6693c0cb0cf68444359314f18a97e5a461782ffb91164",
+      "tests/test_lean_ctest_skips.py": "e30e4d97b543a8056e26f070acd21991094f16f19701717bfea4b93846bd8657"
+    },
+    "baseline_check_s": 0.141
+  },
+  {
+    "run": "run-mlgpweyy",
+    "mode": "SINGLE",
+    "attempts": 1,
+    "status": "CHECK_EXIT_ZERO",
+    "repairs": 0,
+    "fix_proof": "ASSERTION_TO_PASS",
+    "sum_seconds": {
+      "checks": 1.078,
+      "copy": 0.046,
+      "workers": 153.19
+    },
+    "review_id": "0b73eee6220123c09cdd",
+    "verified_files": 2,
+    "tests": 26,
+    "worker": {
+      "route": "doubao/person-deepseek-v4-1-flash-261017",
+      "tools": {
+        "Bash": 4,
+        "Edit": 5,
+        "Read": 3,
+        "Write": 1
+      },
+      "prompt_chars": 975
+    },
+    "candidate_sha256": {
+      "src/agenthub_orchestration/lean_check.py": "4136543a104017d9a0592a793feefa62f65c39acc333b84e5b19de07f4c22b82",
+      "tests/test_lean_ctest_progress.py": "8dc29651a96f1a48c02001abf45f75ec1ca8b5c0f9180538644eabeef2cc66c0"
+    },
+    "baseline_check_s": 0.625
+  },
+  {
+    "run": "run-8iixa3aj",
+    "mode": "SINGLE",
+    "attempts": 1,
+    "status": "CHECK_EXIT_ZERO",
+    "repairs": 0,
+    "fix_proof": "ASSERTION_TO_PASS",
+    "sum_seconds": {
+      "checks": 8.375,
+      "copy": 0.031,
+      "workers": 74.58
+    },
+    "review_id": "383da7355726dc648c13",
+    "verified_files": 2,
+    "new_test_lines": {
+      "hit": 2,
+      "measured": 2,
+      "status": "HIT"
+    },
+    "worker": {
+      "route": "doubao/person-deepseek-v4-1-flash-261017",
+      "tools": {
+        "Bash": 7,
+        "Edit": 2,
+        "Read": 3,
+        "Write": 2
+      },
+      "prompt_chars": 1348
+    },
+    "candidate_sha256": {
+      "include/edge_vision/ring_buffer.hpp": "34cce515457b32d8cbf1629611a8827416162b178f285a30374caf5748246341",
+      "tests/test_push_exception.cpp": "fbaa28b02a799c4b2dbfd799baa57d6b2f6479c1fffdc4750f5b8dcf87ce92f9"
+    },
+    "baseline_check_s": 1.391
+  }
+]

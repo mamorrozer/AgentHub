@@ -10,6 +10,41 @@ permissions:
   contents: read
 
 jobs:
+  compiler-cases:
+    name: Linux / real GCC, G++ and gcov
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Exercise the same four compiler cases without WSL transport
+        env:
+          PYTHONPATH: src
+          AGENTHUB_LINUX_COMPILER_TESTS: "1"
+        run: |
+          set -eu
+          cat > "$RUNNER_TEMP/wsl.exe" <<'SH'
+          #!/bin/bash
+          case "$1" in --|--exec) shift ;; *) exit 125 ;; esac
+          exec "$@"
+          SH
+          chmod +x "$RUNNER_TEMP/wsl.exe"
+          export PATH="$RUNNER_TEMP:$PATH"
+          python - <<'PY'
+          import unittest
+          suite = unittest.defaultTestLoader.loadTestsFromNames([
+              "tests.test_lean_c11.C11Submit.test_real_gcc_and_no_heap",
+              "tests.test_lean_coverage.ChangeCoverage.test_real_gcov_rejects_empty_new_test_then_rechecks_repair",
+              "tests.test_lean_fix_proof.TestProof.test_cpp_assertion_requires_test_location_and_expected_code",
+              "tests.test_lean_submit.Submit.test_missing_team_test_real_cpp_chain",
+          ])
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          if not result.wasSuccessful() or result.testsRun != 4 or result.skipped:
+              raise SystemExit(1)
+          PY
+
   windows-candidate:
     name: Windows / CPython 3.12 x64 / candidate ZIP
     runs-on: windows-latest
@@ -91,3 +126,14 @@ jobs:
           name: windows-candidate-acceptance
           path: ${{ runner.temp }}/agenthub-acceptance-artifacts/
           if-no-files-found: warn
+
+      - name: Preserve the exact accepted preview for release
+        if: success() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-windows-preview
+          path: |
+            ${{ runner.temp }}/AgentHub-windows-preview-candidate.zip
+            ${{ runner.temp }}/AgentHub-windows-preview-candidate.zip.sha256
+          if-no-files-found: error
+          retention-days: 7

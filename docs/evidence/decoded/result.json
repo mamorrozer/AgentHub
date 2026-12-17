@@ -1,0 +1,91 @@
+{
+  "worker": {
+    "prompt_chars": 1356,
+    "role": "complex",
+    "round": 0,
+    "route": "doubao/person-deepseek-v4-1-flash-261017",
+    "seconds": 114.72,
+    "status": "ok",
+    "tools": {
+      "Bash": 5,
+      "Edit": 2,
+      "Read": 6,
+      "Write": 1
+    }
+  },
+  "delivery": {
+    "added": 84,
+    "attempts": 1,
+    "calls": {
+      "doubao": 1
+    },
+    "changed": 2,
+    "ctest": {
+      "after": "test_stream_health",
+      "insert": "add_ev_test(test_decoded tests/test_decoded.cpp)",
+      "target": "test_decoded"
+    },
+    "final_review": "REQUIRED",
+    "gates": "Werror+UBSan+original",
+    "matrix": null,
+    "mode": "SINGLE",
+    "new_test_lines": {
+      "hit": 12,
+      "measured": 12,
+      "status": "HIT"
+    },
+    "patches_verified": true,
+    "production_files": 1,
+    "remaining": 1,
+    "removed": 1,
+    "repairs": 0,
+    "review_id": "d080796feca2c2bf5a1e",
+    "reviewed": false,
+    "run": "run-9kkeqlum",
+    "status": "CHECK_EXIT_ZERO",
+    "sum_seconds": {
+      "checks": 10.782,
+      "copy": 0.031,
+      "workers": 114.72
+    },
+    "verified_files": 2
+  },
+  "summary_tokens": 560,
+  "checks": {
+    "delegated_copy": {
+      "sha256": "68e7574b04abeecf6b507c081f63a4b1ba99aaa35a656ddb0f44d579e0404562",
+      "summary": [
+        "3/18 Test  #3: test_stream_health ...............   Passed    0.15 sec",
+        "4/18 Test  #4: test_decoded .....................   Passed    0.15 sec",
+        "100% tests passed, 0 tests failed out of 18"
+      ]
+    },
+    "release": {
+      "sha256": "4e1eb8242fa4fac39c9c03c7259f97fb990aef459791626d3aa2936a012c8926",
+      "summary": [
+        "3/18 Test  #3: test_stream_health ...............   Passed    0.10 sec",
+        "4/18 Test  #4: test_decoded .....................   Passed    0.10 sec",
+        "100% tests passed, 0 tests failed out of 18"
+      ]
+    },
+    "strict": {
+      "sha256": "61bd3d5e3f5e9b610226f62352e256a38addc0e727ecc1a6a9a8e406530a1d1f",
+      "summary": [
+        "3/18 Test  #3: test_stream_health ...............   Passed    0.28 sec",
+        "4/18 Test  #4: test_decoded .....................   Passed    0.28 sec",
+        "15: SUMMARY: AddressSanitizer: 512 byte(s) leaked in 2 allocation(s).",
+        "94% tests passed, 1 tests failed out of 18",
+        "15 - test_onnx_detector (Failed)"
+      ]
+    },
+    "ort_exception": {
+      "sha256": "3ad6612f34678af66e2edb7566fd57726792e82c6be16d25a658401f62a0b8e9",
+      "summary": [
+        "3/17 Test  #3: test_stream_health ...............   Passed    0.28 sec",
+        "4/17 Test  #4: test_decoded .....................   Passed    0.28 sec",
+        "100% tests passed, 0 tests failed out of 17",
+        "100% tests passed, 0 tests failed out of 1"
+      ]
+    }
+  }
+}

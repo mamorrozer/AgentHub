@@ -1,0 +1,35 @@
+{
+  "base": "f77120e7493f101e863652c9fcbcafc619319cf0",
+  "files": [
+    "CMakeLists.txt",
+    "include/edge_vision/ring_buffer.hpp",
+    "tests/test_push_exception.cpp"
+  ],
+  "issues": {
+    "Failed insertion drops oldest frame and mutates statistics": "d244e21 passed 147 independent exception scenarios and cross-tests",
+    "Existing prebuilt libonnxruntime.so.1 LSan report": null
+  },
+  "tests": {
+    "Release Werror": [
+      19,
+      19
+    ],
+    "ASan UBSan with known ORT exception": [
+      19,
+      19
+    ],
+    "Independent scenarios": [
+      147,
+      147
+    ],
+    "New suites reject original by assertion": [
+      2,
+      2
+    ],
+    "New suites cross-tested on both implementations": [
+      4,
+      4
+    ]
+  },
+  "reproduce": "WSL bash <AgentHub>/docs/evidence/queue-push/replay.sh <edge-vision-rtsp-cpp>"
+}

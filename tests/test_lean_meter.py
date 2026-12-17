@@ -24,6 +24,14 @@ class MeterTests(unittest.TestCase):
         path.write_text(json.dumps(data), encoding="utf8")
         return path
 
+    def test_invalid_phase_observations(self):
+        from agenthub_orchestration.lean_cli import MARKS
+        for change in (dict(first_tool=-1),dict(created=True),dict(created=5,drained=4),
+                       dict(result="1"),dict(raw="private")):
+            self.save("attempts.json",[dict(ticket="a",cli_ms={**dict.fromkeys(MARKS),**change})])
+            with self.assertRaises(ValueError):
+                measure(self.root)
+
     def test_unmetered_unknown(self):
         row = measure(self.root)
         self.assertIsNone(row["accepted"])
@@ -57,6 +65,24 @@ class MeterTests(unittest.TestCase):
         row = measure(self.root, self.usage)
         self.assertIsNone(row["cost_per_success"])
         self.assertEqual(row["total_cost"], 0.3)
+
+    def test_blocked_delivery_overrides_reported_success(self):
+        self.save("delivery.json",dict(status="BLOCKED"))
+        row=measure(self.root,self.usage)
+        self.assertEqual(row["status"],"DELIVERY_BLOCKED")
+        self.assertFalse(row["accepted"])
+        self.assertIsNone(row["cost_per_success"])
+        self.assertEqual(row["total_cost"],0.3)
+
+    def test_interrupted_run_keeps_partial_evidence(self):
+        (self.root/"summary.json").unlink()
+        self.save("request.json",{})
+        row=measure(self.root,self.usage)
+        self.assertEqual(row["status"],"NO_SUMMARY")
+        self.assertFalse(row["accepted"])
+        self.assertFalse(row["attempts_complete"])
+        self.assertIsNone(row["total_cost"])
+        self.assertEqual(row["workers"][1]["cost"],0.1)
 
     def test_mismatched_or_invalid_usage(self):
         for override in [dict(run_id="other"), dict(summary_tokens=True),

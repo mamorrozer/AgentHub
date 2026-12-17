@@ -1,0 +1,35 @@
+{
+  "base": "22c7feafe201483420aa459e68f36007ae0c92bb",
+  "files": [
+    "CMakeLists.txt",
+    "include/edge_vision/stream_health.hpp",
+    "tests/test_alarm.cpp",
+    "README.md"
+  ],
+  "issues": {
+    "Pre-existing LSan 512-byte leak inside prebuilt libonnxruntime.so.1": null
+  },
+  "tests": {
+    "Release Werror": [
+      16,
+      16
+    ],
+    "ASan UBSan strict": [
+      15,
+      16
+    ],
+    "ASan UBSan documented ORT exception": [
+      16,
+      16
+    ],
+    "Independent sequences": [
+      262144,
+      262144
+    ],
+    "Cross suites including oracle": [
+      4,
+      4
+    ]
+  },
+  "reproduce": "From edge-vision at c3c3bcc run bash <AgentHub>/docs/evidence/rates/project.sh release and bash <AgentHub>/docs/evidence/rates/replay.sh ."
+}

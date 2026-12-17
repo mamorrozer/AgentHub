@@ -1,0 +1,8 @@
+{
+  "goal": "修复 edge_vision::metrics_json 的 frames_decoded 在 frames_captured 和 frames_skipped 相加时回绕的问题。这两个计数均为 uint64_t，要求 JSON 输出精确的十进制非负整数字面量，包括总数超过 UINT64_MAX 时。保持键名、顺序、其他值和外部接口兼容，不使用浮点计算总和、第三方库或编译器扩展。自行设计测试，须能以失败断言复现原缺陷。",
+  "sources": [
+    "src/metrics.cpp"
+  ],
+  "regression": "tests/test_stream_health.cpp",
+  "test": "tests/test_decoded.cpp"
+}

@@ -1,0 +1,36 @@
+{
+  "base": "50263748c777c6e5340bf7feaa7aa59cb900f79b",
+  "files": [
+    "CMakeLists.txt",
+    "include/edge_vision/metrics.hpp",
+    "src/metrics.cpp",
+    "tests/test_rates.cpp",
+    "README.md"
+  ],
+  "issues": {
+    "Pre-existing LSan 512-byte leak inside prebuilt libonnxruntime.so.1": null
+  },
+  "tests": {
+    "Release Werror": [
+      15,
+      15
+    ],
+    "ASan UBSan strict": [
+      14,
+      15
+    ],
+    "ASan UBSan documented ORT exception": [
+      15,
+      15
+    ],
+    "Exact integer oracle": [
+      15972,
+      15972
+    ],
+    "Cross suites UBSan": [
+      3,
+      3
+    ]
+  },
+  "reproduce": "From edge-vision at 22c7fea run bash <AgentHub>/docs/evidence/rates/project.sh release and python3 <AgentHub>/docs/evidence/rates/oracle.py"
+}

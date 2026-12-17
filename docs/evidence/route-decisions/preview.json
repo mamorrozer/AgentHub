@@ -1,0 +1,58 @@
+[
+  {
+    "project": "vision",
+    "base": "f77120e",
+    "route": "DIRECT",
+    "selected": "DIRECT",
+    "selection": "auto",
+    "stage": "project_ctest",
+    "shadow": {
+      "route": "TEAM",
+      "reason": "interface, concurrency or numeric risk"
+    },
+    "attempts": 0,
+    "snapshot": "65d7c733970dfb5a823a942e"
+  },
+  {
+    "project": "vision",
+    "base": "f77120e",
+    "route": "DIRECT",
+    "selected": "SINGLE",
+    "selection": "manual",
+    "stage": "project_ctest",
+    "shadow": {
+      "route": "TEAM",
+      "reason": "interface, concurrency or numeric risk"
+    },
+    "attempts": 0,
+    "snapshot": "7d71867e1a1fb1dd91fd814f"
+  },
+  {
+    "project": "hub",
+    "base": "41f7199",
+    "route": "SINGLE",
+    "selected": "SINGLE",
+    "selection": "auto",
+    "stage": "candidate",
+    "shadow": {
+      "route": "SINGLE",
+      "reason": "no additional signal"
+    },
+    "attempts": 0,
+    "snapshot": "15bae5bfd6d1bf4bdc82dc11"
+  },
+  {
+    "project": "hub",
+    "base": "41f7199",
+    "route": "SINGLE",
+    "selected": "SINGLE",
+    "selection": "manual",
+    "stage": "candidate",
+    "shadow": {
+      "route": "SINGLE",
+      "reason": "no additional signal"
+    },
+    "attempts": 0,
+    "snapshot": "65e7d47a6fbda4a5d6d40e12"
+  }
+]

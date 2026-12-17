@@ -1,8 +1,8 @@
 {
-  "baseline_id": "28f08dc",
-  "baseline_label": "R17 autonomy on engineering team",
-  "build_id": "v061-r17-autonomy",
-  "built_at": "2026-12-16T03:33:49Z",
+  "baseline_id": "01e9c91",
+  "baseline_label": "R22 Windows preview candidate",
+  "build_id": "v061-r22-rc2",
+  "built_at": "2026-12-17T10:45:21Z",
   "channel": "preview",
   "compatibility": {
     "peer_rule": "release 渠道要求 build_id 完全一致；dev/preview 允许同版本不同构建并给出 WARN",
@@ -98,7 +98,7 @@
       "version_source": null
     },
     "l05": {
-      "digest": "sha256:4cadc83daac94dfb594d216e22159c80d026ac2dc5e45b8aa0270c8af046e887",
+      "digest": "sha256:84b4714f35fd2dc280f4710b376734be7c4693a1f217bb4c356116156e46ebca",
       "entry": "src/app/server/l05_server.py",
       "files": 11,
       "kind": "python",
@@ -220,8 +220,8 @@
   "python_requires": ">=3.12,<3.13",
   "python_tested": "3.12.10",
   "schema": "agenthub.release/1",
-  "source_digest": "sha256:eaf0e92318a82f4f6cb888518381a9dd1a61da6a1c9c2b946170113f1b3dc424",
-  "source_file_count": 1713,
-  "source_origin": "release-package",
+  "source_digest": "sha256:4a9f6cb95bafb04b51d75278b2eab16e6fdbe0604126ec966b42879555252d46",
+  "source_file_count": 1837,
+  "source_origin": "source-checkout",
   "version": "0.6.1-preview-candidate"
 }

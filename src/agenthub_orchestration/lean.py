@@ -6,7 +6,7 @@ from agenthub_workers.budget import BudgetLedger
 from agenthub_workers.storage import path_lock, atomic_write_json, read_json
 from .lean_schedule import Schedule
 from .lean_catalog import Catalog
-from .lean_verify import verify
+from .lean_verify import preflight, verify
 from . import lean_edit, lean_transport
 from .lean_skills import select_skills
 from concurrent.futures import ThreadPoolExecutor
@@ -83,11 +83,11 @@ class Pool:
         self.cache = read_json(folder / "steps.json", {})
         self.started = time.monotonic()
 
-    def ask(self, role, content, validate, offset=0, parser=None):
+    def ask(self, role, content, validate, offset=0, parser=None, *, worker=None, reserve=0):
         key = hashlib.sha256(json.dumps([role, content], sort_keys=True).encode()).hexdigest()
         if key in self.cache and validate(self.cache[key]):
             return self.cache[key]
-        if any(e.get("key") == key and e["status"] == "started" for e in self.events):
+        if any(e.get("key") == key and e["status"] in ("started","timeout") for e in self.events):
             raise RuntimeError("uncertain prior launch, inspect attempts.json")
         if any(e.get("key") == key and e["status"] == "truncated" for e in self.events):
             raise RuntimeError("truncated output; split scope before retry")
@@ -103,21 +103,43 @@ class Pool:
         order = routes(role, hour, self.cheap, self.agy)
         catalog = Catalog(self.folder.parent / "workers.json")
         order = catalog.candidates(role, order, self.allowed)
+        if worker is not None:
+            order = [pair for pair in order if catalog.name(pair) == worker]
         if role == "review":
             used = {e["route"] for e in self.events
                     if e["role"] in ("simple", "complex") and e["status"] == "ok"}
             order = [r for r in order if "/".join(r) not in used]
         if offset and role == "simple" and len(order)>1:
             order[0], order[1] = order[1], order[0]
-        ordered = self.schedule.order(role, order)
-        ordered = catalog.rank(ordered, role, self.preference, hour in self.cheap, self.agy)
+        ordered = catalog.rank(order, role, self.preference, hour in self.cheap, self.agy,
+                               schedule=self.schedule)
         module_step = role == "complex" and "outputs" in content
         if module_step and sum(e["status"] == "truncated" for e in self.events) >= 2:
             raise RuntimeError("module stopped after two truncations")
         if module_step or role == "review":
             exhausted = {e["route"] for e in self.events if e["status"] == "truncated"}
             ordered = [r for r in ordered if "/".join(r) not in exhausted]
-        if content.get("feedback"):
+        if module_step:
+            # Reserve an eligible route as well as a call. Admission and
+            # cooldown are still checked by the scheduler at launch time.
+            reviewers = catalog.candidates("review", routes("review", hour, self.cheap, self.agy),
+                                           self.allowed)
+            used = {e["route"] for e in self.events
+                    if e["role"] in ("simple", "complex") and e["status"] == "ok"}
+            agy_used = any(e["route"].startswith("agy/") for e in self.events)
+            free = {p for p in reviewers if "/".join(p) not in used | exhausted
+                    and not (agy_used and p[0] == "agy")}
+            ordered = [p for p in ordered if any(q != p and not (p[0] == q[0] == "agy")
+                                                 for q in free)]
+            if not ordered:
+                raise RuntimeError("no available route preserving independent review")
+            if content.get("feedback"):
+                # Prefer a fresh implementer, but let the author repair if
+                # switching workers would consume the remaining reviewer.
+                previous = {e["route"] for e in self.events if e["status"] == "ok"
+                            and set(e.get("paths", ())).intersection(content["outputs"])}
+                ordered.sort(key=lambda p: "/".join(p) in previous)
+        elif content.get("feedback"):
             failed = {e["route"] for e in self.events if e.get("path") == content.get("path")
                       and e["status"] == "ok"}
             ordered = [r for r in ordered if "/".join(r) not in failed]
@@ -130,7 +152,7 @@ class Pool:
                     continue
                 if module_step and len(self.events) >= self.limit - 1:
                     raise RuntimeError("module budget reserved for independent review")
-                if len(self.events) >= self.limit:
+                if len(self.events) + reserve >= self.limit:
                     raise RuntimeError("request cap")
                 ticket = self.schedule.claim(channel, model, role)
                 if not ticket:
@@ -168,6 +190,8 @@ class Pool:
                     self.cache[key] = value
                     atomic_write_json(self.folder / "steps.json", self.cache)
                 self.save()
+            if status == "timeout":
+                raise RuntimeError("uncertain provider timeout; no automatic retry")
             if status == "refused":
                 raise RuntimeError("provider refusal; no automatic retry")
             if status == "truncated":
@@ -181,6 +205,15 @@ class Pool:
 
 
 def execute(job, pool):
+    # A restart may recompute a different prompt or role. A new cache key
+    # cannot prove that an earlier paid invocation did not execute.
+    uncertain = any(e["status"] in ("started","timeout") for e in pool.events)
+    if not job.get("managed") and (job.get("harness") in ("doubao","native")
+                                   or any("request_sha256" in e for e in pool.events)):
+        from .lean_native import reconcile
+        uncertain = reconcile(pool)
+    if uncertain:
+        raise RuntimeError("uncertain prior launch already charged without usable checkpoint; inspect attempts.json")
     goal = job["goal"]
     pool.allowed = job.get("workers")
     if pool.allowed is not None and (not isinstance(pool.allowed,list) or
@@ -238,6 +271,8 @@ def execute(job, pool):
         return lean_native.execute(job, pool, files, hidden)
     if job.get("harness"):
         raise ValueError("unknown worker harness")
+    if check and not pool.events:
+        preflight({"check": check, "inputs": inputs}, files)
     deps = job.get("depends_on", {})
     if not isinstance(deps, dict) or not set(deps) <= set(files) or any(
             not isinstance(d, list) or not set(d) <= set(files) for d in deps.values()):
@@ -308,16 +343,16 @@ def execute(job, pool):
     module = job.get("module") is True
     review_enabled = module or job.get("review", leader is None)
 
-    def batch(targets, feedback):
+    def batch(targets, feedback, remaining=0):
         try:
             changes = lean_module.implement(pool, goal, leader, plan, inputs, hidden,
-                                            spans, results, targets, feedback)
+                                            spans, results, targets, feedback, reserve=remaining+1)
         except RuntimeError as exc:
             if str(exc) != "truncated output; split scope before retry" or len(targets) < 2:
                 raise
             mid = len(targets) // 2
-            batch(targets[:mid], feedback)
-            batch(targets[mid:], feedback)
+            batch(targets[:mid], feedback, remaining+1)
+            batch(targets[mid:], feedback, remaining)
             return
         for name, text in changes.items():
             write(name, text)
@@ -330,7 +365,7 @@ def execute(job, pool):
         if (len(files) + 1) // 2 + 1 > pool.limit:
             raise ValueError("insufficient module budget for implementation and review")
         for start in range(0, len(files), 2):
-            batch(ordered_files[start:start+2], "")
+            batch(ordered_files[start:start+2], "", (len(files)-start-1)//2)
     else:
         with ThreadPoolExecutor(max_workers=2) as workers:
             for wave in waves:
@@ -340,7 +375,9 @@ def execute(job, pool):
         targets = []
         if check:
             info = verify(folder, work, round_id, check, job.get("check_timeout", 90), hidden, files)
-            if info["status"] in ("PASS","EXIT_ZERO","FAILED","TIMEOUT"):
+            if info["status"] == "TIMEOUT":
+                raise RuntimeError("check timed out; inspect local evidence before rework")
+            if info["status"] in ("PASS","EXIT_ZERO","FAILED"):
                 passed = info["status"] in ("PASS","EXIT_ZERO") and not info["exit_code"]
                 pool.schedule.verdict(pool.events, str(round_id), passed,
                                       files if passed else info.get("targets") or
@@ -416,6 +453,10 @@ def run(folder, job=None, limit=8, agy=None, call=invoke):
                        seconds=round(time.monotonic()-pool.started, 2),
                        remaining=pool.ledger.snapshot()["available"],
                        failures=[e["status"] for e in pool.events if e["status"] != "ok"])
+        if summary_file.exists():
+            previous = summary_file.read_bytes()
+            atomic_write_json(folder/f"prior-summary-{hashlib.sha256(previous).hexdigest()}.json",
+                              json.loads(previous))
         atomic_write_json(summary_file, summary)
         return summary
 
@@ -425,11 +466,24 @@ def main():
     if sys.argv[1:2] == ["workers"]:
         from .lean_catalog import main as workers_main
         return workers_main(sys.argv[2:], Path.home() / ".agenthub-lean")
+    if sys.argv[1:] == ["stats","--routing"]:
+        from .lean_economy import routing_stats
+        print(json.dumps(routing_stats(Path.home()/".agenthub-lean"),separators=(",",":")))
+        return 0
+    if sys.argv[1:] == ["stats","--runs"]:
+        from .lean_economy import run_stats
+        print(json.dumps(run_stats(Path.home()/".agenthub-lean"),separators=(",",":")))
+        return 0
     if sys.argv[1:2] == ["stats"]:
         root = Path.home() / ".agenthub-lean"
         root.mkdir(exist_ok=True)
-        print(json.dumps(Schedule(root / "cooldown.sqlite").stats(), separators=(",",":")))
+        schedule = Schedule(root / "cooldown.sqlite")
+        rows = schedule.health() if sys.argv[1:] == ["stats","--health"] else schedule.stats()
+        print(json.dumps(rows, separators=(",",":")))
         return 0
+    if sys.argv[1:2] == ["apply"]:
+        from .lean_apply import main as apply_main
+        return apply_main(sys.argv[2:])
     if sys.argv[1:2] == ["submit"]:
         from .lean_submit import main as submit_main
         return submit_main(sys.argv[2:])
@@ -464,7 +518,12 @@ def main():
             from .lean_managed import workflow
             summary = workflow(folder)
         else:
-            summary = run(folder)
+            request = read_json(folder/"request.json", {})
+            if "economy" in request.get("job",{}) or request.get("job",{}).get("mode") in ("MIXED","RESOLVE"):
+                from .lean_submit import finalize
+                summary = finalize(folder)
+            else:
+                summary = run(folder)
     else:
         if args.job and not (args.goal or args.output or args.input):
             job = json.loads(args.job.read_text(encoding="utf-8-sig"))

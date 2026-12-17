@@ -1,5 +1,6 @@
 """Text-only, one-attempt transports for the local economy worker."""
 import http.client
+from contextvars import ContextVar
 import json
 import os
 from pathlib import Path
@@ -13,6 +14,7 @@ import threading
 
 
 OUTPUT_TOKENS = 4096
+wb_ceiling = ContextVar("wb_ceiling", default=OUTPUT_TOKENS)
 # Conservative byte guard for local text handling, independent of tokenizer.
 OUTPUT_BYTES = 12288
 
@@ -100,8 +102,14 @@ def _decode(body):
 
 
 def _chat(channel, model, prompt, timeout, endpoint=None):
+    # WB display labels may contain a free-tier annotation absent from /v1/models.
+    if channel == "intl" and not endpoint and model in (
+            "hy4flash-free (intl, free)", "deepseek-v4.1-flash (intl, free)"):
+        model = model.removesuffix(" (intl, free)")
+    # The proxy includes reasoning in max_tokens. Keep the final text byte cap.
+    ceiling = wb_ceiling.get() if channel in ("cn","intl") and not endpoint else OUTPUT_TOKENS
     body = json.dumps({"model": model, "messages": [{"role": "user", "content": prompt}],
-                       "stream": False, "max_tokens": OUTPUT_TOKENS}, ensure_ascii=False).encode()
+                       "stream": False, "max_tokens": ceiling}, ensure_ascii=False).encode()
     deadline = time.monotonic() + timeout
     headers = {"Content-Type": "application/json"}
     path = "/v1/chat/completions"

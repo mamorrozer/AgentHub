@@ -640,9 +640,10 @@ class A12AcceptanceTests(A12CaseMixin, unittest.TestCase, E05Case):
         self.setup()
         worker_proc = self.mcp_process("agenthub_workers.agenthub_mcp")
         self.addCleanup(self.stop, worker_proc)
+        # Both entries must share the same isolated test data root.  Switching
+        # the controller to a bare AGENTHUB_DATA_DIR conflicts with the wizard
+        # config of an installed copy and is not part of entry parity.
         env = self.env()
-        env.pop("AGENTHUB_DATA_ROOT_MODE", None)
-        env["AGENTHUB_DATA_DIR"] = str(self.root)
         controller_proc = self.mcp_process("personal.controller.mcp_server", env=env)
         self.addCleanup(self.stop, controller_proc)
         self.assertNotEqual(worker_proc.pid, controller_proc.pid)

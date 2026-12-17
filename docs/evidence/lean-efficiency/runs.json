@@ -1,0 +1,1 @@
+{"runs":38,"statuses":{"CHECK_EXIT_ZERO":23,"BLOCKED":10,"CANDIDATE":3,"FAILED":2},"blocked":{"dispute":2,"route":2,"scope":1,"truncated":2,"budget":2,"other":1},"attempts_recorded":107,"unknown_attempt_counts":1,"comparisons":{"accepted":3}}

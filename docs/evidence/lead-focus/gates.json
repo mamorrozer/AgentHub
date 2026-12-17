@@ -1,0 +1,22 @@
+{
+  "files": [
+    "docs/evidence/lead-focus/gate.py",
+    "docs/evidence/lead-focus/py-direct_test.py",
+    "docs/evidence/lead-focus/py-focused_test.py"
+  ],
+  "checks": [
+    {
+      "name": "cross",
+      "argv": [
+        "python",
+        "-I",
+        "-B",
+        "docs/evidence/lead-focus/gate.py"
+      ],
+      "success": "AH_CROSS_PASS",
+      "repair_exit": 22,
+      "timeout": 80,
+      "hint": "交错进度和超长编号仍有遗漏。独立检查分段、无效进度、超大编号去重、unittest 的未决状态以及多种填充。"
+    }
+  ]
+}

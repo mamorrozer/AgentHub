@@ -1,0 +1,32 @@
+{
+  "files": [
+    "tests/test_fragment_wire.py",
+    "tests/check_frag_mutations.py"
+  ],
+  "checks": [
+    {
+      "name": "wire",
+      "argv": [
+        "wsl.exe",
+        "--exec",
+        "python3",
+        "tests/test_fragment_wire.py"
+      ],
+      "success": "PASS lengths=512 fragments=2992 rejected_frames=588 replacements=99",
+      "repair_exit": 22,
+      "hint": "The independent frame contract failed. Recheck format, CRC, malformed input isolation and lifecycle."
+    },
+    {
+      "name": "mutation",
+      "argv": [
+        "wsl.exe",
+        "--exec",
+        "python3",
+        "tests/check_frag_mutations.py"
+      ],
+      "success": "PASS control and 8 rejected mutations",
+      "repair_exit": 23,
+      "hint": "A compiled mutation survived. Add behavioral tests for rejection, duplicates, replacement counts and state preservation without changing production semantics."
+    }
+  ]
+}

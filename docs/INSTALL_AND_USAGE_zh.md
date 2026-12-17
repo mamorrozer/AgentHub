@@ -4,22 +4,14 @@
 目标：不依赖维护者的私人目录、账号或登录状态，装完即可离线看 demo。
 
 文中身份（版本 / build_id）一律以包内 `VERSION.json` 为准，不要照抄文档里的字符串；源码树当前记录为
-`version = 0.6.0-preview-candidate`、`build_id = v060-r14-parallel`、`python_tested = 3.12.10`，用
+`version = 0.6.1-preview-candidate`、`build_id = v061-r22-rc2`、`python_tested = 3.12.10`，用
 `start.cmd --version` 或 `agenthub-admin.cmd status` 读到的才是你这份包的真实值。
 
 ## 0. 当前状态（先读）
 
-**本版不能写成“全新安装已验收”。** R15 已记录一个**未关闭的阻断**：AF05 数据根初始化对 0.6.1 存在阻断，
-表现在全新数据根在初始化阶段被 AF05 相关检查拒绝/中断。该问题由 **A07 独立修复中**，本文件不修改任何业务代码，
-也不提供绕过手段。
+首次体验请使用新的空目录作为数据根。旧版本数据根保留原状，升级前先备份并阅读迁移步骤。R15 曾在初始化时报 `E_VERSION_UNKNOWN`。遇到此问题请停止，保留 `wizard.cmd --dry-run` 与 `doctor.cmd --explain` 输出，不要手动创建、修改或删除授权纪元文件。
 
-因此：
-
-- 下面第 1–6 节是**已按公开 CLI 帮助与 dry-run 核对过的设计行为与命令用法**，不是“0.6.1 全新安装通过”的证据；
-- 在 A07 修复合入并重新验收之前，不要把本版部署给只能接受全新安装的用户；
-- 已经装好、正在使用的旧数据根**保持原状**，不要用本版重新初始化；
-- 遇到 AF05 相关拒绝时**不要**手改/删除 epoch 文件、不要清空或重建数据根、不要加参数强行跳过；
-  保留 `wizard.cmd --dry-run` 与 `doctor.cmd --explain` 的输出，交给 A07。
+Windows CI 只验收自动化部分。看到 `PARTIAL_NO_TTY` 表示尚缺本机操作者在终端确认，不能据此认定真实审批和执行已通过。
 
 ## 1. 准备
 
@@ -359,7 +351,7 @@ uninstall.cmd
 | `start.cmd` 返回 7 | 端口上的残留监听未通过健康检查 | 先 `stop.cmd` 再 `start.cmd`；仍失败看 `diagnose.cmd` |
 | `[STOP] E_DATA_ROOT_UNSET` | 没声明数据根 | `wizard.cmd --data-root <绝对路径>` |
 | `[STOP] DATA_ROOT_MIGRATION_REQUIRED`（退出 1） | 数据根已有数据但缺 AF05 授权纪元；建库前会先写 `config.json` 与 `config\data_root.json` | 按 4.4 走完 inspect → preflight → apply → verify 再重跑向导；不要用 `--force` 反复重试，也不要清空数据根 |
-| AF05 数据根初始化被拒（R15 阻断，未关闭） | 0.6.1 上 AF05 初始化存在已知阻断，修复由 A07 进行中 | 不要绕过、不要手改 epoch；保留 `wizard.cmd --dry-run` 与 `doctor.cmd --explain` 输出上报，等修复后再验收 |
+| AF05 数据根初始化被拒 | 检查数据根版本和授权纪元状态 | 不要绕过、不要手改 epoch；保留 `wizard.cmd --dry-run` 与 `doctor.cmd --explain` 输出上报，等修复后再验收 |
 | `runtime_doctor.cmd` 退出 9 | 未声明数据根 | 设 `AGENTHUB_DATA_DIR` 或跑 `wizard.cmd` |
 | 资源页大量 `UNKNOWN` | 客户端未提供版本/额度 | 正常；看 `doctor.cmd` 的必检项 |
 | `agy` 相关失败 | 未安装/未登录官方 CLI | 安装登录，或设 `AGENTHUB_AGY_EXE` |

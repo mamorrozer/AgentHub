@@ -730,6 +730,9 @@ def _cancel_codex(run_id: str) -> dict[str, Any] | None:
             response = {"state": "UNKNOWN", "reason_code": "CANCEL_FAILED",
                         "detail": "%s: %s" % (type(exc).__name__, exc)}
         state = str(response.get("state") or response.get("status") or "").upper()
+        if response.get("reason_code") in {"PROCESS_EXIT_UNCONFIRMED", "OUTPUT_DRAIN_TIMEOUT"}:
+            # A PID check cannot establish that the broker finished draining.
+            return {**response, "run_id": run_id, "pid": pid}
         if state == "CANCELLED":
             tree_empty = not _pid_alive(int(pid), expected_creation_filetime=expected_ft) if pid else True
             return _confirmed(str(response.get("detail") or "bridge cancel"), tree_empty)
