@@ -448,7 +448,7 @@ def execute(job, pool, files, hidden, invoke=None):
         brief["fix_proof"] = ("新增测试须在原实现上因真实契约断言失败，在修复后通过。"
                               "保持原接口，不能靠编译或导入错误。")
         if job.get("language") != "python":
-            brief["fix_proof"] += ("用项目 EV_ASSERT_*，或断言不满足时输出 "
+            brief["fix_proof"] += ("新增测试优先紧凑表驱动，保留边界和反例，避免重复样板。用项目 EV_ASSERT_*，或断言不满足时输出 "
                                     "'[FAIL] " + fix + ":行号 expected 预期' 并返回 1。")
     if dispute:
         from .lean_dispute import repair

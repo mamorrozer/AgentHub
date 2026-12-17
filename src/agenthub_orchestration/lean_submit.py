@@ -338,6 +338,20 @@ def _inline_review(report, patch):
                                      and patch.count("\n") <= 100)
 
 
+def review_tail(report, changes):
+    """For short C++ fixes return the full verified review once, without repeat hunks."""
+    test = report.get("test_review", {})
+    path = test.get("path", "")
+    patch = report.get("production", "")
+    if (not report.get("patches_verified") or report.get("review_scope") != "full"
+            or not path.endswith(".cpp") or not patch.startswith("--- a/")
+            or not changes or len(changes) > 5600 or changes.count("\n") > 130
+            or not changes.startswith(patch + "--- a/" + path + "\n+++ b/" + path + "\n")):
+        return report
+    index = {k:v for k,v in test.items() if k != "snippet"}
+    return dict(report, review_tail=changes[len(patch):], test_review=index)
+
+
 def receipt(folder, summary):
     result = {k:summary[k] for k in ("status","attempts","repairs","reason","remaining") if k in summary}
     result["run"] = folder.name
@@ -520,7 +534,7 @@ def receipt(folder, summary):
     else:
         result["production"] = "see production.patch"
         result["review_dir"] = str(folder)
-    return result
+    return review_tail(result, changes)
 
 
 def finalize(folder):
