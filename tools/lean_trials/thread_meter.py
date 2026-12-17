@@ -12,9 +12,13 @@ def elapsed(start, end):
     return round((datetime.fromisoformat(end)-datetime.fromisoformat(start)).total_seconds()*1000)
 
 
-def extract(path):
+def extract(path, *, missing_end=False):
     lines = path.read_bytes().splitlines()
     aborted = any(json.loads(line)["payload"].get("type")=="turn_aborted" for line in lines)
+    if missing_end:
+        if any(json.loads(line)["payload"].get("type") in ("task_complete","turn_aborted") for line in lines):
+            raise ValueError("unexpected terminal event on incomplete archive")
+        aborted = True
     total = None if aborted else measure(lines)
     calls = starts = 0
     samples = []
@@ -23,6 +27,14 @@ def extract(path):
     for raw in lines:
         event = json.loads(raw)
         data = event["payload"]
+        if missing_end and event["type"]=="token_usage_record":
+            # Use the per-response record stream exclusively. The final call
+            # may have been written before its token_count mirror was emitted.
+            data=dict(type="token_count",info=dict(last_token_usage=data["usage"],
+                                                   total_token_usage=data["turn_token_usage"]))
+            finish=event["timestamp"]
+        elif missing_end and data.get("type")=="token_count":
+            continue
         if event["type"] == "turn_context":
             models.add(data.get("model"))
         kind = data.get("type")
@@ -63,6 +75,8 @@ def extract(path):
     if not aborted and not samples[-1].get("repeat") and samples[-1]["phase"]=="unknown":
         samples[-1]["phase"]="report"
     result = dict(interrupted=aborted,model=models.pop(),start=start,finish=finish,total=total,samples=samples)
+    if missing_end:
+        result["boundary"]="last_observed_usage_only"
     result["phases"] = reconcile(result)
     return result
 

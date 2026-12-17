@@ -46,7 +46,9 @@ def gather(root, sessions, prefix=""):
             for suffix in ("","_finish"):
                 session=threads.get(f"/root/{prefix}{name}_{arm}"+suffix)
                 if session:
-                    thread=extract(session)
+                    missing = (prefix=="d_" and arm=="w" and not suffix and
+                               (logs/"interruption.json").is_file())
+                    thread=extract(session,missing_end=missing)
                     thread["archive_sha256"]=digest(session)
                     segments.append(thread)
             timeline = [json.loads(line) for line in (logs/"timeline.jsonl").read_bytes().splitlines()]
@@ -70,6 +72,12 @@ def gather(root, sessions, prefix=""):
             if any(k not in case["baseline"] or (base/k).read_bytes()!=v.encode()
                    for k,v in job["inputs"].items()):
                 raise ValueError("unexpected worker input")
+            if prefix == "d_":
+                config = read(base/"private/gates.json")
+                local = {k:(base/k).read_bytes().decode() for k in config["files"]}
+                if (job["local_files"] != local or job["local_checks"] != config["checks"]
+                        or any(k.startswith("private/") for k in job["inputs"])):
+                    raise ValueError("private gate separation or identity mismatch")
             handoffs = []
             for file in sorted(logs.glob("apply-*.json")):
                 event = read(file)
@@ -77,7 +85,7 @@ def gather(root, sessions, prefix=""):
                 if "log" in check and digest(Path(check.pop("log")))!=check["sha256"]:
                     raise ValueError("apply log changed")
                 handoffs.append(event)
-            attempts = read(run/"attempts.json")
+            attempts = read(run/"attempts.json") if (run/"attempts.json").exists() else []
             totals = lean_meter.measure(run)
             for worker, attempt in zip(totals["workers"], attempts, strict=True):
                 worker.pop("ticket")
@@ -94,7 +102,10 @@ def gather(root, sessions, prefix=""):
             row.update(route=job["economy"],limit=req["limit"],worker=totals,handoffs=handoffs,
                        candidate=candidate,receipt={k:report.get(k) for k in
                         ("status","review_id","sum_seconds","repairs","attempts","fix_proof","review_scope")})
-    schema = "r19-paired-extended-1" if prefix=="c_" else "r19-paired-1"
+            if prefix == "d_":
+                row["receipt"]["passed_checks"] = report.get("passed_checks")
+                row["checksums"] = {p.name:digest(p) for p in run.glob("verify-*.json")}
+    schema = {"c_":"r19-paired-extended-1", "d_":"r19-paired-medium-1"}.get(prefix,"r19-paired-1")
     return dict(schema=schema,cases=cases,rows=rows)
 
 

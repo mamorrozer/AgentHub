@@ -1,0 +1,548 @@
+{
+  "b": {
+    "d": {
+      "plan": {
+        "tool_calls": 9,
+        "ms": 81638,
+        "uncached_plus_output": 3298,
+        "input_tokens": 193576,
+        "cached_input_tokens": 191259,
+        "output_tokens": 981,
+        "uncached_input": 2317
+      },
+      "locate": {
+        "tool_calls": 7,
+        "ms": 53010,
+        "uncached_plus_output": 4299,
+        "input_tokens": 154372,
+        "cached_input_tokens": 150484,
+        "output_tokens": 411,
+        "uncached_input": 3888
+      },
+      "implement": {
+        "tool_calls": 7,
+        "ms": 132919,
+        "uncached_plus_output": 7951,
+        "input_tokens": 165355,
+        "cached_input_tokens": 160360,
+        "output_tokens": 2956,
+        "uncached_input": 4995
+      },
+      "test": {
+        "tool_calls": 6,
+        "ms": 106119,
+        "uncached_plus_output": 5550,
+        "input_tokens": 142102,
+        "cached_input_tokens": 137642,
+        "output_tokens": 1090,
+        "uncached_input": 4460
+      },
+      "retest": {
+        "tool_calls": 4,
+        "ms": 40891,
+        "uncached_plus_output": 1911,
+        "input_tokens": 96393,
+        "cached_input_tokens": 94734,
+        "output_tokens": 252,
+        "uncached_input": 1659
+      },
+      "report": {
+        "tool_calls": 0,
+        "ms": 25980,
+        "uncached_plus_output": 1710,
+        "input_tokens": 146732,
+        "cached_input_tokens": 145478,
+        "output_tokens": 456,
+        "uncached_input": 1254
+      },
+      "repair": {
+        "tool_calls": 2,
+        "ms": 21565,
+        "uncached_plus_output": 1008,
+        "input_tokens": 48624,
+        "cached_input_tokens": 48118,
+        "output_tokens": 502,
+        "uncached_input": 506
+      },
+      "review": {
+        "tool_calls": 1,
+        "ms": 12508,
+        "uncached_plus_output": 1464,
+        "input_tokens": 23248,
+        "cached_input_tokens": 21866,
+        "output_tokens": 82,
+        "uncached_input": 1382
+      }
+    },
+    "w": {
+      "plan": {
+        "tool_calls": 15,
+        "ms": 291297,
+        "uncached_plus_output": 5016,
+        "input_tokens": 325780,
+        "cached_input_tokens": 322254,
+        "output_tokens": 1490,
+        "uncached_input": 3526
+      },
+      "review": {
+        "tool_calls": 8,
+        "ms": 176076,
+        "uncached_plus_output": 7041,
+        "input_tokens": 185691,
+        "cached_input_tokens": 179094,
+        "output_tokens": 444,
+        "uncached_input": 6597
+      },
+      "apply": {
+        "tool_calls": 4,
+        "ms": 95437,
+        "uncached_plus_output": 8905,
+        "input_tokens": 98688,
+        "cached_input_tokens": 90177,
+        "output_tokens": 394,
+        "uncached_input": 8511
+      },
+      "report": {
+        "tool_calls": 0,
+        "ms": 17783,
+        "uncached_plus_output": 1820,
+        "input_tokens": 151517,
+        "cached_input_tokens": 149878,
+        "output_tokens": 181,
+        "uncached_input": 1639
+      },
+      "unknown": {
+        "tool_calls": 9,
+        "ms": 124234,
+        "uncached_plus_output": 2531,
+        "input_tokens": 203132,
+        "cached_input_tokens": 200864,
+        "output_tokens": 263,
+        "uncached_input": 2268
+      },
+      "takeover": {
+        "tool_calls": 6,
+        "ms": 69373,
+        "uncached_plus_output": 3004,
+        "input_tokens": 147857,
+        "cached_input_tokens": 146093,
+        "output_tokens": 1240,
+        "uncached_input": 1764
+      },
+      "retest": {
+        "tool_calls": 3,
+        "ms": 28858,
+        "uncached_plus_output": 1064,
+        "input_tokens": 79975,
+        "cached_input_tokens": 79052,
+        "output_tokens": 141,
+        "uncached_input": 923
+      },
+      "repair": {
+        "tool_calls": 1,
+        "ms": 11799,
+        "uncached_plus_output": 751,
+        "input_tokens": 24586,
+        "cached_input_tokens": 24019,
+        "output_tokens": 184,
+        "uncached_input": 567
+      },
+      "implement": {
+        "tool_calls": 1,
+        "ms": 31905,
+        "uncached_plus_output": 218,
+        "input_tokens": 21835,
+        "cached_input_tokens": 21655,
+        "output_tokens": 38,
+        "uncached_input": 180
+      }
+    }
+  },
+  "c": {
+    "d": {
+      "locate": {
+        "tool_calls": 18,
+        "ms": 98423,
+        "uncached_plus_output": 28855,
+        "input_tokens": 362198,
+        "cached_input_tokens": 334669,
+        "output_tokens": 1326,
+        "uncached_input": 27529
+      },
+      "implement": {
+        "tool_calls": 9,
+        "ms": 134524,
+        "uncached_plus_output": 17279,
+        "input_tokens": 199511,
+        "cached_input_tokens": 187040,
+        "output_tokens": 4808,
+        "uncached_input": 12471
+      },
+      "test": {
+        "tool_calls": 8,
+        "ms": 138747,
+        "uncached_plus_output": 7316,
+        "input_tokens": 181772,
+        "cached_input_tokens": 175236,
+        "output_tokens": 780,
+        "uncached_input": 6536
+      },
+      "repair": {
+        "tool_calls": 12,
+        "ms": 95524,
+        "uncached_plus_output": 9726,
+        "input_tokens": 272649,
+        "cached_input_tokens": 265002,
+        "output_tokens": 2079,
+        "uncached_input": 7647
+      },
+      "retest": {
+        "tool_calls": 11,
+        "ms": 177063,
+        "uncached_plus_output": 3174,
+        "input_tokens": 258975,
+        "cached_input_tokens": 256317,
+        "output_tokens": 516,
+        "uncached_input": 2658
+      },
+      "report": {
+        "tool_calls": 0,
+        "ms": 36525,
+        "uncached_plus_output": 1767,
+        "input_tokens": 213562,
+        "cached_input_tokens": 212404,
+        "output_tokens": 609,
+        "uncached_input": 1158
+      }
+    },
+    "w": {
+      "plan": {
+        "tool_calls": 21,
+        "ms": 735153,
+        "uncached_plus_output": 7191,
+        "input_tokens": 423149,
+        "cached_input_tokens": 417302,
+        "output_tokens": 1344,
+        "uncached_input": 5847
+      },
+      "review": {
+        "tool_calls": 12,
+        "ms": 121037,
+        "uncached_plus_output": 14925,
+        "input_tokens": 259635,
+        "cached_input_tokens": 245480,
+        "output_tokens": 770,
+        "uncached_input": 14155
+      },
+      "apply": {
+        "tool_calls": 4,
+        "ms": 97837,
+        "uncached_plus_output": 6169,
+        "input_tokens": 91284,
+        "cached_input_tokens": 85607,
+        "output_tokens": 492,
+        "uncached_input": 5677
+      },
+      "retest": {
+        "tool_calls": 7,
+        "ms": 98116,
+        "uncached_plus_output": 2483,
+        "input_tokens": 169323,
+        "cached_input_tokens": 167194,
+        "output_tokens": 354,
+        "uncached_input": 2129
+      },
+      "report": {
+        "tool_calls": 0,
+        "ms": 38620,
+        "uncached_plus_output": 3061,
+        "input_tokens": 219743,
+        "cached_input_tokens": 217455,
+        "output_tokens": 773,
+        "uncached_input": 2288
+      },
+      "unknown": {
+        "tool_calls": 17,
+        "ms": 1509522,
+        "uncached_plus_output": 2377,
+        "input_tokens": 346119,
+        "cached_input_tokens": 344287,
+        "output_tokens": 545,
+        "uncached_input": 1832
+      },
+      "repair": {
+        "tool_calls": 13,
+        "ms": 115161,
+        "uncached_plus_output": 13693,
+        "input_tokens": 311965,
+        "cached_input_tokens": 300925,
+        "output_tokens": 2653,
+        "uncached_input": 11040
+      },
+      "takeover": {
+        "tool_calls": 6,
+        "ms": 36825,
+        "uncached_plus_output": 3770,
+        "input_tokens": 135022,
+        "cached_input_tokens": 131947,
+        "output_tokens": 695,
+        "uncached_input": 3075
+      }
+    }
+  },
+  "c_original": {
+    "d": {
+      "locate": {
+        "tool_calls": 14,
+        "ms": 78519,
+        "uncached_plus_output": 27399,
+        "input_tokens": 282470,
+        "cached_input_tokens": 256101,
+        "output_tokens": 1030,
+        "uncached_input": 26369
+      },
+      "implement": {
+        "tool_calls": 7,
+        "ms": 75059,
+        "uncached_plus_output": 9330,
+        "input_tokens": 153874,
+        "cached_input_tokens": 146917,
+        "output_tokens": 2373,
+        "uncached_input": 6957
+      },
+      "test": {
+        "tool_calls": 6,
+        "ms": 81123,
+        "uncached_plus_output": 4709,
+        "input_tokens": 133653,
+        "cached_input_tokens": 129605,
+        "output_tokens": 661,
+        "uncached_input": 4048
+      },
+      "repair": {
+        "tool_calls": 10,
+        "ms": 74654,
+        "uncached_plus_output": 8201,
+        "input_tokens": 223386,
+        "cached_input_tokens": 216889,
+        "output_tokens": 1704,
+        "uncached_input": 6497
+      },
+      "retest": {
+        "tool_calls": 9,
+        "ms": 126138,
+        "uncached_plus_output": 2625,
+        "input_tokens": 209290,
+        "cached_input_tokens": 207060,
+        "output_tokens": 395,
+        "uncached_input": 2230
+      },
+      "report": {
+        "tool_calls": 0,
+        "ms": 30021,
+        "uncached_plus_output": 1353,
+        "input_tokens": 163597,
+        "cached_input_tokens": 162725,
+        "output_tokens": 481,
+        "uncached_input": 872
+      }
+    },
+    "w": {
+      "plan": {
+        "tool_calls": 17,
+        "ms": 592856,
+        "uncached_plus_output": 5737,
+        "input_tokens": 342719,
+        "cached_input_tokens": 338027,
+        "output_tokens": 1045,
+        "uncached_input": 4692
+      },
+      "review": {
+        "tool_calls": 8,
+        "ms": 71087,
+        "uncached_plus_output": 11016,
+        "input_tokens": 174740,
+        "cached_input_tokens": 164249,
+        "output_tokens": 525,
+        "uncached_input": 10491
+      },
+      "apply": {
+        "tool_calls": 3,
+        "ms": 68042,
+        "uncached_plus_output": 1710,
+        "input_tokens": 66463,
+        "cached_input_tokens": 65114,
+        "output_tokens": 361,
+        "uncached_input": 1349
+      },
+      "retest": {
+        "tool_calls": 5,
+        "ms": 50476,
+        "uncached_plus_output": 1675,
+        "input_tokens": 116702,
+        "cached_input_tokens": 115288,
+        "output_tokens": 261,
+        "uncached_input": 1414
+      },
+      "report": {
+        "tool_calls": 0,
+        "ms": 24329,
+        "uncached_plus_output": 2335,
+        "input_tokens": 141835,
+        "cached_input_tokens": 140022,
+        "output_tokens": 522,
+        "uncached_input": 1813
+      },
+      "unknown": {
+        "tool_calls": 13,
+        "ms": 1031988,
+        "uncached_plus_output": 1840,
+        "input_tokens": 264599,
+        "cached_input_tokens": 263192,
+        "output_tokens": 433,
+        "uncached_input": 1407
+      },
+      "repair": {
+        "tool_calls": 6,
+        "ms": 57402,
+        "uncached_plus_output": 4853,
+        "input_tokens": 141329,
+        "cached_input_tokens": 138145,
+        "output_tokens": 1669,
+        "uncached_input": 3184
+      },
+      "takeover": {
+        "tool_calls": 5,
+        "ms": 30960,
+        "uncached_plus_output": 2396,
+        "input_tokens": 110372,
+        "cached_input_tokens": 108558,
+        "output_tokens": 582,
+        "uncached_input": 1814
+      }
+    }
+  },
+  "d": {
+    "d": {
+      "locate": {
+        "tool_calls": 6,
+        "ms": 31454,
+        "uncached_plus_output": 2288,
+        "input_tokens": 119739,
+        "cached_input_tokens": 117892,
+        "output_tokens": 441,
+        "uncached_input": 1847
+      },
+      "implement": {
+        "tool_calls": 3,
+        "ms": 39490,
+        "uncached_plus_output": 4478,
+        "input_tokens": 70405,
+        "cached_input_tokens": 67468,
+        "output_tokens": 1541,
+        "uncached_input": 2937
+      },
+      "test": {
+        "tool_calls": 7,
+        "ms": 90359,
+        "uncached_plus_output": 10007,
+        "input_tokens": 163074,
+        "cached_input_tokens": 155015,
+        "output_tokens": 1948,
+        "uncached_input": 8059
+      },
+      "retest": {
+        "tool_calls": 3,
+        "ms": 51701,
+        "uncached_plus_output": 1656,
+        "input_tokens": 72658,
+        "cached_input_tokens": 71202,
+        "output_tokens": 200,
+        "uncached_input": 1456
+      },
+      "report": {
+        "tool_calls": 0,
+        "ms": 11412,
+        "uncached_plus_output": 678,
+        "input_tokens": 73124,
+        "cached_input_tokens": 72649,
+        "output_tokens": 203,
+        "uncached_input": 475
+      }
+    },
+    "w": {
+      "plan": {
+        "tool_calls": 3,
+        "ms": 49625,
+        "uncached_plus_output": 1150,
+        "input_tokens": 59700,
+        "cached_input_tokens": 58946,
+        "output_tokens": 396,
+        "uncached_input": 754
+      },
+      "unknown": {
+        "tool_calls": 3,
+        "ms": 81246,
+        "uncached_plus_output": 1979,
+        "input_tokens": 60805,
+        "cached_input_tokens": 58946,
+        "output_tokens": 120,
+        "uncached_input": 1859
+      },
+      "repair": {
+        "tool_calls": 3,
+        "ms": 72382,
+        "uncached_plus_output": 6861,
+        "input_tokens": 71327,
+        "cached_input_tokens": 66127,
+        "output_tokens": 1661,
+        "uncached_input": 5200
+      },
+      "takeover": {
+        "tool_calls": 4,
+        "ms": 30475,
+        "uncached_plus_output": 3313,
+        "input_tokens": 82167,
+        "cached_input_tokens": 79736,
+        "output_tokens": 882,
+        "uncached_input": 2431
+      },
+      "retest": {
+        "tool_calls": 3,
+        "ms": 35633,
+        "uncached_plus_output": 1569,
+        "input_tokens": 71313,
+        "cached_input_tokens": 69888,
+        "output_tokens": 144,
+        "uncached_input": 1425
+      },
+      "report": {
+        "tool_calls": 0,
+        "ms": 16150,
+        "uncached_plus_output": 1142,
+        "input_tokens": 73281,
+        "cached_input_tokens": 72396,
+        "output_tokens": 257,
+        "uncached_input": 885
+      },
+      "review": {
+        "tool_calls": 2,
+        "ms": 11269,
+        "uncached_plus_output": 3577,
+        "input_tokens": 42664,
+        "cached_input_tokens": 39324,
+        "output_tokens": 237,
+        "uncached_input": 3340
+      },
+      "apply": {
+        "tool_calls": 1,
+        "ms": 12692,
+        "uncached_plus_output": 977,
+        "input_tokens": 23728,
+        "cached_input_tokens": 22806,
+        "output_tokens": 55,
+        "uncached_input": 922
+      }
+    }
+  }
+}

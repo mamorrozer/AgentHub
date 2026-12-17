@@ -12,11 +12,12 @@ def compare(root, raw):
     for name,case in raw["cases"].items():
         spec = case["brief"]
         src, test = spec["sources"][0], spec["test"]
+        production = [*spec["sources"], *spec.get("headers",[])]
         for arm, other in (("d","w"), ("w","d")):
             with tempfile.TemporaryDirectory(dir=root) as temp:
                 clone = Path(temp)/"project"
                 shutil.copytree(root/name/"base",clone)
-                for key, path in ((src,arm),(test,other)):
+                for key, path in [(k,arm) for k in production]+[(test,other)]:
                     source = root/name/path/key
                     if hashlib.sha256(source.read_bytes()).hexdigest()!=raw["rows"][name][path]["verified"][key]:
                         raise ValueError("candidate drift")
@@ -41,4 +42,5 @@ if __name__=="__main__":
     raw=json.loads(Path(sys.argv[2]).read_bytes())
     rows=list(compare(Path(sys.argv[1]).resolve(),raw))
     print(json.dumps(rows,indent=2))
-    sys.exit(int(len(rows)!=(16 if raw["schema"]=="r19-paired-extended-1" else 12) or any(row["code"] for row in rows)))
+    expected={"r19-paired-extended-1":16,"r19-paired-medium-1":6,"r19-paired-1":12}
+    sys.exit(int(len(rows)!=expected[raw["schema"]] or any(row["code"] for row in rows)))

@@ -1,0 +1,2076 @@
+{
+  "schema": "r19-paired-medium-1",
+  "cases": {
+    "events": {
+      "symbol": "measure and windows",
+      "level": "medium",
+      "brief": {
+        "goal": "Handle duplicate Codex token_count refresh events consistently across lean_compare.measure and lean_counters.windows. Parse standard JSON whitespace including spaced separators in both functions and count response_item tool calls in measure. For consecutive usage observations with identical three cumulative counters and identical last counters count once (keep first time even across windows), ignore unrelated events between. Same cumulative but different last is ValueError in measure. In windows skip conflicting repeats, do not deduplicate rows lacking totals, preserve legacy last-only input. Counter triples must be exact nonnegative ints with cached<=input; measure rejects invalid total/last with ValueError; windows skips invalid rows (including supplied malformed totals). Preserve interfaces, existing grouping/time limits and other behavior. Add regression tests for both.",
+        "sources": [
+          "src/lean_compare.py",
+          "src/lean_counters.py"
+        ],
+        "regression": "tests/test_public.py",
+        "test": "tests/test_new.py"
+      },
+      "oracle": "5260d2e9895deca68564b8e6b7938e5e64bbfc217a38da9413cc9b3fd5c180f7",
+      "baseline": {
+        "brief.json": "c7846426ca8881c1419017502a820130d12b65f38ce6ae7113c88eb3168dc518",
+        "private/gates.json": "e57e30e6c6530f37b7a0294cf6b25d13f2e5937a162b41194ac0268ed9e23fd1",
+        "private/local.py": "15db43783b675672c9c82613956ea84a3c3b0cf532fc2eda4e1f1fbc5b2c15f9",
+        "private/oracle.py": "5260d2e9895deca68564b8e6b7938e5e64bbfc217a38da9413cc9b3fd5c180f7",
+        "src/lean_compare.py": "60acf8ab4e49fef6a4e6b2ea880a11202ff210eba0acd502b850ccbfab69f024",
+        "src/lean_counters.py": "8a97d1df2cbdeb27908009721b4499c7a9bbbc0d73d4694131e4742df587e0e2",
+        "tests/test_public.py": "e9d6209e2d9dcd9a15686717d845a4dd14a1c8ecee7ca0dfbf9241530d0f8cdd"
+      }
+    },
+    "frame": {
+      "symbol": "Frame::is_valid and MockEdgeDetector::infer",
+      "level": "medium",
+      "brief": {
+        "goal": "Unify frame validation: make Frame::is_valid the single source of truth and use it in MockEdgeDetector::infer instead of duplicating layout checks. Positive dimensions. RGB888/BGR888 stride >= 3*width; NV12 stride >= width rounded up to even (odd stride itself OK), height + ceil(height/2) full rows. Require full padded rows, allow trailing bytes. Reject unknown formats, nonpositive stride, overflow and short buffers without allocations. Preserve noexcept, APIs, valid bright detection and other behavior. Add independent regression tests.",
+        "headers": [
+          "include/edge_vision/types.hpp"
+        ],
+        "sources": [
+          "src/inference_engine.cpp"
+        ],
+        "regression": "tests/test_public.cpp",
+        "test": "tests/test_new.cpp"
+      },
+      "oracle": "c6d9a46c6e7dd1523b40c0066a91d997f8ef5fecd1df8635263be71c1e4cb5ff",
+      "baseline": {
+        "brief.json": "1ee9bc8d01ea78c8f05a1c53be39d9f6a3df8d1ff0876008e09eaf5267e0a2c9",
+        "CMakeLists.txt": "22d0890327917033866934f07096a248e1662839f8f5d2fad2d3ac9d089581bd",
+        "private/gates.json": "0ebd65eaab7ef1cc002e30cd55ce552a358404cd5ac56ce593ccd6e29e210f94",
+        "private/local.py": "678bd4b22421f353fc985b410c4a37c1fd7fd2031aa07ce81a682736ee068fc1",
+        "private/oracle.cpp": "c6d9a46c6e7dd1523b40c0066a91d997f8ef5fecd1df8635263be71c1e4cb5ff",
+        "src/inference_engine.cpp": "35f871b4f95235d936543b63a2c696fd0aaf3598207426718b24b6136d6e62e4",
+        "src/main.cpp": "dc6a42f437826b068c1963c73e5688199fc040ce2c3fc05a605d612a433036a9",
+        "src/pipeline.cpp": "6178e6b16b7f23a260844fd02e800cfd8ffc845610d829b07cc277d73b88dce4",
+        "src/rtsp_source.cpp": "a041e796d9c045ce27efda7e80aa2fdc1a18a48309538bd6f549438d4dcecaf0",
+        "tests/test_edge_vision.cpp": "91efb3ea1b79e2387152c05ea409b668dc9e2a2d667655433834491bfcc1fb06",
+        "tests/test_public.cpp": "8d347afad4d098d92981e1f5be16f43b1073807b17c69e79ef16cb43b2204234",
+        "include/edge_vision/inference_engine.hpp": "caac39a43e5ed70d0c1bb97127690ab97f9eb002cabe97c5eb43546e137450d7",
+        "include/edge_vision/pipeline.hpp": "90c298b6492bd4a2798eaf0114648cb9c5365f6b4a280c1fe27c1938a2804bb4",
+        "include/edge_vision/ring_buffer.hpp": "9542e3b781bba6843dee32acae82ad6b3ae1023fde2553188c3aabdb0c6a557e",
+        "include/edge_vision/rtsp_source.hpp": "8bd949bb7df5cc34029e43de52cff96bd92f4c7eead6ad19ad888603183a1a8c",
+        "include/edge_vision/types.hpp": "69b7d01ec0521737af56f1101534d1084c7b10d86e09a6264354dd7bd5807416"
+      }
+    },
+    "letter": {
+      "symbol": "compute_letterbox",
+      "level": "medium",
+      "brief": {
+        "goal": "Fix compute_letterbox for all positive signed 32-bit dimensions. Choose exact minimum scale ratio and compute scaled dimensions rounded to nearest, ties up, using exact integer arithmetic without overflow or out-of-range conversions. Center padding floor of remaining pixels/2. Keep public float scale close to exact ratio (relative error <= 2e-7), dimensions unchanged, invalid dimensions return all-zero params. Preserve other behavior and APIs. Add compact independent regression tests including large and rounding boundaries.",
+        "sources": [
+          "src/inference_engine.cpp"
+        ],
+        "regression": "tests/test_public.cpp",
+        "test": "tests/test_new.cpp"
+      },
+      "oracle": "115c876574de8a110c5fd9f220242c4524b0c7e6e9a095c50f294a081fbaeb6f",
+      "baseline": {
+        "brief.json": "7f8a4d97e39985fa62f33a405e6b6d3f97e9097b404baf3deaee88e4345279a0",
+        "CMakeLists.txt": "22d0890327917033866934f07096a248e1662839f8f5d2fad2d3ac9d089581bd",
+        "private/gates.json": "7cfdc7fb6d5e566c3020d8adc83760a4ea3f8248c4fb49870a7273988b080584",
+        "private/local.py": "678bd4b22421f353fc985b410c4a37c1fd7fd2031aa07ce81a682736ee068fc1",
+        "private/oracle.cpp": "115c876574de8a110c5fd9f220242c4524b0c7e6e9a095c50f294a081fbaeb6f",
+        "src/inference_engine.cpp": "35f871b4f95235d936543b63a2c696fd0aaf3598207426718b24b6136d6e62e4",
+        "src/main.cpp": "dc6a42f437826b068c1963c73e5688199fc040ce2c3fc05a605d612a433036a9",
+        "src/pipeline.cpp": "6178e6b16b7f23a260844fd02e800cfd8ffc845610d829b07cc277d73b88dce4",
+        "src/rtsp_source.cpp": "a041e796d9c045ce27efda7e80aa2fdc1a18a48309538bd6f549438d4dcecaf0",
+        "tests/test_edge_vision.cpp": "91efb3ea1b79e2387152c05ea409b668dc9e2a2d667655433834491bfcc1fb06",
+        "tests/test_public.cpp": "38d3c3056a59e5d094620ca02186986bd86748b4ad9482235f5505569f87541f",
+        "include/edge_vision/inference_engine.hpp": "caac39a43e5ed70d0c1bb97127690ab97f9eb002cabe97c5eb43546e137450d7",
+        "include/edge_vision/pipeline.hpp": "90c298b6492bd4a2798eaf0114648cb9c5365f6b4a280c1fe27c1938a2804bb4",
+        "include/edge_vision/ring_buffer.hpp": "9542e3b781bba6843dee32acae82ad6b3ae1023fde2553188c3aabdb0c6a557e",
+        "include/edge_vision/rtsp_source.hpp": "8bd949bb7df5cc34029e43de52cff96bd92f4c7eead6ad19ad888603183a1a8c",
+        "include/edge_vision/types.hpp": "69b7d01ec0521737af56f1101534d1084c7b10d86e09a6264354dd7bd5807416"
+      }
+    }
+  },
+  "rows": {
+    "events": {
+      "d": {
+        "segments": [
+          {
+            "interrupted": false,
+            "model": "gpt-6.3-astra",
+            "start": "2026-12-17T08:13:02.911Z",
+            "finish": "2026-12-17T08:13:56.628Z",
+            "total": {
+              "input_tokens": 131173,
+              "cached_input_tokens": 127146,
+              "output_tokens": 1717,
+              "seconds": 53.718,
+              "samples": 6,
+              "tool_calls": 5,
+              "uncached_input": 4027,
+              "uncached_plus_output": 5744,
+              "first_uncached_input": 161
+            },
+            "samples": [
+              {
+                "phase": "locate",
+                "ms": 6570,
+                "last": {
+                  "input_tokens": 19803,
+                  "cached_input_tokens": 19642,
+                  "output_tokens": 98
+                },
+                "cumulative": {
+                  "input_tokens": 19803,
+                  "cached_input_tokens": 19642,
+                  "output_tokens": 98
+                }
+              },
+              {
+                "phase": "locate",
+                "ms": 3604,
+                "last": {
+                  "input_tokens": 20122,
+                  "cached_input_tokens": 19642,
+                  "output_tokens": 44
+                },
+                "cumulative": {
+                  "input_tokens": 39925,
+                  "cached_input_tokens": 39284,
+                  "output_tokens": 142
+                }
+              },
+              {
+                "phase": "implement",
+                "ms": 18704,
+                "last": {
+                  "input_tokens": 21815,
+                  "cached_input_tokens": 20119,
+                  "output_tokens": 809
+                },
+                "cumulative": {
+                  "input_tokens": 61740,
+                  "cached_input_tokens": 59403,
+                  "output_tokens": 951
+                }
+              },
+              {
+                "phase": "test",
+                "ms": 15473,
+                "last": {
+                  "input_tokens": 22647,
+                  "cached_input_tokens": 21812,
+                  "output_tokens": 603
+                },
+                "cumulative": {
+                  "input_tokens": 84387,
+                  "cached_input_tokens": 81215,
+                  "output_tokens": 1554
+                }
+              },
+              {
+                "phase": "retest",
+                "ms": 5753,
+                "last": {
+                  "input_tokens": 23290,
+                  "cached_input_tokens": 22644,
+                  "output_tokens": 101
+                },
+                "cumulative": {
+                  "input_tokens": 107677,
+                  "cached_input_tokens": 103859,
+                  "output_tokens": 1655
+                }
+              },
+              {
+                "phase": "report",
+                "ms": 3589,
+                "last": {
+                  "input_tokens": 23496,
+                  "cached_input_tokens": 23287,
+                  "output_tokens": 62
+                },
+                "cumulative": {
+                  "input_tokens": 131173,
+                  "cached_input_tokens": 127146,
+                  "output_tokens": 1717
+                }
+              }
+            ],
+            "phases": {
+              "plan": null,
+              "locate": {
+                "ms": 10174,
+                "uncached_plus_output": 783,
+                "input_tokens": 39925,
+                "cached_input_tokens": 39284,
+                "output_tokens": 142
+              },
+              "implement": {
+                "ms": 18704,
+                "uncached_plus_output": 2505,
+                "input_tokens": 21815,
+                "cached_input_tokens": 20119,
+                "output_tokens": 809
+              },
+              "test": {
+                "ms": 15473,
+                "uncached_plus_output": 1438,
+                "input_tokens": 22647,
+                "cached_input_tokens": 21812,
+                "output_tokens": 603
+              },
+              "review": null,
+              "repair": null,
+              "takeover": null,
+              "apply": null,
+              "retest": {
+                "ms": 5753,
+                "uncached_plus_output": 747,
+                "input_tokens": 23290,
+                "cached_input_tokens": 22644,
+                "output_tokens": 101
+              },
+              "report": {
+                "ms": 3589,
+                "uncached_plus_output": 271,
+                "input_tokens": 23496,
+                "cached_input_tokens": 23287,
+                "output_tokens": 62
+              },
+              "unknown": null
+            },
+            "archive_sha256": "fa658095e9e18da977badd650812eb5e9df5e4aec2d8700bdaa1220a6a7a303a"
+          }
+        ],
+        "timeline": [
+          {
+            "tag": "hidden",
+            "code": 0,
+            "start": 1797495226.6493278,
+            "end": 1797495226.7330534
+          },
+          {
+            "tag": "red",
+            "code": 1,
+            "start": 1797495226.7481644,
+            "end": 1797495226.8514998
+          },
+          {
+            "tag": "public",
+            "code": 0,
+            "start": 1797495226.8676636,
+            "end": 1797495226.96948
+          },
+          {
+            "tag": "new",
+            "code": 0,
+            "start": 1797495226.9832327,
+            "end": 1797495227.0894327
+          },
+          {
+            "tag": "hidden",
+            "code": 0,
+            "start": 1797495232.4204435,
+            "end": 1797495232.5033596
+          },
+          {
+            "tag": "red",
+            "code": 1,
+            "start": 1797495232.515718,
+            "end": 1797495232.6256804
+          },
+          {
+            "tag": "public",
+            "code": 0,
+            "start": 1797495232.6394358,
+            "end": 1797495232.738004
+          },
+          {
+            "tag": "new",
+            "code": 0,
+            "start": 1797495232.7589235,
+            "end": 1797495232.861312
+          }
+        ],
+        "verified": {
+          "src/lean_compare.py": "0a668e90e79bd151a2bedd18923003660581bf1dbae62729c66f2507eedd1769",
+          "src/lean_counters.py": "714bcd2b18ec9cbfc263ec51c6f533dab001ad468397eb34d001f391780bea03",
+          "tests/test_new.py": "b0dd0a5308943504a28e1f0e548e6aa1b34c6c4bf50ed296cf654ae169e5dfc6"
+        },
+        "logs": {
+          "hidden-1797495226732036600.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "hidden-1797495232502280000.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "new-1797495227087994900.log": "46a59d823d772c3809446eba836399e2612ba33924b6c71abe8e15b736b8f4b7",
+          "new-1797495232860311900.log": "46a59d823d772c3809446eba836399e2612ba33924b6c71abe8e15b736b8f4b7",
+          "public-1797495226968350900.log": "1a52ff93b2b7c8bc576900f70c9062f5baedb573cf55507ec33070c999cd9b12",
+          "public-1797495232736964300.log": "1a52ff93b2b7c8bc576900f70c9062f5baedb573cf55507ec33070c999cd9b12",
+          "red-1797495226850404800.log": "2d3df9913b1a2171573d47d24816eacb3651b32986f6c1b80a298f0de2e1b6b6",
+          "red-1797495232622638800.log": "03aef0b86100ccc4b694dd8cf8d2c4e633b699193fac6c82af9383ae2a8cf3b9"
+        }
+      },
+      "w": {
+        "segments": [
+          {
+            "interrupted": true,
+            "model": "gpt-6.3-astra",
+            "start": "2026-12-17T08:16:11.055Z",
+            "finish": "2026-12-17T08:16:52.213Z",
+            "total": {
+              "input_tokens": 40194,
+              "cached_input_tokens": 39284,
+              "output_tokens": 192,
+              "seconds": 41.158,
+              "samples": 2,
+              "tool_calls": 2,
+              "uncached_input": 910,
+              "uncached_plus_output": 1102,
+              "first_uncached_input": 254
+            },
+            "samples": [
+              {
+                "phase": "plan",
+                "ms": 6589,
+                "last": {
+                  "input_tokens": 19896,
+                  "cached_input_tokens": 19642,
+                  "output_tokens": 164
+                },
+                "cumulative": {
+                  "input_tokens": 19896,
+                  "cached_input_tokens": 19642,
+                  "output_tokens": 164
+                }
+              },
+              {
+                "phase": "unknown",
+                "ms": 34569,
+                "last": {
+                  "input_tokens": 20298,
+                  "cached_input_tokens": 19642,
+                  "output_tokens": 28
+                },
+                "cumulative": {
+                  "input_tokens": 40194,
+                  "cached_input_tokens": 39284,
+                  "output_tokens": 192
+                }
+              }
+            ],
+            "boundary": "last_observed_usage_only",
+            "phases": {
+              "plan": {
+                "ms": 6589,
+                "uncached_plus_output": 418,
+                "input_tokens": 19896,
+                "cached_input_tokens": 19642,
+                "output_tokens": 164
+              },
+              "locate": null,
+              "implement": null,
+              "test": null,
+              "review": null,
+              "repair": null,
+              "takeover": null,
+              "apply": null,
+              "retest": null,
+              "report": null,
+              "unknown": {
+                "ms": 34569,
+                "uncached_plus_output": 684,
+                "input_tokens": 20298,
+                "cached_input_tokens": 19642,
+                "output_tokens": 28
+              }
+            },
+            "archive_sha256": "922e54b62dbe35398ca8e3aa5e4e3de53f95351ebf152915bad1360d96d42613"
+          },
+          {
+            "interrupted": false,
+            "model": "gpt-6.3-astra",
+            "start": "2026-12-17T08:20:30.161Z",
+            "finish": "2026-12-17T08:21:24.499Z",
+            "total": {
+              "input_tokens": 131541,
+              "cached_input_tokens": 127429,
+              "output_tokens": 1650,
+              "seconds": 54.34,
+              "samples": 6,
+              "tool_calls": 5,
+              "uncached_input": 4112,
+              "uncached_plus_output": 5762,
+              "first_uncached_input": 166
+            },
+            "samples": [
+              {
+                "phase": "takeover",
+                "ms": 5632,
+                "last": {
+                  "input_tokens": 19828,
+                  "cached_input_tokens": 19662,
+                  "output_tokens": 108
+                },
+                "cumulative": {
+                  "input_tokens": 19828,
+                  "cached_input_tokens": 19662,
+                  "output_tokens": 108
+                }
+              },
+              {
+                "phase": "takeover",
+                "ms": 4614,
+                "last": {
+                  "input_tokens": 20148,
+                  "cached_input_tokens": 19662,
+                  "output_tokens": 48
+                },
+                "cumulative": {
+                  "input_tokens": 39976,
+                  "cached_input_tokens": 39324,
+                  "output_tokens": 156
+                }
+              },
+              {
+                "phase": "takeover",
+                "ms": 16057,
+                "last": {
+                  "input_tokens": 21845,
+                  "cached_input_tokens": 20145,
+                  "output_tokens": 661
+                },
+                "cumulative": {
+                  "input_tokens": 61821,
+                  "cached_input_tokens": 59469,
+                  "output_tokens": 817
+                }
+              },
+              {
+                "phase": "repair",
+                "ms": 17822,
+                "last": {
+                  "input_tokens": 22706,
+                  "cached_input_tokens": 21842,
+                  "output_tokens": 672
+                },
+                "cumulative": {
+                  "input_tokens": 84527,
+                  "cached_input_tokens": 81311,
+                  "output_tokens": 1489
+                }
+              },
+              {
+                "phase": "retest",
+                "ms": 5009,
+                "last": {
+                  "input_tokens": 23418,
+                  "cached_input_tokens": 22703,
+                  "output_tokens": 68
+                },
+                "cumulative": {
+                  "input_tokens": 107945,
+                  "cached_input_tokens": 104014,
+                  "output_tokens": 1557
+                }
+              },
+              {
+                "phase": "report",
+                "ms": 5181,
+                "last": {
+                  "input_tokens": 23596,
+                  "cached_input_tokens": 23415,
+                  "output_tokens": 93
+                },
+                "cumulative": {
+                  "input_tokens": 131541,
+                  "cached_input_tokens": 127429,
+                  "output_tokens": 1650
+                }
+              }
+            ],
+            "phases": {
+              "plan": null,
+              "locate": null,
+              "implement": null,
+              "test": null,
+              "review": null,
+              "repair": {
+                "ms": 17822,
+                "uncached_plus_output": 1536,
+                "input_tokens": 22706,
+                "cached_input_tokens": 21842,
+                "output_tokens": 672
+              },
+              "takeover": {
+                "ms": 26303,
+                "uncached_plus_output": 3169,
+                "input_tokens": 61821,
+                "cached_input_tokens": 59469,
+                "output_tokens": 817
+              },
+              "apply": null,
+              "retest": {
+                "ms": 5009,
+                "uncached_plus_output": 783,
+                "input_tokens": 23418,
+                "cached_input_tokens": 22703,
+                "output_tokens": 68
+              },
+              "report": {
+                "ms": 5181,
+                "uncached_plus_output": 274,
+                "input_tokens": 23596,
+                "cached_input_tokens": 23415,
+                "output_tokens": 93
+              },
+              "unknown": null
+            },
+            "archive_sha256": "43a71c80ae50e1da4102437a7847d1891689cd30bd6d1b47942bbcfccc643007"
+          }
+        ],
+        "timeline": [
+          {
+            "tag": "hidden",
+            "code": 0,
+            "start": 1797495673.5880203,
+            "end": 1797495673.6947565
+          },
+          {
+            "tag": "red",
+            "code": 1,
+            "start": 1797495673.712624,
+            "end": 1797495673.8402412
+          },
+          {
+            "tag": "public",
+            "code": 0,
+            "start": 1797495673.856378,
+            "end": 1797495673.968898
+          },
+          {
+            "tag": "new",
+            "code": 0,
+            "start": 1797495673.989992,
+            "end": 1797495674.1050696
+          },
+          {
+            "tag": "hidden",
+            "code": 0,
+            "start": 1797495678.595964,
+            "end": 1797495678.7077951
+          },
+          {
+            "tag": "red",
+            "code": 1,
+            "start": 1797495678.723086,
+            "end": 1797495678.8444097
+          },
+          {
+            "tag": "public",
+            "code": 0,
+            "start": 1797495678.860995,
+            "end": 1797495678.967399
+          },
+          {
+            "tag": "new",
+            "code": 0,
+            "start": 1797495678.9820743,
+            "end": 1797495679.1141787
+          }
+        ],
+        "verified": {
+          "src/lean_compare.py": "00b0d3815051c1213aa02fd2e67364031e9b2daf50359cc30d213de2694689ff",
+          "src/lean_counters.py": "9753257ff7d1094ba9d1a82c0a35ac13f9127f888fd34a7bfdd7c7c42062afe6",
+          "tests/test_new.py": "9e856316b3868dfcf39bf23c931647c997dc7f5f504e851e5120b756ea99aa2a"
+        },
+        "logs": {
+          "hidden-1797495673693173900.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "hidden-1797495678705795700.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "new-1797495674103445100.log": "4a203f958ef9d765ff1f89816631e1bdf553b4acf1d56449f1d10ad92bb46ff3",
+          "new-1797495679113178600.log": "351f929ed84aacafade91b6fd67dc7be9217ffaea2ca9d1c9d59bd385ba30fb6",
+          "public-1797495673967389900.log": "1a52ff93b2b7c8bc576900f70c9062f5baedb573cf55507ec33070c999cd9b12",
+          "public-1797495678966402100.log": "1a52ff93b2b7c8bc576900f70c9062f5baedb573cf55507ec33070c999cd9b12",
+          "red-1797495673838240700.log": "9646cee352aa17566bbccb0a81c4226f13e2d0e8bb8d818d4ffd5d13f17ea8a0",
+          "red-1797495678842310800.log": "32ffad94ef07d29440ea66e8c06221159974d29fa52d2b41d146842d156bf873"
+        },
+        "route": {
+          "available": 0,
+          "basis": "fallback",
+          "family": "general",
+          "fix_proof": "ASSERTION_TO_PASS",
+          "reason": "no accepted comparison",
+          "route": "SINGLE",
+          "samples": 0,
+          "scope": "py-multi",
+          "selected": "SINGLE",
+          "selection": "manual",
+          "shadow": {
+            "reason": "no additional signal",
+            "route": "SINGLE"
+          },
+          "stage": "candidate"
+        },
+        "limit": 2,
+        "worker": {
+          "run_id": "run-0bvqds5n",
+          "status": "NO_SUMMARY",
+          "accepted": false,
+          "planning": {
+            "input_tokens": null,
+            "output_tokens": null,
+            "cost": null
+          },
+          "acceptance": {
+            "input_tokens": null,
+            "output_tokens": null,
+            "cost": null
+          },
+          "summary_tokens": null,
+          "attempts_complete": false,
+          "workers": [
+            {
+              "route": "doubao/person-deepseek-v4-1-flash-261017",
+              "status": "started",
+              "input_tokens": null,
+              "output_tokens": null,
+              "cost": null,
+              "role": "complex",
+              "round": 0,
+              "seconds": null,
+              "queue_seconds": 0.0,
+              "tools": null
+            }
+          ],
+          "worker_tokens": null,
+          "total_tokens": null,
+          "currency": null,
+          "total_cost": null,
+          "cost_per_success": null
+        },
+        "handoffs": [],
+        "candidate": null,
+        "receipt": {
+          "status": "UNKNOWN",
+          "review_id": null,
+          "sum_seconds": null,
+          "repairs": null,
+          "attempts": null,
+          "fix_proof": null,
+          "review_scope": null,
+          "passed_checks": null
+        },
+        "checksums": {}
+      }
+    },
+    "frame": {
+      "d": {
+        "segments": [
+          {
+            "interrupted": false,
+            "model": "gpt-6.3-astra",
+            "start": "2026-12-17T08:13:08.682Z",
+            "finish": "2026-12-17T08:14:33.125Z",
+            "total": {
+              "input_tokens": 189864,
+              "cached_input_tokens": 183465,
+              "output_tokens": 1438,
+              "seconds": 84.445,
+              "samples": 8,
+              "tool_calls": 7,
+              "uncached_input": 6399,
+              "uncached_plus_output": 7837,
+              "first_uncached_input": 166
+            },
+            "samples": [
+              {
+                "phase": "locate",
+                "ms": 5882,
+                "last": {
+                  "input_tokens": 19808,
+                  "cached_input_tokens": 19642,
+                  "output_tokens": 102
+                },
+                "cumulative": {
+                  "input_tokens": 19808,
+                  "cached_input_tokens": 19642,
+                  "output_tokens": 102
+                }
+              },
+              {
+                "phase": "locate",
+                "ms": 4463,
+                "last": {
+                  "input_tokens": 20107,
+                  "cached_input_tokens": 19642,
+                  "output_tokens": 45
+                },
+                "cumulative": {
+                  "input_tokens": 39915,
+                  "cached_input_tokens": 39284,
+                  "output_tokens": 147
+                }
+              },
+              {
+                "phase": "test",
+                "ms": 26636,
+                "last": {
+                  "input_tokens": 23863,
+                  "cached_input_tokens": 20104,
+                  "output_tokens": 694
+                },
+                "cumulative": {
+                  "input_tokens": 63778,
+                  "cached_input_tokens": 59388,
+                  "output_tokens": 841
+                }
+              },
+              {
+                "phase": "test",
+                "ms": 7518,
+                "last": {
+                  "input_tokens": 24598,
+                  "cached_input_tokens": 23860,
+                  "output_tokens": 36
+                },
+                "cumulative": {
+                  "input_tokens": 88376,
+                  "cached_input_tokens": 83248,
+                  "output_tokens": 877
+                }
+              },
+              {
+                "phase": "test",
+                "ms": 3917,
+                "last": {
+                  "input_tokens": 24689,
+                  "cached_input_tokens": 24579,
+                  "output_tokens": 42
+                },
+                "cumulative": {
+                  "input_tokens": 113065,
+                  "cached_input_tokens": 107827,
+                  "output_tokens": 919
+                }
+              },
+              {
+                "phase": "implement",
+                "ms": 10549,
+                "last": {
+                  "input_tokens": 25272,
+                  "cached_input_tokens": 24686,
+                  "output_tokens": 404
+                },
+                "cumulative": {
+                  "input_tokens": 138337,
+                  "cached_input_tokens": 132513,
+                  "output_tokens": 1323
+                }
+              },
+              {
+                "phase": "retest",
+                "ms": 22109,
+                "last": {
+                  "input_tokens": 25699,
+                  "cached_input_tokens": 25256,
+                  "output_tokens": 49
+                },
+                "cumulative": {
+                  "input_tokens": 164036,
+                  "cached_input_tokens": 157769,
+                  "output_tokens": 1372
+                }
+              },
+              {
+                "phase": "report",
+                "ms": 3345,
+                "last": {
+                  "input_tokens": 25828,
+                  "cached_input_tokens": 25696,
+                  "output_tokens": 66
+                },
+                "cumulative": {
+                  "input_tokens": 189864,
+                  "cached_input_tokens": 183465,
+                  "output_tokens": 1438
+                }
+              }
+            ],
+            "phases": {
+              "plan": null,
+              "locate": {
+                "ms": 10345,
+                "uncached_plus_output": 778,
+                "input_tokens": 39915,
+                "cached_input_tokens": 39284,
+                "output_tokens": 147
+              },
+              "implement": {
+                "ms": 10549,
+                "uncached_plus_output": 990,
+                "input_tokens": 25272,
+                "cached_input_tokens": 24686,
+                "output_tokens": 404
+              },
+              "test": {
+                "ms": 38071,
+                "uncached_plus_output": 5379,
+                "input_tokens": 73150,
+                "cached_input_tokens": 68543,
+                "output_tokens": 772
+              },
+              "review": null,
+              "repair": null,
+              "takeover": null,
+              "apply": null,
+              "retest": {
+                "ms": 22109,
+                "uncached_plus_output": 492,
+                "input_tokens": 25699,
+                "cached_input_tokens": 25256,
+                "output_tokens": 49
+              },
+              "report": {
+                "ms": 3345,
+                "uncached_plus_output": 198,
+                "input_tokens": 25828,
+                "cached_input_tokens": 25696,
+                "output_tokens": 66
+              },
+              "unknown": null
+            },
+            "archive_sha256": "fcd225b8f333cc2f61a025be62e8a42fae79ad22f769fe683ec861185c99369b"
+          }
+        ],
+        "timeline": [
+          {
+            "tag": "hidden-build",
+            "code": 0,
+            "start": 1797495216.1259787,
+            "end": 1797495220.197757
+          },
+          {
+            "tag": "hidden",
+            "code": 22,
+            "start": 1797495220.197757,
+            "end": 1797495220.4516897
+          },
+          {
+            "tag": "red-build",
+            "code": 0,
+            "start": 1797495220.4828608,
+            "end": 1797495222.3156834
+          },
+          {
+            "tag": "red",
+            "code": 1,
+            "start": 1797495222.3156834,
+            "end": 1797495222.5331495
+          },
+          {
+            "tag": "project-build",
+            "code": 0,
+            "start": 1797495222.5544078,
+            "end": 1797495232.8655748
+          },
+          {
+            "tag": "public-build",
+            "code": 0,
+            "start": 1797495232.9004164,
+            "end": 1797495234.6324472
+          },
+          {
+            "tag": "public",
+            "code": 0,
+            "start": 1797495234.6324472,
+            "end": 1797495234.8620188
+          },
+          {
+            "tag": "new-build",
+            "code": 0,
+            "start": 1797495234.885142,
+            "end": 1797495236.7313688
+          },
+          {
+            "tag": "new",
+            "code": 1,
+            "start": 1797495236.7313688,
+            "end": 1797495236.9533012
+          },
+          {
+            "tag": "hidden-build",
+            "code": 0,
+            "start": 1797495251.0163956,
+            "end": 1797495252.7793736
+          },
+          {
+            "tag": "hidden",
+            "code": 0,
+            "start": 1797495252.7793736,
+            "end": 1797495253.0407062
+          },
+          {
+            "tag": "red-build",
+            "code": 0,
+            "start": 1797495253.0618122,
+            "end": 1797495254.8225183
+          },
+          {
+            "tag": "red",
+            "code": 1,
+            "start": 1797495254.8225183,
+            "end": 1797495255.047486
+          },
+          {
+            "tag": "project-build",
+            "code": 0,
+            "start": 1797495255.0705838,
+            "end": 1797495265.3113456
+          },
+          {
+            "tag": "public-build",
+            "code": 0,
+            "start": 1797495265.3509383,
+            "end": 1797495267.13643
+          },
+          {
+            "tag": "public",
+            "code": 0,
+            "start": 1797495267.13643,
+            "end": 1797495267.3596563
+          },
+          {
+            "tag": "new-build",
+            "code": 0,
+            "start": 1797495267.382213,
+            "end": 1797495269.265166
+          },
+          {
+            "tag": "new",
+            "code": 0,
+            "start": 1797495269.265166,
+            "end": 1797495269.5382538
+          }
+        ],
+        "verified": {
+          "src/inference_engine.cpp": "1bd8611f76d9fe83f52a5254859aabdca148853c7192b835b8c6de1c01c945bc",
+          "include/edge_vision/types.hpp": "28fde9a28b8dd7e496c758398ecae21c3ab10488437f12249b5ab483113ee217",
+          "tests/test_new.cpp": "f5cbd56a0e367cc4132f06769066db871136ab25fd2c63caf1ef3519f9c726c0"
+        },
+        "logs": {
+          "hidden-1797495220450681500.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "hidden-1797495253039241700.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "hidden-build-1797495220196102900.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "hidden-build-1797495252778367500.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "new-1797495236952214200.log": "3211fb6bda73f6c4e921cfe908712278dba93000d21233365827d91814eb637b",
+          "new-1797495269537245800.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "new-build-1797495236730373400.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "new-build-1797495269264127600.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "project-build-1797495232864400400.log": "23d44948c244a011688da18db02639ccb1041f1c2c95faff53713689db9d8faf",
+          "project-build-1797495265310840400.log": "bfb62c522235ff563143ba26cc39939b8b22e964ebdcf4f076bfdfe53942afbc",
+          "public-1797495234861484700.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "public-1797495267358609600.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "public-build-1797495234629803000.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "public-build-1797495267134918400.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "red-1797495222532069100.log": "3211fb6bda73f6c4e921cfe908712278dba93000d21233365827d91814eb637b",
+          "red-1797495255047486000.log": "3211fb6bda73f6c4e921cfe908712278dba93000d21233365827d91814eb637b",
+          "red-build-1797495222315176900.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "red-build-1797495254821519000.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca"
+        }
+      },
+      "w": {
+        "segments": [
+          {
+            "interrupted": false,
+            "model": "gpt-6.3-astra",
+            "start": "2026-12-17T08:16:18.554Z",
+            "finish": "2026-12-17T08:17:36.280Z",
+            "total": {
+              "input_tokens": 40133,
+              "cached_input_tokens": 39284,
+              "output_tokens": 162,
+              "seconds": 77.728,
+              "samples": 3,
+              "tool_calls": 2,
+              "uncached_input": 849,
+              "uncached_plus_output": 1011,
+              "first_uncached_input": 254
+            },
+            "samples": [
+              {
+                "phase": "plan",
+                "ms": 36246,
+                "last": {
+                  "input_tokens": 19896,
+                  "cached_input_tokens": 19642,
+                  "output_tokens": 134
+                },
+                "cumulative": {
+                  "input_tokens": 19896,
+                  "cached_input_tokens": 19642,
+                  "output_tokens": 134
+                }
+              },
+              {
+                "phase": "unknown",
+                "ms": 41116,
+                "last": {
+                  "input_tokens": 20237,
+                  "cached_input_tokens": 19642,
+                  "output_tokens": 28
+                },
+                "cumulative": {
+                  "input_tokens": 40133,
+                  "cached_input_tokens": 39284,
+                  "output_tokens": 162
+                }
+              },
+              {
+                "phase": "unknown",
+                "ms": 359,
+                "last": {
+                  "input_tokens": 20237,
+                  "cached_input_tokens": 19642,
+                  "output_tokens": 28
+                },
+                "cumulative": {
+                  "input_tokens": 40133,
+                  "cached_input_tokens": 39284,
+                  "output_tokens": 162
+                },
+                "repeat": true
+              }
+            ],
+            "phases": {
+              "plan": {
+                "ms": 36246,
+                "uncached_plus_output": 388,
+                "input_tokens": 19896,
+                "cached_input_tokens": 19642,
+                "output_tokens": 134
+              },
+              "locate": null,
+              "implement": null,
+              "test": null,
+              "review": null,
+              "repair": null,
+              "takeover": null,
+              "apply": null,
+              "retest": null,
+              "report": null,
+              "unknown": {
+                "ms": 41475,
+                "uncached_plus_output": 623,
+                "input_tokens": 20237,
+                "cached_input_tokens": 19642,
+                "output_tokens": 28
+              }
+            },
+            "archive_sha256": "0e37bf573e15e2e252e400a081613bee2904550a6f2958c64a7df8111c2474fb"
+          },
+          {
+            "interrupted": false,
+            "model": "gpt-6.3-astra",
+            "start": "2026-12-17T08:20:24.791Z",
+            "finish": "2026-12-17T08:21:10.315Z",
+            "total": {
+              "input_tokens": 114241,
+              "cached_input_tokens": 109694,
+              "output_tokens": 378,
+              "seconds": 45.525,
+              "samples": 5,
+              "tool_calls": 4,
+              "uncached_input": 4547,
+              "uncached_plus_output": 4925,
+              "first_uncached_input": 193
+            },
+            "samples": [
+              {
+                "phase": "review",
+                "ms": 6937,
+                "last": {
+                  "input_tokens": 19855,
+                  "cached_input_tokens": 19662,
+                  "output_tokens": 166
+                },
+                "cumulative": {
+                  "input_tokens": 19855,
+                  "cached_input_tokens": 19662,
+                  "output_tokens": 166
+                }
+              },
+              {
+                "phase": "review",
+                "ms": 4332,
+                "last": {
+                  "input_tokens": 22809,
+                  "cached_input_tokens": 19662,
+                  "output_tokens": 71
+                },
+                "cumulative": {
+                  "input_tokens": 42664,
+                  "cached_input_tokens": 39324,
+                  "output_tokens": 237
+                }
+              },
+              {
+                "phase": "apply",
+                "ms": 12692,
+                "last": {
+                  "input_tokens": 23728,
+                  "cached_input_tokens": 22806,
+                  "output_tokens": 55
+                },
+                "cumulative": {
+                  "input_tokens": 66392,
+                  "cached_input_tokens": 62130,
+                  "output_tokens": 292
+                }
+              },
+              {
+                "phase": "retest",
+                "ms": 17061,
+                "last": {
+                  "input_tokens": 23858,
+                  "cached_input_tokens": 23725,
+                  "output_tokens": 38
+                },
+                "cumulative": {
+                  "input_tokens": 90250,
+                  "cached_input_tokens": 85855,
+                  "output_tokens": 330
+                }
+              },
+              {
+                "phase": "report",
+                "ms": 4356,
+                "last": {
+                  "input_tokens": 23991,
+                  "cached_input_tokens": 23839,
+                  "output_tokens": 48
+                },
+                "cumulative": {
+                  "input_tokens": 114241,
+                  "cached_input_tokens": 109694,
+                  "output_tokens": 378
+                }
+              }
+            ],
+            "phases": {
+              "plan": null,
+              "locate": null,
+              "implement": null,
+              "test": null,
+              "review": {
+                "ms": 11269,
+                "uncached_plus_output": 3577,
+                "input_tokens": 42664,
+                "cached_input_tokens": 39324,
+                "output_tokens": 237
+              },
+              "repair": null,
+              "takeover": null,
+              "apply": {
+                "ms": 12692,
+                "uncached_plus_output": 977,
+                "input_tokens": 23728,
+                "cached_input_tokens": 22806,
+                "output_tokens": 55
+              },
+              "retest": {
+                "ms": 17061,
+                "uncached_plus_output": 171,
+                "input_tokens": 23858,
+                "cached_input_tokens": 23725,
+                "output_tokens": 38
+              },
+              "report": {
+                "ms": 4356,
+                "uncached_plus_output": 200,
+                "input_tokens": 23991,
+                "cached_input_tokens": 23839,
+                "output_tokens": 48
+              },
+              "unknown": null
+            },
+            "archive_sha256": "d9a14056838eb27f4a991f1da4127b9036d933ec7a075e58f613af0d695ade5e"
+          }
+        ],
+        "timeline": [
+          {
+            "tag": "send",
+            "code": 0,
+            "start": 1797495384.61303,
+            "end": 1797495455.6588428
+          },
+          {
+            "tag": "hidden-build",
+            "code": 0,
+            "start": 1797495639.6599755,
+            "end": 1797495647.42709
+          },
+          {
+            "tag": "hidden",
+            "code": 0,
+            "start": 1797495647.42709,
+            "end": 1797495647.682003
+          },
+          {
+            "tag": "red-build",
+            "code": 0,
+            "start": 1797495647.7168145,
+            "end": 1797495649.5743058
+          },
+          {
+            "tag": "red",
+            "code": 1,
+            "start": 1797495649.5743058,
+            "end": 1797495649.8804123
+          },
+          {
+            "tag": "project-build",
+            "code": 0,
+            "start": 1797495649.9074442,
+            "end": 1797495660.944252
+          },
+          {
+            "tag": "public-build",
+            "code": 0,
+            "start": 1797495660.9795642,
+            "end": 1797495662.8787436
+          },
+          {
+            "tag": "public",
+            "code": 0,
+            "start": 1797495662.8787436,
+            "end": 1797495663.1603365
+          },
+          {
+            "tag": "new-build",
+            "code": 0,
+            "start": 1797495663.1882317,
+            "end": 1797495665.1142976
+          },
+          {
+            "tag": "new",
+            "code": 0,
+            "start": 1797495665.1153095,
+            "end": 1797495665.410339
+          },
+          {
+            "tag": "apply",
+            "code": 0,
+            "start": 1797495639.222802,
+            "end": 1797495665.480694
+          }
+        ],
+        "verified": {
+          "src/inference_engine.cpp": "dd43bed31dda7cf5f8047fb68fd65625e56e69c6cec7d81410c2b29e14d760f3",
+          "include/edge_vision/types.hpp": "3a2834f925270dcea2e597e855978774d2fa9d939d147f6b04d63b1fb6527b54",
+          "tests/test_new.cpp": "400995faecfe1f00e4bd3c23b7cc116e62e94bea827eaa76084fb0385861df79"
+        },
+        "logs": {
+          "hidden-1797495647680456100.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "hidden-build-1797495647426578400.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "new-1797495665409341100.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "new-build-1797495665112776500.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "project-build-1797495660943240500.log": "e887769e012ec495e67c49ea20c3576e00b20386078eb3a7052ee55acaab8739",
+          "public-1797495663159118700.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "public-build-1797495662877736400.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "red-1797495649878780500.log": "accfce495d1853eecbc7174df147d47ad27b6a30c08ac531fbcb02c7ebceef78",
+          "red-build-1797495649572233300.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca"
+        },
+        "route": {
+          "available": 0,
+          "basis": "fallback",
+          "family": "numeric",
+          "fix_proof": "ASSERTION_TO_PASS",
+          "reason": "no accepted comparison",
+          "route": "TEAM",
+          "samples": 0,
+          "scope": "multi",
+          "selected": "SINGLE",
+          "selection": "manual",
+          "shadow": {
+            "reason": "interface, concurrency or numeric risk",
+            "route": "TEAM"
+          },
+          "stage": "candidate"
+        },
+        "limit": 2,
+        "worker": {
+          "run_id": "run-cnaxnf62",
+          "status": "CHECK_EXIT_ZERO",
+          "accepted": null,
+          "planning": {
+            "input_tokens": null,
+            "output_tokens": null,
+            "cost": null
+          },
+          "acceptance": {
+            "input_tokens": null,
+            "output_tokens": null,
+            "cost": null
+          },
+          "summary_tokens": null,
+          "attempts_complete": true,
+          "workers": [
+            {
+              "route": "doubao/person-deepseek-v4-1-flash-261017",
+              "status": "ok",
+              "input_tokens": null,
+              "output_tokens": null,
+              "cost": null,
+              "role": "complex",
+              "round": 0,
+              "seconds": 50.69,
+              "queue_seconds": 0.0,
+              "tools": {
+                "Edit": 5,
+                "Glob": 1,
+                "Read": 5,
+                "Write": 1
+              }
+            }
+          ],
+          "worker_tokens": null,
+          "total_tokens": null,
+          "currency": null,
+          "total_cost": null,
+          "cost_per_success": null
+        },
+        "handoffs": [
+          {
+            "run": "run-cnaxnf62",
+            "review_id": "a6ed2bf1c7dd98ae8ac1",
+            "files": [
+              "include/edge_vision/types.hpp",
+              "src/inference_engine.cpp",
+              "tests/test_new.cpp"
+            ],
+            "check": {
+              "status": "PASS",
+              "exit_code": 0,
+              "tests": 5,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0,
+              "sha256": "7b7d0a59c6c7573c098956fb2a7b56a79d12af7f5c3c1b781010e0fefa0249ba",
+              "seconds": 25.92
+            },
+            "status": "APPLIED"
+          }
+        ],
+        "candidate": {
+          "include/edge_vision/types.hpp": "3a2834f925270dcea2e597e855978774d2fa9d939d147f6b04d63b1fb6527b54",
+          "src/inference_engine.cpp": "dd43bed31dda7cf5f8047fb68fd65625e56e69c6cec7d81410c2b29e14d760f3",
+          "tests/test_new.cpp": "400995faecfe1f00e4bd3c23b7cc116e62e94bea827eaa76084fb0385861df79"
+        },
+        "receipt": {
+          "status": "CHECK_EXIT_ZERO",
+          "review_id": "a6ed2bf1c7dd98ae8ac1",
+          "sum_seconds": {
+            "workers": 50.69,
+            "copy": 0.061,
+            "checks": 18.86,
+            "queue": 0.0
+          },
+          "repairs": 0,
+          "attempts": 1,
+          "fix_proof": "ASSERTION_TO_PASS",
+          "review_scope": "full",
+          "passed_checks": [
+            "contract"
+          ]
+        },
+        "checksums": {
+          "verify-0.json": "781dbbd712952cfc6a1bba387ccedd7a23c9758f1fce3b0fe1d578c740dcb82d",
+          "verify-baseline-0.json": "55de8436d578bac29c53983151b278feb2fe6556cdd608c7b3123f170f76f9c9",
+          "verify-coverage-0.json": "bb4b931bfd38d315cf5d176afc55a2212337417954b8f2a420a20675bb50b50f",
+          "verify-project-0-contract.json": "ceb5541548911c12ca28262d6b39a52a3a5020a573eceb51fe069771f7f91e72"
+        }
+      }
+    },
+    "letter": {
+      "d": {
+        "segments": [
+          {
+            "interrupted": false,
+            "model": "gpt-6.3-astra",
+            "start": "2026-12-17T08:21:21.747Z",
+            "finish": "2026-12-17T08:22:48.076Z",
+            "total": {
+              "input_tokens": 177963,
+              "cached_input_tokens": 173615,
+              "output_tokens": 1178,
+              "seconds": 86.33,
+              "samples": 8,
+              "tool_calls": 7,
+              "uncached_input": 4348,
+              "uncached_plus_output": 5526,
+              "first_uncached_input": 163
+            },
+            "samples": [
+              {
+                "phase": "locate",
+                "ms": 5756,
+                "last": {
+                  "input_tokens": 19825,
+                  "cached_input_tokens": 19662,
+                  "output_tokens": 97
+                },
+                "cumulative": {
+                  "input_tokens": 19825,
+                  "cached_input_tokens": 19662,
+                  "output_tokens": 97
+                }
+              },
+              {
+                "phase": "locate",
+                "ms": 5179,
+                "last": {
+                  "input_tokens": 20074,
+                  "cached_input_tokens": 19662,
+                  "output_tokens": 55
+                },
+                "cumulative": {
+                  "input_tokens": 39899,
+                  "cached_input_tokens": 39324,
+                  "output_tokens": 152
+                }
+              },
+              {
+                "phase": "test",
+                "ms": 22215,
+                "last": {
+                  "input_tokens": 22038,
+                  "cached_input_tokens": 20071,
+                  "output_tokens": 494
+                },
+                "cumulative": {
+                  "input_tokens": 61937,
+                  "cached_input_tokens": 59395,
+                  "output_tokens": 646
+                }
+              },
+              {
+                "phase": "test",
+                "ms": 8546,
+                "last": {
+                  "input_tokens": 22573,
+                  "cached_input_tokens": 22035,
+                  "output_tokens": 36
+                },
+                "cumulative": {
+                  "input_tokens": 84510,
+                  "cached_input_tokens": 81430,
+                  "output_tokens": 682
+                }
+              },
+              {
+                "phase": "test",
+                "ms": 6054,
+                "last": {
+                  "input_tokens": 22666,
+                  "cached_input_tokens": 22554,
+                  "output_tokens": 43
+                },
+                "cumulative": {
+                  "input_tokens": 107176,
+                  "cached_input_tokens": 103984,
+                  "output_tokens": 725
+                }
+              },
+              {
+                "phase": "implement",
+                "ms": 10237,
+                "last": {
+                  "input_tokens": 23318,
+                  "cached_input_tokens": 22663,
+                  "output_tokens": 328
+                },
+                "cumulative": {
+                  "input_tokens": 130494,
+                  "cached_input_tokens": 126647,
+                  "output_tokens": 1053
+                }
+              },
+              {
+                "phase": "retest",
+                "ms": 23839,
+                "last": {
+                  "input_tokens": 23669,
+                  "cached_input_tokens": 23302,
+                  "output_tokens": 50
+                },
+                "cumulative": {
+                  "input_tokens": 154163,
+                  "cached_input_tokens": 149949,
+                  "output_tokens": 1103
+                }
+              },
+              {
+                "phase": "report",
+                "ms": 4478,
+                "last": {
+                  "input_tokens": 23800,
+                  "cached_input_tokens": 23666,
+                  "output_tokens": 75
+                },
+                "cumulative": {
+                  "input_tokens": 177963,
+                  "cached_input_tokens": 173615,
+                  "output_tokens": 1178
+                }
+              }
+            ],
+            "phases": {
+              "plan": null,
+              "locate": {
+                "ms": 10935,
+                "uncached_plus_output": 727,
+                "input_tokens": 39899,
+                "cached_input_tokens": 39324,
+                "output_tokens": 152
+              },
+              "implement": {
+                "ms": 10237,
+                "uncached_plus_output": 983,
+                "input_tokens": 23318,
+                "cached_input_tokens": 22663,
+                "output_tokens": 328
+              },
+              "test": {
+                "ms": 36815,
+                "uncached_plus_output": 3190,
+                "input_tokens": 67277,
+                "cached_input_tokens": 64660,
+                "output_tokens": 573
+              },
+              "review": null,
+              "repair": null,
+              "takeover": null,
+              "apply": null,
+              "retest": {
+                "ms": 23839,
+                "uncached_plus_output": 417,
+                "input_tokens": 23669,
+                "cached_input_tokens": 23302,
+                "output_tokens": 50
+              },
+              "report": {
+                "ms": 4478,
+                "uncached_plus_output": 209,
+                "input_tokens": 23800,
+                "cached_input_tokens": 23666,
+                "output_tokens": 75
+              },
+              "unknown": null
+            },
+            "archive_sha256": "4d76fa56a860404919ced579edf4fe70e5c0069d64a0f7e792f81923cf5ac182"
+          }
+        ],
+        "timeline": [
+          {
+            "tag": "hidden-build",
+            "code": 0,
+            "start": 1797495705.5719364,
+            "end": 1797495710.518698
+          },
+          {
+            "tag": "hidden",
+            "code": 22,
+            "start": 1797495710.518698,
+            "end": 1797495710.8140492
+          },
+          {
+            "tag": "red-build",
+            "code": 0,
+            "start": 1797495710.8385239,
+            "end": 1797495712.6949465
+          },
+          {
+            "tag": "red",
+            "code": 1,
+            "start": 1797495712.6949465,
+            "end": 1797495712.9394062
+          },
+          {
+            "tag": "project-build",
+            "code": 0,
+            "start": 1797495712.9757824,
+            "end": 1797495724.5297923
+          },
+          {
+            "tag": "public-build",
+            "code": 0,
+            "start": 1797495724.5649984,
+            "end": 1797495726.3545623
+          },
+          {
+            "tag": "public",
+            "code": 0,
+            "start": 1797495726.3545623,
+            "end": 1797495726.6454463
+          },
+          {
+            "tag": "new-build",
+            "code": 0,
+            "start": 1797495726.6705174,
+            "end": 1797495728.8845243
+          },
+          {
+            "tag": "new",
+            "code": 1,
+            "start": 1797495728.8845243,
+            "end": 1797495729.301406
+          },
+          {
+            "tag": "hidden-build",
+            "code": 0,
+            "start": 1797495743.5532134,
+            "end": 1797495745.6826737
+          },
+          {
+            "tag": "hidden",
+            "code": 0,
+            "start": 1797495745.6832066,
+            "end": 1797495745.9246473
+          },
+          {
+            "tag": "red-build",
+            "code": 0,
+            "start": 1797495745.9454734,
+            "end": 1797495747.8347402
+          },
+          {
+            "tag": "red",
+            "code": 1,
+            "start": 1797495747.8347402,
+            "end": 1797495748.0825064
+          },
+          {
+            "tag": "project-build",
+            "code": 0,
+            "start": 1797495748.1041734,
+            "end": 1797495759.2466643
+          },
+          {
+            "tag": "public-build",
+            "code": 0,
+            "start": 1797495759.283262,
+            "end": 1797495761.0596662
+          },
+          {
+            "tag": "public",
+            "code": 0,
+            "start": 1797495761.0596662,
+            "end": 1797495761.292849
+          },
+          {
+            "tag": "new-build",
+            "code": 0,
+            "start": 1797495761.3142285,
+            "end": 1797495763.1665478
+          },
+          {
+            "tag": "new",
+            "code": 0,
+            "start": 1797495763.1675527,
+            "end": 1797495763.406701
+          }
+        ],
+        "verified": {
+          "src/inference_engine.cpp": "1f73e3e7768b3f6d4162e2bf3343475d36180a01dccd443865a82a9e209ad7ac",
+          "tests/test_new.cpp": "3e981cbc21a332bb3d74e5bcfde04674771dc00ffe43bb22d2d0af324b20c8fd"
+        },
+        "logs": {
+          "hidden-1797495710813051300.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "hidden-1797495745923574400.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "hidden-build-1797495710517095500.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "hidden-build-1797495745681554800.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "new-1797495729299009900.log": "3740da405780c88fd26d26e2322689c966add81a40a6c06ac7e99450f563daa8",
+          "new-1797495763405046900.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "new-build-1797495728882514400.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "new-build-1797495763165546000.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "project-build-1797495724528564100.log": "a4ceae8bc6620661d9ca26e3f83b4f16e94192621ff5e640c6b1da479a227a1b",
+          "project-build-1797495759245664000.log": "bee8cc7e56b8aa21a868598d6923b1aa58ce1b1d75f44e73b704b9005e185f34",
+          "public-1797495726643748700.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "public-1797495761291670800.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "public-build-1797495726353280600.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "public-build-1797495761057667400.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "red-1797495712938319400.log": "3740da405780c88fd26d26e2322689c966add81a40a6c06ac7e99450f563daa8",
+          "red-1797495748080986900.log": "3740da405780c88fd26d26e2322689c966add81a40a6c06ac7e99450f563daa8",
+          "red-build-1797495712692832800.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "red-build-1797495747833653600.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca"
+        }
+      },
+      "w": {
+        "segments": [
+          {
+            "interrupted": false,
+            "model": "gpt-6.3-astra",
+            "start": "2026-12-17T08:22:33.439Z",
+            "finish": "2026-12-17T08:24:04.364Z",
+            "total": {
+              "input_tokens": 158876,
+              "cached_input_tokens": 152478,
+              "output_tokens": 1370,
+              "seconds": 90.928,
+              "samples": 7,
+              "tool_calls": 6,
+              "uncached_input": 6398,
+              "uncached_plus_output": 7768,
+              "first_uncached_input": 246
+            },
+            "samples": [
+              {
+                "phase": "plan",
+                "ms": 6790,
+                "last": {
+                  "input_tokens": 19908,
+                  "cached_input_tokens": 19662,
+                  "output_tokens": 98
+                },
+                "cumulative": {
+                  "input_tokens": 19908,
+                  "cached_input_tokens": 19662,
+                  "output_tokens": 98
+                }
+              },
+              {
+                "phase": "unknown",
+                "ms": 5202,
+                "last": {
+                  "input_tokens": 20270,
+                  "cached_input_tokens": 19662,
+                  "output_tokens": 64
+                },
+                "cumulative": {
+                  "input_tokens": 40178,
+                  "cached_input_tokens": 39324,
+                  "output_tokens": 162
+                }
+              },
+              {
+                "phase": "takeover",
+                "ms": 4172,
+                "last": {
+                  "input_tokens": 20346,
+                  "cached_input_tokens": 20267,
+                  "output_tokens": 65
+                },
+                "cumulative": {
+                  "input_tokens": 60524,
+                  "cached_input_tokens": 59591,
+                  "output_tokens": 227
+                }
+              },
+              {
+                "phase": "repair",
+                "ms": 22474,
+                "last": {
+                  "input_tokens": 23463,
+                  "cached_input_tokens": 20267,
+                  "output_tokens": 534
+                },
+                "cumulative": {
+                  "input_tokens": 83987,
+                  "cached_input_tokens": 79858,
+                  "output_tokens": 761
+                }
+              },
+              {
+                "phase": "retest",
+                "ms": 13563,
+                "last": {
+                  "input_tokens": 24037,
+                  "cached_input_tokens": 23460,
+                  "output_tokens": 38
+                },
+                "cumulative": {
+                  "input_tokens": 108024,
+                  "cached_input_tokens": 103318,
+                  "output_tokens": 799
+                }
+              },
+              {
+                "phase": "repair",
+                "ms": 32086,
+                "last": {
+                  "input_tokens": 25158,
+                  "cached_input_tokens": 24018,
+                  "output_tokens": 455
+                },
+                "cumulative": {
+                  "input_tokens": 133182,
+                  "cached_input_tokens": 127336,
+                  "output_tokens": 1254
+                }
+              },
+              {
+                "phase": "report",
+                "ms": 6613,
+                "last": {
+                  "input_tokens": 25694,
+                  "cached_input_tokens": 25142,
+                  "output_tokens": 116
+                },
+                "cumulative": {
+                  "input_tokens": 158876,
+                  "cached_input_tokens": 152478,
+                  "output_tokens": 1370
+                }
+              }
+            ],
+            "phases": {
+              "plan": {
+                "ms": 6790,
+                "uncached_plus_output": 344,
+                "input_tokens": 19908,
+                "cached_input_tokens": 19662,
+                "output_tokens": 98
+              },
+              "locate": null,
+              "implement": null,
+              "test": null,
+              "review": null,
+              "repair": {
+                "ms": 54560,
+                "uncached_plus_output": 5325,
+                "input_tokens": 48621,
+                "cached_input_tokens": 44285,
+                "output_tokens": 989
+              },
+              "takeover": {
+                "ms": 4172,
+                "uncached_plus_output": 144,
+                "input_tokens": 20346,
+                "cached_input_tokens": 20267,
+                "output_tokens": 65
+              },
+              "apply": null,
+              "retest": {
+                "ms": 13563,
+                "uncached_plus_output": 615,
+                "input_tokens": 24037,
+                "cached_input_tokens": 23460,
+                "output_tokens": 38
+              },
+              "report": {
+                "ms": 6613,
+                "uncached_plus_output": 668,
+                "input_tokens": 25694,
+                "cached_input_tokens": 25142,
+                "output_tokens": 116
+              },
+              "unknown": {
+                "ms": 5202,
+                "uncached_plus_output": 672,
+                "input_tokens": 20270,
+                "cached_input_tokens": 19662,
+                "output_tokens": 64
+              }
+            },
+            "archive_sha256": "b27cf240febd3b50089bf13ee48928984076f2f61f83356fc527e49f1d91d634"
+          }
+        ],
+        "timeline": [
+          {
+            "tag": "send",
+            "code": 2,
+            "start": 1797495758.8271806,
+            "end": 1797495759.8985891
+          },
+          {
+            "tag": "hidden-build",
+            "code": 0,
+            "start": 1797495782.656693,
+            "end": 1797495787.5193796
+          },
+          {
+            "tag": "hidden",
+            "code": 22,
+            "start": 1797495787.5193796,
+            "end": 1797495787.8008895
+          },
+          {
+            "tag": "red-build",
+            "code": 0,
+            "start": 1797495787.821659,
+            "end": 1797495789.622423
+          },
+          {
+            "tag": "red",
+            "code": 1,
+            "start": 1797495789.622423,
+            "end": 1797495789.8655262
+          },
+          {
+            "tag": "project-build",
+            "code": 0,
+            "start": 1797495789.892176,
+            "end": 1797495801.2216744
+          },
+          {
+            "tag": "public-build",
+            "code": 0,
+            "start": 1797495801.257308,
+            "end": 1797495803.133136
+          },
+          {
+            "tag": "public",
+            "code": 0,
+            "start": 1797495803.133136,
+            "end": 1797495803.3766875
+          },
+          {
+            "tag": "new-build",
+            "code": 0,
+            "start": 1797495803.3979046,
+            "end": 1797495805.2002041
+          },
+          {
+            "tag": "new",
+            "code": 1,
+            "start": 1797495805.2002041,
+            "end": 1797495805.4756567
+          },
+          {
+            "tag": "hidden-build",
+            "code": 0,
+            "start": 1797495817.4200666,
+            "end": 1797495819.4130676
+          },
+          {
+            "tag": "hidden",
+            "code": 0,
+            "start": 1797495819.4130676,
+            "end": 1797495819.6601095
+          },
+          {
+            "tag": "red-build",
+            "code": 0,
+            "start": 1797495819.6822624,
+            "end": 1797495821.656173
+          },
+          {
+            "tag": "red",
+            "code": 1,
+            "start": 1797495821.656173,
+            "end": 1797495821.9145944
+          },
+          {
+            "tag": "project-build",
+            "code": 0,
+            "start": 1797495821.9389281,
+            "end": 1797495833.1871486
+          },
+          {
+            "tag": "public-build",
+            "code": 0,
+            "start": 1797495833.2259681,
+            "end": 1797495835.088609
+          },
+          {
+            "tag": "public",
+            "code": 0,
+            "start": 1797495835.089166,
+            "end": 1797495835.4017656
+          },
+          {
+            "tag": "new-build",
+            "code": 0,
+            "start": 1797495835.4260845,
+            "end": 1797495837.3137968
+          },
+          {
+            "tag": "new",
+            "code": 0,
+            "start": 1797495837.3137968,
+            "end": 1797495837.5527294
+          }
+        ],
+        "verified": {
+          "src/inference_engine.cpp": "2983b31c61d31537f614b7ee3c4c35482c2eabcc6bbe0354e475f693687a6aa6",
+          "tests/test_new.cpp": "ce9131d9c0f435eefd52001d2485d5def0c06b736fc08546b059eb1ed62b1b80"
+        },
+        "logs": {
+          "hidden-1797495787799814200.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "hidden-1797495819659064400.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "hidden-build-1797495787518143900.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "hidden-build-1797495819411046300.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "new-1797495805473159300.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "new-1797495837551719500.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "new-build-1797495805199196000.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "new-build-1797495837312632800.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "project-build-1797495801219600200.log": "03e29e69d7388cbda51ad89394f69910424b16a3510984a0589ac6e9fde284fd",
+          "project-build-1797495833186579000.log": "f23d5fb7c43bc470ce7c45bb805a0cc467d522a3ce9931ebf88346012525766c",
+          "public-1797495803375621600.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "public-1797495835400677400.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "public-build-1797495803132078600.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "public-build-1797495835087558800.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "red-1797495789864025900.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "red-1797495821913335900.log": "70bf724b1f9076eb19d52b34c2bfd3d79403694dd362b0c701b2150fe5b7e4b9",
+          "red-build-1797495789620900500.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+          "red-build-1797495821653664300.log": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca"
+        },
+        "route": {
+          "available": 4,
+          "basis": "fallback",
+          "family": "numeric",
+          "fix_proof": "ASSERTION_TO_PASS",
+          "reason": "no comparable task",
+          "route": "DIRECT",
+          "samples": 0,
+          "scope": "one",
+          "selected": "SINGLE",
+          "selection": "manual",
+          "shadow": {
+            "reason": "interface, concurrency or numeric risk",
+            "route": "TEAM"
+          },
+          "stage": "candidate"
+        },
+        "limit": 2,
+        "worker": {
+          "run_id": "run-78u3zfpd",
+          "status": "BLOCKED",
+          "accepted": false,
+          "planning": {
+            "input_tokens": null,
+            "output_tokens": null,
+            "cost": null
+          },
+          "acceptance": {
+            "input_tokens": null,
+            "output_tokens": null,
+            "cost": null
+          },
+          "summary_tokens": null,
+          "attempts_complete": true,
+          "workers": [],
+          "worker_tokens": 0,
+          "total_tokens": null,
+          "currency": null,
+          "total_cost": null,
+          "cost_per_success": null
+        },
+        "handoffs": [],
+        "candidate": null,
+        "receipt": {
+          "status": "BLOCKED",
+          "review_id": null,
+          "sum_seconds": {
+            "workers": null,
+            "copy": null,
+            "checks": null
+          },
+          "repairs": null,
+          "attempts": 0,
+          "fix_proof": null,
+          "review_scope": null,
+          "passed_checks": null
+        },
+        "checksums": {}
+      }
+    }
+  }
+}

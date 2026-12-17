@@ -45,3 +45,16 @@ class Paired(unittest.TestCase):
             data["rows"][name]=copy.deepcopy(data["rows"]["box"])
         with self.assertRaisesRegex(ValueError,"duplicate session"):
             summarize(data)
+
+    def test_medium_partial_and_prelaunch_block(self):
+        path=self.folder.parent/"r19d-economy"/"raw.json"
+        data=json.loads(path.read_bytes())
+        report=summarize(data)
+        self.assertIsNone(report["groups"]["all"]["observed_saved_pct"])
+        self.assertIsNone(report["results"]["events"]["equal_start_saved_pct"])
+        self.assertEqual(report["groups"]["complete_only"]["pairs"],2)
+        for task,key,value in (("frame","passed_checks",[]),("letter","attempts",1)):
+            bad=copy.deepcopy(data)
+            bad["rows"][task]["w"]["receipt"][key]=value
+            with self.assertRaises(ValueError):
+                summarize(bad)

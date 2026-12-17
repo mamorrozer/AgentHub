@@ -22,7 +22,7 @@ def check_arm(case, row):
     if not row["verified"]:
         return False
     spec = case["brief"]
-    if set(row["verified"]) != {*spec["sources"],spec["test"]}:
+    if set(row["verified"]) != {*spec["sources"],*spec.get("headers",[]),spec["test"]}:
         raise ValueError("wrong outputs")
     expected = {"red":1, "hidden":0, "public":0, "new":0}
     if spec["test"].endswith(".cpp"):
@@ -49,12 +49,13 @@ def total(arm):
 def summarize(data):
     cases, rows = data["cases"], data["rows"]
     extended = data["schema"] == "r19-paired-extended-1"
+    medium = data["schema"] == "r19-paired-medium-1"
     original = {"counter", "focus", "pair", "uri", "box", "iou"}
     extra = {"ipv6", "nms"}
-    size = 8 if extended else 6
-    if ((not extended and data["schema"]!="r19-paired-1") or set(cases)!=set(rows)
+    size = 3 if medium else 8 if extended else 6
+    if (not (extended or medium or data["schema"]=="r19-paired-1") or set(cases)!=set(rows)
             or len(rows)!=size or len({c["oracle"] for c in cases.values()})!=size
-            or (extended and set(rows)!=original | extra)):
+            or (extended and set(rows)!=original | extra) or (medium and set(rows)!={"events","frame","letter"})):
         raise ValueError("incomplete or duplicate batch")
     totals, results, archives, runs = [], {}, set(), set()
     for name, case in cases.items():
@@ -72,20 +73,29 @@ def summarize(data):
         success = [check_arm(case, r) for r in (direct,delegated)]
         worker = delegated["worker"]
         runs.add(worker["run_id"])
-        if (worker["total_cost"] is not None or worker["worker_tokens"] is not None or
+        blocked_before_call = (medium and worker["status"]=="BLOCKED" and worker["attempts_complete"]
+                               and not worker["workers"] and delegated["receipt"]["attempts"]==0
+                               and not delegated["handoffs"] and not delegated["candidate"])
+        if (worker["total_cost"] is not None or worker["worker_tokens"] != (0 if blocked_before_call else None) or
                 any(a[k] is not None for a in worker["workers"] for k in ("input_tokens","output_tokens","cost"))):
             raise ValueError("unknown native metering for frozen R19 batch")
         if delegated["route"]["selection"]!="manual" or delegated["route"]["selected"]!="SINGLE":
             raise ValueError("wrong trial arm")
         if not worker["attempts_complete"] and worker["status"]!="NO_SUMMARY":
             raise ValueError("unexpected incomplete accounting")
-        if (not worker["attempts_complete"] and not incomplete) or not 0 < len(worker["workers"]) <= delegated["limit"]:
+        if (not worker["attempts_complete"] and not incomplete) or (not blocked_before_call and not 0 < len(worker["workers"]) <= delegated["limit"]):
             raise ValueError("worker accounting mismatch")
         if any(a["input_tokens"] is None or a["output_tokens"] is None for a in worker["workers"]):
             if worker["worker_tokens"] is not None:
                 raise ValueError("unobserved worker usage")
         apps = delegated["handoffs"]
         applied = bool(apps and apps[-1]["status"]=="APPLIED")
+        if medium and (worker["status"]=="NO_SUMMARY" and not incomplete):
+            raise ValueError("missing interruption marker")
+        if medium and (delegated["limit"] != 2 or
+                       (applied and (delegated["receipt"].get("passed_checks") != ["contract"]
+                                     or delegated["receipt"].get("fix_proof") != "ASSERTION_TO_PASS"))):
+            raise ValueError("missing gate or incorrect budget")
         if applied:
             check = apps[-1]["check"]
             if (check["status"]!="PASS" or check["tests"]<1 or check["skipped"] or check["exit_code"]
@@ -96,6 +106,9 @@ def summarize(data):
                              rollback=any(a["status"]=="ROLLED_BACK" for a in apps),
                              automatic=delegated["route"]["selection"]=="auto",
                              adjusted=list(normalized_pair(d,w)),**compare(d,w))
+        if medium and incomplete:
+            results[name]["equal_start_saved_pct"]=None
+            results[name]["reduction_percent"]=None
         totals.append(dict(direct=d,delegated=w,accepted=all(success)))
     if len(archives)<2*size or len(runs)!=size:
         raise ValueError("duplicate session or run")
@@ -103,9 +116,12 @@ def summarize(data):
     clean = [r for n,r in zip(results,totals) if not results[n]["rollback"] and not results[n]["lower_bound"]]
     ordinary = [r for n,r in zip(results,totals) if n!="uri" and not results[n]["lower_bound"]]
     no_restart=[r for n,r in zip(results,totals) if all(len(arm["segments"])==1 for arm in rows[n].values())]
-    if extended:
+    if extended or medium:
         groups = {}
-        for label, names in (("original",original),("large",extra),("all",original | extra)):
+        cohorts = [("all",set(rows))]
+        if extended:
+            cohorts = [("original",original),("large",extra)] + cohorts
+        for label, names in cohorts:
             subset = [item for name,item in zip(results, totals) if name in names]
             for item in subset:
                 for arm in ("direct","delegated"):
@@ -118,6 +134,11 @@ def summarize(data):
                 groups[label][arm]["after_initial_input"] = sum(
                     item[arm]["uncached_plus_output"] - item[arm]["first_uncached_input"]
                     for item in subset)
+        if medium and len(complete)<len(totals):
+            groups["all"]["observed_saved_pct"]=None
+            groups["all"]["equal_start"]["saved_pct"]=None
+            groups["all"]["bounds"]="partial counters and active time"
+            groups["complete_only"]=paired_cost(complete)
         return dict(results=results,groups=groups)
     return dict(results=results,without_restart=paired_cost(no_restart),observed=paired_cost(totals),complete=paired_cost(complete),
                 without_fixture_error=paired_cost(ordinary),without_rollback=paired_cost(clean),

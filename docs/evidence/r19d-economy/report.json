@@ -1,0 +1,184 @@
+{
+  "results": {
+    "events": {
+      "passed": [
+        true,
+        true
+      ],
+      "applied": false,
+      "lower_bound": true,
+      "rollback": false,
+      "automatic": false,
+      "adjusted": [
+        5837,
+        6864
+      ],
+      "direct": {
+        "input_tokens": 131173,
+        "cached_input_tokens": 127146,
+        "uncached_input": 4027,
+        "output_tokens": 1717,
+        "uncached_plus_output": 5744,
+        "tool_calls": 5,
+        "seconds": 53.718,
+        "elapsed_with_gaps": 53.717,
+        "first_uncached_input": 161
+      },
+      "delegated": {
+        "input_tokens": 171735,
+        "cached_input_tokens": 166713,
+        "uncached_input": 5022,
+        "output_tokens": 1842,
+        "uncached_plus_output": 6864,
+        "tool_calls": 7,
+        "seconds": 95.498,
+        "elapsed_with_gaps": 313.444,
+        "first_uncached_input": 254
+      },
+      "reduction_percent": null,
+      "billed_quota": null,
+      "equal_start_saved_pct": null
+    },
+    "frame": {
+      "passed": [
+        true,
+        true
+      ],
+      "applied": true,
+      "lower_bound": false,
+      "rollback": false,
+      "automatic": false,
+      "adjusted": [
+        7925,
+        5936
+      ],
+      "direct": {
+        "input_tokens": 189864,
+        "cached_input_tokens": 183465,
+        "uncached_input": 6399,
+        "output_tokens": 1438,
+        "uncached_plus_output": 7837,
+        "tool_calls": 7,
+        "seconds": 84.445,
+        "elapsed_with_gaps": 84.443,
+        "first_uncached_input": 166
+      },
+      "delegated": {
+        "input_tokens": 154374,
+        "cached_input_tokens": 148978,
+        "uncached_input": 5396,
+        "output_tokens": 540,
+        "uncached_plus_output": 5936,
+        "tool_calls": 6,
+        "seconds": 123.253,
+        "elapsed_with_gaps": 291.761,
+        "first_uncached_input": 254
+      },
+      "reduction_percent": {
+        "uncached_plus_output": 24.26,
+        "input_tokens": 18.69,
+        "output_tokens": 62.45,
+        "seconds": -45.96,
+        "tool_calls": 14.29
+      },
+      "billed_quota": null,
+      "equal_start_saved_pct": 25.1
+    },
+    "letter": {
+      "passed": [
+        true,
+        true
+      ],
+      "applied": false,
+      "lower_bound": false,
+      "rollback": false,
+      "automatic": false,
+      "adjusted": [
+        5609,
+        7768
+      ],
+      "direct": {
+        "input_tokens": 177963,
+        "cached_input_tokens": 173615,
+        "uncached_input": 4348,
+        "output_tokens": 1178,
+        "uncached_plus_output": 5526,
+        "tool_calls": 7,
+        "seconds": 86.33,
+        "elapsed_with_gaps": 86.329,
+        "first_uncached_input": 163
+      },
+      "delegated": {
+        "input_tokens": 158876,
+        "cached_input_tokens": 152478,
+        "uncached_input": 6398,
+        "output_tokens": 1370,
+        "uncached_plus_output": 7768,
+        "tool_calls": 6,
+        "seconds": 90.928,
+        "elapsed_with_gaps": 90.925,
+        "first_uncached_input": 246
+      },
+      "reduction_percent": {
+        "uncached_plus_output": -40.57,
+        "input_tokens": 10.73,
+        "output_tokens": -16.3,
+        "seconds": -5.33,
+        "tool_calls": 14.29
+      },
+      "billed_quota": null,
+      "equal_start_saved_pct": -38.49
+    }
+  },
+  "groups": {
+    "all": {
+      "pairs": 3,
+      "missing": 0,
+      "rejected": 0,
+      "direct": {
+        "uncached_plus_output": 19107,
+        "seconds": 224.493,
+        "tool_calls": 19,
+        "after_initial_input": 18617
+      },
+      "delegated": {
+        "uncached_plus_output": 20568,
+        "seconds": 309.679,
+        "tool_calls": 19,
+        "after_initial_input": 19814
+      },
+      "observed_saved_pct": null,
+      "equal_start": {
+        "pairs": 3,
+        "direct": 19371,
+        "delegated": 20568,
+        "saved_pct": null,
+        "reversed": 0
+      },
+      "bounds": "partial counters and active time"
+    },
+    "complete_only": {
+      "pairs": 2,
+      "missing": 0,
+      "rejected": 0,
+      "direct": {
+        "uncached_plus_output": 13363,
+        "seconds": 170.775,
+        "tool_calls": 14
+      },
+      "delegated": {
+        "uncached_plus_output": 13704,
+        "seconds": 214.181,
+        "tool_calls": 12
+      },
+      "observed_saved_pct": -2.55,
+      "equal_start": {
+        "pairs": 2,
+        "direct": 13534,
+        "delegated": 13704,
+        "saved_pct": -1.26,
+        "reversed": 0
+      }
+    }
+  }
+}
