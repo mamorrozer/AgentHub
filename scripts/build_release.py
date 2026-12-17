@@ -318,8 +318,6 @@ def stage_user_docs(stage: Path) -> None:
     for name in ("README.en.md", "START_HERE.md", "THIRD_PARTY_NOTICES.md", "CHANGELOG.md"):
         source = stage / "docs" / name
         target = stage / name
-        if target.exists():
-            raise SystemExit(f"REFUSE: duplicate root document: {name}")
         text = source.read_text(encoding="utf-8")
         if name in ("README.en.md", "CHANGELOG.md"):
             # Rebase local Markdown and inline HTML links one directory up.
@@ -329,7 +327,13 @@ def stage_user_docs(stage: Path) -> None:
                     return match.group()
                 return prefix + (url[3:] if url.startswith("../") else "docs/" + url)
             text = re.sub(r'(href="|src="|\]\()([^")]+)', rebase, text)
-        target.write_text(text, encoding="utf-8")
+        # A rebuilt/installed tree already carries the materialized copy.  It
+        # is safe only when byte-identical to the docs/ source; a differing
+        # root document is still a hard refusal.
+        if target.exists() and target.read_text(encoding="utf-8") != text:
+            raise SystemExit(f"REFUSE: duplicate root document: {name}")
+        if not target.exists():
+            target.write_text(text, encoding="utf-8")
 
 
 def build(source: Path, stage: Path, version: str, *, edition: str,

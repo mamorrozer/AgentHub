@@ -220,8 +220,8 @@
   "python_requires": ">=3.12,<3.13",
   "python_tested": "3.12.10",
   "schema": "agenthub.release/1",
-  "source_digest": "sha256:eaf0e92318a82f4f6cb888518381a9dd1a61da6a1c9c2b946170113f1b3dc424",
-  "source_file_count": 1713,
+  "source_digest": "sha256:7bafad1ec767df3e17c483c0a2bfada800c20ce0d4d6dc337be05e447a825ffd",
+  "source_file_count": 1771,
   "source_origin": "release-package",
   "version": "0.6.1-preview-candidate"
 }

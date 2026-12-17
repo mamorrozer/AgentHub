@@ -35,6 +35,13 @@ mkdir "%TEST_ROOT%" >nul 2>nul
 set "AGENTHUB_DATA_ROOT_MODE=test"
 set "AGENTHUB_TEST_DATA_ROOT=%TEST_ROOT%"
 set "AGENTHUB_DATA_DIR="
+REM A12 Git fixtures need short paths: the installed tree plus in-tree evidence
+REM exceeds the Windows MAX_PATH limit and makes git init/add fail with 128.
+set "A12_EVIDENCE_ROOT=%TEMP%\agenthub_a12_runs"
+mkdir "%A12_EVIDENCE_ROOT%" >nul 2>nul
+REM Declare the layer so source-repository-only layout assertions stay in the
+REM source suite; the release ZIP intentionally excludes .github/.
+set "AGENTHUB_TEST_LAYER=installed"
 set "PYTHONPATH=%ROOT%;%ROOT%src"
 
 echo ===== personal core + closure tests ===== > "%LOG%"
