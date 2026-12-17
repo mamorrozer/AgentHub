@@ -87,7 +87,7 @@ class Pool:
         key = hashlib.sha256(json.dumps([role, content], sort_keys=True).encode()).hexdigest()
         if key in self.cache and validate(self.cache[key]):
             return self.cache[key]
-        if any(e.get("key") == key and e["status"] == "started" for e in self.events):
+        if any(e.get("key") == key and e["status"] in ("started","timeout") for e in self.events):
             raise RuntimeError("uncertain prior launch, inspect attempts.json")
         if any(e.get("key") == key and e["status"] == "truncated" for e in self.events):
             raise RuntimeError("truncated output; split scope before retry")
@@ -190,6 +190,8 @@ class Pool:
                     self.cache[key] = value
                     atomic_write_json(self.folder / "steps.json", self.cache)
                 self.save()
+            if status == "timeout":
+                raise RuntimeError("uncertain provider timeout; no automatic retry")
             if status == "refused":
                 raise RuntimeError("provider refusal; no automatic retry")
             if status == "truncated":
@@ -203,6 +205,10 @@ class Pool:
 
 
 def execute(job, pool):
+    # A restart may recompute a different prompt or role. A new cache key
+    # cannot prove that an earlier paid invocation did not execute.
+    if any(e["status"] in ("started", "timeout") for e in pool.events):
+        raise RuntimeError("uncertain prior launch already charged without usable checkpoint; inspect attempts.json")
     goal = job["goal"]
     pool.allowed = job.get("workers")
     if pool.allowed is not None and (not isinstance(pool.allowed,list) or
@@ -364,7 +370,9 @@ def execute(job, pool):
         targets = []
         if check:
             info = verify(folder, work, round_id, check, job.get("check_timeout", 90), hidden, files)
-            if info["status"] in ("PASS","EXIT_ZERO","FAILED","TIMEOUT"):
+            if info["status"] == "TIMEOUT":
+                raise RuntimeError("check timed out; inspect local evidence before rework")
+            if info["status"] in ("PASS","EXIT_ZERO","FAILED"):
                 passed = info["status"] in ("PASS","EXIT_ZERO") and not info["exit_code"]
                 pool.schedule.verdict(pool.events, str(round_id), passed,
                                       files if passed else info.get("targets") or

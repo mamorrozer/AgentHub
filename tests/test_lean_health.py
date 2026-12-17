@@ -76,12 +76,21 @@ class HealthTests(unittest.TestCase):
 
     def test_degraded_still_precedes_auto_fallback_and_respects_reserve(self):
         self.record(["truncated"] * 5)
-        self.call.side_effect = [TransportError("timeout"), '{"ok":true}']
+        self.call.side_effect = [TransportError("429"), '{"ok":true}']
         self.assertEqual(self.ask(reserve=2), "intl-flash")
         self.assertEqual([e["worker"] for e in self.pool.events], ["cn-flash", "intl-flash"])
         with self.assertRaisesRegex(RuntimeError, "request cap"):
             self.ask(reserve=2)
         self.assertEqual(self.call.call_count, 2)
+
+    def test_timeout_never_falls_back_even_after_restart(self):
+        self.call.side_effect = TransportError("timeout")
+        for pool in (self.pool,None):
+            if pool is None:
+                pool=Pool(self.pool.folder,4,call=self.call)
+            with self.assertRaisesRegex(RuntimeError,"uncertain"):
+                pool.ask("simple",{"goal":"once"},bool)
+        self.call.assert_called_once()
 
     def test_explicit_priority_and_quota(self):
         self.record(["truncated"] * 5)

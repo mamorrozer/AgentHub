@@ -31,6 +31,8 @@ class Schedule:
                     started REAL, status TEXT, seconds REAL);
                 CREATE INDEX IF NOT EXISTS lean_lookup ON lean_attempt(role,name,started);
                 CREATE INDEX IF NOT EXISTS lean_active ON lean_attempt(channel,status,started);
+                CREATE TABLE IF NOT EXISTS lean_native_lease(
+                    ticket TEXT PRIMARY KEY, lane TEXT NOT NULL, until REAL NOT NULL);
                 CREATE TABLE IF NOT EXISTS lean_verdict(
                     ticket TEXT, step TEXT, passed INTEGER, PRIMARY KEY(ticket,step));
                 CREATE TABLE IF NOT EXISTS lean_quota(
@@ -92,10 +94,15 @@ class Schedule:
         """Explain the same windows used for ranking without reserving a launch."""
         cutoff = time.time() - 86400
         with closing(sqlite3.connect(self.db)) as conn:
-            rows = conn.execute("""SELECT DISTINCT role,name FROM lean_attempt
-                WHERE started>? AND status IS NOT NULL ORDER BY role,name""", (cutoff,))
-            return [dict(role=role,route=name,**self._health(conn,role,name,cutoff))
-                    for role,name in rows]
+            # Longer-term checked outputs are observational and never alter routing.
+            rows = conn.execute("""SELECT role,name,count(passed),sum(passed)
+                FROM lean_attempt LEFT JOIN
+                (SELECT ticket,min(passed) AS passed FROM lean_verdict GROUP BY ticket) USING(ticket)
+                WHERE status IS NOT NULL AND (started>? OR passed IS NOT NULL)
+                GROUP BY role,name ORDER BY role,name""", (cutoff,))
+            return [dict(role=role,route=name,checked_lifetime=total,passed_lifetime=passed,
+                         **self._health(conn,role,name,cutoff))
+                    for role,name,total,passed in rows]
 
     def order(self, role, routes, *, priority=None):
         """Rank only within the caller's allowed routes, using recent per-role results."""
@@ -142,13 +149,19 @@ class Schedule:
         """Only for disposable test design under the run lock. Preserve its quota debit."""
         with closing(sqlite3.connect(self.db)) as conn, conn:
             conn.execute("""UPDATE lean_attempt SET status='interrupted'
-                         WHERE ticket=? AND role='plan' AND status IS NULL AND started<=?""",
+                         WHERE ticket=? AND role='plan' AND status IS NULL AND started<=?
+                         AND ticket NOT IN (SELECT ticket FROM lean_native_lease)""",
                          (ticket, time.time()-180))
             return bool(conn.execute("""SELECT 1 FROM lean_attempt WHERE ticket=?
                                     AND role='plan' AND status='interrupted'""",(ticket,)).fetchone())
 
-    def claim(self, channel, model, role, *, second_lane=False):
-        """Atomically reserve one attempt. Crashes release concurrency after 180s, not quota."""
+    def claim(self, channel, model, role, *, second_lane=False, native_timeout=None, lane=None):
+        """Reserve before launch. Native leases survive a controller crash for the full
+        timeout plus startup/cleanup margin. Expiry releases capacity, never a debit."""
+        if native_timeout is not None or lane is not None:
+            if (type(native_timeout) is not int or not 1 <= native_timeout <= 900
+                    or not isinstance(lane,str) or not lane):
+                raise ValueError("invalid native lease")
         name = channel + "/" + model
         with closing(sqlite3.connect(self.db)) as conn, conn:
             conn.execute("BEGIN IMMEDIATE")
@@ -156,13 +169,18 @@ class Schedule:
             if conn.execute("SELECT 1 FROM cooldown WHERE name IN (?,?) AND until>?",
                             (name, channel + "/*", now)).fetchone():
                 return None
-            active = conn.execute("""SELECT count(*) FROM lean_attempt
-                WHERE channel=? AND status IS NULL AND started>?""", (channel, now - 180)).fetchone()[0]
-            if active >= (2 if channel == "cn" or (channel=="doubao" and second_lane) else 1) or not self._debit(conn, channel, now):
+            active = conn.execute("""SELECT lane FROM lean_attempt LEFT JOIN lean_native_lease
+                USING(ticket) WHERE channel=? AND status IS NULL
+                AND coalesce(until,started+180)>?""", (channel, now)).fetchall()
+            capacity = 2 if channel == "cn" or (channel=="doubao" and second_lane) else 1
+            if len(active) >= capacity or (lane and (lane,) in active) or not self._debit(conn, channel, now):
                 return None
             ticket = uuid4().hex
             conn.execute("INSERT INTO lean_attempt VALUES (?,?,?,?,?,NULL,NULL)",
                          (ticket, channel, name, role, now))
+            if lane:
+                conn.execute("INSERT INTO lean_native_lease VALUES (?,?,?)",
+                             (ticket,lane,now+max(180,native_timeout+60)))
             return ticket
 
     def finish(self, ticket, status, seconds):
@@ -175,6 +193,7 @@ class Schedule:
                 return False
             conn.execute("UPDATE lean_attempt SET status=?, seconds=? WHERE ticket=?",
                          (status, seconds, ticket))
+            conn.execute("DELETE FROM lean_native_lease WHERE ticket=?", (ticket,))
             if status not in ("ok", "truncated", "refused"):
                 channel, name = row
                 if status == "auth" or (status == "429" and channel != "intl"):
