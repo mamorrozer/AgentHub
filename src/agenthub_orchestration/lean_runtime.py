@@ -6,12 +6,14 @@ import subprocess
 import sys
 
 
-def _identity(job):
+def _identity(job, *, probe_disk=False):
     # Resolving symlinks here would conflate distinct virtual environments.
     if not Path(sys.executable).is_absolute() or job["check"][0] != sys.executable:
         raise ValueError("Python interpreter differs from submission")
     fields = ("executable", "version", "prefix", "base_prefix")
     expected = {key: getattr(sys, key) for key in fields}
+    if not probe_disk:
+        return expected  # Preview never launches a child. Probe immediately before use.
     probe = f"import json,sys; print(json.dumps({{k:getattr(sys,k) for k in {fields!r}}}))"
     try:
         raw = subprocess.check_output([sys.executable, "-I", "-B", "-c", probe],
@@ -29,7 +31,7 @@ def bind(job):
 
 
 def validate(job):
-    if "python_runtime" in job and job["python_runtime"] != _identity(job):
+    if "python_runtime" in job and job["python_runtime"] != _identity(job, probe_disk=True):
         raise ValueError("Python interpreter identity changed since submission")
 
 
