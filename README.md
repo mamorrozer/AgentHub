@@ -48,7 +48,7 @@
 | 扫描仓库，选择只读接入或复制。 | 写下目标，校验后暂存草稿。 | 在 Windows 终端核对摘要、亲自确认，再发起执行。 | 从任务账本回读状态、结果和产物。 |
 
 <!-- SHOWCASE:STATUS:BEGIN -->
-**源码候选** `0.6.1-preview-candidate` · `v061-r22-rc2`<br>
+**源码候选** `0.6.1-preview-candidate` · `v061-r22-rc3`<br>
 **GitHub 公开预览** [v0.4.0-preview](https://github.com/mamorrozer/AgentHub/releases/tag/v0.4.0-preview) · 2026-12-04
 <!-- SHOWCASE:STATUS:END -->
 

@@ -148,6 +148,11 @@ def root() -> Path:
     return discover_root()
 
 
+def token_saver_dir() -> Path:
+    home = root()
+    return (home / "src" if (home / "src/personal/core.py").is_file() else home) / "token_saver"
+
+
 def project_state_dir(project) -> Path:
     from personal import core  # noqa: WPS433
     return Path(project).resolve() / core.STATE_NAME

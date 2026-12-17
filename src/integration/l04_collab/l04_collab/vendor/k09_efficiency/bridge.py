@@ -43,7 +43,7 @@ def ops(name: str):
 
 
 def session_cost():
-    return _load(paths.root() / "token_saver" / "session_cost.py",
+    return _load(paths.token_saver_dir() / "session_cost.py",
                  "agenthub_l04_session_cost")
 
 

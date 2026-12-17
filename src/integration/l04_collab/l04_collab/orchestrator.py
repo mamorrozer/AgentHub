@@ -371,7 +371,9 @@ class Orchestrator:
 
         owned = list(plan_step.get("owns") or [])
         try:
-            ownership.claim(self.project, step_id, owned, attempt=attempt)
+            claim = ownership.claim(self.project, step_id, owned, attempt=attempt)
+            if claim.get("ok") is not True:
+                raise ownership.OwnershipError("file already claimed")
         except ownership.OwnershipError as exc:
             self._release_admission(step_id, ledger_name,
                                    launched=False, code="OWNERSHIP_CONFLICT")
@@ -382,7 +384,16 @@ class Orchestrator:
                                   budget_ledger=ledger_name, key=key, run_id=run_id,
                                   plan_step=plan_step, admission=admission)
 
-        request = self._request(step, plan_step, run_id)
+        try:
+            request = self._request(step, plan_step, run_id)
+        except Exception as exc:
+            ownership.release(self.project, step_id)
+            return self._finalize(step_id,
+                                  {"status": "BLOCKED", "reason_code": "REQUEST_BUILD_FAILED",
+                                   "detail": type(exc).__name__, "launch_started": False,
+                                   "artifacts": []},
+                                  budget_ledger=ledger_name, key=key, run_id=run_id,
+                                  plan_step=plan_step, admission=admission)
         result = None
         launch_attempted = False
         try:
