@@ -1,7 +1,7 @@
 # v0.6.1-preview 已知限制
 
-- 本版是个人本地预览（开源发布候选，build `v061-r15-785e6d8e`），不是稳定版、正式 Release 或安全沙箱。Local 使用当前用户权限；Panel 默认只监听 `127.0.0.1`。
-- **首次初始化尚未通过（当前阻断项）**：2026-12-15 在全新数据根上运行 `wizard.cmd`，apply 阶段 preflight 返回 `DATA_ROOT_INITIALIZATION_FAILED` / `E_VERSION_UNKNOWN`（`无法判定数据根版本`），向导退出码 1；此时 `data_root.meta.json` 已声明 `0.6.1-preview-candidate` / `v061-r15-785e6d8e`。该问题修复并复测前，不得宣称全新安装可用，也不得手工创建纪元文件绕过。
+- 本版是个人本地预览（开源发布候选，构建号见包内 VERSION.json），不是稳定版、正式 Release 或安全沙箱。Local 使用当前用户权限；Panel 默认只监听 `127.0.0.1`。
+- **R15 历史初始化故障**：2026-12-15 在全新数据根上运行 `wizard.cmd`，apply 阶段 preflight 返回 `DATA_ROOT_INITIALIZATION_FAILED` / `E_VERSION_UNKNOWN`（`无法判定数据根版本`），向导退出码 1；此时 `data_root.meta.json` 已声明 `0.6.1-preview-candidate` / `v061-r15-785e6d8e`。后续 [Windows 验收](https://github.com/mamorrozer/AgentHub/actions/runs/50025343777) 的 wizard 已通过，该次测试仍有取消用例失败。各包以对应验收报告为准，不得手工创建纪元文件绕过。
 - **许可证范围**：项目源码采用 MIT（根 `LICENSE`）。MIT 只覆盖本项目第一方代码；随包的 `cryptography` / `cffi` / `pycparser` 与 `playwright-core` 仍按各自许可证分发。第三方组件的权属与再分发条件尚未逐项完成外部审核，MIT 声明不代表这些审核已完成。
 - **发布状态**：当前是 v0.6.1-preview 发布候选，本候选尚未创建正式 GitHub Release，也未完成 `GITHUB_RELEASE_CHECKLIST.md` 的全部检查。
 - **截图说明**：`docs/assets` 中两张 JPG 是 2026-12-07 针对 `v0.4.2-preview-candidate` 的历史界面截图（图中版本徽标仍是旧版本），只作版式参考，不代表当前界面或本次候选的验收结果；`agenthub-console-preview.svg` 是界面示意，不是运行截图。

@@ -48,7 +48,7 @@ Click either screenshot to [try the demo ↗](https://mamorrozer.github.io/Agent
 | Scan a repository, choose read-only access or a managed copy. | Write the goal, validate and stage the task draft. | Review the summary in a Windows terminal and type confirmation yourself. | Read status, results, and artifacts from the task ledger. |
 
 <!-- SHOWCASE:STATUS:BEGIN -->
-**Source preview** `0.6.1-preview-candidate` · `v061-r17-autonomy`<br>
+**Source preview** `0.6.1-preview-candidate` · `v061-r22-rc1`<br>
 **Latest GitHub pre-release** [v0.4.0-preview](https://github.com/mamorrozer/AgentHub/releases/tag/v0.4.0-preview) · 2026-12-04
 <!-- SHOWCASE:STATUS:END -->
 

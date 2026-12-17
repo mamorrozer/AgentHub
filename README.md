@@ -48,13 +48,13 @@
 | 扫描仓库，选择只读接入或复制。 | 写下目标，校验后暂存草稿。 | 在 Windows 终端核对摘要、亲自确认，再发起执行。 | 从任务账本回读状态、结果和产物。 |
 
 <!-- SHOWCASE:STATUS:BEGIN -->
-**源码候选** `0.6.1-preview-candidate` · `v061-r17-autonomy`<br>
+**源码候选** `0.6.1-preview-candidate` · `v061-r22-rc1`<br>
 **GitHub 公开预览** [v0.4.0-preview](https://github.com/mamorrozer/AgentHub/releases/tag/v0.4.0-preview) · 2026-12-04
 <!-- SHOWCASE:STATUS:END -->
 
 ## 快速开始与安装
 
-**Windows 用户**请从 [Releases](https://github.com/mamorrozer/AgentHub/releases) 下载预览版附件 `AgentHub-windows-preview-candidate.zip` 和同名 `.sha256`。用 PowerShell 运行 `Get-FileHash .\AgentHub-windows-preview-candidate.zip -Algorithm SHA256` 并比对校验值，解压后再安装。GitHub 自动生成的 Source code 压缩包供开发者使用。源码以 `main` 为准。
+**Windows 用户**请先查看 [Releases](https://github.com/mamorrozer/AgentHub/releases)。发布候选通过人工验收后，下载附件 `AgentHub-windows-preview-candidate.zip` 和同名 `.sha256`。用 PowerShell 运行 `Get-FileHash .\AgentHub-windows-preview-candidate.zip -Algorithm SHA256` 并比对校验值，解压后再安装。GitHub 自动生成的 Source code 压缩包供开发者使用。源码以 `main` 为准。需要在其他工程里使用 Worker 时，参阅 [命令行与技能配置](docs/LEAN_WORKERS.md)。
 
 以下命令适用于**对应版本的候选 ZIP**，需要 CPython 3.12 x64 和 Windows 命令提示符。历史下载版本有差异。源码仓库的辅助命令位于 `scripts/bin/`。
 

@@ -126,7 +126,8 @@ def ignored(src: Path, names: list[str], source: Path) -> set[str]:
             out.add(name)
             continue
         child = (rel_dir / name).as_posix()
-        if child in EXCLUDE_REL_DIRS or child in DENY_PATHS:
+        # User packages do not need local experiment paths or raw trial records.
+        if child == "docs/evidence" or child in EXCLUDE_REL_DIRS or child in DENY_PATHS:
             out.add(name)
             continue
         if any(child.startswith(prefix + "/") for prefix in EXCLUDE_REL_DIRS):

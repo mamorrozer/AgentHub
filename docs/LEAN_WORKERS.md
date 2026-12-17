@@ -1,14 +1,16 @@
 # AgentHub 主模型规划与验收
 
+安装后，在程序目录的 PowerShell 中先运行 `& .\scripts\bin\AH.cmd submit --help`。帮助页只在本机显示，不会派单。切到目标工程后用启动器绝对路径执行命令，工作目录应保持在目标工程。受管任务仍须配置已授权的 MCP 客户端。使用线上模型前请核对数据范围和额度。
+
 以下命令假设 AH.cmd 已在 PATH 上，未加入时用启动器完整路径。可用 python scripts/install_agenthub_skill.py --launcher "<启动器完整路径>" 把本机入口写入已安装的技能。
 
-在本地工作区直接说目标。其他本机项目的 Codex 或 Antigravity 对话可说“用 AgentHub 给这个项目补齐输入校验和测试”。Codex 可显式指定 $agenthub。统一技能源在 skills/agenthub/SKILL.md，本机副本分别在 ~/.agents/skills/agenthub 和 ~/.gemini/config/skills/agenthub。旧会话若未刷新，打开新对话。仅本机安装，不适用于云端会话。
+在本地工作区直接说目标。其他本机项目的 Codex 或 Antigravity 对话可说“用 AgentHub 给这个项目补齐输入校验和测试”。Codex 可显式指定 $agenthub。统一技能源在 scripts/agenthub/SKILL.md，本机副本分别在 ~/.agents/skills/agenthub 和 ~/.gemini/config/skills/agenthub。旧会话若未刷新，打开新对话。仅本机安装，不适用于云端会话。
 
 ## 多客户端入口和共享调度
 
 同一台 Windows 机器上的客户端都可从当前项目执行 AH.cmd，用户只需在支持 Skill 的本地对话中说“用 AgentHub 做……”。谁接到目标，谁规划并签收候选。客户端能否自动选中技能取决于自身设置，纯云端聊天无法直接运行本机命令。工作模型不应递归调用本技能。
 
-scripts/install_agenthub_skill.py 把技能与管理说明同步到本机已有技能目录。当前已写入 .agents、Gemini、Antigravity、Claude、OpenCode、WorkBuddy、DSH 和 Cursor。配置变更不用重新同步，详见 [工作模型命令](../skills/agenthub/workers.md)。每次准备派发时读取共享清单，正在执行的请求不会撤销。对单个任务可用 workers 数组限制可用模型，例如 ["intl-deepseek","intl-flash"]。不在清单的 ID 不会被调用。密钥只通过命名的用户环境变量传入，调用自定义地址会发送相关任务材料；多个自定义 ID 的额度分别计数。请勿将同一额度池重复注册。
+scripts/install_agenthub_skill.py 把技能与管理说明同步到本机已有技能目录。支持的客户端目录包括 .agents、Gemini、Antigravity、Claude、OpenCode、WorkBuddy、DSH 和 Cursor。配置变更不用重新同步，详见 [工作模型命令](../scripts/skills/agenthub/workers.md)。每次准备派发时读取共享清单，正在执行的请求不会撤销。对单个任务可用 workers 数组限制可用模型，例如 ["intl-deepseek","intl-flash"]。不在清单的 ID 不会被调用。密钥只通过命名的用户环境变量传入，调用自定义地址会发送相关任务材料；多个自定义 ID 的额度分别计数。请勿将同一额度池重复注册。
 
 默认 free_first 的简单任务首选 intl-flash，复杂任务和审查首选 intl-deepseek，另一款国际模型次之。同角色最近 24 小时至多 32 条记录中，排除拒绝和中断后满 5 次、有效成功率不超过三分之一的默认通道降低优先级，已知验收失败计为未成功。历史平滑成功率用于同级排序，不单独发探测请求。明确的优先级和指定 Worker 保留。国际版单模型 429 只冷却该模型，同时保留通道共享并发、额度快照和认证冷却。旧版本已经写入的通道冷却在到期后自然失效。明确的内容拒绝停止转派。代理可将上游状态转换为普通文本，无法识别所有任意表述。模型实际计费仍由上游决定。
 

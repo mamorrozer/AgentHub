@@ -38,6 +38,17 @@ class PortableLauncher(unittest.TestCase):
         self.assertEqual(custom.read_text(),"private")
         self.assertEqual(primary.read_text(encoding="utf8"),text)
 
+    def test_portable_launcher_from_unrelated_directory(self):
+        import subprocess
+        root = Path(__file__).resolve().parents[1]
+        launcher = root/"scripts/bin/AH.cmd"
+        self.assertTrue(launcher.is_file())
+        if os.name == "nt" and (root/".venv/Scripts/python.exe").exists():
+            proc = subprocess.run([str(launcher), "submit", "--help"], cwd=self.home,
+                                  capture_output=True, timeout=20)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn(b"--prove-fix", proc.stdout)
+
     def test_missing_or_relative_client_cannot_start_managed(self):
         for val in ("", "ah.py", str(self.home/"missing.py")):
             with patch.dict(os.environ,AGENTHUB_LEAN_CLIENT=val),patch.object(

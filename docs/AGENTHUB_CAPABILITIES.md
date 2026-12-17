@@ -2,7 +2,7 @@
 
 > **One Leader. Many Agents. Shared Governance.** —— 本文是 AgentHub 面向 GitHub 首页的能力口径：哪些能力已经有本机证据，哪些代码已就绪但真实链路尚未验收，哪些只是适配器，哪些仍在路线图上。包身份（`version` / `channel` / `build_id`）以 `VERSION.json` 为准，历史版本记录保留在 [变更记录](CHANGELOG.md)。
 
-判断原则只有一条：**没有可复现的本机证据，就不写「已完成」。** 真实、合成、未运行三态分开标注，`NOT_RUN` 不会被包装成 `PASS`。已知限制见 [KNOWN_LIMITATIONS](docs/KNOWN_LIMITATIONS.md)。
+判断原则只有一条：**没有可复现的本机证据，就不写「已完成」。** 真实、合成、未运行三态分开标注，`NOT_RUN` 不会被包装成 `PASS`。已知限制见 [KNOWN_LIMITATIONS](KNOWN_LIMITATIONS.md)。
 
 ## R17 目标双层架构与展示口径
 
@@ -233,7 +233,7 @@ flowchart LR
 | `ah_workflow_run` | 异步多阶段工作流，立即返回 `run_id` | 1 次以上 |
 | `ah_task_status` | 只读轮询工作流进度与最终报告路径 | 0 |
 
-建议顺序：`ah_status` → `ah_authorize_check` → `ah_run_local_check` 取 0 成本基线 → 再决定是否调用需要模型的工具。工具与客户端接入细节见 [MCP 工具指南](docs/MCP_GUIDE.md) 与 [客户端接入指南](docs/AGENT_INTEGRATION_GUIDE.md)。
+建议顺序：`ah_status` → `ah_authorize_check` → `ah_run_local_check` 取 0 成本基线 → 再决定是否调用需要模型的工具。工具与客户端接入细节见 [MCP 工具指南](MCP_GUIDE.md) 与 [客户端接入指南](AGENT_INTEGRATION_GUIDE.md)。
 
 ## 明确不宣称
 
