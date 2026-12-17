@@ -17,9 +17,9 @@ def digest(p):
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
-def gather(root, sessions):
+def gather(root, sessions, prefix=""):
     cases = read(root/"cases.json")
-    ids = {f"/root/{n}_{arm}" for n in cases for arm in ("d","w")}
+    ids = {f"/root/{prefix}{n}_{arm}" for n in cases for arm in ("d","w")}
     threads = {}
     for path in sessions.glob("rollout-*.jsonl"):
         with path.open("rb") as stream:
@@ -44,7 +44,7 @@ def gather(root, sessions):
             logs = root/name/("logs-"+arm)
             segments = []
             for suffix in ("","_finish"):
-                session=threads.get(f"/root/{name}_{arm}"+suffix)
+                session=threads.get(f"/root/{prefix}{name}_{arm}"+suffix)
                 if session:
                     thread=extract(session)
                     thread["archive_sha256"]=digest(session)
@@ -98,4 +98,4 @@ def gather(root, sessions):
 
 
 if __name__=="__main__":
-    print(json.dumps(gather(Path(sys.argv[1]),Path(sys.argv[2])),indent=2))
+    print(json.dumps(gather(Path(sys.argv[1]),Path(sys.argv[2]),*sys.argv[3:]),indent=2))
