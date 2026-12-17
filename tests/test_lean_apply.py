@@ -52,6 +52,13 @@ class Apply(unittest.TestCase):
     def handoff(self, cmd=GOOD, **kwargs):
         return apply.handoff(self.folder,self.project,self.key,cmd,**kwargs)
 
+    def test_failed_check_survives_successful_retry(self):
+        failure=self.handoff([sys.executable,"-c","raise SystemExit(1)"])
+        self.assertEqual(failure["status"],"ROLLED_BACK")
+        self.assertEqual(self.handoff()["status"],"APPLIED")
+        saved,=self.folder.glob("prior-apply-*.json")
+        self.assertEqual(json.loads(saved.read_bytes()),failure)
+
     def test_preview_checkout_retest_and_repeat(self):
         preview = apply.handoff(self.folder,self.project)
         self.assertEqual(preview["status"],"PREVIEW")

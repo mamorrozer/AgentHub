@@ -81,7 +81,8 @@ class Submit(unittest.TestCase):
         package.mkdir()
         (package/"__init__.py").touch()
         shutil.copyfile(controller.__file__,package/"lean_submit.py")
-        shutil.copyfile(Path(controller.__file__).with_name("lean_economy.py"),package/"lean_economy.py")
+        for name in ("lean_economy.py","lean_verify.py","lean_check.py"):
+            shutil.copyfile(Path(controller.__file__).with_name(name),package/name)
         storage=self.root/"agenthub_workers"
         storage.mkdir()
         (storage/"__init__.py").touch()

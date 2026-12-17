@@ -1,4 +1,5 @@
 """Bounded candidate checks with durable outcomes and redacted repair hints."""
+import hashlib
 import math
 import os
 from pathlib import Path
@@ -161,12 +162,27 @@ def verify(folder: Path, work: Path, round_id: int, check: list, timeout: float,
     return info
 
 
-_OLD_UNITTEST = """import sys, unittest
+_PROOF_SUITE = """import hashlib, sys, unittest
 from pathlib import Path
+completed = Path(sys.argv.pop()) if len(sys.argv) > 2 else None
 sys.path[:0] = ['src', '.']
 class LocatedFailure(unittest.TextTestResult):
     line = None
     source = Path('tests', sys.argv[1]).resolve()
+    cases = []
+    def record(self, test, status):
+        # SubTest.id includes both the parent method and its parameters.
+        key = hashlib.sha256(test.id().encode('utf8', 'surrogatepass')).hexdigest()
+        self.cases.append(status + key)
+    def addSuccess(self, test):
+        self.record(test, 'P')
+        super().addSuccess(test)
+    def addSkip(self, test, reason):
+        self.record(test, 'S')
+        super().addSkip(test, reason)
+    def addExpectedFailure(self, test, err):
+        self.record(test, 'S')
+        super().addExpectedFailure(test, err)
     def locate(self, err):
         tb = err[2]
         if self.line is None:
@@ -176,15 +192,24 @@ class LocatedFailure(unittest.TextTestResult):
                     break  # Show the failing case before entering a shared helper.
                 tb = tb.tb_next
     def addFailure(self, test, err):
+        self.record(test, 'F')
         self.locate(err)
         super().addFailure(test,err)
     def addSubTest(self, test, subtest, err):
+        self.record(subtest, 'P' if err is None else 'F')
         if err is not None and issubclass(err[0],test.failureException):
             self.locate(err)
         super().addSubTest(test,subtest,err)
 suite = unittest.TestLoader().discover('tests', pattern=sys.argv[1])
 result = unittest.TextTestRunner(resultclass=LocatedFailure).run(suite)
+if completed is not None:
+    if not result.wasSuccessful() or result.testsRun <= len(result.skipped)+len(result.expectedFailures):
+        sys.exit(1)
+    print('\\nAH_CASES_V1', *result.cases, flush=True)
+    completed.touch()
+    sys.exit(0)
 if result.testsRun and result.failures and not result.errors and not result.unexpectedSuccesses:
+    print('\\nAH_CASES_V1', *result.cases)
     if result.line:
         print('AH_TEST_LINE', result.line)
     print('AH_TEST_ASSERTION')
@@ -193,13 +218,42 @@ sys.exit(0 if result.wasSuccessful() else 1)
 """
 
 
+def case_protocol(job):
+    """The frozen Python command identifies requests predating per-case evidence."""
+    return job.get("language") == "python" and "--match-cases-v1" in job["check"][4]
+
+
+def match_cases(folder, idx):
+    """Require an unambiguous green rerun of every red case, including subtests."""
+    from collections import Counter
+    def load(label):
+        path = folder/f"check-{label}.txt"
+        if not path.is_file():
+            return []
+        with path.open("rb") as stream:
+            rows = [line.split()[1:] for line in stream if line.startswith(b"AH_CASES_V1 ")]
+        if len(rows) != 1 or not all(re.fullmatch(rb"[PFS][a-f0-9]{64}", item) for item in rows[0]):
+            return []
+        return rows[0]
+
+    red, green = load(f"baseline-{idx}"), load(idx)
+    failed = [entry[1:] for entry in red if entry.startswith(b"F")]
+    old = Counter(entry[1:] for entry in red)
+    new = Counter(entry[1:] for entry in green)
+    passed = {entry[1:] for entry in green if entry.startswith(b"P")}
+    if not failed or any(old[k] != 1 or new[k] != 1 or k not in passed for k in failed):
+        return None
+    digest = hashlib.sha256(b"".join(red) + b":" + b"".join(green)).hexdigest()
+    return dict(matched=len(failed), sha256=digest)
+
+
 def fix_command(job):
     """Replay only the new public suite on the immutable original inputs."""
     test = job["fix_test"]
     if job.get("language") == "python":
         if not re.fullmatch(r"tests/[a-zA-Z_]\w*\.py", test, re.ASCII):
             raise ValueError("expected new unittest")
-        return [sys.executable, "-I", "-B", "-c", _OLD_UNITTEST, Path(test).name]
+        return [sys.executable, "-I", "-B", "-c", _PROOF_SUITE, Path(test).name]
     original = [n for n in job["inputs"] if n.startswith("src/") and n.endswith(".cpp")]
     sources = job.get("fix_sources", original)
     if (not isinstance(sources, list) or sorted(sources) != sorted(original)

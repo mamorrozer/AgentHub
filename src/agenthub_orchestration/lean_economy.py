@@ -91,6 +91,27 @@ def _gain(row):
     return value if row["accepted"] else min(0,value)
 
 
+def _weighted_shadow(choices, score):
+    """Equal-start totals for exactly these trials. DIRECT contributes its cost to both arms."""
+    from .lean_compare import normalized_pair
+    before = after = 0
+    for row, delegated in choices:
+        a, b = row.get("direct") or {}, row.get("delegated") or {}
+        if any(not isinstance(arm,dict) or type(arm.get("uncached_plus_output")) is not int
+               or type(arm.get("first_uncached_input")) is not int
+               or not 0 <= arm["first_uncached_input"] <= arm["uncached_plus_output"]
+               or not arm["uncached_plus_output"] for arm in (a,b)):
+            return None
+        direct, worker = normalized_pair(a,b)
+        before += direct
+        # Rejections can incur losses but cannot earn positive savings.
+        if not row["accepted"]:
+            worker = max(direct,worker)
+        after += worker if delegated else direct
+    if before > 0:
+        return dict(saved_pct=round(100*(1-after/before),2), direction_conflict=score*(before-after)<0)
+
+
 def _policy(rows, mode, floor=.15):
     # Repeated unrelated successes must not cover up a takeover.
     if any(not r["accepted"] for r in sorted(rows,key=lambda r:-r["sequence"])[:2]):
@@ -164,13 +185,17 @@ def decide(spec, fallback, root, *, gates=False, ctest=False):
     records=read_json(root/"economy.json",{})
     history = {}
     for mode in _modes(scope):
-        same = {k:r for k,r in records.items() if r["scope"]==scope and r["mode"]==mode}
+        same = {k:r for k,r in records.items() if r.get("controller")!="NO_SUMMARY"
+                and r["scope"]==scope and r["mode"]==mode}
         keys = sorted(same,key=lambda name:same[name]["sequence"])[-12:]
         history[mode] = list(_history(root,{name:same[name] for name in keys}))
-    return _select(scope, features, history, fallback)[0]
+    plan, neighbors = _select(scope, features, history, fallback)
+    if neighbors and "score_pct" in plan:
+        plan["weighted_shadow"] = _weighted_shadow(((r,True) for r in neighbors),plan["score_pct"])
+    return plan
 
 
-def paired_cost(rows):
+def paired_cost(rows, *, comparable=True):
     """Observed lead cost of both arms, including unsuccessful handoffs."""
     measured = [r for r in rows if all((r.get(k) or {}).get("uncached_plus_output")
                                         for k in ("direct","delegated"))]
@@ -184,6 +209,8 @@ def paired_cost(rows):
             values = [r[arm].get(key) for r in measured]
             if None not in values:
                 results[arm][key] = round(sum(values),3)
+    if not comparable:
+        return results
     before = results["direct"]["uncached_plus_output"]
     after = results["delegated"]["uncached_plus_output"]
     results["observed_saved_pct"] = round(100*(1-after/before),2)
@@ -203,7 +230,9 @@ def paired_cost(rows):
 
 def routing_stats(root):
     """Walk forward in ledger order. Only score a choice if both arms were measured."""
-    history=list(_history(root,read_json(root/"economy.json",{})))
+    records=read_json(root/"economy.json",{})
+    interrupted=[r for r in records.values() if r.get("controller")=="NO_SUMMARY"]
+    history=list(_history(root,{k:r for k,r in records.items() if r.get("controller")!="NO_SUMMARY"}))
     trials=[]
     buckets={}
     reasons = Counter()
@@ -232,18 +261,22 @@ def routing_stats(root):
     for floor in (.05,.15,.25):
         delegated=rejected=0
         saved=0
+        choices=[]
         for row,neighbors in trials:
             plan=_policy(neighbors,row["mode"],floor)
+            choices.append((row,plan["route"]!="DIRECT"))
             if plan["route"]!="DIRECT":
                 delegated+=1
                 rejected+=int(not row["accepted"])
                 saved+=_gain(row)
         sweep.append(dict(floor_pct=round(100*floor),delegated=delegated,quality_misses=rejected,
+                          weighted_shadow=_weighted_shadow(choices,saved),
                           mean_saved_pct=round(saved*100/len(trials),2) if trials else None))
     by_stage = {}
     for row in history:
         by_stage.setdefault(row.get("stage","candidate"),[]).append(row)
     return dict(by_stage={name:paired_cost(rows) for name,rows in by_stage.items()},
+                interrupted=paired_cost(interrupted,comparable=False),
                 comparisons=len(history),forward_matches=len(trials),unscored=len(history)-len(trials),
                 paired=paired_cost(history), unscored_reasons=dict(reasons), calibration="observational only",thresholds=sweep)
 
@@ -263,6 +296,15 @@ def _applied(folder, report):
     return False
 
 
+def controller_state(summary, delivery):
+    if not isinstance(summary,dict) or not isinstance(delivery,dict):
+        raise ValueError("invalid controller evidence")
+    state = summary.get("status","NO_SUMMARY")
+    if delivery.get("status")=="BLOCKED" and state not in ("BLOCKED","FAILED","NO_SUMMARY","NO_FINDING"):
+        return "DELIVERY_BLOCKED"
+    return state
+
+
 def learn(root, run_id, direct, delegated, result, accepted, *, takeover=False):
     """The operator confirms both arms shared a brief and reports cross-check outcome."""
     if not re.fullmatch(r"run-[\w-]+",run_id) or type(accepted) is not bool:
@@ -272,16 +314,15 @@ def learn(root, run_id, direct, delegated, result, accepted, *, takeover=False):
     job = read_json(folder/"request.json")["job"]
     if "baseline_test" not in job or not job.get("baseline_test"):
         raise ValueError("only submit jobs with original regression are eligible")
-    summary = read_json(folder/"summary.json")
+    summary = read_json(folder/"summary.json",{})
     if UUID(direct)==UUID(delegated):
         raise ValueError("distinct threads required")
     if accepted and takeover:
         raise ValueError("takeover cannot count as accepted")
-    failed_delivery = read_json(folder/"delivery.json",{}).get("status")=="BLOCKED"
-    if accepted and failed_delivery:
-        raise ValueError("delivery blocked")
-    if not accepted and (failed_delivery or summary.get("status") in ("FAILED","BLOCKED","NO_FINDING")):
-        state = "DELIVERY_BLOCKED" if failed_delivery and summary.get("status")=="CHECK_EXIT_ZERO" else summary["status"]
+    state = controller_state(summary,read_json(folder/"delivery.json",{}))
+    if state in ("FAILED","BLOCKED","NO_FINDING","DELIVERY_BLOCKED","NO_SUMMARY"):
+        if accepted:
+            raise ValueError("incomplete or blocked controller run")
         report = dict(mode=job.get("mode","TEAM"),status=state)
     else:
         report = receipt(folder,summary)
@@ -306,24 +347,29 @@ def learn(root, run_id, direct, delegated, result, accepted, *, takeover=False):
                stage="project_ctest" if job.get("ctest") else "candidate",
                outcome="accepted" if accepted else ("takeover" if takeover else "rejected"),
                controller=report["status"],attempts=summary.get("attempts"),repairs=summary.get("repairs"),
-               direct=counters(a),delegated=counters(b),
-               saved=1-b["uncached_plus_output"]/a["uncached_plus_output"],
-               time_ratio=b["seconds"]/a["seconds"],pair=pair)
-    from .lean_compare import equal_start
-    adjusted = equal_start(a,b)
-    if adjusted is not None:
-        row["equal_start_saved"]=adjusted
+               direct=counters(a),delegated=counters(b),pair=pair)
+    if state != "NO_SUMMARY":
+        from .lean_compare import equal_start
+        row.update(saved=1-b["uncached_plus_output"]/a["uncached_plus_output"],
+                   time_ratio=b["seconds"]/a["seconds"])
+        adjusted = equal_start(a,b)
+        if adjusted is not None:
+            row["equal_start_saved"]=adjusted
     path = root/"economy.json"
     with path_lock(path):
         rows = read_json(path,{})
         if run_id in rows:
             if rows[run_id]["pair"] != pair:
                 raise ValueError("run already paired")
-            row["sequence"] = rows[run_id]["sequence"]
+            # Don't leak a later completed verdict into earlier forward trials.
+            if rows[run_id].get("controller")=="NO_SUMMARY" and state!="NO_SUMMARY":
+                row["sequence"] = max(r["sequence"] for r in rows.values())+1
+            else:
+                row["sequence"] = rows[run_id]["sequence"]
         else:
             if any(r["pair"]==pair for r in rows.values()):
                 raise ValueError("duplicate comparison")
-            row["sequence"] = len(rows)+1
+            row["sequence"] = max((r["sequence"] for r in rows.values()),default=0)+1
         rows[run_id] = row
         atomic_write_json(path,rows)
     return dict(scope=row["scope"],mode=row["mode"],accepted=accepted)
@@ -401,11 +447,7 @@ def run_stats(root):
         try:
             row = read_json(folder/"summary.json",{})
             delivery = read_json(folder/"delivery.json",{})
-            if not isinstance(row,dict) or not isinstance(delivery,dict):
-                raise ValueError
-            state = row.get("status","NO_SUMMARY")
-            if state=="CHECK_EXIT_ZERO" and delivery.get("status")=="BLOCKED":
-                state="DELIVERY_BLOCKED"
+            state = controller_state(row,delivery)
             if state in ("BLOCKED","DELIVERY_BLOCKED"):
                 blocks[blocked_category((delivery if state=="DELIVERY_BLOCKED" else row).get("reason"))]+=1
             if type(row.get("attempts")) is int:

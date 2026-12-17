@@ -16,6 +16,7 @@ import math
 from pathlib import Path
 
 from agenthub_workers.storage import atomic_write_json
+from agenthub_orchestration.lean_economy import controller_state
 
 
 def _read(path):
@@ -49,10 +50,16 @@ def measure(folder, usage=None):
     if usage is not None and usage.get("run_id") != folder.name:
         raise ValueError("usage run_id must match directory")
     usage = usage or {}
-    summary = _read(folder / "summary.json")
+    path = folder / "summary.json"
+    if not path.exists() and not (folder/"request.json").is_file():
+        raise FileNotFoundError(path)
+    summary = _read(path) if path.exists() else {}
+    delivery = folder / "delivery.json"
+    state = controller_state(summary,_read(delivery) if delivery.exists() else {})
     events_path = folder / "attempts.json"
     events = _read(events_path) if events_path.exists() else []
-    complete = type(summary.get("attempts")) is int and summary["attempts"] == len(events)
+    complete = (state != "NO_SUMMARY" and type(summary.get("attempts")) is int
+                and summary["attempts"] == len(events))
     currency = usage.get("currency")
     if currency is not None and (not isinstance(currency, str) or not currency.strip()):
         raise ValueError("invalid currency")
@@ -79,9 +86,9 @@ def measure(folder, usage=None):
     accepted = usage.get("accepted")
     if accepted is not None and type(accepted) is not bool:
         raise ValueError("expected boolean accepted")
-    if summary["status"] not in ("CANDIDATE", "CHECK_EXIT_ZERO", "CANDIDATE_READY", "COMPLETED", "PASSED"):
+    if state not in ("CANDIDATE", "CHECK_EXIT_ZERO", "CANDIDATE_READY", "COMPLETED", "PASSED"):
         accepted = False
-    return dict(run_id=folder.name, status=summary["status"], accepted=accepted,
+    return dict(run_id=folder.name, status=state, accepted=accepted,
                 planning=planning, acceptance=acceptance,
                 summary_tokens=_tokens(usage.get("summary_tokens")),
                 attempts_complete=complete, workers=workers,

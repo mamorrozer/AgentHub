@@ -35,7 +35,7 @@ class TestProof(unittest.TestCase):
         self.job = submit.prepare(self.spec, "keep API", self.root)
         self.job.update(fix_test=self.spec["test"])
 
-    def exercise(self, suites, drift=False):
+    def exercise(self, suites, drift=False, expression="abs(x)"):
         self.job["max_repairs"] = len(suites)-1
         prompts = []
         def edit(work, model, prompt, timeout):
@@ -43,7 +43,7 @@ class TestProof(unittest.TestCase):
                 self.assertIn("REGRESSION_NOT_PROVEN", prompt)
                 self.assertIn("tests/new.py", prompt)
             if not prompts or drift:
-                (work/"src/mod.py").write_text("def f(x): return abs(x)\n"+("\n" if prompts else ""))
+                (work/"src/mod.py").write_text(f"def f(x): return {expression}\n"+("\n" if prompts else ""))
             (work/"tests/new.py").write_text(suites[len(prompts)])
             prompts.append(prompt)
             return "ok", {}
@@ -52,6 +52,65 @@ class TestProof(unittest.TestCase):
             self.assertEqual(run(self.folder)["status"], result["status"])
         self.assertEqual(len(suites), len(prompts))
         return result
+
+    def test_failing_case_cannot_be_skipped_on_candidate(self):
+        suite = SUITE + """    @unittest.skipUnless(mod.f(-2), 'requires nonzero result')
+    def test_boundary(self):
+        self.assertEqual(mod.f(-2), 2)
+"""
+        row = self.exercise([suite], expression="max(0, x)")
+        self.assertEqual(row["status"], "FAILED", row)
+        self.assertIn("REGRESSION_NOT_PROVEN", row["reason"])
+
+    def test_failing_subtest_must_pass_even_when_no_skips_reported(self):
+        suite = SUITE + """    def test_table(self):
+        for x in (-2, 2):
+            if mod.f(x):
+                with self.subTest(x=x):
+                    self.assertEqual(mod.f(x), 2)
+"""
+        row = self.exercise([suite], expression="max(0, x)")
+        self.assertEqual(row["status"], "FAILED", row)
+        self.assertIn("REGRESSION_NOT_PROVEN", row["reason"])
+
+    def test_small_internal_change_keeps_patch(self):
+        self.job.update(fix_location=True,economy={"shadow":{"route":"SINGLE"}})
+        self.job["inputs"]["src/mod.py"]="f = lambda x: x\n"
+        def edit(work,*args):
+            (work/"src/mod.py").write_text("f = lambda x: abs(x)\n")
+            (work/"tests/new.py").write_text(RED)
+            return "ok",{}
+        with patch.object(lean_native,"launch",side_effect=edit):
+            report=submit.receipt(self.folder,run(self.folder,self.job,limit=1))
+        self.assertEqual(report["review_scope"],"focused")
+        self.assertIn("abs(x)",report["production"])
+
+    def test_multiple_failed_subtests_bound_to_receipt(self):
+        suite = SUITE + """    def test_table(self):
+        for x in (-2, -1, 2):
+            with self.subTest(x=x):
+                self.assertEqual(mod.f(x), abs(x))
+"""
+        self.job.update(fix_location=True,economy={"shadow":{"route":"SINGLE"}})
+        row = self.exercise([suite], expression="abs(x)")
+        self.assertEqual(submit.receipt(self.folder, row)["matched_failures"], 2)
+        for name in ("check-0.txt", "check-baseline-0.txt"):
+            path = self.folder/name
+            data = path.read_bytes()
+            path.write_bytes(data.replace(b"AH_CASES_V1", b"deleted"))
+            with self.assertRaisesRegex(ValueError, "assertion-to-pass"):
+                submit.receipt(self.folder, row)
+            path.write_bytes(data)
+
+    def test_ambiguous_repeated_subtest_ids_do_not_count(self):
+        suite = SUITE + """    def test_table(self):
+        for x in (-2, 2):
+            with self.subTest():
+                self.assertEqual(mod.f(x), abs(x))
+"""
+        row = self.exercise([suite])
+        self.assertEqual(row["status"], "FAILED", row)
+        self.assertIn("REGRESSION_NOT_PROVEN", row["reason"])
 
     def test_repair_only_the_weak_suite_and_bind_proof(self):
         row = self.exercise([SUITE, RED])
@@ -73,8 +132,10 @@ class TestProof(unittest.TestCase):
 
     def test_review_hints_come_from_verified_test_and_bound_line(self):
         self.job["fix_location"] = True
+        self.job["economy"] = {"shadow":{"route":"SINGLE"}}
         row = self.exercise([RED])
         report = submit.receipt(self.folder,row)
+        self.assertEqual(report["review_scope"],"full")  # public signature line changed
         self.assertEqual(report["test_review"]["reported_line"],4)
         self.assertIn("mod.f(-2)",report["test_review"]["snippet"])
         self.assertNotIn("Traceback",str(report))

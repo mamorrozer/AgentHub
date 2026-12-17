@@ -100,6 +100,25 @@ def test_counts(output: str, kind: str) -> dict:
     lines = output.rstrip().splitlines()
     if not lines:
         return missing
+    if kind == "check":
+        try:
+            doc = json.loads(output)
+        except (ValueError, RecursionError):
+            return missing
+        if (not isinstance(doc, dict) or doc.get("schema") != "agenthub.onboarding.doctor/1"
+                or doc.get("environment") != "PASS" or not isinstance(doc.get("checks"), list)):
+            return missing
+        seen = set()
+        passed = 0
+        for item in doc["checks"]:
+            if (not isinstance(item, dict) or not isinstance(item.get("name"), str)
+                    or not item["name"].strip() or item["name"] in seen
+                    or item.get("status") not in ("PASS", "WARN")):
+                return missing
+            seen.add(item["name"])
+            passed += item["status"] == "PASS"
+        # Doctor checks never contribute to the number of tests executed.
+        return {"reported": passed > 0, "doctor_passed": passed, "warnings": len(seen) - passed}
     if kind == "af05" or (kind == "unittest" and len(lines) == 1 and lines[0].startswith("{")):
         try:
             row = json.loads(lines[-1])
@@ -155,6 +174,8 @@ def test_counts(output: str, kind: str) -> dict:
 def suite_passed(code: int, counts: dict) -> bool:
     if code != 0 or not counts.get("reported") or counts.get("ok", True) is not True:
         return False
+    if "doctor_passed" in counts:
+        return type(counts["doctor_passed"]) is int and counts["doctor_passed"] > 0
     total = counts.get("run", counts.get("tests"))
     passed = counts.get("pass")
     excluded = [counts.get(k, 0) for k in ("skipped", "expected failures", "todo")]
@@ -185,8 +206,14 @@ def snapshot_source(work: Path) -> dict:
     vendor = copy_browser_vendor(app, files)
     # Build identity for this disposable source fixture only. The worktree's
     # VERSION.json and its fail-closed digest rules remain untouched.
-    sys.path.insert(0, str(ROOT))
-    from agenthub_runtime import version
+    # Direct script execution does not load the repository sitecustomize.
+    sys.path.insert(0, str(ROOT / "src"))
+    try:
+        from agenthub_runtime import version
+    finally:
+        sys.path.pop(0)
+    if Path(version.__file__).resolve() != ROOT / "src/agenthub_runtime/version.py":
+        raise ValueError("snapshot version module loaded from another source tree")
     identity_path = app / "VERSION.json"
     identity = json.loads(identity_path.read_text(encoding="utf-8"))
     digest = version.source_digest(app)
@@ -244,7 +271,8 @@ def run(work: Path, *, temp_override: Path | None = None, external_work: bool = 
                               "target_python": "3.12", "supported_python": sys.version_info[:2] == (3, 12)},
               "commands": [], "candidate_install_approval_run_export": "NOT_RUN",
               "real_providers": "NOT_RUN", "real_tty_approval": "NOT_RUN"}
-    py = [sys.executable, "-B", "-X", "utf8"]
+    # Keep buffered test prints before unittest's stderr footer in the merged log.
+    py = [sys.executable, "-u", "-B", "-X", "utf8"]
     # Use the supported product installer and its offline wheel/provenance
     # checks for the disposable app, rather than inventing a valid-looking venv.
     if sys.version_info[:2] == (3, 12) and os.name == "nt":

@@ -414,13 +414,18 @@ def execute(job, pool, files, hidden, invoke=None):
     private = {k:inputs[k] for k in hidden}
     regression = job.get("regression")
     fix = job.get("fix_test")
+    check = job["check"]
+    case_match = False
     if fix is not None:
-        from .lean_verify import fix_command, fix_asserted
+        from .lean_verify import case_protocol, fix_command, fix_asserted, match_cases
         if (not single or c11 or hidden or not isinstance(fix, str) or
                 set(files) - set(visible) != {fix} or len(files) < 2 or
                 job["baseline_test"] not in visible):
             raise ValueError("fix proof requires SINGLE, frozen sources and one new test")
         replay = fix_command(job)
+        case_match = case_protocol(job)
+        if case_match:
+            check = [*check, "--match-cases-v1"]
     if regression is not None:
         if not isinstance(regression, dict):
             raise ValueError("invalid regression spec")
@@ -608,7 +613,7 @@ def execute(job, pool, files, hidden, invoke=None):
             raise RuntimeError("native candidate changed after checkpoint")
         with tempfile.TemporaryDirectory() as tmp:
             materialize(Path(tmp), {**visible, **data, **private})
-            info = _checked(folder, Path(tmp), idx, job["check"], job.get("check_timeout",90), hidden, files)
+            info = _checked(folder, Path(tmp), idx, check, job.get("check_timeout",90), hidden, files)
         passed = info["status"] in ("PASS", "EXIT_ZERO") and not info["exit_code"]
         coverage = None
         if passed and job.get("coverage_check"):
@@ -639,14 +644,22 @@ def execute(job, pool, files, hidden, invoke=None):
                 raise RuntimeError("fix proof timed out on original code")
             passed = fix_asserted(folder, idx, old) and any(
                 data[n] != visible[n] for n in files if n != fix)
+            mismatch = False
+            if passed and case_match:
+                cases = match_cases(folder, idx)
+                mismatch = not cases
+                passed = not mismatch
             if passed:
                 differential = dict(baseline_exit=42, candidate_exit=0, assertion_exit=42)
+                if case_match:
+                    differential["cases"] = cases
                 if job.get("fix_location"):
                     from .lean_verify import reported_line
                     differential["line"] = reported_line(folder,idx)
             else:
                 info = dict(status="REGRESSION_NOT_PROVEN", exit_code=old["exit_code"], targets=[fix],
-                            diagnostics=["仅修改新增测试，不改生产代码。旧代码也通过，需构造实际反例。"
+                            diagnostics=["仅修改新增测试，旧版失败项须在新版实际通过，勿跳过或重复子测试标识。"
+                                         if mismatch else "仅修改新增测试，不改生产代码。旧代码也通过，需构造实际反例。"
                                          if not old["exit_code"] else
                                          "仅修改新增测试，旧代码必须能运行并因明确的契约断言失败。"])
         if passed and regression:

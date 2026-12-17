@@ -58,6 +58,24 @@ class MeterTests(unittest.TestCase):
         self.assertIsNone(row["cost_per_success"])
         self.assertEqual(row["total_cost"], 0.3)
 
+    def test_blocked_delivery_overrides_reported_success(self):
+        self.save("delivery.json",dict(status="BLOCKED"))
+        row=measure(self.root,self.usage)
+        self.assertEqual(row["status"],"DELIVERY_BLOCKED")
+        self.assertFalse(row["accepted"])
+        self.assertIsNone(row["cost_per_success"])
+        self.assertEqual(row["total_cost"],0.3)
+
+    def test_interrupted_run_keeps_partial_evidence(self):
+        (self.root/"summary.json").unlink()
+        self.save("request.json",{})
+        row=measure(self.root,self.usage)
+        self.assertEqual(row["status"],"NO_SUMMARY")
+        self.assertFalse(row["accepted"])
+        self.assertFalse(row["attempts_complete"])
+        self.assertIsNone(row["total_cost"])
+        self.assertEqual(row["workers"][1]["cost"],0.1)
+
     def test_mismatched_or_invalid_usage(self):
         for override in [dict(run_id="other"), dict(summary_tokens=True),
                          dict(planning=dict(cost=-1)), dict(workers={"unknown": {}})]:

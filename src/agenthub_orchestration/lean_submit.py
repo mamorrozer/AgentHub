@@ -9,6 +9,7 @@ import sys
 import tempfile
 
 from agenthub_workers.storage import read_json, atomic_write_json
+from .lean_verify import _PROOF_SUITE
 
 
 def route(spec):
@@ -46,12 +47,17 @@ if not result.wasSuccessful() or result.testsRun <= len(result.skipped)+len(resu
     sys.exit(1)
 completed.touch()
 """
+
 _UNITTEST = f"""import subprocess, sys, tempfile
 from pathlib import Path
+proof = sys.argv[-1] == "--match-cases-v1"
+if proof:
+    sys.argv.pop()
 with tempfile.TemporaryDirectory() as tmp:
     for index, name in enumerate(sys.argv[1:]):
         completed = Path(tmp) / str(index)
-        result = subprocess.run([sys.executable, "-I", "-B", "-c", {_ONE_SUITE!r}, name, str(completed)])
+        runner = {_PROOF_SUITE!r} if proof and index == 1 else {_ONE_SUITE!r}
+        result = subprocess.run([sys.executable, "-I", "-B", "-c", runner, name, str(completed)])
         if result.returncode or not completed.is_file():
             sys.exit("ERROR: unittest did not pass: " + name)
 """
@@ -343,11 +349,17 @@ def receipt(folder, summary):
     if digest(data)!=proof["sha256"] or proof["check"]["exit_code"]:
         raise ValueError("invalid delivery evidence")
     if job.get("fix_test"):
-        from .lean_verify import fix_asserted
+        from .lean_verify import case_protocol, fix_asserted, match_cases
         idx = proof["repairs"]
         old = read_json(folder/f"verify-baseline-{idx}.json", {})
         green = read_json(folder/f"verify-{idx}.json", {})
         expected = dict(baseline_exit=42, candidate_exit=0, assertion_exit=42)
+        if case_protocol(job):
+            cases = match_cases(folder, idx)
+            if not cases:
+                raise ValueError("missing or invalid assertion-to-pass cases")
+            expected["cases"] = cases
+            result["matched_failures"] = cases["matched"]
         if job.get("fix_location"):
             from .lean_verify import reported_line
             from .lean_focus import test_excerpt
@@ -470,6 +482,14 @@ def receipt(folder, summary):
             result["calls"]=dict(Counter(e["route"].split("/")[0] for e in attempts))
         if (folder/"decisions.json").is_file():
             result["decisions"]=dict(Counter(v["kind"] for v in read_json(folder/"decisions.json").values()))
+    if result.get("patches_verified") and job.get("fix_test"):
+        # A reading hint only. Never discard a hunk or relax review/apply.
+        compact = (result.get("test_review",{}).get("snippet") and result.get("matched_failures") and result.get("production_files")==1
+                   and not result.get("skipped") and not summary.get("repairs")
+                   and len(patch)<=1200 and len(patch.splitlines())<=40
+                   and not re.search(r"(?m)^[+-]\s*(?:async |def |class |@|from |import )",patch)
+                   and job.get("economy",{}).get("shadow",{}).get("route")=="SINGLE")
+        result["review_scope"]="focused" if compact else "full"
     if _inline_review(result,patch):
         result["production"] = patch
     else:
@@ -527,6 +547,12 @@ def main(argv):
         args.explain = True
     try:
         spec=json.loads(args.brief.read_text(encoding="utf-8-sig"))
+        if args.focus and isinstance(spec,dict) and set(spec) in ({"goal"},{"goal","path"}):
+            if args.expect or args.gates or args.ctest or args.local_headers or args.reference or args.resolve:
+                raise ValueError("supply explicit paths for scoped preview")
+            from .lean_focus import discover
+            print(json.dumps(discover(spec["goal"],args.focus,Path.cwd(),spec.get("path")),ensure_ascii=False,separators=(",",":")))
+            return 0
         from .lean_economy import decide
         root=Path.home()/".agenthub-lean"
         fallback=route(spec)

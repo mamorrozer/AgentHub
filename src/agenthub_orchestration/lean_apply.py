@@ -221,6 +221,10 @@ def handoff(folder, project, reviewed=None, command=(), timeout=600):
         if not command or not 1 <= timeout <= 3600:
             raise ValueError("supply a trusted project test command and bounded timeout")
         result["command_sha256"] = command_hash
+        if previous and not resuming:
+            # Preserve earlier checks without letting stale approvals match apply-*.json.
+            prior = hashlib.sha256(record.read_bytes()).hexdigest()
+            atomic_write_json(folder/f"prior-{record.stem}-{prior}.json",previous)
         atomic_write_json(record, dict(result, status="PENDING"))
         written = [n for n in changes if current[n] == after[n]]
         try:
