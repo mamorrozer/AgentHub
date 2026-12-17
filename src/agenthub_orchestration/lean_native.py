@@ -487,10 +487,14 @@ def execute(job, pool, files, hidden, invoke=None):
                               "保持原接口，不能靠编译或导入错误。")
         if job.get("language") == "python":
             brief["fix_proof"] += ("用紧凑 unittest，合并重复准备，保留独立反例和边界，避免样板。"
-                                   "逐例按契约手算预期，勿从被测函数推导。")
+                                   "逐例按契约手算预期，勿从被测函数推导。表驱动用 enumerate 和 self.subTest(i=i) 唯一编号，嵌套循环再加 j=j；禁止用被测结果或可能重复的值标识用例。")
         else:
             brief["fix_proof"] += ("新增测试优先紧凑表驱动，保留边界和反例，避免重复样板。用项目 EV_ASSERT_*，或断言不满足时输出 "
-                                    "'[FAIL] " + fix + ":行号 expected 预期' 并返回 1。")
+                                    "'[FAIL] " + fix + ":行号 expected 预期' 并返回 1。"
+                                    "独立 main 可直接复用以下单行宏（#include <cstdio>，仅在 main 中调用）：\n"
+                                    r'#define CHECK(...) do { if (!(__VA_ARGS__)) { std::fprintf(stderr,'
+                                    r'"[FAIL] %s:%d expected %s\n",__FILE__,__LINE__,#__VA_ARGS__); return 1; } } while(0)'
+                                    "\n简短循环或直接 CHECK 即可，不重复实现框架。")
     if dispute:
         from .lean_dispute import repair
         return repair(pool,job,brief,visible,files,invoke)
@@ -502,6 +506,9 @@ def execute(job, pool, files, hidden, invoke=None):
         brief["engineering_checks"] = experience
     if external:
         brief["leader_plan"] = dict(brief["leader_plan"],acceptance="由外部验收程序验证，禁止自行运行命令。")
+    if fix and single:
+        brief["self_review"] = ("交付前按契约反推一个能击穿当前修复的合法边界输入，检查表示与真实语义是否一致。"
+                                "覆盖该边界，不扩需求。测试优先约30行，复杂场景可超出，勿压行或牺牲覆盖。")
     plan = json.dumps(brief, ensure_ascii=False)
     hints = job.get("exit_hints", {})
     if not isinstance(hints, dict) or any(not isinstance(v, str) or len(v)>300 for v in hints.values()):
@@ -713,7 +720,7 @@ def execute(job, pool, files, hidden, invoke=None):
                     differential["line"] = reported_line(folder,idx)
             else:
                 info = dict(status="REGRESSION_NOT_PROVEN", exit_code=old["exit_code"], targets=[fix],
-                            diagnostics=["仅修改新增测试，旧版失败项须在新版实际通过，勿跳过或重复子测试标识。"
+                            diagnostics=["仅修改新增测试，旧版失败项须在新版实际通过，对全部 subTest 改用稳定唯一的 enumerate 索引（含内外层），勿跳过、删减或弱化断言。"
                                          if mismatch else "仅修改新增测试，不改生产代码。旧代码也通过，需构造实际反例。"
                                          if not old["exit_code"] else
                                          "仅修改新增测试，旧代码必须能运行并因明确的契约断言失败。"])

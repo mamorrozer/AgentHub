@@ -51,12 +51,12 @@ def render(report, root=None):
     except (ValueError,KeyError,TypeError,OSError,RuntimeError):
         return json.dumps(dict(run=run,status="BLOCKED",reason="recheck receipt and artifacts"))
     keys=("run","review_id","review_scope","final_review","repairs","fix_proof","tests",
-          "matched_failures","new_test_lines","skipped","status","verified_files","mode")
+          "matched_failures","new_test_lines","skipped","status")
     header={k:checked[k] for k in keys if k in checked}
     test=checked.get("test_review",{})
     if checked.get("review_scope")=="focused" and test.get("snippet"):
-        header["test_review"]=test
-        patch=checked["production"]
+        header["test_review"]={k:v for k,v in test.items() if k!="snippet"}
+        patch=checked["production"]+"\nReported test excerpt:\n"+test["snippet"]
     elif len(patch)>7000:
         header["required_read"]=str(folder/"review.patch")
         patch=""
@@ -64,3 +64,14 @@ def render(report, root=None):
         header["test_line"]=test.get("reported_line")
         header["complete_review"]=True
     return json.dumps(header,ensure_ascii=False,separators=(",",":"))+"\n"+patch
+
+
+def render_apply(row):
+    """Short only on verified success. The full check is retained by handoff."""
+    check = row.get("check", {})
+    if (row.get("status") == "APPLIED" and check.get("status") == "PASS"
+            and check.get("exit_code") == 0 and type(check.get("tests")) is int
+            and check["tests"] > 0 and all(check.get(k) == 0 for k in ("errors","failures","skipped"))
+            and check.get("sha256") and row.get("run") and row.get("review_id")):
+        return f"APPLIED {row['run']} {row['review_id']} PASS {check['tests']} tests"
+    return json.dumps(row, ensure_ascii=False, separators=(",",":"))

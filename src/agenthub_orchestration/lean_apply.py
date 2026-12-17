@@ -277,5 +277,9 @@ def main(argv):
         row.pop("command_sha256", None)
     except (ValueError, KeyError, TypeError, OSError, RuntimeError) as exc:
         row = dict(status="BLOCKED", reason=str(exc)[:180])
-    print(json.dumps(row,ensure_ascii=False,separators=(",",":")))
+    if os.environ.get("AGENTHUB_LEAN_VIEW") == "lead":
+        from .lean_lead import render_apply
+        print(render_apply(row))
+    else:
+        print(json.dumps(row,ensure_ascii=False,separators=(",",":")))
     return 0 if row["status"] in ("PREVIEW","APPLIED","ALREADY_APPLIED") else 2

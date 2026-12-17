@@ -41,3 +41,20 @@ class Lead(unittest.TestCase):
         self.assertNotIn("review_id",result)
         file.write_bytes(b"changed")
         self.assertNotIn("takeover",lean_lead.render(failed,self.root))
+
+    def test_apply_summary_requires_complete_clean_check(self):
+        check=dict(status="PASS", exit_code=0, tests=3, errors=0, failures=0, skipped=0, sha256="a"*64)
+        row=dict(status="APPLIED", run="run-x", review_id="id", check=check)
+        self.assertEqual(lean_lead.render_apply(row),"APPLIED run-x id PASS 3 tests")
+        for item in (dict(row,status="BLOCKED"),dict(row,status="ALREADY_APPLIED"),
+                     *(dict(row,check=dict(check,**x)) for x in
+                       (dict(skipped=1),dict(errors=1),dict(exit_code=2),dict(tests=0),dict(sha256=None)))):
+            self.assertEqual(json.loads(lean_lead.render_apply(item)),item)
+
+    def test_focused_keeps_literal_assertions(self):
+        snippet="before\nassert actual == expected"
+        report=dict(self.report,review_scope="focused",production="diff",test_review=dict(snippet=snippet,path="test"))
+        with patch.object(lean_submit,"receipt",return_value=report):
+            view=lean_lead.render(report,self.root)
+            self.assertIn("diff",view)
+            self.assertIn(snippet,view)
