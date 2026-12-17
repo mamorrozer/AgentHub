@@ -54,7 +54,11 @@
 
 ## 快速开始与安装
 
-**Windows 用户**请先查看 [Releases](https://github.com/mamorrozer/AgentHub/releases)。发布候选通过人工验收后，下载附件 `AgentHub-windows-preview-candidate.zip` 和同名 `.sha256`。用 PowerShell 运行 `Get-FileHash .\AgentHub-windows-preview-candidate.zip -Algorithm SHA256` 并比对校验值，解压后再安装。GitHub 自动生成的 Source code 压缩包供开发者使用。源码以 `main` 为准。需要在其他工程里使用 Worker 时，参阅 [命令行与技能配置](docs/LEAN_WORKERS.md)。
+**第一次安装**请打开 [Windows 公开预览版下载页](https://github.com/mamorrozer/AgentHub/releases)，选择带版本号的 ZIP 和同名 `.sha256`。完整解压后按包内 `START_HERE.md` 操作。GitHub 自动生成的 Source code 压缩包不含完整安装依赖。
+
+**查看开发进度**请读[验收记录](docs/TEST_EVIDENCE.md)。当前候选支持在控制器中断后核对已保存的 Worker 结果。执行结果未知时会保留预算，避免重复派单。真实工程对照尚未证明稳定节省主模型额度。
+
+### 候选包安装示例
 
 以下命令适用于**对应版本的候选 ZIP**，需要 CPython 3.12 x64 和 Windows 命令提示符。历史下载版本有差异。源码仓库的辅助命令位于 `scripts/bin/`。
 
@@ -114,7 +118,7 @@ flowchart TB
 
 三个设计取向是可逐条核对的产品约束：**Local-first**（数据根唯一权威、控制台仅监听 `127.0.0.1`、本机 TTY 逐字审批）、**Cost-aware**（先跑 0-Token 检查、派单默认 `dry_run`、熔断真阻断）、**Evidence-driven**（任务账本唯一登记、产物 SHA-256 校验、`REAL` / `SYNTHETIC` / `NOT_RUN` 三态分栏）。
 
-| 能力 | 用户价值 | 当前阶段（R17 验收后更新） |
+| 能力 | 用户价值 | 源码进度 |
 | --- | --- | --- |
 | 主控无关 | Codex、AGY、Claude 可替换 | 接入基础已实现；互换场景待验 |
 | 轻量调用 | CLI、MCP、ACP、HTTP 快速派单 | 部分实现；统一入口待验 |
@@ -124,7 +128,7 @@ flowchart TB
 | 智能路由 | 任务能力、额度、成本匹配 | 已实现，策略与真实调用待完善 |
 | 实时额度 | 观测供应商额度和熔断姿态 | AGY 已实测；其他渠道待验 |
 | 并行协作 | 独立 Worktree、分工、候选合入 | 代码已实现，真实多模型闭环待验 |
-| 异步执行 | 持久化任务、状态查询、回收 | 部分实现；跨会话恢复待验 |
+| 异步执行 | 持久化任务、状态查询、回收 | 已验证部分中断恢复场景，详见[恢复矩阵](https://github.com/mamorrozer/AgentHub/blob/main/docs/evidence/r21-recovery/README.md) |
 | 任务记忆 | 历史、会话、上下文复用 | 基础已实现 |
 | 独立验收 | Git Diff、测试、哈希、审查 | 已有验证证据 |
 | 异常恢复 | 取消、对账、避免不确定任务重放 | 部分实现；统一生命周期待验 |

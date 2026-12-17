@@ -1,4 +1,17 @@
-# AgentHub v0.4.2 测试证据
+# AgentHub 验收记录
+
+## Windows 0.6.1 候选
+
+| 范围 | 结果与证据 |
+| --- | --- |
+| RC3 | [安装包自动验收](https://github.com/mamorrozer/AgentHub/actions/runs/50042540810)覆盖离线安装及虚拟 Worker 回归。自动检查无法替代本人终端审批。 |
+| RC2 | [自动检查通过](https://github.com/mamorrozer/AgentHub/actions/runs/50037074286)。随后本人审批通过，执行阶段因旧模块路径失败，未发行。修复见 [PR #5](https://github.com/mamorrozer/AgentHub/pull/5)。 |
+| 恢复与成本 | [恢复矩阵](https://github.com/mamorrozer/AgentHub/blob/main/docs/evidence/r21-recovery/README.md)区分模拟故障和真实任务。[R22 对照](https://github.com/mamorrozer/AgentHub/blob/main/docs/evidence/r22-closeout/README.md)未证明稳定节省。 |
+
+[公开下载](https://github.com/mamorrozer/AgentHub/releases)以已发布的附件为准。以下旧版记录只适用于各自的构建。
+
+## 历史记录 · v0.4.2
+
 
 For the separate v0.5 production Host source branch, use
 [PRODUCTION_HOST_TEST_REPORT.md](PRODUCTION_HOST_TEST_REPORT.md) and
@@ -39,6 +52,6 @@ final8 ZIP保持冻结，SHA-256为 `ec4304526607e2de5fa675b88cfaaead2bef4eca1d9
 额外本地HTTP断连测试曾被自动审批审查拒绝（blocked by policy），未重试或绕过；该额外项NOT_RUN。
 
 
-当前结果由 [CODEX_ACCEPTANCE_RESULTS.json](CODEX_ACCEPTANCE_RESULTS.json) 与 [CODEX_ACCEPTANCE_AND_TEST_REPORT.md](CODEX_ACCEPTANCE_AND_TEST_REPORT.md) 统一定义。源代码合成回归通过不代表独立安装、真实TTY或模型Worker通过。final3为历史基线；final4是客户端适配失败历史；final5源码回归通过但安装后测试隔离失败，候选已拒收。final7完整合成与安装自动化已通过；真实TTY执行及独立后续回读成功，但原harness事件名误断言导致FAIL。final8修复该验收器契约，独立安装和新审批以新报告为准，旧审批不迁移。
+当前结果由 [CODEX_ACCEPTANCE_RESULTS.json](archive/CODEX_ACCEPTANCE_RESULTS.json) 与 [CODEX_ACCEPTANCE_AND_TEST_REPORT.md](archive/CODEX_ACCEPTANCE_AND_TEST_REPORT.md) 统一定义。源代码合成回归通过不代表独立安装、真实TTY或模型Worker通过。final3为历史基线；final4是客户端适配失败历史；final5源码回归通过但安装后测试隔离失败，候选已拒收。final7完整合成与安装自动化已通过；真实TTY执行及独立后续回读成功，但原harness事件名误断言导致FAIL。final8修复该验收器契约，独立安装和新审批以新报告为准，旧审批不迁移。
 
 原文档逐字备份位于 `runtime/final-closure-20261209/original-documents/`；所有原始运行、失败日志和ZIP保留，历史数量不再作为当前结果。

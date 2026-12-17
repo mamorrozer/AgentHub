@@ -8,7 +8,7 @@
 > Codex 和 AgentHub Worker E2E 均 **NOT_RUN**。配额/价格 UNKNOWN，auth UNVERIFIED，
 > model router 默认关闭，Codex disabled 且 explicit-only。历史 1.5.20 请求记录保留。
 > 当前映射、证据边界与后续步骤见
-> [provider readiness](../../docs/GEMINI_CODEX_PROVIDER_READINESS.md)。下列真实请求示例
+> [provider readiness](../../../docs/GEMINI_CODEX_PROVIDER_READINESS.md)。下列真实请求示例
 > 需要另行授权，本轮没有执行。
 
 ## 1. 架构概览与复用边界
