@@ -1,0 +1,424 @@
+[
+  {
+    "name": "wb",
+    "run": "run-5t0ca8u6",
+    "status": "BLOCKED",
+    "reason": "WorkBuddy native authentication required {\"exit_code\":0,\"events\":5,\"subtype\":\"error_during_execution\",\"error_code\":null,\"oversized\":false}",
+    "limit": 2,
+    "seconds": 5.16,
+    "sum_seconds": null,
+    "attempts": [
+      {
+        "route": "wb-cn/deepseek-v4.1-flash",
+        "role": "complex",
+        "status": "auth",
+        "seconds": 5.11,
+        "usage": null
+      }
+    ],
+    "worker_rounds": [],
+    "mutation_exits": []
+  },
+  {
+    "name": "wb2",
+    "run": "run-8cj164q6",
+    "status": "BLOCKED",
+    "reason": "WorkBuddy native authentication required {\"exit_code\":0,\"events\":5,\"subtype\":\"error_during_execution\",\"error_code\":null,\"oversized\":false}",
+    "limit": 2,
+    "seconds": 4.77,
+    "sum_seconds": null,
+    "attempts": [
+      {
+        "route": "wb-intl/deepseek-v4.1-flash",
+        "role": "complex",
+        "status": "auth",
+        "seconds": 4.73,
+        "usage": null
+      }
+    ],
+    "worker_rounds": [],
+    "mutation_exits": []
+  },
+  {
+    "name": "large",
+    "run": "run-c63mn5p7",
+    "status": "FAILED",
+    "reason": "{\"status\": \"FAILED\", \"exit_code\": 1, \"errors\": 0, \"failures\": 1}",
+    "limit": 1,
+    "seconds": 50.53,
+    "sum_seconds": {
+      "checks": 0.344,
+      "copy": 0.031,
+      "queue": 0.0,
+      "workers": 50.08
+    },
+    "attempts": [
+      {
+        "route": "doubao/person-deepseek-v4-1-flash-261017",
+        "role": "complex",
+        "status": "ok",
+        "seconds": 50.08,
+        "usage": null
+      }
+    ],
+    "worker_rounds": [
+      {
+        "src/clock_util.py": "a771cc7d43dfbcda2d1eaf838df9ad552efaede86a73e22db09fb7280d56ba33",
+        "tests/test_new.py": "65c98bff1d1d06c4eb4476e6fb4931a17ee48a9afec2988af25032bd6526a281"
+      }
+    ],
+    "mutation_exits": [],
+    "leader_takeover": {
+      "run": "run-c63mn5p7",
+      "worker": {
+        "src/clock_util.py": "a771cc7d43dfbcda2d1eaf838df9ad552efaede86a73e22db09fb7280d56ba33",
+        "tests/test_new.py": "65c98bff1d1d06c4eb4476e6fb4931a17ee48a9afec2988af25032bd6526a281"
+      },
+      "leader": {
+        "src/clock_util.py": "1fb3ca6480c04b8783b0da148d4d91ef439d160cda2e84e1455d29100c35458e",
+        "tests/test_new.py": "aef5489e5a9de1d9b317e6c631da2a3308477f64e1ba6101f8877a0203829bd0"
+      },
+      "worker_scope": {
+        "original": "dc816e326f6735b21ad54d8091b94b99e75cf15e552a9b94f33b1d7f60a3cec6",
+        "region": "bacba6eac6ed0b60a1fd1c95139d184a242d85b651c3cb1eefc59d98fadfaa8a",
+        "replacement": "9bd9b9b1748d090146c771b3590c20d8b27497ca3ca251c31f47283663d0385b",
+        "candidate": "a771cc7d43dfbcda2d1eaf838df9ad552efaede86a73e22db09fb7280d56ba33"
+      },
+      "leader_scope": {
+        "original": "dc816e326f6735b21ad54d8091b94b99e75cf15e552a9b94f33b1d7f60a3cec6",
+        "region": "bacba6eac6ed0b60a1fd1c95139d184a242d85b651c3cb1eefc59d98fadfaa8a",
+        "replacement": "d1b5b2d5746657c1b778bd4d559654d36210961c78ddfc22bf2681f777884dd3",
+        "candidate": "1fb3ca6480c04b8783b0da148d4d91ef439d160cda2e84e1455d29100c35458e"
+      },
+      "checks": [
+        {
+          "arm": "old",
+          "code": 1,
+          "log": "27ecd47d097da768717d30f5c8dc077215f1e75a624278fd54fe32d8f1d8db52"
+        },
+        {
+          "arm": "final",
+          "code": 0,
+          "log": "306ed315ddd8809ca9dc92068aadc5af3d130e790bf6a25e797ba53c7184707c"
+        }
+      ]
+    }
+  },
+  {
+    "name": "scale",
+    "run": "run-oj339y7c",
+    "status": "BLOCKED",
+    "reason": "missing function newline",
+    "limit": 1,
+    "seconds": 30.59,
+    "sum_seconds": {
+      "checks": null,
+      "copy": null,
+      "queue": 0.0,
+      "workers": 30.55
+    },
+    "attempts": [
+      {
+        "route": "doubao/person-deepseek-v4-1-flash-261017",
+        "role": "complex",
+        "status": "ok",
+        "seconds": 30.55,
+        "usage": null
+      }
+    ],
+    "worker_rounds": [],
+    "mutation_exits": []
+  },
+  {
+    "name": "mutation",
+    "run": "run-o4glg7fy",
+    "status": "BLOCKED",
+    "reason": "project check mutation stopped: FAILED exit 4",
+    "limit": 4,
+    "seconds": 61.23,
+    "sum_seconds": {
+      "checks": 2.686,
+      "copy": 0.032,
+      "queue": 0.0,
+      "workers": 58.42
+    },
+    "attempts": [
+      {
+        "route": "doubao/person-deepseek-v4-1-flash-261017",
+        "role": "complex",
+        "status": "ok",
+        "seconds": 58.42,
+        "usage": null
+      }
+    ],
+    "worker_rounds": [
+      {
+        "src/sensor.c": "33a751d857dfc3bc103e0f80c33ba243d69a7d0780c8225457bcedea9b3be07f",
+        "tests/test_adc.c": "fcd5987ccd2f40bb20af875f871fffa747a1c1cbe8aed4d1e760713af2a0926d"
+      }
+    ],
+    "mutation_exits": [
+      4
+    ]
+  },
+  {
+    "name": "temperature-mutation",
+    "run": "run-zauu3e24",
+    "status": "CHECK_EXIT_ZERO",
+    "reason": null,
+    "limit": 4,
+    "seconds": 112.33,
+    "sum_seconds": {
+      "checks": 2.813,
+      "copy": 0.048,
+      "workers": 109.36
+    },
+    "attempts": [
+      {
+        "route": "doubao/person-deepseek-v4-1-flash-261017",
+        "role": "complex",
+        "status": "ok",
+        "seconds": 100.06,
+        "usage": null
+      },
+      {
+        "route": "intl/deepseek-v4.1-flash",
+        "role": "review",
+        "status": "ok",
+        "seconds": 9.3,
+        "usage": {
+          "input_tokens": 1960,
+          "output_tokens": 1253
+        }
+      }
+    ],
+    "worker_rounds": [
+      {
+        "src/sensor.c": "6be18fb05a27faf6c04abec3368e8138e3d43db882ae7e2ae6af7a439a519d95",
+        "tests/test_temperature.c": "dc82c65535d3ed0436f001ad0486858461a92a379d9c6686199639331025cd89"
+      }
+    ],
+    "mutation_exits": [
+      0
+    ],
+    "applied": {
+      "run": "run-zauu3e24",
+      "review_id": "6934373c31a84fc5def3",
+      "files": [
+        "src/sensor.c",
+        "tests/test_temperature.c"
+      ],
+      "check": {
+        "status": "PASS",
+        "exit_code": 0,
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "df1006171e58206741b063a6504d7146e0b1523a6bcf7fa43f290d8a5cf17407",
+        "seconds": 2.75
+      },
+      "status": "APPLIED"
+    },
+    "final": {
+      "src/sensor.c": "6be18fb05a27faf6c04abec3368e8138e3d43db882ae7e2ae6af7a439a519d95",
+      "tests/test_temperature.c": "dc82c65535d3ed0436f001ad0486858461a92a379d9c6686199639331025cd89"
+    },
+    "audit": {
+      "check-0.txt": "31aa1b8434d1652f2f610410530a46a0a229664d9714b2480ecbdba99d580821",
+      "check-project-0-hidden.txt": "5de0f18793c9711c46b8ec71a89333f436431ae379a055b27d4126971378cc92",
+      "check-project-0-mutation.txt": "ab15fd13b894a7a0b850a12b9d0fee54ccd69981c91b39c2af07dd4b1d894c13",
+      "review-0.json": "2a2834fc460ceb395c0d46c78e4cacada901565231ab974450d2cbb4002675a4",
+      "verify-0.json": "22eda0a7278a4ff19b0bcafb05aa89af3940a3e5096be3770e9acfd474ace592",
+      "verify-project-0-hidden.json": "c0d13c75561239188c8b7089d2095440c60d20dcdd6bad94cb273869b81fdfc1",
+      "verify-project-0-mutation.json": "869c7a247028a914fa5175b285db4e0fd7cbd5081df6cda2c5e2dd367b89e03b",
+      "worker-0.json": "32f7788823822a63392678b7ad7e7fa6f5c8ef3496558dd336560c8b71b1f742"
+    },
+    "scope": null,
+    "reviewed": true,
+    "gates": [
+      "hidden",
+      "mutation"
+    ],
+    "repairs": 0
+  },
+  {
+    "name": "alarm-mutation",
+    "run": "run-kmrs6sm0",
+    "status": "CHECK_EXIT_ZERO",
+    "reason": null,
+    "limit": 4,
+    "seconds": 162.11,
+    "sum_seconds": {
+      "checks": 5.796,
+      "copy": 0.077,
+      "workers": 156.02
+    },
+    "attempts": [
+      {
+        "route": "doubao/person-deepseek-v4-1-flash-261017",
+        "role": "complex",
+        "status": "ok",
+        "seconds": 75.16,
+        "usage": null
+      },
+      {
+        "route": "doubao/person-deepseek-v4-1-flash-261017",
+        "role": "complex",
+        "status": "ok",
+        "seconds": 64.86,
+        "usage": null
+      },
+      {
+        "route": "intl/deepseek-v4.1-flash",
+        "role": "review",
+        "status": "ok",
+        "seconds": 16.0,
+        "usage": {
+          "input_tokens": 2252,
+          "output_tokens": 3481
+        }
+      }
+    ],
+    "worker_rounds": [
+      {
+        "src/sensor.c": "9d14e3027afa2474973c78f0e80ad9d1898deae02041e75b9eff5fe88ebbde88",
+        "tests/test_alarm.c": "d23eb4c997ac9f83aae5d9ac29fa2368472c45d4725ce101ea9b17075515b2f8"
+      },
+      {
+        "src/sensor.c": "9d14e3027afa2474973c78f0e80ad9d1898deae02041e75b9eff5fe88ebbde88",
+        "tests/test_alarm.c": "e4d372a5fadbf89023ba82341a74e2256ebbee13f2acb28cf1a21bdab840d351"
+      }
+    ],
+    "mutation_exits": [
+      22,
+      0
+    ],
+    "applied": {
+      "run": "run-kmrs6sm0",
+      "review_id": "d2168c41e07f69f9936e",
+      "files": [
+        "src/sensor.c",
+        "tests/test_alarm.c"
+      ],
+      "check": {
+        "status": "PASS",
+        "exit_code": 0,
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "f3bf99125403d77aadfc05da375e65940de7719de020bc49e5ca26c33c62be43",
+        "seconds": 4.67
+      },
+      "status": "APPLIED"
+    },
+    "final": {
+      "src/sensor.c": "9d14e3027afa2474973c78f0e80ad9d1898deae02041e75b9eff5fe88ebbde88",
+      "tests/test_alarm.c": "e4d372a5fadbf89023ba82341a74e2256ebbee13f2acb28cf1a21bdab840d351"
+    },
+    "audit": {
+      "check-1.txt": "a68b94509b31445fce31019bb5ac4eebbc2671b9908ed7c620f13bf6e2a5cb10",
+      "check-project-1-hidden.txt": "5de0f18793c9711c46b8ec71a89333f436431ae379a055b27d4126971378cc92",
+      "check-project-1-mutation.txt": "ab15fd13b894a7a0b850a12b9d0fee54ccd69981c91b39c2af07dd4b1d894c13",
+      "review-1.json": "265326c0a004d5eeb5e1e5ee5cb4f45f736eb0815deb72154d96d5e6922596b9",
+      "verify-1.json": "7806acd67b70d9d0e71ee1945d6db17d66e74263a9f6ff8494ca437cdfad0311",
+      "verify-project-1-hidden.json": "8d301990196a633b7307f8974a832b93026e8e1cc3ee788c9678a42a9059c5c4",
+      "verify-project-1-mutation.json": "7ac75dcef0cd3c5b694aae448826d228792d20faa7b70c68dda53de21d74a47e",
+      "worker-1.json": "0b17690ea59c5d5a167a49f9eb8f17fd1e4437f65018db3cb0b3c05d09d6fcdb"
+    },
+    "scope": null,
+    "reviewed": true,
+    "gates": [
+      "hidden",
+      "mutation"
+    ],
+    "repairs": 1
+  },
+  {
+    "name": "latency",
+    "run": "run-ypf0znq9",
+    "status": "CHECK_EXIT_ZERO",
+    "reason": null,
+    "limit": 2,
+    "seconds": 44.38,
+    "sum_seconds": {
+      "checks": 0.516,
+      "copy": 0.047,
+      "queue": 0.0,
+      "workers": 43.7
+    },
+    "attempts": [
+      {
+        "route": "doubao/person-deepseek-v4-1-flash-261017",
+        "role": "complex",
+        "status": "ok",
+        "seconds": 16.53,
+        "usage": null
+      },
+      {
+        "route": "doubao/person-deepseek-v4-1-flash-261017",
+        "role": "complex",
+        "status": "ok",
+        "seconds": 27.17,
+        "usage": null
+      }
+    ],
+    "worker_rounds": [
+      {
+        "src/timing.py": "783a4530a08d06ef8147fc15eee01fa3f0bc77e258da15f6b66ba72fe1cd49d8",
+        "tests/test_new.py": "9f074ac8e6207c38a851329580e69f9e1ba2ac162208a4e3b3b1a19690f832e7"
+      }
+    ],
+    "mutation_exits": [],
+    "context": {
+      "request": {
+        "function": "ticks_to_us"
+      },
+      "source": "b7814647506845860785279d1253230126ac944308b9a0b3bfeb3df233418666",
+      "sha256": "34129f7796378dac76842564149a95c338241d815b4f68d98709c27ba124b5dd"
+    },
+    "applied": {
+      "run": "run-ypf0znq9",
+      "review_id": "52b3d5dc5378bb1563ec",
+      "files": [
+        "src/timing.py",
+        "tests/test_new.py"
+      ],
+      "check": {
+        "status": "PASS",
+        "exit_code": 0,
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "bbed94575b031b75ad7392f95e64387204e13b4816ee338112e7eba0858356d8",
+        "seconds": 0.17
+      },
+      "status": "APPLIED"
+    },
+    "final": {
+      "src/timing.py": "783a4530a08d06ef8147fc15eee01fa3f0bc77e258da15f6b66ba72fe1cd49d8",
+      "tests/test_new.py": "9f074ac8e6207c38a851329580e69f9e1ba2ac162208a4e3b3b1a19690f832e7"
+    },
+    "audit": {
+      "check-1.txt": "56e33dd4facbe30bfc9534686d6a6d4da42699be1e994a4c0b458b240384eeaa",
+      "check-project-1-hidden.txt": "3a29e56b49dd287c912ee088ab953407e8b86765cfbebad666d31fa3195d8a20",
+      "context.json": "63fffd0d994e9807945efbf8c9355f4306f9efc9e7e8a2b931273709c161e01c",
+      "verify-1.json": "7275e32dda58e046503fe0f7221b0caf17d507bb5d9601e52c5b2a12b2bb2866",
+      "verify-project-1-hidden.json": "168b60c46e678081026f0c5283a9df25dac293062e1baa838dc79b05d81daf5a",
+      "worker-1.json": "f0eae7588157ef484066e65b9cc38fd52a72e29207267e0f029d526157611704"
+    },
+    "scope": {
+      "candidate": "783a4530a08d06ef8147fc15eee01fa3f0bc77e258da15f6b66ba72fe1cd49d8",
+      "original": "b7814647506845860785279d1253230126ac944308b9a0b3bfeb3df233418666",
+      "region": "f98ff387eb1578bdc9dcd0be2d1ac596853934917db9c5625b80c4955734230c",
+      "replacement": "a263de8dc6d38462dc2eb0e85ba3ff10db948cba75a49b043170a2d2375c4763"
+    },
+    "reviewed": false,
+    "gates": [
+      "hidden"
+    ],
+    "repairs": 1
+  }
+]

@@ -1,0 +1,1162 @@
+[
+  {
+    "name": "adc",
+    "project": "sensor",
+    "snapshot": "981d75a832155cdd1b26c6faed3ed4d1b3bf66fa650cbb449e15e968bee02c9c",
+    "run": "run-i69d8vf2",
+    "route": {
+      "advisor": "cn-deepseek",
+      "basis": "constraint",
+      "reason": "independent gate required",
+      "route": "TEAM",
+      "selected": "TEAM",
+      "selection": "auto",
+      "shadow": {
+        "reason": "independent check required",
+        "route": "TEAM"
+      },
+      "snapshot": "dc006295f9446cd88793cc9a",
+      "stage": "candidate"
+    },
+    "limit": 4,
+    "direct": {
+      "sha256": {
+        "src/sensor.c": "2b829bd8959fa692a0835f3a217545ba42c2b3147b70000a8109b8e40765991f",
+        "tests/test_adc.c": "2515bc39db653567a07b88f82fb8fdf345a90a2d818b494b8a6329bee100b80f"
+      },
+      "public_before": {
+        "before_new_exit": 1,
+        "old_exit": 0,
+        "new_exit": 0,
+        "new_count": 12,
+        "wall_seconds": 1.453
+      },
+      "cross_passed": 4,
+      "log_sha256": "1f1cfaea767903f4caa284f052a432d37940dc5a87c0b2b08f9120ac33b000d6"
+    },
+    "worker": {
+      "sha256": {
+        "src/sensor.c": "f8e9224964fbf42280eb70252ba546e77fc016cbc2ab229be17ae583cab6579f",
+        "tests/test_adc.c": "6437acfaf0fa97d6604b0519b8dc6b30c52e2cc29df9946df5c8ffed7c396776"
+      },
+      "status": "CHECK_EXIT_ZERO",
+      "reviewed": true,
+      "repairs": 0,
+      "audit": {
+        "advisor.json": "551b16fba3bf54eb97b8f2bfd80cd07e26e2640dcf21f21733b9c8250347e373",
+        "check-0.txt": "a3023bd112688779eaa8121e6d57f68bb1bcb62f35b55b2693e660d5901396dd",
+        "check-project-0-hidden.txt": "5de0f18793c9711c46b8ec71a89333f436431ae379a055b27d4126971378cc92",
+        "review-0.json": "77243b3b6eac37165813f7611b605c9319bfa79e8471576eea8b778aeae2268f",
+        "verify-0.json": "8245b2c0465c585fa440947c80846fcc6c27e74ee5af5fa1e1b805d954fcca7d",
+        "verify-project-0-hidden.json": "f45bbfc410e41831bdb97659530428d7d1bafe9985a2dd1a214a154f7bcc4211",
+        "worker-0.json": "0960957170a6eb44049f337d7fad24305f980a368ead66fa455dc9e84cb8dbe6"
+      },
+      "gates": [
+        "hidden"
+      ],
+      "seconds": 73.05,
+      "sum_seconds": {
+        "workers": 70.93,
+        "copy": 0.015,
+        "checks": 1.969
+      },
+      "attempts": [
+        {
+          "role": "plan",
+          "route": "cn/deepseek-v4.1-flash",
+          "seconds": 2.23,
+          "usage": {
+            "input_tokens": 177,
+            "output_tokens": 181
+          },
+          "status": "ok"
+        },
+        {
+          "role": "complex",
+          "route": "doubao/person-deepseek-v4-1-flash-261017",
+          "seconds": 54.12,
+          "usage": null,
+          "status": "ok"
+        },
+        {
+          "role": "review",
+          "route": "intl/deepseek-v4.1-flash",
+          "seconds": 14.58,
+          "usage": {
+            "input_tokens": 1463,
+            "output_tokens": 3033
+          },
+          "status": "ok"
+        }
+      ]
+    },
+    "applied": {
+      "status": "APPLIED",
+      "review_id": "5c7418a3b00ae5ba6f85",
+      "check": {
+        "status": "PASS",
+        "exit_code": 0,
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "a5b0aaf6960870beaeb5f292840d33b10c0289ff0721c8f49de70da8d7241cd3",
+        "seconds": 2.52
+      }
+    },
+    "leader_tokens": null,
+    "worker_tokens_total": null,
+    "subscription_cost": null,
+    "leader_wall_seconds": null,
+    "manual_takeover": false
+  },
+  {
+    "name": "temperature",
+    "project": "sensor",
+    "snapshot": "a2d39bfe60b24548358a0af9c459316b17af86d0ea4bdf80f01d83a96a42d29a",
+    "run": "run-jgap04wi",
+    "route": {
+      "basis": "constraint",
+      "reason": "independent gate required",
+      "route": "TEAM",
+      "selected": "TEAM",
+      "selection": "auto",
+      "shadow": {
+        "reason": "independent check required",
+        "route": "TEAM"
+      },
+      "snapshot": "fe4b38299224a157d6e1d35e",
+      "stage": "candidate"
+    },
+    "limit": 4,
+    "direct": {
+      "sha256": {
+        "src/sensor.c": "346788fdca8bb8d3f57b8cd5347ee86946ce32ac24f5fe0be9b2ea06b9582c34",
+        "tests/test_temperature.c": "8964b0543ba68f2ab040eaadb7145dcc011d89e08638fe3497a8975b75eff9d6"
+      },
+      "public_before": {
+        "before_new_exit": 1,
+        "old_exit": 0,
+        "new_exit": 0,
+        "new_count": 13,
+        "wall_seconds": 1.612
+      },
+      "cross_passed": 4,
+      "log_sha256": "5d897462fdf9c11575e2ce324a7f9cbc91bf601b9e81d82872a160a061b8d02f"
+    },
+    "worker": {
+      "sha256": {
+        "src/sensor.c": "b86f394cd3219271184a3a2ea51f4bedd9b728184829fb54229cd88ed6e0b57a",
+        "tests/test_temperature.c": "7cba9bd211891d55ea181a685447aa3b19ab983395e790925604adf573b2b9cd"
+      },
+      "status": "CHECK_EXIT_ZERO",
+      "reviewed": true,
+      "repairs": 0,
+      "audit": {
+        "check-0.txt": "ed412c1f24d4fd9cc827855c9abd6dd2465ae60860bff7c71b0dca76604dbe98",
+        "check-project-0-hidden.txt": "5de0f18793c9711c46b8ec71a89333f436431ae379a055b27d4126971378cc92",
+        "review-0.json": "3c83aec520eed4f784923be902eee55bc5a9b91354f0600f0e19bda6b1d80d00",
+        "verify-0.json": "49213505b6d270cabcbcf59279cdf3c9c0709d714fdfa79947e1117b6b8804da",
+        "verify-project-0-hidden.json": "fd70d915990e13d4a017dbe14b740938a2063065dbc00e5a174ce014a72f5c8a",
+        "worker-0.json": "01d119e580d8a3097e077c5ac410e523b50a2d5ecd72d9af2a316bcbafdad50c"
+      },
+      "gates": [
+        "hidden"
+      ],
+      "seconds": 57.17,
+      "sum_seconds": {
+        "workers": 54.77,
+        "copy": 0.032,
+        "checks": 2.25
+      },
+      "attempts": [
+        {
+          "role": "complex",
+          "route": "doubao/person-deepseek-v4-1-flash-261017",
+          "seconds": 45.05,
+          "usage": null,
+          "status": "ok"
+        },
+        {
+          "role": "review",
+          "route": "intl/deepseek-v4.1-flash",
+          "seconds": 9.72,
+          "usage": {
+            "input_tokens": 1477,
+            "output_tokens": 1745
+          },
+          "status": "ok"
+        }
+      ]
+    },
+    "applied": {
+      "status": "APPLIED",
+      "review_id": "8c132e6bc8351c78cbe8",
+      "check": {
+        "status": "PASS",
+        "exit_code": 0,
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "79b289c46ee979458f682d54d4d3e50c09eee330f2f6469d4164bdf92a1d7455",
+        "seconds": 2.91
+      }
+    },
+    "leader_tokens": null,
+    "worker_tokens_total": null,
+    "subscription_cost": null,
+    "leader_wall_seconds": null,
+    "manual_takeover": false
+  },
+  {
+    "name": "encoder",
+    "project": "sensor",
+    "snapshot": "bd5bbe543fefd965ee1576ae4e9a5d1c6b8e6a429b641681a8fe3fbabb6c5939",
+    "run": "run-zz9wwedm",
+    "route": {
+      "basis": "constraint",
+      "reason": "independent gate required",
+      "route": "TEAM",
+      "selected": "TEAM",
+      "selection": "auto",
+      "shadow": {
+        "reason": "independent check required",
+        "route": "TEAM"
+      },
+      "snapshot": "f2e141fee34633f230182785",
+      "stage": "candidate"
+    },
+    "limit": 4,
+    "direct": {
+      "sha256": {
+        "src/sensor.c": "7d1c263c337299c2fe63e74486fef676400b79479b5c48a5b3a0e77a8c8e59dd",
+        "tests/test_encoder.c": "1acfb2a1e44217559050cf0165e4f99e40ad4f5448a8528a740f2232b35b0d0b"
+      },
+      "public_before": {
+        "before_new_exit": 1,
+        "old_exit": 0,
+        "new_exit": 0,
+        "new_count": 13,
+        "wall_seconds": 1.365
+      },
+      "cross_passed": 4,
+      "log_sha256": "7ed346dced84fb34cdc1706af9685992305a30c182bce8612bbd8da34e66ab4e"
+    },
+    "worker": {
+      "sha256": {
+        "src/sensor.c": "44789ef4459b110f1617950fe811fe9574e0597f09c77fd68b351f55a179c402",
+        "tests/test_encoder.c": "350ddeda4f1aeb1c91d8d8bc7d2016696a1726be8c513611f8d1d37cca50c8b3"
+      },
+      "status": "CHECK_EXIT_ZERO",
+      "reviewed": true,
+      "repairs": 0,
+      "audit": {
+        "check-0.txt": "72a5c714a6f1e2500ee96f733fbc7266c801984230bb5fcba263d0c8b14b6aef",
+        "check-project-0-hidden.txt": "5de0f18793c9711c46b8ec71a89333f436431ae379a055b27d4126971378cc92",
+        "review-0.json": "09d9e98dd483ed6b6627fc662d856e358090f8d907fb9b37e2e0349efaa4e451",
+        "verify-0.json": "6b3a1fe056a0da59db20e66a04331041e4c7e68d7a0abc007eda7c37c6c4ba1f",
+        "verify-project-0-hidden.json": "1f7260dafb940f2333a6605a7270a7aed18510e9d3ea8a0140cda69190e87b3b",
+        "worker-0.json": "9cf21091d226e84cec82ae8250d4763d1bc39494eaa6d176dadcab4a1e0b0450"
+      },
+      "gates": [
+        "hidden"
+      ],
+      "seconds": 165.62,
+      "sum_seconds": {
+        "workers": 162.98,
+        "copy": 0.032,
+        "checks": 2.453
+      },
+      "attempts": [
+        {
+          "role": "complex",
+          "route": "doubao/person-deepseek-v4-1-flash-261017",
+          "seconds": 148.34,
+          "usage": null,
+          "status": "ok"
+        },
+        {
+          "role": "review",
+          "route": "intl/deepseek-v4.1-flash",
+          "seconds": 14.64,
+          "usage": {
+            "input_tokens": 1844,
+            "output_tokens": 1932
+          },
+          "status": "ok"
+        }
+      ]
+    },
+    "applied": {
+      "status": "APPLIED",
+      "review_id": "45c1b0f82147293bf0da",
+      "check": {
+        "status": "PASS",
+        "exit_code": 0,
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "551222018b29956ad879c34da7384efdc1f6f9e83a3c09281ec37db78b12de2d",
+        "seconds": 2.64
+      }
+    },
+    "leader_tokens": null,
+    "worker_tokens_total": null,
+    "subscription_cost": null,
+    "leader_wall_seconds": null,
+    "manual_takeover": false
+  },
+  {
+    "name": "alarm",
+    "project": "sensor",
+    "snapshot": "8cfeffbc38834f9fd6194c30fe2e1245bb83968a6b261e80eafa8f05123d6051",
+    "run": "run-lp8sfrw6",
+    "route": {
+      "basis": "constraint",
+      "reason": "independent gate required",
+      "route": "TEAM",
+      "selected": "TEAM",
+      "selection": "auto",
+      "shadow": {
+        "reason": "independent check required",
+        "route": "TEAM"
+      },
+      "snapshot": "89ab40afff0107b30883badd",
+      "stage": "candidate"
+    },
+    "limit": 4,
+    "direct": {
+      "sha256": {
+        "src/sensor.c": "972f1e0aca7dc430d1df3abee29d0e3a104e94ae6e59830ab25c46bcdd27c539",
+        "tests/test_alarm.c": "45d6eec2e6825736ae693d56139319763c10361d0ea36755030f2794304bcd9f"
+      },
+      "public_before": {
+        "before_new_exit": 1,
+        "old_exit": 0,
+        "new_exit": 0,
+        "new_count": 13,
+        "wall_seconds": 1.536
+      },
+      "cross_passed": 4,
+      "log_sha256": "b806ec9525929e1ee53dcebbdff2dda09c1d40459e6d017b5a5673ec5bff8566"
+    },
+    "worker": {
+      "sha256": {
+        "src/sensor.c": "8014db7173035704493ad68a9b47a7bdecb79a140c22f63b5469f1fb598197d4",
+        "tests/test_alarm.c": "87744f6b6f3df1afa3f239641634a51a984d1531c3d19b1a4e107e3bde45ec6a"
+      },
+      "status": "CHECK_EXIT_ZERO",
+      "reviewed": true,
+      "repairs": 0,
+      "audit": {
+        "check-0.txt": "4b0e129131ffb41dcb6c1bc74345db13db937bf92767a052b4b89fe10c91eb7d",
+        "check-project-0-hidden.txt": "5de0f18793c9711c46b8ec71a89333f436431ae379a055b27d4126971378cc92",
+        "review-0.json": "18b1f32b65a7015bdba6f9d1270f4fba8ace00463a67cbf770b95aaca10f6a0d",
+        "verify-0.json": "8dd22373be66728c3d998d736b8b6845467d41ebb2cd9ceb613b889017cb4dd0",
+        "verify-project-0-hidden.json": "e44087cb2a87f63f7e3b2d0af61fd345f49ce2e6cab53195508452d8a5798f3b",
+        "worker-0.json": "7042f89b028b88a1b17f0ac067b7fff8690d2c217aad3e84f19f271e20e53965"
+      },
+      "gates": [
+        "hidden"
+      ],
+      "seconds": 59.05,
+      "sum_seconds": {
+        "workers": 55.64,
+        "copy": 0.032,
+        "checks": 3.187
+      },
+      "attempts": [
+        {
+          "role": "complex",
+          "route": "doubao/person-deepseek-v4-1-flash-261017",
+          "seconds": 47.36,
+          "usage": null,
+          "status": "ok"
+        },
+        {
+          "role": "review",
+          "route": "intl/deepseek-v4.1-flash",
+          "seconds": 8.28,
+          "usage": {
+            "input_tokens": 1869,
+            "output_tokens": 1546
+          },
+          "status": "ok"
+        }
+      ]
+    },
+    "applied": {
+      "status": "APPLIED",
+      "review_id": "7b84cc7fdaab7a68cced",
+      "check": {
+        "status": "PASS",
+        "exit_code": 0,
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "fb73c39ab79299ea38abde6ad28a569c57adaf1c34beed816705bc46adc32fd1",
+        "seconds": 2.55
+      }
+    },
+    "leader_tokens": null,
+    "worker_tokens_total": null,
+    "subscription_cost": null,
+    "leader_wall_seconds": null,
+    "manual_takeover": false
+  },
+  {
+    "name": "stride",
+    "project": "vision",
+    "snapshot": "d6423b056038bfff72ad682286df453958d5b158ffd04501f5930003f3c25af8",
+    "run": "run-ayr9_dm6",
+    "route": {
+      "available": 4,
+      "basis": "fallback",
+      "family": "general",
+      "fix_proof": "ASSERTION_TO_PASS",
+      "reason": "no comparable task",
+      "route": "DIRECT",
+      "samples": 0,
+      "scope": "one",
+      "selected": "SINGLE",
+      "selection": "manual",
+      "shadow": {
+        "reason": "no additional signal",
+        "route": "DIRECT"
+      },
+      "snapshot": "27ddf862463e56f22615f1e1",
+      "stage": "candidate"
+    },
+    "limit": 2,
+    "direct": {
+      "sha256": {
+        "src/vision.cpp": "4ca8a25c34ebce4894c6b0759f9620c7c2c5f297e10c55fa03258bca4d1e9c5b",
+        "tests/test_stride.cpp": "6c091562d3798f2a6096bbb4a18b11a4bcf2ecfcfe69de09a57f54f9530c9e4e"
+      },
+      "public_before": {
+        "before_new_exit": 1,
+        "old_exit": 0,
+        "new_exit": 0,
+        "new_count": 12,
+        "wall_seconds": 1.732
+      },
+      "cross_passed": 4,
+      "log_sha256": "5043ca9cdc46efdcc674643176e2db73e8a3d49bbfed44bd52dbeb05ea532df4"
+    },
+    "worker": {
+      "sha256": {
+        "src/vision.cpp": "9383e1467a4dd95032c5115fec694164bd810f6861fa6122dfa5e4f972be5c9c",
+        "tests/test_stride.cpp": "008fe36bf5c18aa1db218533b1812a7bb85c6e9a6a989a49435a6e9d0ca0f6f0"
+      },
+      "status": "CHECK_EXIT_ZERO",
+      "reviewed": false,
+      "repairs": 0,
+      "audit": {
+        "check-0.txt": "82bbf4461c1d2de3e7188b3c96ed08860f04d214cc2b8d47da671c5b2a085137",
+        "check-project-0-hidden.txt": "5de0f18793c9711c46b8ec71a89333f436431ae379a055b27d4126971378cc92",
+        "verify-0.json": "817ffddd740f6e2252aadf3ddd1c50f1033b75a529a935b417b992e6d75ec22b",
+        "verify-project-0-hidden.json": "d4d5d77dbe945bf65e067d3416c00265e14fe3c881e784690d0afed9f71b772c",
+        "worker-0.json": "2210464a4927bba2e83a127421e7aad03668617512fd71117146617b81111180"
+      },
+      "gates": [
+        "hidden"
+      ],
+      "seconds": 66.97,
+      "sum_seconds": {
+        "workers": 62.88,
+        "copy": 0.03,
+        "checks": 3.953,
+        "queue": 0.0
+      },
+      "attempts": [
+        {
+          "role": "complex",
+          "route": "doubao/person-deepseek-v4-1-flash-261017",
+          "seconds": 62.88,
+          "usage": null,
+          "status": "ok"
+        }
+      ]
+    },
+    "applied": {
+      "status": "APPLIED",
+      "review_id": "70f95f92f81ce5e57d84",
+      "check": {
+        "status": "PASS",
+        "exit_code": 0,
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "e000197560728a0e47c667ecfbbe53cd0e94eb28662b3026d6eb9f0069fc8763",
+        "seconds": 2.72
+      }
+    },
+    "leader_tokens": null,
+    "worker_tokens_total": null,
+    "subscription_cost": null,
+    "leader_wall_seconds": null,
+    "manual_takeover": false
+  },
+  {
+    "name": "crop",
+    "project": "vision",
+    "snapshot": "c4cb22e6732e19898888e441b953c8c2a986f331fde19d40debea10512ddc7d9",
+    "run": "run-om0kkdu_",
+    "route": {
+      "available": 4,
+      "basis": "fallback",
+      "family": "numeric",
+      "fix_proof": "ASSERTION_TO_PASS",
+      "reason": "no comparable task",
+      "route": "DIRECT",
+      "samples": 0,
+      "scope": "one",
+      "selected": "SINGLE",
+      "selection": "manual",
+      "shadow": {
+        "reason": "interface, concurrency or numeric risk",
+        "route": "TEAM"
+      },
+      "snapshot": "23c819d4b5dd7534cd9f442f",
+      "stage": "candidate"
+    },
+    "limit": 2,
+    "direct": {
+      "sha256": {
+        "src/vision.cpp": "403194e28f1a58f71998d4acc5a598e7f712acc7ceed92ba2d1762d65aeb7af5",
+        "tests/test_crop.cpp": "9c8a90b3abae94f8a87d7fbd578aa7b505611902e8623d451b7d45199d7a0e76"
+      },
+      "public_before": {
+        "before_new_exit": 1,
+        "old_exit": 0,
+        "new_exit": 0,
+        "new_count": 13,
+        "wall_seconds": 1.434
+      },
+      "cross_passed": 4,
+      "log_sha256": "561a5918d43a88334d0b8a463ae8df0a22c785e048ce3120fa7a00f2ea03cd7a"
+    },
+    "worker": {
+      "sha256": {
+        "src/vision.cpp": "b7c5858f0e34b23b0be6089b4c21875e13058e971b7fab931399559424835e94",
+        "tests/test_crop.cpp": "16d883707601d944c95b9da88be7c50b6e9f40f4d6c2e6179c4a583c4e3489b3"
+      },
+      "status": "CHECK_EXIT_ZERO",
+      "reviewed": false,
+      "repairs": 0,
+      "audit": {
+        "check-0.txt": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+        "check-project-0-hidden.txt": "5de0f18793c9711c46b8ec71a89333f436431ae379a055b27d4126971378cc92",
+        "verify-0.json": "20b37de35041e795a5538cb54406d9dacbe74850c86b0ad4c7cfb6a899f8109b",
+        "verify-project-0-hidden.json": "c0d13c75561239188c8b7089d2095440c60d20dcdd6bad94cb273869b81fdfc1",
+        "worker-0.json": "4ed39e2efb38a7a869cc6f1088140a51bb6fc19da1ddfe8db4c04d38b79d2276"
+      },
+      "gates": [
+        "hidden"
+      ],
+      "seconds": 65.0,
+      "sum_seconds": {
+        "workers": 61.0,
+        "copy": 0.047,
+        "checks": 3.86,
+        "queue": 0.0
+      },
+      "attempts": [
+        {
+          "role": "complex",
+          "route": "doubao/person-deepseek-v4-1-flash-261017",
+          "seconds": 61.0,
+          "usage": null,
+          "status": "ok"
+        }
+      ]
+    },
+    "applied": {
+      "status": "APPLIED",
+      "review_id": "95003ba907534a41ac68",
+      "check": {
+        "status": "PASS",
+        "exit_code": 0,
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "0c4ebc26a44bfe88be5681b031343374d5c2b6921220e4d5cbfc9b7f495e2b8b",
+        "seconds": 2.97
+      }
+    },
+    "leader_tokens": null,
+    "worker_tokens_total": null,
+    "subscription_cost": null,
+    "leader_wall_seconds": null,
+    "manual_takeover": false
+  },
+  {
+    "name": "playout",
+    "project": "vision",
+    "snapshot": "8c7673de18ae406bd25646f011824be93db5b4f8bc293a7db3150cbeda02bf98",
+    "run": "run-1lexbl8r",
+    "route": {
+      "available": 4,
+      "basis": "fallback",
+      "family": "general",
+      "fix_proof": "ASSERTION_TO_PASS",
+      "reason": "no comparable task",
+      "route": "DIRECT",
+      "samples": 0,
+      "scope": "one",
+      "selected": "SINGLE",
+      "selection": "manual",
+      "shadow": {
+        "reason": "no additional signal",
+        "route": "DIRECT"
+      },
+      "snapshot": "1cde193f6b5f56cd1697ddc3",
+      "stage": "candidate"
+    },
+    "limit": 2,
+    "direct": {
+      "sha256": {
+        "src/vision.cpp": "f9227aeeaf3f1e6f22cf5724587dd4905d205bdd6e7400fa2944f49ae1ee3617",
+        "tests/test_playout.cpp": "649e05e0294f18b89fd02f11b69433dfe90bf5328e3a4997557d8ec3cce590ca"
+      },
+      "public_before": {
+        "before_new_exit": 1,
+        "old_exit": 0,
+        "new_exit": 0,
+        "new_count": 11,
+        "wall_seconds": 1.417
+      },
+      "cross_passed": 4,
+      "log_sha256": "3e71ae8af8434b869e6e1f6d2ce1946bb862fbc15d0a89a51b13f828bc74b27e"
+    },
+    "worker": {
+      "sha256": {
+        "src/vision.cpp": "154be4b1b1d582a1b20884f1db81139f733f0ff8d51b9a4d2c3c190b3391e717",
+        "tests/test_playout.cpp": "d6a6a679eeeac006dbab4aee2ec746e1fb49cd351c469bb14fdb1136b8fc601c"
+      },
+      "status": "CHECK_EXIT_ZERO",
+      "reviewed": false,
+      "repairs": 0,
+      "audit": {
+        "check-0.txt": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+        "check-project-0-hidden.txt": "5de0f18793c9711c46b8ec71a89333f436431ae379a055b27d4126971378cc92",
+        "verify-0.json": "2217fe65b467c49420549bfa5875291827b5dc3ed951c1dacfb08a85653c65c2",
+        "verify-project-0-hidden.json": "3755a082139df15d80eeb00ee551bf57b552ebe1d9caa380a034928c8b62cfee",
+        "worker-0.json": "436a6f4828a964923a7d91f8e5c59b07ea064b4e4f176da1c96d625919451ccf"
+      },
+      "gates": [
+        "hidden"
+      ],
+      "seconds": 68.45,
+      "sum_seconds": {
+        "workers": 64.34,
+        "copy": 0.047,
+        "checks": 3.921,
+        "queue": 0.0
+      },
+      "attempts": [
+        {
+          "role": "complex",
+          "route": "doubao/person-deepseek-v4-1-flash-261017",
+          "seconds": 64.34,
+          "usage": null,
+          "status": "ok"
+        }
+      ]
+    },
+    "applied": {
+      "status": "APPLIED",
+      "review_id": "e57416d30a704c8c2a84",
+      "check": {
+        "status": "PASS",
+        "exit_code": 0,
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "4f01a66915e9caf1bf0afdc545beda11cbcd864cf4c15ba600b3fd433f63601e",
+        "seconds": 2.81
+      }
+    },
+    "leader_tokens": null,
+    "worker_tokens_total": null,
+    "subscription_cost": null,
+    "leader_wall_seconds": null,
+    "manual_takeover": false
+  },
+  {
+    "name": "sequence",
+    "project": "vision",
+    "snapshot": "7082babb5c202bf6afda4ab457e4eaee0ceba6e36e35e93247be59afba0ff799",
+    "run": "run-o4dv5r3x",
+    "route": {
+      "available": 4,
+      "basis": "fallback",
+      "family": "general",
+      "fix_proof": "ASSERTION_TO_PASS",
+      "reason": "no comparable task",
+      "route": "DIRECT",
+      "samples": 0,
+      "scope": "one",
+      "selected": "SINGLE",
+      "selection": "manual",
+      "shadow": {
+        "reason": "no additional signal",
+        "route": "DIRECT"
+      },
+      "snapshot": "3d5adc351283f6015c8d3de3",
+      "stage": "candidate"
+    },
+    "limit": 2,
+    "direct": {
+      "sha256": {
+        "src/vision.cpp": "f1318af456a5c1db59e71df4a340921cb6b8367765bfe9e667849dc85f2b80d7",
+        "tests/test_sequence.cpp": "dc9da04a3960d6f2a67f283be80859bb47ed893403c474698d9e4ec6a3432ed9"
+      },
+      "public_before": {
+        "before_new_exit": 1,
+        "old_exit": 0,
+        "new_exit": 0,
+        "new_count": 14,
+        "wall_seconds": 1.598
+      },
+      "cross_passed": 4,
+      "log_sha256": "1d75a4750faff60aa708d1fca4928b03e11c0b9ba95d03c9d44400e261bab216"
+    },
+    "worker": {
+      "sha256": {
+        "src/vision.cpp": "8079e0e59e2f2dd57f49b7fedd203b6b546a2af507d68bdcdf67f20f12d00147",
+        "tests/test_sequence.cpp": "317e8001f0e7edcb11979ddfe599451be8cec73bdb6df66b4f04ea6e4e236316"
+      },
+      "status": "CHECK_EXIT_ZERO",
+      "reviewed": false,
+      "repairs": 0,
+      "audit": {
+        "check-0.txt": "b280c454d6f559e56eb3f5ed39f3ba084b8d1744a3ff7fe016b21ff86dea1aca",
+        "check-project-0-hidden.txt": "5de0f18793c9711c46b8ec71a89333f436431ae379a055b27d4126971378cc92",
+        "verify-0.json": "aa55e303c0c6e4d9066d5a40c01aeb173d5fb7a8fe34806e130d22572586e11a",
+        "verify-project-0-hidden.json": "3ae8ef84f7aac83b4d7b5567eec29674bac8a9ffc050c76030665bb56daf9c79",
+        "worker-0.json": "0226ff27092322fb1b83458952d676a1cb0a4ad233cbe0da09c68f738c101e26"
+      },
+      "gates": [
+        "hidden"
+      ],
+      "seconds": 83.77,
+      "sum_seconds": {
+        "workers": 79.56,
+        "copy": 0.077,
+        "checks": 4.016,
+        "queue": 0.0
+      },
+      "attempts": [
+        {
+          "role": "complex",
+          "route": "doubao/person-deepseek-v4-1-flash-261017",
+          "seconds": 79.56,
+          "usage": null,
+          "status": "ok"
+        }
+      ]
+    },
+    "applied": {
+      "status": "APPLIED",
+      "review_id": "fab52e7682daf4df4357",
+      "check": {
+        "status": "PASS",
+        "exit_code": 0,
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "89485ad08bc7da336ef35c6f733bb64220811b881a6602b67dbcd1a80781f080",
+        "seconds": 2.72
+      }
+    },
+    "leader_tokens": null,
+    "worker_tokens_total": null,
+    "subscription_cost": null,
+    "leader_wall_seconds": null,
+    "manual_takeover": false
+  },
+  {
+    "name": "crc",
+    "project": "serial_frames",
+    "snapshot": "c852bb06aa19708ef93239c9a040743a8fd65851771006b44c75386f19998610",
+    "run": "run-pdpy2941",
+    "route": {
+      "available": 2,
+      "basis": "fallback",
+      "family": "general",
+      "fix_proof": "ASSERTION_TO_PASS",
+      "reason": "no comparable task",
+      "route": "SINGLE",
+      "samples": 0,
+      "scope": "py-one",
+      "selected": "SINGLE",
+      "selection": "manual",
+      "shadow": {
+        "reason": "no additional signal",
+        "route": "SINGLE"
+      },
+      "snapshot": "9de3e643356d4b016d2ad88b",
+      "stage": "candidate"
+    },
+    "limit": 2,
+    "direct": {
+      "sha256": {
+        "src/serial_frames.py": "5bd376b41b77e3625d48ce2572cd5f55b0e00f74cd4c1fd58e6d29036e7a0eec",
+        "tests/test_crc.py": "74715ce679f4444599323212bccdb543cb1f5370696584fa082ace70b41a77c2"
+      },
+      "public_before": {
+        "before_new_exit": 1,
+        "old_exit": 0,
+        "new_exit": 0,
+        "new_count": 6,
+        "wall_seconds": 0.292
+      },
+      "cross_passed": 4,
+      "log_sha256": "dc0725508c129f88cbb6e370d2dba2d63225cac887c63eb88b8e7bf2689b2314"
+    },
+    "worker": {
+      "sha256": {
+        "src/serial_frames.py": "0789426b808254bcac9a6eb05e2c55e1c23977f325911f81fa78ca55f945e425",
+        "tests/test_crc.py": "47022b2a65ea838c193d62fad2c0cd0c96b0fc18431f73efe228e209968ee436"
+      },
+      "status": "CHECK_EXIT_ZERO",
+      "reviewed": false,
+      "repairs": 0,
+      "audit": {
+        "check-0.txt": "d958cbed7aabf38382aa7e59b52c05957078e401a1379fbe7708eba01ce0f48a",
+        "check-project-0-hidden.txt": "3a29e56b49dd287c912ee088ab953407e8b86765cfbebad666d31fa3195d8a20",
+        "verify-0.json": "bf3d0dc550771980bcf224a7c839798d82158f61731a1616dd966b8704a849d8",
+        "verify-project-0-hidden.json": "47747901ae60897860a60b9a77549f4f7b0985534477e609a3fac04ac7a9325b",
+        "worker-0.json": "8708c954528ba3bd988f95b109471ba9dc48432347d52a3ecb26c35bf730bb93"
+      },
+      "gates": [
+        "hidden"
+      ],
+      "seconds": 78.27,
+      "sum_seconds": {
+        "workers": 77.7,
+        "copy": 0.047,
+        "checks": 0.452,
+        "queue": 0.0
+      },
+      "attempts": [
+        {
+          "role": "complex",
+          "route": "doubao/person-deepseek-v4-1-flash-261017",
+          "seconds": 77.7,
+          "usage": null,
+          "status": "ok"
+        }
+      ]
+    },
+    "applied": {
+      "status": "APPLIED",
+      "review_id": "2e621eca58b73e77b5bc",
+      "check": {
+        "status": "PASS",
+        "exit_code": 0,
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "b0a3b7ed705b55f3feb62bfc588141524fcecaa6a52e9ca4a76cc5792cfa2875",
+        "seconds": 0.55
+      }
+    },
+    "leader_tokens": null,
+    "worker_tokens_total": null,
+    "subscription_cost": null,
+    "leader_wall_seconds": null,
+    "manual_takeover": false
+  },
+  {
+    "name": "escape",
+    "project": "serial_frames",
+    "snapshot": "bc1add80db46eeae966cc268e9287a52f92812ac22d298299cfb042d9caf59a6",
+    "run": "run-pasmmppt",
+    "route": {
+      "available": 2,
+      "basis": "fallback",
+      "family": "general",
+      "fix_proof": "ASSERTION_TO_PASS",
+      "reason": "no comparable task",
+      "route": "SINGLE",
+      "samples": 0,
+      "scope": "py-one",
+      "selected": "SINGLE",
+      "selection": "manual",
+      "shadow": {
+        "reason": "no additional signal",
+        "route": "SINGLE"
+      },
+      "snapshot": "2ff68d5333d3e7d9fb85f1ec",
+      "stage": "candidate"
+    },
+    "limit": 2,
+    "direct": {
+      "sha256": {
+        "src/serial_frames.py": "86e1399e9d8e51268c633292490534e167130cc740d842fb1aa1d5cf4d30bbba",
+        "tests/test_escape.py": "946d963995cd03b73dd0e8080f8f1772326023210d7a28afdacd08f43c021f00"
+      },
+      "public_before": {
+        "before_new_exit": 1,
+        "old_exit": 0,
+        "new_exit": 0,
+        "new_count": 7,
+        "wall_seconds": 0.289
+      },
+      "cross_passed": 3,
+      "log_sha256": "c265184b7f7cae1621f10efa0f60c073dababcd551f4916413f972ab9bd08f83"
+    },
+    "worker": {
+      "sha256": {
+        "src/serial_frames.py": "89a4f1acc9c55d1d45f5d2a971b5600206bd66eae0ddbcd6e4d2d8c091270f63",
+        "tests/test_escape.py": "4dd726c97ebf313049f70faf7375c8174134bc32a9c5ca36045ee998ce5ed6e4"
+      },
+      "status": "CHECK_EXIT_ZERO",
+      "reviewed": false,
+      "repairs": 0,
+      "audit": {
+        "check-0.txt": "01e606dc8794ba84ff5fe27e0fc2748b4a982a194e4ce2d7abb5415eace722e8",
+        "check-project-0-hidden.txt": "3a29e56b49dd287c912ee088ab953407e8b86765cfbebad666d31fa3195d8a20",
+        "verify-0.json": "0eca3e6a6927bb5e72179bb4f4b8a1e22282eedcfec2cd27f0c5cd74205b4556",
+        "verify-project-0-hidden.json": "f3760eb7c8ebc6a00c028ce1b8aaf89c1b29548c9285daf3049042f25a5a5098",
+        "worker-0.json": "ad7ce8fbe85dcc30d1c38909a22723784f2a645e9227a1dc515eee5072dcc970"
+      },
+      "gates": [
+        "hidden"
+      ],
+      "seconds": 31.62,
+      "sum_seconds": {
+        "workers": 30.98,
+        "copy": 0.046,
+        "checks": 0.485,
+        "queue": 0.0
+      },
+      "attempts": [
+        {
+          "role": "complex",
+          "route": "doubao/person-deepseek-v4-1-flash-261017",
+          "seconds": 30.98,
+          "usage": null,
+          "status": "ok"
+        }
+      ]
+    },
+    "applied": {
+      "status": "APPLIED",
+      "review_id": "157d6608c7ee054f5742",
+      "check": {
+        "status": "PASS",
+        "exit_code": 0,
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "d0fc61b760eb80114aa904a0a37a5363d395820831ca47e6305e3d17dc4f168e",
+        "seconds": 0.58
+      }
+    },
+    "leader_tokens": null,
+    "worker_tokens_total": null,
+    "subscription_cost": null,
+    "leader_wall_seconds": null,
+    "manual_takeover": false
+  },
+  {
+    "name": "frames",
+    "project": "serial_frames",
+    "snapshot": "1573d3f4d5e8f65a998db5ed6bbd08e9903c45a2793d7607ac8963d4699df1aa",
+    "run": "run-m0g_k44k",
+    "route": {
+      "available": 2,
+      "basis": "fallback",
+      "family": "general",
+      "fix_proof": "ASSERTION_TO_PASS",
+      "reason": "no comparable task",
+      "route": "SINGLE",
+      "samples": 0,
+      "scope": "py-one",
+      "selected": "SINGLE",
+      "selection": "manual",
+      "shadow": {
+        "reason": "no additional signal",
+        "route": "SINGLE"
+      },
+      "snapshot": "add7c054acd51d9cc8f43358",
+      "stage": "candidate"
+    },
+    "limit": 2,
+    "direct": {
+      "sha256": {
+        "src/serial_frames.py": "cddf9fed3280de45f41a944fde8d08f66c16d8dfa16ecf0e6b134e75808f433d",
+        "tests/test_frames.py": "a24dd1aba885ac88b62b740402d3ad7b134b6134b2bb7e365b66dce006c3e37b"
+      },
+      "public_before": {
+        "before_new_exit": 1,
+        "old_exit": 0,
+        "new_exit": 0,
+        "new_count": 6,
+        "wall_seconds": 0.304
+      },
+      "cross_passed": 4,
+      "log_sha256": "225de8ad455cc645e23e1648bc7962ba94578d40518c410c1c0d9369c6693dc4"
+    },
+    "worker": {
+      "sha256": {
+        "src/serial_frames.py": "19775ff99d29abf793eb6354b7e0559285ad0d2a10d67387e6d0a3e2a4d5824e",
+        "tests/test_frames.py": "494a1bb4cbde14ba0f9f0a4a44b019ad956ccfc086f4c0bd896f7f5f4f0f60c9"
+      },
+      "status": "CHECK_EXIT_ZERO",
+      "reviewed": false,
+      "repairs": 0,
+      "audit": {
+        "check-0.txt": "e0dca59492b33506a431adcd220a8391f2695d0ad515c99fc2ed106cf05272d9",
+        "check-project-0-hidden.txt": "3a29e56b49dd287c912ee088ab953407e8b86765cfbebad666d31fa3195d8a20",
+        "verify-0.json": "a5cc5ddc4eee662d23db78ef3039aeac8b9ffaefcd6c5c1067a369b0b9f400f7",
+        "verify-project-0-hidden.json": "f7b647e3be3a72ab934aad450c9c4585b4683e7b6b0676d62aad1e8e9bce2546",
+        "worker-0.json": "d18b327122e04d15aa7011164cd5318871f3cdf3242caa9eb59a3ec36226b7bd"
+      },
+      "gates": [
+        "hidden"
+      ],
+      "seconds": 40.52,
+      "sum_seconds": {
+        "workers": 39.95,
+        "copy": 0.0,
+        "checks": 0.468,
+        "queue": 0.0
+      },
+      "attempts": [
+        {
+          "role": "complex",
+          "route": "doubao/person-deepseek-v4-1-flash-261017",
+          "seconds": 39.95,
+          "usage": null,
+          "status": "ok"
+        }
+      ]
+    },
+    "applied": {
+      "status": "APPLIED",
+      "review_id": "9c31a1cc5c05758dc7c9",
+      "check": {
+        "status": "PASS",
+        "exit_code": 0,
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "4a00cdbb4f03eeb62853d9bcd5b254c3925a4dfc0ddc6c40fa50a83f9576b654",
+        "seconds": 0.55
+      }
+    },
+    "leader_tokens": null,
+    "worker_tokens_total": null,
+    "subscription_cost": null,
+    "leader_wall_seconds": null,
+    "manual_takeover": false
+  },
+  {
+    "name": "length",
+    "project": "serial_frames",
+    "snapshot": "7e2a89b371047c4f43bd2fb842fe225cc3340946d477bf3392d74cfcb33e9561",
+    "run": "run-gtjwqcp6",
+    "route": {
+      "available": 2,
+      "basis": "fallback",
+      "family": "general",
+      "fix_proof": "ASSERTION_TO_PASS",
+      "reason": "no comparable task",
+      "route": "SINGLE",
+      "samples": 0,
+      "scope": "py-one",
+      "selected": "SINGLE",
+      "selection": "manual",
+      "shadow": {
+        "reason": "no additional signal",
+        "route": "SINGLE"
+      },
+      "snapshot": "da08f9f47e0180a151b4c5d1",
+      "stage": "candidate"
+    },
+    "limit": 2,
+    "direct": {
+      "sha256": {
+        "src/serial_frames.py": "3d1de524b9592d335ac0a36787371186b3e31b51be0f0d44e98f64ab1f90ccc8",
+        "tests/test_length.py": "144e2374074bd990ae7f2faa3b3ef4df23b9dab14805d3d6d9d9942abc5a97de"
+      },
+      "public_before": {
+        "before_new_exit": 1,
+        "old_exit": 0,
+        "new_exit": 0,
+        "new_count": 7,
+        "wall_seconds": 0.349
+      },
+      "cross_passed": 4,
+      "log_sha256": "5693feb15182c848612d176caa00eed37ba79165556738ee0a5bad3ee5590e93"
+    },
+    "worker": {
+      "sha256": {
+        "src/serial_frames.py": "a4cc7cb6c6d778f657860678b31de9ffe42edc794aab015d1e67199352f5d75d",
+        "tests/test_length.py": "121a615090f12ce58f7b3c297e13ef5554a6d36de56ab2075732808063138412"
+      },
+      "status": "CHECK_EXIT_ZERO",
+      "reviewed": false,
+      "repairs": 0,
+      "audit": {
+        "check-0.txt": "6edbe4976a4b8abc7d86f81e35d8bfdbefcffb93df6719503d1f166109cd7cf2",
+        "check-project-0-hidden.txt": "3a29e56b49dd287c912ee088ab953407e8b86765cfbebad666d31fa3195d8a20",
+        "verify-0.json": "919cf23e07536fc77ed804fd557299d8e0c8ef2a89d6b64dcdd8505254a8e9fa",
+        "verify-project-0-hidden.json": "c853f1fd02f847fb8219f345075be401dd81cf633f1571614f1b187d2b922138",
+        "worker-0.json": "312154ab9720df6ae264854230d706dfad387ebe2165cd62fa9290f4e0fc2f5d"
+      },
+      "gates": [
+        "hidden"
+      ],
+      "seconds": 35.0,
+      "sum_seconds": {
+        "workers": 34.39,
+        "copy": 0.032,
+        "checks": 0.484,
+        "queue": 0.016
+      },
+      "attempts": [
+        {
+          "role": "complex",
+          "route": "doubao/person-deepseek-v4-1-flash-261017",
+          "seconds": 34.39,
+          "usage": null,
+          "status": "ok"
+        }
+      ]
+    },
+    "applied": {
+      "status": "APPLIED",
+      "review_id": "a8a061742af3f5293322",
+      "check": {
+        "status": "PASS",
+        "exit_code": 0,
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "05aa89a0fdcabec57cf3385c0157761bdaf19abb169025f2207f42bd9fdfeb09",
+        "seconds": 0.55
+      }
+    },
+    "leader_tokens": null,
+    "worker_tokens_total": null,
+    "subscription_cost": null,
+    "leader_wall_seconds": null,
+    "manual_takeover": false
+  }
+]

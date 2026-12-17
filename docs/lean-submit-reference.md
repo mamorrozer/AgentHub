@@ -98,6 +98,17 @@ The controller rechecks the enabled worker and uses the same shared quota,
 cooldown and per-run budget after acquiring the slot. It never retries a
 charged session to resolve contention. Other channels retain their own locks.
 Queue time for all-native jobs appears separately in sum_seconds.queue.
+After admission the scheduler reserves the native lane for at least 180
+seconds or the execution timeout plus 60 seconds, whichever is longer.
+Normal completion releases the lease early. Expiry after a crash releases
+capacity only. It cannot refund or reissue the charged attempt.
+
+For Python symbol edits the controller accepts one AH_CONTEXT.json with a
+single key (function, interface or references) and a name from lookup.
+References give relative line numbers inside approved functions only.
+The response is capped at 4,000 characters. The next turn must implement.
+A scoped test failure can report names of tests in the submitted suite.
+See the [paired trial records](evidence/r18-autonomy/README.md).
 Keep separate candidate directories and reconcile overlapping edits before applying.
 
 After independent comparison the lead runs
