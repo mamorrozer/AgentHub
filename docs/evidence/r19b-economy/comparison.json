@@ -1,0 +1,164 @@
+{
+  "same_complete": {
+    "names": [
+      "counter",
+      "focus",
+      "pair",
+      "uri",
+      "box"
+    ],
+    "before": {
+      "pairs": 5,
+      "missing": 0,
+      "rejected": 0,
+      "direct": {
+        "uncached_plus_output": 21577,
+        "seconds": 272.961,
+        "tool_calls": 35
+      },
+      "delegated": {
+        "uncached_plus_output": 43182,
+        "seconds": 637.6,
+        "tool_calls": 41
+      },
+      "observed_saved_pct": -100.13,
+      "equal_start": {
+        "pairs": 5,
+        "direct": 21796,
+        "delegated": 43182,
+        "saved_pct": -98.12,
+        "reversed": 0
+      }
+    },
+    "after": {
+      "pairs": 5,
+      "missing": 0,
+      "rejected": 0,
+      "direct": {
+        "uncached_plus_output": 21059,
+        "seconds": 375.854,
+        "tool_calls": 29
+      },
+      "delegated": {
+        "uncached_plus_output": 23221,
+        "seconds": 596.266,
+        "tool_calls": 37
+      },
+      "observed_saved_pct": -10.27,
+      "equal_start": {
+        "pairs": 5,
+        "direct": 21359,
+        "delegated": 23221,
+        "saved_pct": -8.72,
+        "reversed": 0
+      }
+    }
+  },
+  "same_single_session": {
+    "names": [
+      "counter",
+      "focus",
+      "uri",
+      "box"
+    ],
+    "before": {
+      "pairs": 4,
+      "missing": 0,
+      "rejected": 0,
+      "direct": {
+        "uncached_plus_output": 17503,
+        "seconds": 226.738,
+        "tool_calls": 29
+      },
+      "delegated": {
+        "uncached_plus_output": 22872,
+        "seconds": 498.024,
+        "tool_calls": 30
+      },
+      "observed_saved_pct": -30.67,
+      "equal_start": {
+        "pairs": 4,
+        "direct": 17677,
+        "delegated": 22872,
+        "saved_pct": -29.39,
+        "reversed": 0
+      }
+    },
+    "after": {
+      "pairs": 4,
+      "missing": 0,
+      "rejected": 0,
+      "direct": {
+        "uncached_plus_output": 16544,
+        "seconds": 298.71,
+        "tool_calls": 22
+      },
+      "delegated": {
+        "uncached_plus_output": 18224,
+        "seconds": 467.708,
+        "tool_calls": 28
+      },
+      "observed_saved_pct": -10.15,
+      "equal_start": {
+        "pairs": 4,
+        "direct": 16774,
+        "delegated": 18224,
+        "saved_pct": -8.64,
+        "reversed": 0
+      }
+    }
+  },
+  "both_no_fixture_error_or_restarts": {
+    "names": [
+      "counter",
+      "focus",
+      "box"
+    ],
+    "before": {
+      "pairs": 3,
+      "missing": 0,
+      "rejected": 0,
+      "direct": {
+        "uncached_plus_output": 13130,
+        "seconds": 142.436,
+        "tool_calls": 19
+      },
+      "delegated": {
+        "uncached_plus_output": 15512,
+        "seconds": 366.253,
+        "tool_calls": 21
+      },
+      "observed_saved_pct": -18.14,
+      "equal_start": {
+        "pairs": 3,
+        "direct": 13262,
+        "delegated": 15512,
+        "saved_pct": -16.97,
+        "reversed": 0
+      }
+    },
+    "after": {
+      "pairs": 3,
+      "missing": 0,
+      "rejected": 0,
+      "direct": {
+        "uncached_plus_output": 13300,
+        "seconds": 224.774,
+        "tool_calls": 17
+      },
+      "delegated": {
+        "uncached_plus_output": 15411,
+        "seconds": 358.715,
+        "tool_calls": 24
+      },
+      "observed_saved_pct": -15.87,
+      "equal_start": {
+        "pairs": 3,
+        "direct": 13485,
+        "delegated": 15411,
+        "saved_pct": -14.28,
+        "reversed": 0
+      }
+    }
+  }
+}
