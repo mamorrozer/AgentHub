@@ -1,8 +1,8 @@
 {
-  "baseline_id": "01e9c91",
+  "baseline_id": "e3066c9",
   "baseline_label": "R22 Windows preview candidate",
-  "build_id": "v061-r22-rc2",
-  "built_at": "2026-12-17T10:45:21Z",
+  "build_id": "v061-r22-rc3",
+  "built_at": "2026-12-17T11:30:04Z",
   "channel": "preview",
   "compatibility": {
     "peer_rule": "release 渠道要求 build_id 完全一致；dev/preview 允许同版本不同构建并给出 WARN",
@@ -86,7 +86,7 @@
       "version_source": "tools/l03/package.json:version"
     },
     "l04": {
-      "digest": "sha256:ca48ccebb19452ce1df286f58b261899654b21d8855f1838df705a6b434e621d",
+      "digest": "sha256:1aee3940cacb228b9c5f3c0af36292ed1882ea1b9649a50ebf78511ef1e6d237",
       "entry": "src/integration/l04_collab/l04_collab/orchestrator.py",
       "files": 27,
       "kind": "python",
@@ -220,8 +220,8 @@
   "python_requires": ">=3.12,<3.13",
   "python_tested": "3.12.10",
   "schema": "agenthub.release/1",
-  "source_digest": "sha256:4a9f6cb95bafb04b51d75278b2eab16e6fdbe0604126ec966b42879555252d46",
-  "source_file_count": 1837,
+  "source_digest": "sha256:c4104bb2fa972192243dc02979462ff8ba5810cbbc4c1b56d0f9da2abeced85d",
+  "source_file_count": 1838,
   "source_origin": "source-checkout",
   "version": "0.6.1-preview-candidate"
 }

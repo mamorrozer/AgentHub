@@ -505,6 +505,9 @@ if __name__ == '__main__':
                         "recovered_completed_attempt": already_executed}
                     report["task_approval"] = "PASS"
                     if not already_executed:
+                        report["task_execution"] = "UNCONFIRMED"
+                        report.pop("next_step", None)
+                        report["observed_task_state"] = task["state"]
                         cmd("task_run", "agenthub-admin.cmd", "task-run", task_id)
                     result = json.loads(cmd("task_result", "agenthub-admin.cmd", "task-result", task_id, "--json"))
                     require(result["status"] == "SUCCEEDED" and bool(result.get("text"))

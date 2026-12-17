@@ -5,8 +5,8 @@ window.AGENTHUB_STATUS = {
     "console_views": 8,
     "controller_tools": 21,
     "migration_cases": "21/21",
-    "test_files": 193,
-    "test_functions": 1879,
+    "test_files": 194,
+    "test_functions": 1880,
     "worker_tools": 19
   },
   "demo": {
@@ -37,7 +37,7 @@ window.AGENTHUB_STATUS = {
     "state": "in-progress"
   },
   "version": {
-    "build_id": "v061-r22-rc2",
+    "build_id": "v061-r22-rc3",
     "channel": "preview",
     "current": "0.6.1-preview-candidate",
     "display": "0.6.1-preview",

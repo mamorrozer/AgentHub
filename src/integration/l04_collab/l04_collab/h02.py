@@ -21,7 +21,7 @@ _MODULE_NAME = "agenthub_l04_h02_budget_bridge"
 def _load():
     if _MODULE_NAME in sys.modules:
         return sys.modules[_MODULE_NAME]
-    path = paths.root() / "token_saver" / "budget_bridge.py"
+    path = paths.token_saver_dir() / "budget_bridge.py"
     if not path.is_file():
         return None
     spec = importlib.util.spec_from_file_location(_MODULE_NAME, str(path))
