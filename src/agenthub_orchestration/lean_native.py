@@ -460,6 +460,62 @@ def project_checks(folder,job,visible,data,idx,files):
     return passed,None
 
 
+def _call_evidence(files, visible, goal):
+    """Bounded hints from authorized production ASTs. Never quote source or literals."""
+    import ast
+    import re
+
+    names = set(re.findall(r"[A-Za-z_]\w*", goal))
+    hints = []
+    remaining = 160000
+    for path in sorted(files):
+        if path not in visible or not path.endswith(".py") or path.startswith("tests/"):
+            continue
+        source = visible[path]
+        if len(source) > remaining:
+            continue
+        remaining -= len(source)
+        try:
+            tree = ast.parse(source)
+        except (SyntaxError, ValueError, RecursionError, OverflowError):
+            continue
+        for fn in tree.body:
+            if not isinstance(fn, ast.FunctionDef) or fn.name not in names:
+                continue
+            nodes = list(ast.walk(fn))
+            flags = []
+            if any(isinstance(n, ast.Constant) and isinstance(n.value, bytes) for n in nodes):
+                flags.append("bytes literal")
+            if any(isinstance(n, ast.Return) and isinstance(n.value, ast.Constant)
+                   and n.value.value is None for n in nodes):
+                flags.append("return None")
+            if any(isinstance(n, ast.Raise) for n in nodes):
+                flags.append("raise")
+            if any(isinstance(n, ast.Attribute) and n.attr in ("timestamp", "astimezone")
+                   for n in nodes):
+                flags.append("check UTC conversion overflow")
+            for block in ast.walk(tree):
+                if not isinstance(block, ast.With):
+                    continue
+                for item in block.items:
+                    call, name = item.context_expr, item.optional_vars
+                    if (isinstance(name, ast.Name) and isinstance(call, ast.Call)
+                            and isinstance(call.func, ast.Attribute) and call.func.attr == "open"
+                            and call.args and isinstance(call.args[0], ast.Constant)
+                            and call.args[0].value == "rb"):
+                        for use in ast.walk(block):
+                            if (isinstance(use, ast.Call) and isinstance(use.func, ast.Name)
+                                    and use.func.id == fn.name and use.args
+                                    and isinstance(use.args[0], ast.Name) and use.args[0].id == name.id):
+                                flags.append(f"L{use.lineno} open(rb) -> arg0")
+                                break
+            if flags:
+                hints.append(f"{fn.name[:48]}@{fn.lineno}: " + ", ".join(flags[:5]))
+                if len(hints) == 2:
+                    return hints
+    return hints
+
+
 def _indexed_case(method, index):
     """Identify only a simple zero-based enumerate over a test-local table."""
     import ast
@@ -657,7 +713,11 @@ def execute(job, pool, files, hidden, invoke=None):
         brief["fix_proof"] = ("新增测试须在原实现上因真实契约断言失败，在修复后通过。"
                               "保持原接口，不能靠编译或导入错误。")
         if job.get("language") == "python":
-            brief["fix_proof"] += ("用紧凑 unittest。按原调用点核对输入类型（如二进制流用 bytes）。旧版不能有 ERROR；先断言返回类型再取值，契约禁止的异常仅在被测调用处用 self.fail 报告。"
+            if not scoped:
+                hints = _call_evidence(files, visible, job["goal"])
+                if hints:
+                    brief["source_observations"] = hints
+            brief["fix_proof"] += ("用紧凑 unittest。按原调用点核对输入类型（如二进制流用 bytes）。不得把输入类型错误包装成断言失败。旧版不能有 ERROR；先断言返回类型再取值，契约禁止的异常仅在被测调用处用 self.fail 报告。"
                                    "逐例按契约手算预期，勿从被测函数推导。表驱动用 enumerate 和 self.subTest(i=i) 唯一编号，嵌套循环再加 j=j；禁止用被测结果或可能重复的值标识用例。")
         else:
             brief["fix_proof"] += ("新增测试优先紧凑表驱动，保留边界和反例，避免重复样板。用项目 EV_ASSERT_*，或断言不满足时输出 "
@@ -886,6 +946,10 @@ def execute(job, pool, files, hidden, invoke=None):
                 raise RuntimeError("fix proof timed out on original code")
             passed = fix_asserted(folder, idx, old) and any(
                 data[n] != visible[n] for n in files if n != fix)
+            from .lean_verify import mixed_stream_failure
+            stream_error = case_match and passed and mixed_stream_failure(folder, idx)
+            if stream_error:
+                passed = False
             mismatch = False
             if passed and case_match:
                 cases = match_cases(folder, idx)
@@ -904,7 +968,9 @@ def execute(job, pool, files, hidden, invoke=None):
                                          if mismatch else "仅修改新增测试，不改生产代码。旧代码也通过，需构造实际反例。"
                                          if not old["exit_code"] else
                                          "仅修改新增测试，旧代码必须能运行并因明确的契约断言失败。"])
-                if case_match and old.get("errors"):
+                if stream_error:
+                    info["diagnostics"] = ["仅改新增测试。旧版 bytes/str 类型冲突，按真实调用点构造输入，禁止包装异常代替契约断言。"]
+                elif case_match and old.get("errors"):
                     info["diagnostics"] = [
                         "旧版出现未捕获异常。仅改新增测试，核对原调用点输入类型，保留原断言和用例。仅包围被测调用，契约外异常用 self.fail 明确报告，"
                         "禁止吞掉异常、删例或改生产代码。缺失与非法输入分别按契约判断。"]

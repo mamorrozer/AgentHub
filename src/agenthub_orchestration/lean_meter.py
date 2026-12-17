@@ -113,7 +113,7 @@ def measure(folder, usage=None):
         if "cli_ms" in event:
             from .lean_cli import MARKS
             marks = event["cli_ms"]
-            if (not isinstance(marks,dict) or set(marks)!=set(MARKS)
+            if (not isinstance(marks,dict) or set(marks) not in (set(MARKS),set(MARKS)-{"max_tool_gap"})
                     or any(v is not None and (type(v) is not int or v<0) for v in marks.values())):
                 raise ValueError("invalid CLI timeline")
             for chain in (MARKS[:5],("created","first_event","result","drained"),

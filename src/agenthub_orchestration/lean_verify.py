@@ -282,6 +282,13 @@ def fix_command(job):
     return ["wsl.exe", "--exec", "bash", "-c", cmd]
 
 
+def mixed_stream_failure(folder, idx):
+    """Reject wrapped bytes/text type failures as regression evidence, never echo logs."""
+    with (folder / f"check-baseline-{idx}.txt").open("rb") as stream:
+        return any(line.startswith(b"TypeError: ") and b"bytes" in line
+                   and (b"str" in line or b"string" in line) for line in stream)
+
+
 def fix_asserted(folder, idx, info):
     if info.get("exit_code") != 42 or info.get("status") != "FAILED":
         return False

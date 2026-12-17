@@ -53,6 +53,24 @@ class TestProof(unittest.TestCase):
         self.assertEqual(len(suites), len(prompts))
         return result
 
+    def test_wrapped_wrong_stream_type_requires_test_repair(self):
+        wrong = RED.replace("self.assertEqual(mod.f(-2), 2)", """try:
+            self.assertEqual(mod.f(-2), 2)
+        except TypeError:
+            self.fail('wrapped')""")
+        # A genuine return-value failure on a different input remains usable.
+        self.job["inputs"]["src/mod.py"] = "def f(x): return ('x' in b'bytes') if x == -2 else x\n"
+        valid = RED.replace("-2", "-3").replace(", 2)", ", 3)")
+        result = self.exercise([wrong, valid])
+        self.assertEqual(result["status"], "CHECK_EXIT_ZERO", result)
+
+    def test_scoped_call_hints(self):
+        source = "def f(lines): return None\nwith p.open('rb') as stream: f(stream)"
+        visible = {"src/x.py": source, "src/other.py": source, "tests/y.py": source}
+        hints = lean_native._call_evidence(["src/x.py","tests/y.py"], visible, "fix f")
+        self.assertEqual(hints, ["f@1: return None, L2 open(rb) -> arg0"])
+        self.assertEqual(lean_native._call_evidence(visible, visible, "fix other"), [])
+
     def test_failing_case_cannot_be_skipped_on_candidate(self):
         suite = SUITE + """    @unittest.skipUnless(mod.f(-2), 'requires nonzero result')
     def test_boundary(self):

@@ -14,7 +14,7 @@ from .lean_verify import _stop
 timing_sink = ContextVar("lean_cli_timing", default=None)
 progress_sink = ContextVar("lean_cli_progress", default=None)
 MARKS = ("created", "first_event", "first_assistant", "first_tool", "last_tool",
-         "result", "exit_observed", "drained")
+         "result", "exit_observed", "drained", "max_tool_gap")
 
 MAX_LINE = 1024 * 1024
 SUBTYPES = {"init","success","error_during_execution","error_max_turns",
@@ -128,7 +128,10 @@ def process(work,args,payload,timeout,requested=None):
     def mark(key):
         with lock:
             first = key not in marks
-            marks[key]=round((time.monotonic()-start)*1000)
+            now = round((time.monotonic()-start)*1000)
+            if key == "last_tool" and not first:
+                marks["max_tool_gap"] = max(marks.get("max_tool_gap", 0), now - marks[key])
+            marks[key] = now
             if progress and first and key!="last_tool":
                 try:
                     progress({k:marks.get(k) for k in MARKS})
