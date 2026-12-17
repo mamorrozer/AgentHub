@@ -49,7 +49,7 @@
       <a href="#boundaries" data-nav data-i18n="nav.bound">边界</a>
       <a href="#evidence" data-nav data-i18n="nav.evi">验收证据</a>
       <a href="#roadmap" data-nav data-i18n="nav.road">Roadmap</a>
-      <a class="nav-cta" href="https://github.com/mamorrozer/AgentHub" target="_blank" rel="noopener">GitHub</a>
+      <a class="nav-cta" href="https://github.com/mamorrozer/AgentHub#readme" target="_blank" rel="noopener">GitHub</a>
     </nav>
 
     <div class="header-tools">
@@ -82,31 +82,24 @@
           <span class="line grad">Shared Governance.</span>
         </h1>
 
-        <p class="hero-lead" data-i18n="hero.lead">
-          一个可由任意主控驱动的多 Agent 执行与治理平台。Codex、AGY、Claude 或任意已登记的 MCP 客户端都能担任 Leader；
-          AgentHub 把任务、权限、额度与证据收在同一个治理面上。
-        </p>
-        <p class="hero-sub" data-i18n="hero.sub">
-          从项目接入、任务草稿到本机人工审批执行，上下文与结果证据都留在你的机器上。
-        </p>
+        <p class="hero-lead" data-i18n="hero.lead">让 Codex、AGY 或 Claude 拆解任务。AgentHub 在本机管理执行权限、预算和结果，让你能逐项核对改动。</p>
+        <p class="hero-sub" data-i18n="hero.sub">先跑本地检查。需要模型时，再按任务授权派单，回看差异、测试和产物。</p>
 
         <div class="hero-actions">
-          <a class="btn btn-primary" href="https://github.com/mamorrozer/AgentHub" target="_blank" rel="noopener" data-i18n="hero.ctaRepo">
+          <a class="btn btn-primary" href="https://github.com/mamorrozer/AgentHub#readme" target="_blank" rel="noopener" data-i18n="hero.ctaRepo">
             查看 GitHub 仓库
           </a>
-          <a class="btn btn-ghost" href="https://github.com/mamorrozer/AgentHub/blob/main/START_HERE.md" target="_blank" rel="noopener" data-i18n="hero.ctaStart">
+          <a class="btn btn-ghost" href="https://github.com/mamorrozer/AgentHub/blob/main/docs/START_HERE.md" target="_blank" rel="noopener" data-i18n="hero.ctaStart">
             快速开始
           </a>
-          <a class="btn btn-ghost" href="https://github.com/mamorrozer/AgentHub/blob/main/docs/AGENTHUB_CAPABILITIES.md" target="_blank" rel="noopener" data-i18n="hero.ctaCap">
-            能力总览
-          </a>
+          <a class="btn btn-ghost" href="#walkthrough"><span data-i18n="walk.link">体验任务流程 ↓</span></a>
         </div>
 
         <p class="hero-doc-link">
           <span data-i18n="hero.docLead">或先读仓库文档：</span>
           <a href="https://github.com/mamorrozer/AgentHub/blob/main/README.md" target="_blank" rel="noopener">README（中文）</a>
           <span aria-hidden="true">·</span>
-          <a href="https://github.com/mamorrozer/AgentHub/blob/main/README.en.md" target="_blank" rel="noopener">README (English)</a>
+          <a href="https://github.com/mamorrozer/AgentHub/blob/main/docs/README.en.md" target="_blank" rel="noopener">README (English)</a>
         </p>
 
         <ul class="hero-chips" data-i18n-attr="aria-label:hero.chipsAria" aria-label="产品取向">
@@ -116,6 +109,24 @@
         </ul>
       </div>
 
+<img class="plane-art" src="assets/img/control-plane.svg" width="660" height="480" alt="">
+<section id="walkthrough"><div class="eyebrow"><span class="dot"></span>UART / <span data-i18n="walk.demo">交互示例 · 模拟数据</span></div><div class="step-row"><button type="button" aria-pressed="true" aria-controls="step-0"><b>01</b><span data-i18n="walk.b0">定义范围</span></button>
+<button type="button" aria-pressed="false" aria-controls="step-1"><b>02</b><span data-i18n="walk.b1">本地检查</span></button>
+<button type="button" aria-pressed="false" aria-controls="step-2"><b>03</b><span data-i18n="walk.b2">核对授权</span></button>
+<button type="button" aria-pressed="false" aria-controls="step-3"><b>04</b><span data-i18n="walk.b3">复核结果</span></button>
+</div><div aria-live="polite"><div class="walk-body" id="step-0"><div><h3 data-i18n="walk.h0">只补一个回归测试</h3><p data-i18n="walk.p0">给串口解析器补一个截断帧用例。限定只改测试文件，固件源码保持不变。</p></div><pre>EDIT    tests/test_uart.c
+READ    src/uart.c
+INPUT   A5 03 10 …</pre></div>
+<div class="walk-body" id="step-1" hidden><div><h3 data-i18n="walk.h1">先找出漏测的输入</h3><p data-i18n="walk.p1">现有测试只覆盖了完整帧。对照长度字段，构造一个声明 3 字节、实际仅收到 1 字节的输入。</p></div><pre>HEADER   A5
+LENGTH   03
+PAYLOAD  10  --  --</pre></div>
+<div class="walk-body" id="step-2" hidden><div><h3 data-i18n="walk.h2">只授权必要的改动</h3><p data-i18n="walk.p2">在本机终端核对任务内容、文件范围与预算。这个网页只展示流程，不会触发授权或模型调用。</p></div><pre>ALLOW    tests/test_uart.c
+BLOCK    src/uart.c
+MODE     preview only</pre></div>
+<div class="walk-body" id="step-3" hidden><div><h3 data-i18n="walk.h3">把正常帧也再跑一遍</h3><p data-i18n="walk.p3">查看候选差异，确认只新增测试。截断帧应等待更多数据，完整帧仍应正常解析。下方是预期结果。</p></div><pre>DIFF     + test_short_frame
+SHORT    NEED_MORE_DATA
+FULL     FRAME_READY</pre></div>
+</div></section>
       <aside class="hero-aside" data-i18n-attr="aria-label:aside.aria" aria-label="项目当前状态">
         <div class="aside-head">
           <span class="aside-title" data-i18n="aside.title">当前状态</span>
@@ -125,12 +136,12 @@
         <ul class="stage-list">
           <li class="stage stage-released">
             <span class="stage-key" data-i18n="aside.stage.released">已发布</span>
-            <span class="stage-val"><code data-status="release.latest_published">0.4.2-preview+ad04</code></span>
-            <span class="stage-note"><span data-i18n="aside.stage.releasedNote">GitHub Releases 上最近一次公开预览</span> · <span data-status="release.published_at">2026-12-07</span></span>
+            <span class="stage-val"><code><span data-status="release.latest_published">0.4.0-preview</span></code></span>
+            <span class="stage-note"><span data-i18n="aside.stage.releasedNote">GitHub Releases 上最近一次公开预览</span> · <span data-status="release.published_at">2026-12-04</span></span>
           </li>
           <li class="stage stage-current">
             <span class="stage-key" data-i18n="aside.stage.current">当前开发</span>
-            <span class="stage-val"><code data-status="version.display">0.6.1-preview</code></span>
+            <span class="stage-val"><code><span data-status="version.display">0.6.1-preview</span></code></span>
             <span class="stage-note" data-i18n="aside.stage.currentNote">未发布候选：本分支源码与构建，仍需人工验收</span>
           </li>
           <li class="stage stage-target">
@@ -150,7 +161,7 @@
           <div>
             <dt>MCP</dt>
             <dd>
-              <span data-status="counts.worker_tools">9</span> <span data-i18n="aside.row.mcpWorker">个 Worker 工具</span>
+              <span data-status="counts.worker_tools">19</span> <span data-i18n="aside.row.mcpWorker">个 Worker 工具</span>
               ·
               <span data-status="counts.controller_tools">21</span> <span data-i18n="aside.row.mcpController">个 Controller 工具</span>
             </dd>
@@ -638,14 +649,9 @@
           <span class="stat-note" data-i18n="evi.s1.note">一级导航与后端一一对应</span>
         </li>
         <li>
-          <span class="stat-num" data-status="counts.worker_tools">9</span>
+          <span class="stat-num" data-status="counts.worker_tools">19</span>
           <span class="stat-label" data-i18n="evi.s2.label">Worker MCP 工具</span>
-          <span class="stat-note">
-            <span data-status="counts.worker_zero_token_tools">5</span>
-            <span data-i18n="evi.s2.note1">个 0-Token +</span>
-            <span data-status="counts.worker_model_tools">4</span>
-            <span data-i18n="evi.s2.note2">个模型工具</span>
-          </span>
+          <span class="stat-note" data-i18n="evi.s2.note">取自源码服务 tools/list，含任务生命周期工具</span>
         </li>
         <li>
           <span class="stat-num" data-status="counts.controller_tools">21</span>
@@ -658,11 +664,11 @@
           <span class="stat-note">inspect → apply → rollback</span>
         </li>
         <li>
-          <span class="stat-num" data-status="counts.test_functions">930</span>
+          <span class="stat-num" data-status="counts.test_functions">1525</span>
           <span class="stat-label" data-i18n="evi.s5.label">测试函数（源码统计）</span>
           <span class="stat-note">
             <span data-i18n="evi.s5.note1">tests/ 内</span>
-            <span data-status="counts.test_files">89</span>
+            <span data-status="counts.test_files">151</span>
             <span data-i18n="evi.s5.note2">个测试文件 · 非全量执行结果</span>
           </span>
         </li>
@@ -799,8 +805,8 @@ scripts\bin\runtime_doctor.cmd</code></pre>
           <p data-i18n="cta.p">安装、向导、审批与证据回读都在仓库文档里；本站只做入口与状态说明。</p>
         </div>
         <div class="cta-actions">
-          <a class="btn btn-primary" href="https://github.com/mamorrozer/AgentHub" target="_blank" rel="noopener" data-i18n="cta.repo">GitHub 仓库</a>
-          <a class="btn btn-ghost" href="https://github.com/mamorrozer/AgentHub/blob/main/START_HERE.md" target="_blank" rel="noopener" data-i18n="hero.ctaStart">快速开始</a>
+          <a class="btn btn-primary" href="https://github.com/mamorrozer/AgentHub#readme" target="_blank" rel="noopener" data-i18n="cta.repo">GitHub 仓库</a>
+          <a class="btn btn-ghost" href="https://github.com/mamorrozer/AgentHub/blob/main/docs/START_HERE.md" target="_blank" rel="noopener" data-i18n="hero.ctaStart">快速开始</a>
         </div>
       </div>
     </div>
@@ -824,8 +830,8 @@ scripts\bin\runtime_doctor.cmd</code></pre>
       <div>
         <h4 data-i18n="footer.h.docs">文档</h4>
         <a href="https://github.com/mamorrozer/AgentHub/blob/main/README.md" target="_blank" rel="noopener">README（中文）</a>
-        <a href="https://github.com/mamorrozer/AgentHub/blob/main/README.en.md" target="_blank" rel="noopener">README (English)</a>
-        <a href="https://github.com/mamorrozer/AgentHub/blob/main/START_HERE.md" target="_blank" rel="noopener" data-i18n="footer.docs.start">快速开始</a>
+        <a href="https://github.com/mamorrozer/AgentHub/blob/main/docs/README.en.md" target="_blank" rel="noopener">README (English)</a>
+        <a href="https://github.com/mamorrozer/AgentHub/blob/main/docs/START_HERE.md" target="_blank" rel="noopener" data-i18n="footer.docs.start">快速开始</a>
         <a href="https://github.com/mamorrozer/AgentHub/blob/main/docs/AGENTHUB_CAPABILITIES.md" target="_blank" rel="noopener" data-i18n="footer.docs.cap">能力总览</a>
         <a href="https://github.com/mamorrozer/AgentHub/blob/main/docs/INSTALL_AND_USAGE_zh.md" target="_blank" rel="noopener" data-i18n="footer.docs.install">安装与使用</a>
       </div>

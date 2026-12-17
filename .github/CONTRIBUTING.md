@@ -26,7 +26,7 @@ it. Keep the existing copyright notice in `LICENSE`.
 MIT covers this project's own code. It is not a clearance of third-party material:
 
 - If you add a dependency, vendored file, generated bundle or asset, record it in
-  `THIRD_PARTY_NOTICES.md` with its version, upstream licence and where its licence text lives.
+  `docs/THIRD_PARTY_NOTICES.md` with its version, upstream licence and where its licence text lives.
 - Do not copy code, images, fonts or screenshots from another project unless its licence allows
   redistribution and the notice is kept. When in doubt, leave it out.
 - Do not describe the MIT licence as proof that all third-party ownership or redistribution
@@ -37,7 +37,7 @@ MIT covers this project's own code. It is not a clearance of third-party materia
 `docs/assets` holds three images: a vector layout mockup (`agenthub-console-preview.svg`) and two
 historical JPG captures from the v0.4.2-preview period. If you add or replace a screenshot, take
 it from a build you actually ran, update the caption to say which version it shows, remove
-personal paths and account names, and note the change in `THIRD_PARTY_NOTICES.md`. Do not present
+personal paths and account names, and note the change in `docs/THIRD_PARTY_NOTICES.md`. Do not present
 an old capture as the current UI.
 
 An official distribution additionally requires a clean-machine install, first-run wizard,

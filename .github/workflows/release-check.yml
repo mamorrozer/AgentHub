@@ -91,3 +91,14 @@ jobs:
           name: windows-candidate-acceptance
           path: ${{ runner.temp }}/agenthub-acceptance-artifacts/
           if-no-files-found: warn
+
+      - name: Preserve the exact accepted preview for release
+        if: success() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-windows-preview
+          path: |
+            ${{ runner.temp }}/AgentHub-windows-preview-candidate.zip
+            ${{ runner.temp }}/AgentHub-windows-preview-candidate.zip.sha256
+          if-no-files-found: error
+          retention-days: 7

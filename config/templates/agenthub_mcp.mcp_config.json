@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "agenthub": {
-      "command": "<AGENTHUB_ROOT>/agenthub-mcp.cmd",
+      "command": "<AGENTHUB_ROOT>/scripts/bin/agenthub-mcp.cmd",
       "args": [],
       "env": {
         "AGENTHUB_DATA_DIR": "<AGENTHUB_DATA_DIR>"

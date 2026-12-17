@@ -105,6 +105,9 @@ def _sample_task(
     }
 
 
+# Exercise redaction with generated dummy data.
+SYNTHETIC_API_KEY = "sk-" + "dummy" * 5
+
 class FakeBroker:
     is_host_broker = True
     test_only = True
@@ -389,17 +392,17 @@ class TestTaskAndResultContracts(unittest.TestCase):
 
     def test_sensitive_field_redaction(self):
         task = _sample_task()
-        task["payload"]["api_key"] = "sk-secretvalue1234567890abcd"
+        task["payload"]["api_key"] = SYNTHETIC_API_KEY
         task["payload"]["nested"] = {
             "authorization": "Bearer supersecrettoken123456",
-            "note": "header Bearer supersecrettoken123456 and sk-secretvalue1234567890abcd",
+            "note": "header Bearer supersecrettoken123456 and " + SYNTHETIC_API_KEY,
         }
         task["ext"] = {"password": "hunter2", "safe": "ok"}
         validated = validate_task_contract(task)
         self.assertNotIn("api_key", validated["payload"])
         self.assertNotIn("authorization", validated["payload"]["nested"])
         self.assertNotIn("supersecrettoken123456", validated["payload"]["nested"]["note"])
-        self.assertNotIn("sk-secretvalue1234567890abcd", validated["payload"]["nested"]["note"])
+        self.assertNotIn(SYNTHETIC_API_KEY, validated["payload"]["nested"]["note"])
         self.assertNotIn("password", validated["ext"])
         self.assertEqual(validated["ext"]["safe"], "ok")
 

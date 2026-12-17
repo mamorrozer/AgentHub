@@ -1,39 +1,45 @@
 <div align="center">
-  <h1>AgentHub</h1>
-  <p><strong>One Leader. Many Agents. Shared Governance.</strong></p>
-  <p>一个主控，多种执行资源，一套统一治理体系 —— 把项目上下文、本机审批与结果证据留在本机。</p>
+  <a href="https://mamorrozer.github.io/AgentHub/"><img width="100%" src="docs/website/assets/img/agenthub-cover.svg" alt="AgentHub · 本地优先的多 Agent 协作工作台"></a>
+  <br><strong><a href="https://mamorrozer.github.io/AgentHub/">点击封面，进入 AgentHub 项目主页 ↗</a></strong>　·　<a href="https://mamorrozer.github.io/AgentHub/#walkthrough">体验交互演示 →</a>
+  <p>在 Windows 上先跑本地检查，按需授权多个 Agent 执行任务，再逐项核对代码差异、测试和产物。</p>
+  <p>
+    <a href="docs/START_HERE.md">快速开始</a> ·
+    <a href="docs/AGENTHUB_CAPABILITIES.md">能力总览</a> ·
+    <a href="docs/INSTALL_AND_USAGE_zh.md">安装指南</a> ·
+    <a href="https://github.com/mamorrozer/AgentHub/releases">版本与历史下载</a> ·
+    <a href="docs/README.en.md">English</a>
+  </p>
   <p>
     <a href="https://github.com/mamorrozer/AgentHub/actions/workflows/release-check.yml"><img src="https://github.com/mamorrozer/AgentHub/actions/workflows/release-check.yml/badge.svg" alt="CI Status"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
     <img src="https://img.shields.io/badge/Python-3.12-3776AB.svg" alt="Python 3.12">
-    <img src="https://img.shields.io/badge/Local--first-1f6feb.svg" alt="Local-first">
-    <img src="https://img.shields.io/badge/Cost--aware-2ea043.svg" alt="Cost-aware">
-    <img src="https://img.shields.io/badge/Evidence--driven-8957e5.svg" alt="Evidence-driven">
   </p>
-  <p>
-    <a href="START_HERE.md">快速开始</a> ·
-    <a href="docs/AGENTHUB_CAPABILITIES.md">能力总览</a> ·
-    <a href="docs/INSTALL_AND_USAGE_zh.md">安装指南</a> ·
-    <a href="https://mamorrozer.github.io/AgentHub/">在线展示页</a> ·
-    <a href="https://github.com/mamorrozer/AgentHub/releases">版本与历史下载</a> ·
-    <a href="README.en.md">English</a>
-  </p>
-  <a href="docs/assets/agenthub-architecture.png" title="点击查看 4K 高清原图 (3840×2160)">
-    <img src="docs/assets/agenthub-architecture.png" alt="AgentHub 目标架构与阶段性能力总览图" width="960">
-  </a>
-  <p><sub><strong>说明：</strong>上图为 AgentHub 目标架构与阶段性能力总览（点击可查看 4K 原图），不代表 R17 已完成全部真实验收。未验证功能仍以<a href="docs/AGENTHUB_CAPABILITIES.md">能力总览</a>中的实际阶段为准，不将未验证能力宣称为已完成。</sub></p>
 </div>
 
-<!-- SHOWCASE:STATUS:BEGIN -->
-**展示状态**（由 `docs/website/status.json` 自动同步，请勿手改）
+## 目标架构
 
-- 当前开发：`0.6.1-preview-candidate`（preview，构建 `v061-r17-a07-r2`）
-- 最近发布：`0.4.2-preview+ad04`（2026-12-07）——0.5.0 及之后均为本地候选，未发布
-- 控制台 8 视图 · Worker MCP 9 工具 · Controller MCP 21 工具 · 数据根迁移用例 21/21 · 测试函数 930 项 / 89 个文件（源码统计，非全量执行结果）
-- 在线展示页：<https://mamorrozer.github.io/AgentHub/>
-<!-- SHOWCASE:STATUS:END -->
+<div align="center">
+  <a href="https://mamorrozer.github.io/AgentHub/#architecture" title="在项目主页查看双层执行架构">
+    <img src="docs/assets/agenthub-architecture.png" alt="AgentHub 目标架构与阶段性能力总览图" width="960">
+  </a><br>
+  <sub><a href="https://mamorrozer.github.io/AgentHub/#architecture">点击图片查看架构详解 ↗</a>　·　<a href="docs/assets/agenthub-architecture.png">4K 原图</a>　·　<a href="docs/AGENTHUB_CAPABILITIES.md">已验证能力</a></sub>
+</div>
 
-> 并行派单与回归见 [V060_PARALLEL](docs/V060_PARALLEL.md) · [MIT 许可证](LICENSE)。包的身份以 [VERSION.json](VERSION.json) 的 `version` / `channel` / `build_id` 为准；历史版本记录保留在[变更记录](CHANGELOG.md)。真实模型验收、正式发布与生产级认证单独记录，本预览不宣称已经完成。**在线展示页：<https://mamorrozer.github.io/AgentHub/>**
+## 一个任务，怎么交给 Agent？
+
+> 给串口解析器补一个截断帧的回归测试，保留现有固件行为。
+
+先在本地重放出错的输入，再把允许修改的范围限定到测试文件。拿到候选补丁后，对照文件范围检查差异，分别复跑截断帧和正常帧。
+
+[**交互演示，逐步查看任务记录 →**](https://mamorrozer.github.io/AgentHub/#walkthrough) · 使用示例数据，无需安装。
+
+### 工作台实景
+
+| 任务中心 · 查看范围和进度 | 测试工作台 · 合成回环示例 |
+| --- | --- |
+| [![任务中心](docs/assets/agenthub-workbench.jpg)](https://mamorrozer.github.io/AgentHub/#walkthrough) | [![测试工作台](docs/assets/agenthub-testing.jpg)](https://mamorrozer.github.io/AgentHub/#walkthrough) |
+
+点击任一截图进入[交互演示 ↗](https://mamorrozer.github.io/AgentHub/#walkthrough)　·　查看原图 [任务中心](docs/assets/agenthub-workbench.jpg) / [测试工作台](docs/assets/agenthub-testing.jpg)
 
 ## 从项目到结果
 
@@ -41,7 +47,34 @@
 | --- | --- | --- | --- |
 | 扫描仓库，选择只读接入或复制。 | 写下目标，校验后暂存草稿。 | 在 Windows 终端核对摘要、亲自确认，再发起执行。 | 从任务账本回读状态、结果和产物。 |
 
-## 双层架构（目标架构）
+<!-- SHOWCASE:STATUS:BEGIN -->
+**源码候选** `0.6.1-preview-candidate` · `v061-r17-autonomy`<br>
+**GitHub 公开预览** [v0.4.0-preview](https://github.com/mamorrozer/AgentHub/releases/tag/v0.4.0-preview) · 2026-12-04
+<!-- SHOWCASE:STATUS:END -->
+
+## 快速开始与安装
+
+**Windows 用户**请从 [Releases](https://github.com/mamorrozer/AgentHub/releases) 下载预览版附件 `AgentHub-windows-preview-candidate.zip` 和同名 `.sha256`。用 PowerShell 运行 `Get-FileHash .\AgentHub-windows-preview-candidate.zip -Algorithm SHA256` 并比对校验值，解压后再安装。GitHub 自动生成的 Source code 压缩包供开发者使用。源码以 `main` 为准。
+
+以下命令适用于**对应版本的候选 ZIP**，需要 CPython 3.12 x64 和 Windows 命令提示符。历史下载版本有差异。源码仓库的辅助命令位于 `scripts/bin/`。
+
+从旧源码升级时，将 Worker MCP 客户端的启动路径更新为 `scripts/bin/agenthub-mcp.cmd`。Windows 发布包保留根目录入口。
+
+```bat
+install.cmd
+wizard.cmd --client local --mode offline --yes --data-root "%LOCALAPPDATA%\AgentHub\preview-data"
+doctor.cmd
+start.cmd
+```
+
+1. 在控制台「项目」页导入工程，在「任务中心」写入并校验任务草稿。
+2. 在真实 Windows 交互式终端执行 `agenthub-admin.cmd task-scan` 与 `agenthub-admin.cmd task-approve <task-id>` 完成逐字审批。
+3. 单独运行 `agenthub-admin.cmd task-run <task-id>` 并用 `task-result <task-id>` 回读产物与账本；结束后运行 `stop.cmd`。
+
+详细安装参数、已有数据根迁移与 Browser MCP 配置见[快速开始](docs/START_HERE.md)与[安装指南](docs/INSTALL_AND_USAGE_zh.md)；MCP 客户端接入见[客户端接入指南](docs/AGENT_INTEGRATION_GUIDE.md)与 [MCP 工具指南](docs/MCP_GUIDE.md)。
+
+<details>
+<summary>双层架构（目标架构）</summary>
 
 ```mermaid
 flowchart TB
@@ -75,6 +108,8 @@ flowchart TB
 
 两种模式共享权限、预算与审计；轻量派单不等于绕过权限。Agent Runtime、Model Service 与 Channel 分开管理；原生子 Agent 可以共存，但未经 AgentHub 的操作不自动纳入其治理与用量统计。
 
+</details>
+
 ## 核心能力与当前阶段
 
 三个设计取向是可逐条核对的产品约束：**Local-first**（数据根唯一权威、控制台仅监听 `127.0.0.1`、本机 TTY 逐字审批）、**Cost-aware**（先跑 0-Token 检查、派单默认 `dry_run`、熔断真阻断）、**Evidence-driven**（任务账本唯一登记、产物 SHA-256 校验、`REAL` / `SYNTHETIC` / `NOT_RUN` 三态分栏）。
@@ -97,32 +132,8 @@ flowchart TB
 
 完整的四档阶段矩阵、Worker 与 Controller 两侧的 MCP 工具清单、三种执行角色（`Local` / `Worker` / `Advisor`）、资源策略与 Roadmap 见[能力总览](docs/AGENTHUB_CAPABILITIES.md)。
 
-## 工作台一览
-
-| 控制台界面示意 | 任务中心 | 测试工作台 |
-| --- | --- | --- |
-| ![AgentHub 控制台界面示意](docs/assets/agenthub-console-preview.svg) | ![AgentHub 任务中心界面截图](docs/assets/agenthub-workbench.jpg) | ![AgentHub 测试工作台界面与合成回环示例](docs/assets/agenthub-testing.jpg) |
-| 布局与视觉方向示意；不代表所有功能均已通过验收。 | 项目任务、执行状态和结果证据的工作区。 | 合成回环测试示例；不代表在线模型或真实 Provider 执行。 |
-
-## 快速开始与安装
-
-安装 **CPython 3.12 x64**，下载 Windows ZIP 与同名 SHA-256 校验文件，解压到独立可写目录并在终端执行：
-
-```bat
-install.cmd
-wizard.cmd --client local --mode offline --yes --data-root "%LOCALAPPDATA%\AgentHub\preview-data"
-doctor.cmd
-start.cmd
-```
-
-1. 在控制台「项目」页导入工程，在「任务中心」写入并校验任务草稿。
-2. 在真实 Windows 交互式终端执行 `agenthub-admin.cmd task-scan` 与 `agenthub-admin.cmd task-approve <task-id>` 完成逐字审批。
-3. 单独运行 `agenthub-admin.cmd task-run <task-id>` 并用 `task-result <task-id>` 回读产物与账本；结束后运行 `stop.cmd`。
-
-详细安装参数、已有数据根迁移与 Browser MCP 配置见[快速开始](START_HERE.md)与[安装指南](docs/INSTALL_AND_USAGE_zh.md)；MCP 客户端接入见[客户端接入指南](docs/AGENT_INTEGRATION_GUIDE.md)与 [MCP 工具指南](docs/MCP_GUIDE.md)。
-
 ## 边界、许可与文档
 
 - **默认离线与成本边界**：在线 Worker 默认关闭且在线预算为零；额度姿态（`THIN_HUB` / `RECOVERY`）仅为建议，真正阻断的是 `ADVISOR_QUOTA_CIRCUIT_OPEN` 与 `REWORK_CIRCUIT_BREAKER`。
 - **本机权限边界**：Local 执行使用当前 Windows 用户权限，本机 TTY 审批不是操作系统沙箱，Windows VM 与真实浏览器隔离仍需单独验收。
-- **许可与文档**：本项目采用 [MIT 许可证](LICENSE)（第三方组件见[第三方声明](THIRD_PARTY_NOTICES.md)）。开发验证见[贡献指南](CONTRIBUTING.md)，已知限制见[已知限制](docs/KNOWN_LIMITATIONS.md)，版本变化见[变更记录](CHANGELOG.md)。
+- **许可与文档**：本项目采用 [MIT 许可证](LICENSE)（第三方组件见[第三方声明](docs/THIRD_PARTY_NOTICES.md)）。开发验证见[贡献指南](https://github.com/mamorrozer/AgentHub/blob/main/.github/CONTRIBUTING.md)，已知限制见[已知限制](docs/KNOWN_LIMITATIONS.md)，版本变化见[变更记录](docs/CHANGELOG.md)。

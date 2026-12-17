@@ -20,9 +20,9 @@ from pathlib import Path
 from agenthub_orchestration.contracts import ContractValidationError
 from agenthub_orchestration.host_profile import HostProfileError, SyntheticHostProfile
 from agenthub_orchestration.resources import resolve_binding
-from audit.r17_d07.harness import fixtures
-from audit.r17_d07.harness.env import CaseWorkspace, PYTHON, REPO, test_env
-from audit.r17_d07.harness.mcp import MCPProcess
+from tests.audit.r17_d07.harness import fixtures
+from tests.audit.r17_d07.harness.env import CaseWorkspace, PYTHON, REPO, test_env
+from tests.audit.r17_d07.harness.mcp import MCPProcess
 
 
 def _read_json(path: Path) -> dict:
@@ -164,7 +164,7 @@ class LauncherRefusalTests(unittest.TestCase):
         self.assertEqual(payload["data_root"], str(self.ws.data_root.resolve()))
 
     def test_missing_test_mode_is_refused(self):
-        from audit.r17_d07.harness.env import format_env
+        from tests.audit.r17_d07.harness.env import format_env
 
         env = format_env({"AGENTHUB_E03_TEST_PROFILE": str(self.manifest)})
         proc = self._check(env)

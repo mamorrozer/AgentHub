@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import unittest
@@ -22,6 +23,9 @@ class ShowcaseLayoutTests(unittest.TestCase):
         self.assertFalse((ROOT / "website").exists(),
                          "仓库根的 website/ 应已迁走；根目录只留 10 目录 + 16 文件")
 
+    @unittest.skipIf(
+        os.environ.get("AGENTHUB_TEST_LAYER") == "installed",
+        "Pages workflow is a source-repository assertion; .github is excluded from the release ZIP")
     def test_pages_workflow_assembles_from_docs(self):
         workflow = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
         self.assertIn("cp -R docs/website/. _site/", workflow)

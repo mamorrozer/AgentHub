@@ -520,24 +520,27 @@ def check_license(root: Path, findings: list, require_license: bool) -> dict:
     return state
 
 
-def check_docs(root: Path, findings: list) -> None:
+def check_docs(root: Path, findings: list, *, mode: str = "package") -> None:
     """Package facts must not contradict each other in shipped documentation."""
     for rule in DOC_RULES:
-        path = root / rule["path"]
+        location = rule["path"]
+        if mode == "tree" and location in {"THIRD_PARTY_NOTICES.md", "START_HERE.md", "README.en.md"}:
+            location = "docs/" + location
+        path = root / location
         if not path.is_file():
-            findings.append({"code": "DOC_FACT_MISSING", "path": rule["path"],
+            findings.append({"code": "DOC_FACT_MISSING", "path": location,
                              "severity": "BLOCKER", "blocking": True,
                              "detail": "document required by the release policy is absent"})
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
         absent = [token for token in rule.get("must_contain", ()) if token not in text]
         if absent:
-            findings.append({"code": "DOC_FACT_MISSING", "path": rule["path"],
+            findings.append({"code": "DOC_FACT_MISSING", "path": location,
                              "severity": "BLOCKER", "blocking": True,
                              "detail": "missing required statement(s): %s" % ", ".join(absent)})
         contradicted = [token for token in rule.get("must_not_contain", ()) if token in text]
         if contradicted:
-            findings.append({"code": "DOC_FACT_CONTRADICTION", "path": rule["path"],
+            findings.append({"code": "DOC_FACT_CONTRADICTION", "path": location,
                              "severity": "BLOCKER", "blocking": True,
                              "detail": "document contradicts package facts: %s"
                                        % ", ".join(contradicted)})
@@ -550,7 +553,7 @@ def guard(root: Path, *, mode: str = "package", require_license: bool = False) -
     check_residue(root, findings, mode)
     check_vendor(root, findings, mode=mode)
     state = check_license(root, findings, require_license)
-    check_docs(root, findings)
+    check_docs(root, findings, mode=mode)
 
     scan = portability_scan.scan_tree(
         root, mode=mode, deny_paths=DENY_PATHS, deny_prefixes=DENY_PREFIXES,

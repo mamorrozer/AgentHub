@@ -35,7 +35,15 @@ def core_dir() -> Path:
     candidate = Path(value) if value else _DEFAULT_CORE
     if not candidate.is_absolute():
         candidate = L05_ROOT / candidate
-    return candidate.resolve()
+    candidate = candidate.resolve()
+    # Current releases keep the importable product core under src/personal.
+    # Resolve that layout when the configured install root has no legacy
+    # top-level personal package.
+    if not (candidate / "personal" / "workbench.py").is_file():
+        source_core = candidate / "src"
+        if (source_core / "personal" / "workbench.py").is_file():
+            return source_core
+    return candidate
 
 
 def data_dir() -> Path:

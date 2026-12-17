@@ -342,3 +342,12 @@
     }, 2500);
   }
 })();
+// A static walkthrough. No model or account connection.
+document.querySelectorAll('#walkthrough button').forEach(function (button) {
+  button.addEventListener('click', function () {
+    document.querySelectorAll('#walkthrough button').forEach(function (item) {
+      item.setAttribute('aria-pressed', String(item === button));
+      document.getElementById(item.getAttribute('aria-controls')).hidden = item !== button;
+    });
+  });
+});

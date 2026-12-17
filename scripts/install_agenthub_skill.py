@@ -4,7 +4,7 @@ import argparse
 import hashlib
 import json
 
-SOURCE = Path(__file__).resolve().parents[1] / "skills/agenthub"
+SOURCE = Path(__file__).resolve().parent / "skills/agenthub"
 CLIENTS = (".agents/skills", ".gemini/config/skills", ".gemini/skills", ".claude/skills",
            ".config/opencode/skills", ".workbuddy/skills", ".dsh/skills", ".cursor/skills")
 PREVIOUS = "2e4c5dde201c25625637953b50044afe236926694f154d8c3d05faa1138e6287"

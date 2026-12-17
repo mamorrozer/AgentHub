@@ -1,11 +1,12 @@
 from pathlib import Path
 import json
+import os
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from agenthub_orchestration.lean import run
-from agenthub_orchestration.lean_managed import workflow
+from agenthub_orchestration.lean_managed import _client_path, workflow
 from agenthub_orchestration.lean_transport import TransportError
 
 
@@ -14,6 +15,17 @@ class Integration(unittest.TestCase):
         self.path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "run-demo"
         self.path.mkdir()
         self.job = dict(goal="write", outputs=["x"], review=False, worker_plan=True)
+
+    def test_managed_client_requires_explicit_configuration(self):
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertIsNone(_client_path())
+
+    def test_managed_client_environment_override(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            client = Path(tmp) / "ah.py"
+            client.write_text("# fixture\n", encoding="utf-8")
+            with patch.dict(os.environ, {"AGENTHUB_LEAN_CLIENT": str(client)}):
+                self.assertEqual(_client_path(), client)
 
     def test_restart_reuses_plan_and_budget(self):
         call = Mock(side_effect=['{"tasks":{"x":"a"}}', TransportError("auth"),

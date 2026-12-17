@@ -1,5 +1,7 @@
 # AgentHub Agent 接入指南（v0.6.1-preview）
 
+> **源码接入**　客户端的 command 请指向 `<AGENTHUB_ROOT>/scripts/bin/agenthub-mcp.cmd`。从旧源码升级时需更新这一项。Windows 发布包仍提供根目录入口。工具清单以当前服务的 `tools/list` 为准，下文为早期预览版本记录。
+
 本指南面向希望让主 AI Agent（Antigravity / Claude Code / Cursor / Codex 等）低门槛调用 AgentHub，发起受控任务执行或跨模型代码审查的开发者。
 
 > 本文按 `785e6d8` 源码与 R15 安装实测核对，只描述现状：**Worker MCP `agenthub-mcp` 暴露 9 个工具，Controller MCP `agenthub-controller-mcp` 暴露 21 个工具**。这是两个独立服务，工具数量与职责不能互相套用。
@@ -12,7 +14,7 @@
 | --- | --- | --- |
 | `initialize` 返回的 `serverInfo.name` | `agenthub-mcp` | `agenthub-controller-mcp` |
 | `serverInfo.version` | `0.6.0-cost-router` | `1.4.2`（产品版本 `0.6.1-preview-candidate`） |
-| 入口 | `<AGENTHUB_ROOT>\agenthub-mcp.cmd`，或 `python -m agenthub_workers.agenthub_mcp` | `<AGENTHUB_ROOT>\.venv\Scripts\python.exe -u <AGENTHUB_ROOT>\personal\controller\mcp_server.py` |
+| 入口 | `<AGENTHUB_ROOT>\scripts\bin\agenthub-mcp.cmd`，或 `python -m agenthub_workers.agenthub_mcp` | `<AGENTHUB_ROOT>\.venv\Scripts\python.exe -u <AGENTHUB_ROOT>\personal\controller\mcp_server.py` |
 | 工具数 | **9** | **21**（13 只读 + 8 执行） |
 | 协议 | `2025-06-18`（兼容 `2024-11-05` / `2025-03-26` / `2025-11-25`） | `2025-06-18` / `2025-11-25` |
 | 职责 | 门控体检、0-Token 本地检查、受控派单、git diff 审查、异步工作流 | 工程发现、建任务、步骤调度、产物与证据、会话索引 |
@@ -161,7 +163,7 @@ DATA_ROOT_VERSION_CONFLICT: 数据根 ... 属于版本 0.6.1-preview-candidate�
 {
   "mcpServers": {
     "agenthub": {
-      "command": "<AGENTHUB_ROOT>\\agenthub-mcp.cmd",
+      "command": "<AGENTHUB_ROOT>\\scripts\\bin\\agenthub-mcp.cmd",
       "args": [],
       "env": { "AGENTHUB_DATA_DIR": "<DATA_ROOT>" }
     }
@@ -193,7 +195,7 @@ Codex 读 `[mcp_servers.*]`，Worker MCP 的片段长这样（路径用正斜杠
 
 ```toml
 [mcp_servers.agenthub]
-command = "<AGENTHUB_ROOT>/agenthub-mcp.cmd"
+command = "<AGENTHUB_ROOT>/scripts/bin/agenthub-mcp.cmd"
 args = []
 env = { AGENTHUB_DATA_DIR = "<DATA_ROOT>" }
 ```

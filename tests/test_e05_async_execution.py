@@ -213,7 +213,8 @@ class AsyncExecutionTests(unittest.TestCase, E05Case):
         service = self.service()
         submitted = service.submit(self.job(
             [self.unit("u1", mode="sleep", timeout=30)], "cancel-running"))
-        process = self.supervisor(serve=True, lease=2)
+        # This test exercises cancellation, not the separate lease-expiry scenario.
+        process = self.supervisor(serve=True, lease=15)
         self.addCleanup(self.stop, process)
         running = self.wait(submitted["job_id"], {"RUNNING"})
         self.assertEqual(running["state"], "RUNNING")
@@ -506,9 +507,10 @@ class AsyncExecutionTests(unittest.TestCase, E05Case):
         worker_view = status["result"]["structuredContent"]
         self.assertEqual(worker_view["state"], "COMPLETED")
 
+        # Keep both MCP entries on the same isolated test data root: the
+        # wizard config of an installed copy makes a bare AGENTHUB_DATA_DIR
+        # declaration conflict by design.
         env = self.env()
-        env.pop("AGENTHUB_DATA_ROOT_MODE", None)
-        env["AGENTHUB_DATA_DIR"] = str(self.root)
         controller = self.mcp_process("personal.controller.mcp_server", env=env)
         self.addCleanup(self.stop, controller)
         self.rpc(controller, "initialize", {"protocolVersion": "2025-06-18"})
