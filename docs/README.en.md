@@ -49,12 +49,14 @@ Click either screenshot to [try the demo ↗](https://mamorrozer.github.io/Agent
 
 <!-- SHOWCASE:STATUS:BEGIN -->
 **Source preview** `0.6.1-preview-candidate` · `v061-r22-rc3`<br>
-**Latest GitHub pre-release** [v0.4.0-preview](https://github.com/mamorrozer/AgentHub/releases/tag/v0.4.0-preview) · 2026-12-04
+**Latest GitHub pre-release** [v0.6.1-rc.3](https://github.com/mamorrozer/AgentHub/releases/tag/v0.6.1-rc.3) · 2026-12-17
 <!-- SHOWCASE:STATUS:END -->
 
 ## Quick start and installation
 
 For the [public Windows download](https://github.com/mamorrozer/AgentHub/releases), choose the versioned ZIP and checksum, then follow START_HERE.md inside the archive. See the [verification history](TEST_EVIDENCE.md) for candidate limitations.
+
+For RC3, use the standalone MCP check on the [release page](https://github.com/mamorrozer/AgentHub/releases/tag/v0.6.1-rc.3). The bundled helper still expects the old layout.
 
 For a **matching candidate ZIP**, use CPython 3.12 x64 and Command Prompt. Historical releases differ. In a source checkout, secondary launchers live in `scripts/bin/`.
 

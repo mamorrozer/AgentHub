@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SERVER = ROOT / "personal" / "controller" / "mcp_server.py"
+SERVER = ROOT / "src" / "personal" / "controller" / "mcp_server.py"
 
 
 def default_data_dir() -> Path:
@@ -45,13 +45,13 @@ def build(app_root: Path, data_dir: Path, python_exe: Path, profile: str = "dev"
             "agenthub-controller": {
                 "type": "stdio",
                 "command": str(python_exe),
-                "args": ["-B", "-X", "utf8", "-u", str(app_root / "personal"
+                "args": ["-B", "-X", "utf8", "-u", str(app_root / "src" / "personal"
                                                        / "controller" / "mcp_server.py")],
                 "env": {
                     "AGENTHUB_APP_ROOT": str(app_root),
                     "AGENTHUB_DATA_DIR": str(data_dir),
                     "AGENTHUB_RUNTIME_PROFILE": profile,
-                    "PYTHONPATH": str(app_root),
+                    "PYTHONPATH": os.pathsep.join((str(app_root / "src"), str(app_root))),
                     "PYTHONUTF8": "1",
                     "PYTHONIOENCODING": "utf-8",
                     "PYTHONUNBUFFERED": "1",
