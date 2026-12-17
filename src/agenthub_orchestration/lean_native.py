@@ -64,7 +64,7 @@ def digest(data):
 
 
 @contextmanager
-def native_lane(root, channel, prefer_single, wait):
+def native_lane(root, channel, prefer_single, wait, *, schedule=None):
     """Choose one physical slot before admission. Never retry a charged body."""
     primary = channel + "-native"
     if channel != "doubao":
@@ -77,7 +77,10 @@ def native_lane(root, channel, prefer_single, wait):
     deadline = time.monotonic() + wait
     with ExitStack() as stack:
         while True:
-            for lane in lanes:
+            # A crash releases the OS lock before the persistent lease expires.
+            # Prefer another physical slot. Never retry after entering the body.
+            leased = schedule.leased_lanes(channel) if schedule is not None else set()
+            for lane in sorted(lanes, key=leased.__contains__):
                 try:
                     stack.enter_context(path_lock(root/lane, blocking=False))
                 except TimeoutError:
@@ -102,7 +105,8 @@ def turn(pool, work, role, prompt, timeout, invoke, idx):
     if channel != "doubao":
         invoke = partial(workbuddy, channel)
     start = time.monotonic()
-    with native_lane(pool.folder.parent, channel, getattr(pool,"second_lane",False), min(timeout,180)) as lane:
+    with native_lane(pool.folder.parent, channel, getattr(pool,"second_lane",False), min(timeout,180),
+                     schedule=pool.schedule) as lane:
         queued = round(time.monotonic()-start, 3)
         catalog = Catalog(pool.folder.parent/"workers.json")
         if (channel, model) not in catalog.candidates(role, [(channel, model)], pool.allowed):

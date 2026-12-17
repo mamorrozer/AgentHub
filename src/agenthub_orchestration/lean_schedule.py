@@ -155,6 +155,14 @@ class Schedule:
             return bool(conn.execute("""SELECT 1 FROM lean_attempt WHERE ticket=?
                                     AND role='plan' AND status='interrupted'""",(ticket,)).fetchone())
 
+    def leased_lanes(self, channel):
+        """Read-only preference. Admission still checks capacity and quota atomically."""
+        with closing(sqlite3.connect(self.db)) as conn:
+            rows = conn.execute("""SELECT lane FROM lean_attempt JOIN lean_native_lease
+                USING(ticket) WHERE channel=? AND status IS NULL AND until>?""",
+                                (channel,time.time()))
+            return {row[0] for row in rows}
+
     def claim(self, channel, model, role, *, second_lane=False, native_timeout=None, lane=None):
         """Reserve before launch. Native leases survive a controller crash for the full
         timeout plus startup/cleanup margin. Expiry releases capacity, never a debit."""

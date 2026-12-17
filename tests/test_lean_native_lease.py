@@ -102,3 +102,31 @@ lean.run(folder,job,limit=3)
             row=run(folder,job,call=worker)
             self.assertEqual((row["status"],row["attempts"]),("BLOCKED",1))
             worker.assert_not_called()
+
+    def test_new_single_uses_free_lane_after_unconfirmed_exit(self):
+        self.schedule.snapshot.write_text(json.dumps({"doubao":dict(
+            observed_at=999,expires_at=3000,remaining=2)}))
+        orphan = self.schedule.claim("doubao","m","complex",second_lane=True,
+                                     native_timeout=720,lane="doubao-native-single")
+        self.assertTrue(orphan)
+        folder = self.root/"run-new"
+        folder.mkdir()
+        job = dict(goal="module", harness="native", mode="SINGLE", max_repairs=0,
+                   baseline_test="old", workers=["doubao-dsflash"],
+                   inputs={"old":"keep","module":"old"}, tasks={"module":"change"},
+                   leader_plan=dict(strategy="api",risks="risk",acceptance="check"),
+                   check=[sys.executable,"-c","from pathlib import Path;assert Path('module').read_text()=='ok'"])
+        def edit(work,*args):
+            (work/"module").write_text("ok")
+            return "done", {}
+        with patch.object(lean_native,"launch",side_effect=edit) as worker:
+            result = run(folder,job,limit=1)
+            self.assertEqual(result["status"],"CHECK_EXIT_ZERO",result)
+            self.assertEqual(run(folder),result)
+            worker.assert_called_once()
+        event, = json.loads((folder/"attempts.json").read_bytes())
+        self.assertEqual(event["lane"],"doubao-native")
+        self.assertEqual(self.schedule.leased_lanes("doubao"), {"doubao-native-single"})
+        self.clock.return_value=1900
+        self.assertEqual(self.schedule.leased_lanes("doubao"),set())
+        self.assertIsNone(self.schedule.claim("doubao","m","complex"))
