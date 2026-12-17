@@ -11,6 +11,6 @@ description: 当前聊天主导工程开发、调试、测试、压缩长日志�
 
     {"goal":"用户需求及接口","headers":["include/a.hpp"],"sources":["src/b.cpp"],"context":["include/types.hpp"],"regression":"tests/old.cpp","test":"tests/new.cpp"}
 
-Windows 仅执行一次 D:/AgentHub/AH.cmd submit brief.json --strategy "关键方案" --wait。独立控制器负责豆包 DS Flash 验收设计、实施、复测、审查和返工。工具内部等待退出，只读一次终态，勿按间隔向模型汇报。省略 --wait 可后台提交，结果在 ~/.agenthub-lean/run-编号/delivery.json，不会自动唤醒聊天。DIRECT 表示零启动，自己完成。明确要求独立验收才加 independent=true 覆盖小任务分流。
+Windows 仅执行一次 `%AGENTHUB_HOME%\AH.cmd submit brief.json --strategy "关键方案" --wait`（将 `AGENTHUB_HOME` 配置为 AgentHub 安装目录）。独立控制器负责豆包 DS Flash 验收设计、实施、复测、审查和返工。工具内部等待退出，只读一次终态，勿按间隔向模型汇报。省略 --wait 可后台提交，结果在 ~/.agenthub-lean/run-编号/delivery.json，不会自动唤醒聊天。DIRECT 表示零启动，自己完成。明确要求独立验收才加 independent=true 覆盖小任务分流。
 
 成功先读生产差异，有疑问再读完整证据。在授权范围内合入 candidate 复测。不要自动追加预算或重复开单。其他语言、巡检、恢复及高级用法按需读 engineering.md，管理资源先 AH.cmd workers list。长日志 AH.cmd check 程序 参数。

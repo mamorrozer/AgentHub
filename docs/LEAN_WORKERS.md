@@ -1,10 +1,10 @@
 # AgentHub 主模型规划与验收
 
-在 D:\AgentHub 直接说目标。其他本机项目的 Codex 或 Antigravity 对话可说“用 AgentHub 给这个项目补齐输入校验和测试”。Codex 可显式指定 $agenthub。统一技能源在 scripts/skills/agenthub/SKILL.md，本机副本分别在 ~/.agents/skills/agenthub 和 ~/.gemini/config/skills/agenthub。旧会话若未刷新，打开新对话。仅本机安装，不适用于云端会话。
+在 AgentHub 安装目录直接说目标。其他本机项目的 Codex 或 Antigravity 对话可说“用 AgentHub 给这个项目补齐输入校验和测试”。Codex 可显式指定 $agenthub。统一技能源在 scripts/skills/agenthub/SKILL.md，本机副本分别在 ~/.agents/skills/agenthub 和 ~/.gemini/config/skills/agenthub。旧会话若未刷新，打开新对话。仅本机安装，不适用于云端会话。
 
 ## 多客户端入口和共享调度
 
-同一台 Windows 机器上的客户端都可从当前项目执行 D:\AgentHub\AH.cmd，用户只需在支持 Skill 的本地对话中说“用 AgentHub 做……”。谁接到目标，谁规划并签收候选。客户端能否自动选中技能取决于自身设置，纯云端聊天无法直接运行本机命令。工作模型不应递归调用本技能。
+同一台 Windows 机器上的客户端都可从当前项目执行 `%AGENTHUB_HOME%\AH.cmd`（将 `AGENTHUB_HOME` 配置为 AgentHub 安装目录），用户只需在支持 Skill 的本地对话中说“用 AgentHub 做……”。谁接到目标，谁规划并签收候选。客户端能否自动选中技能取决于自身设置，纯云端聊天无法直接运行本机命令。工作模型不应递归调用本技能。
 
 scripts/install_agenthub_skill.py 把技能与管理说明同步到本机已有技能目录。当前已写入 .agents、Gemini、Antigravity、Claude、OpenCode、WorkBuddy、DSH 和 Cursor。配置变更不用重新同步，详见 [工作模型命令](../scripts/skills/agenthub/workers.md)。每次准备派发时读取共享清单，正在执行的请求不会撤销。对单个任务可用 workers 数组限制可用模型，例如 ["intl-deepseek","intl-flash"]。不在清单的 ID 不会被调用。密钥只通过命名的用户环境变量传入，调用自定义地址会发送相关任务材料；多个自定义 ID 的额度分别计数。请勿将同一额度池重复注册。
 
@@ -16,9 +16,9 @@ WSL 的 ~/.local/bin/agenthub 指向 scripts/agenthub-wsl。agenthub check 在 L
 
 当前对话负责理解需求、探索项目、提出方案、冻结接口和验收，处理关键风险以及终审。工作模型承担范围清晰的实现。不要让用户写任务文件。主 Agent 按 scripts/leader-ring.json 的例子生成临时 UTF-8 JSON，目标项目根目录下用以下入口。第一条会提交实际工作模型请求。
 
-    D:\AgentHub\AH.cmd scripts/leader-ring.json --limit 5
-    D:\AgentHub\AH.cmd --resume run-编号
-    D:\AgentHub\AH.cmd check .venv\Scripts\python.exe -m unittest -v tests.test_lean
+    %AGENTHUB_HOME%\AH.cmd scripts/leader-ring.json --limit 5
+    %AGENTHUB_HOME%\AH.cmd --resume run-编号
+    %AGENTHUB_HOME%\AH.cmd check .venv\Scripts\python.exe -m unittest -v tests.test_lean
 
 裸 --goal 现在返回 PLAN_REQUIRED，零模型调用。只有明确指定 --worker-plan 才使用旧的工作模型规划。日常调用提供 goal、leader_plan（strategy、risks、acceptance 字符串）与 tasks（输出路径到任务要求的映射）。可省略 outputs。depends_on 定义依赖，同批并发两项，每单最多十二个输出。read_files 读取项目相对路径，inputs 直接附上文件文本。独立测试用 private_inputs 列出对应输入路径，从工作模型输入和检查反馈中排除，测试文件仍保存在本地。不要把私有内容写进 goal、任务说明或输出。check 是可信 argv，临时副本不是系统沙箱。代码在当前用户权限下运行。
 
@@ -36,9 +36,9 @@ check_timeout 默认 90 秒，上限 600。已确认超时记 TIMEOUT，启动�
 
 ## 计量与调度
 
-    D:\AgentHub\AH.cmd stats
-    D:\AgentHub\AH.cmd meter C:\Users\Song\.agenthub-lean\run-编号
-    D:\AgentHub\AH.cmd meter C:\Users\Song\.agenthub-lean\run-编号 --usage usage.json --codex-window 12
+    %AGENTHUB_HOME%\AH.cmd stats
+    %AGENTHUB_HOME%\AH.cmd meter %USERPROFILE%\.agenthub-lean\run-编号
+    %AGENTHUB_HOME%\AH.cmd meter %USERPROFILE%\.agenthub-lean\run-编号 --usage usage.json --codex-window 12
 
 stats 按模型和角色分开统计最近 24 小时的调用次数、协议有效次数、参与检查的输出及其中检查通过的输出。共用测试只能表明组合结果，不能证明每个模型独立成功。启用此版本前的任务无工程计数。计量详见 lean_meter.py 顶部格式。计费不全保留 null。摘要按本机 o200k_base 词表计算，计量器不可用时保留未知。可选 --codex-window 仅读取当前 Codex 线程的用量事件，按请求落盘前、执行期间和摘要落盘后三个时间窗列出累计输入、缓存输入和输出，不将时间窗冒充精确规划和验收账单。若中途发生其他工作，会混入相同时间窗。主模型各阶段准确值需用 --usage 提供。
 
@@ -46,7 +46,7 @@ stats 按模型和角色分开统计最近 24 小时的调用次数、协议有�
 
 ## 真实项目验收记录
 
-- 在 scripts/lean-existing 下执行 D:\AgentHub\AH.cmd task.json --limit 5 可复测已有三文件接口扩展，会实际请求模型。run-59mnytdn 耗时 5.02 秒，三次国内请求，回报 933 输入和 493 输出，独立 GCC -O2 复测覆盖旧用例和新增覆盖写入行为。
+- 在 scripts/lean-existing 下执行 `%AGENTHUB_HOME%\AH.cmd task.json --limit 5` 可复测已有三文件接口扩展，会实际请求模型。run-59mnytdn 耗时 5.02 秒，三次国内请求，回报 933 输入和 493 输出，独立 GCC -O2 复测覆盖旧用例和新增覆盖写入行为。
 - AgentHub 自身 lean_check.py 与测试文件的多套件汇总修复，前两次完整上下文截断，两次精确范围尝试未通过全部独立检查，另有一次范围参数无效且未发请求。主模型接手修正并运行独立检查。工作模型不能独立完成此案例。
 
 ## 主模型方案实测

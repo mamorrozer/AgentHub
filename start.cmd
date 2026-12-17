@@ -82,7 +82,7 @@ if not exist "%ROOT%.venv\Scripts\python.exe" (
   echo [ERROR] E_VENV_MISSING  .venv is missing. Run install.cmd first ^(official Python 3.12^).
   exit /b 1
 )
-if not exist "%ROOT%personal\cli.py" (
+if not exist "%ROOT%src\personal\cli.py" (
   echo [ERROR] E_CORE_MISSING  Core files are missing. Re-extract the release zip.
   exit /b 2
 )

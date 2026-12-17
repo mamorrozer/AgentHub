@@ -62,7 +62,8 @@ def process_name(pid: int) -> str:
 def _extract_root(line: str) -> str:
     """The program root is the part of the command line before app/server/..."""
     norm = str(line or "").replace("/", "\\")
-    match = re.search(r"([A-Za-z]:\\[^\"']*?)\\app\\server\\l05_server\.py", norm, re.I)
+    match = re.search(r"([A-Za-z]:\\[^\"']*?)\\(?:src\\)?app\\server\\l05_server\.py",
+                      norm, re.I)
     if match:
         return match.group(1)
     match = re.search(r"([A-Za-z]:\\[^\"']*?)\\scripts\\l05_ctl\.py", norm, re.I)

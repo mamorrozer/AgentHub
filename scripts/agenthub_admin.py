@@ -24,7 +24,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-for extra in (str(ROOT), str(ROOT / "src"), str(ROOT / "app")):
+for extra in (str(ROOT), str(ROOT / "src"), str(ROOT / "src" / "app"), str(ROOT / "app")):
     if extra not in sys.path:
         sys.path.insert(0, extra)
 

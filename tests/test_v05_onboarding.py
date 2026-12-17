@@ -34,6 +34,11 @@ class EntryPointArgumentsTests(unittest.TestCase):
 
 
 class OnboardingReadOnlyTests(unittest.TestCase):
+    def test_start_launcher_checks_the_packaged_cli_path(self):
+        launcher = (ROOT / "start.cmd").read_text(encoding="utf-8")
+        self.assertIn('%ROOT%src\\personal\\cli.py', launcher)
+        self.assertNotIn('%ROOT%personal\\cli.py', launcher)
+
     def test_last_port_has_no_out_of_range_alternatives(self):
         with patch.object(paths_probe, "port_free") as check:
             self.assertEqual(paths_probe.next_free_port(65535), 0)
