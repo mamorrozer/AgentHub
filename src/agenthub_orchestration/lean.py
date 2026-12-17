@@ -207,7 +207,12 @@ class Pool:
 def execute(job, pool):
     # A restart may recompute a different prompt or role. A new cache key
     # cannot prove that an earlier paid invocation did not execute.
-    if any(e["status"] in ("started", "timeout") for e in pool.events):
+    uncertain = any(e["status"] in ("started","timeout") for e in pool.events)
+    if not job.get("managed") and (job.get("harness") in ("doubao","native")
+                                   or any("request_sha256" in e for e in pool.events)):
+        from .lean_native import reconcile
+        uncertain = reconcile(pool)
+    if uncertain:
         raise RuntimeError("uncertain prior launch already charged without usable checkpoint; inspect attempts.json")
     goal = job["goal"]
     pool.allowed = job.get("workers")
@@ -448,6 +453,10 @@ def run(folder, job=None, limit=8, agy=None, call=invoke):
                        seconds=round(time.monotonic()-pool.started, 2),
                        remaining=pool.ledger.snapshot()["available"],
                        failures=[e["status"] for e in pool.events if e["status"] != "ok"])
+        if summary_file.exists():
+            previous = summary_file.read_bytes()
+            atomic_write_json(folder/f"prior-summary-{hashlib.sha256(previous).hexdigest()}.json",
+                              json.loads(previous))
         atomic_write_json(summary_file, summary)
         return summary
 

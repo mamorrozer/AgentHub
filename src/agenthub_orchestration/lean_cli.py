@@ -12,6 +12,7 @@ from .lean_verify import _stop
 
 # Set only for the lifetime of a charged invocation, never shared between tasks.
 timing_sink = ContextVar("lean_cli_timing", default=None)
+progress_sink = ContextVar("lean_cli_progress", default=None)
 MARKS = ("created", "first_event", "first_assistant", "first_tool", "last_tool",
          "result", "exit_observed", "drained")
 
@@ -122,8 +123,17 @@ def process(work,args,payload,timeout,requested=None):
     # Millisecond offsets from before Popen. Pipe reads can lag process exit.
     start=time.monotonic()
     marks={}
+    progress = progress_sink.get()
+    lock = threading.Lock()
     def mark(key):
-        marks[key]=round((time.monotonic()-start)*1000)
+        with lock:
+            first = key not in marks
+            marks[key]=round((time.monotonic()-start)*1000)
+            if progress and first and key!="last_tool":
+                try:
+                    progress({k:marks.get(k) for k in MARKS})
+                except OSError:
+                    pass  # Telemetry must not break pipe draining or trigger a retry.
     try:
         return _process(work,args,payload,timeout,requested,mark)
     finally:

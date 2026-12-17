@@ -191,6 +191,21 @@ class Schedule:
                              (ticket,lane,now+max(180,native_timeout+60)))
             return ticket
 
+    def confirm_return(self, event):
+        """Reconcile a durable CLI success across a crash on either side of finish."""
+        with closing(sqlite3.connect(self.db)) as conn, conn:
+            conn.execute("BEGIN IMMEDIATE")
+            ticket = (event["ticket"],)
+            row = conn.execute("""SELECT name,role,status,lane FROM lean_attempt
+                LEFT JOIN lean_native_lease USING(ticket) WHERE ticket=?""",ticket).fetchone()
+            if not row or row[:2] != (event["route"],event["role"]) or row[2:] not in (
+                    ("ok",None), (None,event["lane"])):
+                raise RuntimeError("native return lease mismatch")
+            if row[2] is None:
+                conn.execute("UPDATE lean_attempt SET status='ok',seconds=? WHERE ticket=?",
+                             (event["seconds"],*ticket))
+                conn.execute("DELETE FROM lean_native_lease WHERE ticket=?",ticket)
+
     def finish(self, ticket, status, seconds):
         """Record a terminal result once. Never refund unknown provider charges."""
         with closing(sqlite3.connect(self.db)) as conn, conn:

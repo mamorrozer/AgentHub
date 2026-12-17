@@ -108,6 +108,17 @@ print('{"type":"result","subtype":"success","result":"OK"}')
         self.assertLessEqual(times["exit_observed"],times["drained"])
         self.assertIsNone(lean_cli.timing_sink.get())
 
+    def test_durable_offsets_have_no_output_and_match_attempt(self):
+        def invoke(*args):
+            return self.child("print('{\"type\":\"result\",\"subtype\":\"success\",\"result\":\"secret\"}')")
+        with patch.object(lean_native,"launch",invoke):
+            run(self.folder,self.job(),limit=1)
+        event, = json.loads((self.folder/"attempts.json").read_bytes())
+        path = self.folder/"progress-0.json"
+        self.assertNotIn("secret",path.read_text())
+        self.assertEqual(json.loads(path.read_bytes()),dict(ticket=event["ticket"],cli_ms=event["cli_ms"]))
+        self.assertIsNone(lean_cli.progress_sink.get())
+
     def test_timeline_contains_only_observed_offsets(self):
         marks={}
         token=lean_cli.timing_sink.set(marks)

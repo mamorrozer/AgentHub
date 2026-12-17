@@ -93,8 +93,94 @@ def native_lane(root, channel, prefer_single, wait, *, schedule=None):
             time.sleep(min(.25, remaining))
 
 
+def _fingerprint(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+
+
+def reconcile(pool):
+    """Return True to hold an unknown launch. Only turn() may consume a saved reply."""
+    pool.request_sha256 = _fingerprint(read_json(pool.folder/"request.json"))
+    records = pool.ledger.snapshot()["records"]
+    name = pool.folder.name
+    expected = set()
+    for index, event in enumerate(pool.events):
+        key = f"{name}|native|{index}|{name}|{event.get('ticket')}"
+        expected.add(key)
+        if "request_sha256" in event and (event["request_sha256"] != pool.request_sha256
+                or records.get(key,{}).get("state") != "CONSUMED"):
+            raise RuntimeError("native request or budget mismatch")
+    if any("|native|" in k and v["state"] in ("RESERVED","CONSUMED") and k not in expected
+           for k,v in records.items()):
+        raise RuntimeError("uncertain prior launch without attempt record")
+    if any(e["status"] in ("started","timeout") for e in pool.events[:-1]):
+        return True
+    if not pool.events or pool.events[-1]["status"] not in ("started","timeout"):
+        return False
+    last = pool.events[-1]
+    state = read_json(pool.folder/"native.json",dict(phase="build",round=0))
+    return not (last["status"]=="started" and last.get("request_sha256")
+                and state["round"]==last["round"]
+                and (state["phase"],last["role"]) in (("build","complex"),("verify","review"))
+                and (pool.folder/f"return-{len(pool.events)-1}.json").is_file())
+
+
+def _capture(pool, work, event, answer):
+    # Persist only declared output files, never stdout, the private suite or the tree.
+    data = {}
+    if event["role"] == "complex":
+        for name in pool.return_files:
+            path = work/name
+            if not path.exists() and not path.is_symlink():
+                continue
+            if (not path.resolve().is_relative_to(work.resolve()) or not path.is_file()
+                    or not 0 < path.stat().st_size <= 2000000):
+                raise RuntimeError("invalid returned file: "+name)
+            data[name] = path.read_bytes().decode()
+    body = dict(event=event, outputs=data, answer=answer[:1200],
+                passed=answer.strip().upper()=="PASS")
+    atomic_write_json(pool.folder/f"return-{len(pool.events)-1}.json",
+                      dict(body=body, sha256=_fingerprint(body)))
+
+
+def _restore(pool, work, event):
+    folder = pool.folder
+    index = len(pool.events)-1
+    row = read_json(folder/f"return-{index}.json", {})
+    if not row:
+        raise RuntimeError("native turn already charged without usable checkpoint")
+    body = row["body"]
+    saved = body["event"]
+    data = body["outputs"]
+    if (_fingerprint(body) != row["sha256"] or saved["status"] != "ok"
+            or event["status"] not in ("started","ok")
+            or any(saved.get(k)!=v for k,v in event.items() if k!="status")
+            or saved["request_sha256"] != pool.request_sha256
+            or saved["input_sha256"] != _work_hash(work)
+            or not set(data) <= set(pool.return_files)
+            or (event["role"]=="review" and data)):
+        raise RuntimeError("native return checkpoint mismatch")
+    pool.schedule.confirm_return(saved)
+    event.update(saved)
+    pool.save()
+    if event["role"]=="complex":
+        for name in pool.return_files:
+            if name not in data and (work/name).is_file():
+                (work/name).unlink()
+        materialize(work,data)
+    elif not body["passed"] and body["answer"].strip().upper()=="PASS":
+        raise RuntimeError("truncated review")
+    return "PASS" if body["passed"] else body["answer"]
+
+
+def _work_hash(work):
+    return _fingerprint({p.relative_to(work).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
+                         for p in work.rglob("*") if p.is_file()})
+
+
 def turn(pool, work, role, prompt, timeout, invoke, idx):
     prior = [e for e in pool.events if e.get("round") == idx and e["role"] == role]
+    if prior and role in ("complex","review") and prior == [pool.events[-1]]:
+        return _restore(pool, work, prior[0])
     if prior:
         raise RuntimeError("native turn already charged without usable checkpoint")
     if any(e["status"] == "started" for e in pool.events):
@@ -116,6 +202,7 @@ def turn(pool, work, role, prompt, timeout, invoke, idx):
 
 def charged(pool, work, role, model, prompt, timeout, invoke, idx, lane, queued):
     channel = pool.native_routes[role][0]
+    input_hash = _work_hash(work) if role in ("complex","review") else None
     ticket = pool.schedule.claim(channel, model, role, second_lane=channel=="doubao",
                                  native_timeout=timeout, lane=lane)
     if not ticket:
@@ -124,21 +211,31 @@ def charged(pool, work, role, model, prompt, timeout, invoke, idx, lane, queued)
                 run_id=pool.folder.name, attempt_id=ticket)
     event = dict(role=role, round=idx, route=channel+"/"+model, ticket=ticket, status="started",
                  prompt_chars=len(prompt), lane=lane, queue_seconds=queued)
+    if role in ("complex","review"):
+        event.update(request_sha256=pool.request_sha256, input_sha256=input_hash)
     start = time.monotonic()
     try:
         pool.ledger.reserve(task)
         pool.events.append(event)
         pool.save()
         pool.ledger.consume(task, reason="LOCAL_ATTEMPT_CHARGED_BEFORE_CALL")
-        from .lean_cli import timing_sink
+        from .lean_cli import timing_sink, progress_sink
+        progress_file = pool.folder/f"progress-{len(pool.events)-1}.json"
+        def persist(marks):
+            atomic_write_json(progress_file, dict(ticket=ticket, cli_ms=marks))
+        progress_token = progress_sink.set(persist)
         timings = {}
         token = timing_sink.set(timings)
         try:
             answer, tools = invoke(work, model, prompt, timeout)
         finally:
+            progress_sink.reset(progress_token)
             timing_sink.reset(token)
             if timings:
                 event["cli_ms"] = timings
+        event["seconds"] = round(time.monotonic() - start, 2)
+        if input_hash:
+            _capture(pool, work, dict(event,status="ok",tools=tools), answer)
         event.update(status="ok", tools=tools)
         return answer
     except NativeFailure as exc:
@@ -149,7 +246,7 @@ def charged(pool, work, role, model, prompt, timeout, invoke, idx, lane, queued)
     finally:
         if event["status"] == "started":
             event["status"] = "failed"
-        event["seconds"] = round(time.monotonic() - start, 2)
+        event.setdefault("seconds",round(time.monotonic() - start, 2))
         pool.schedule.finish(ticket, event["status"], event["seconds"])
         pool.save()
 
@@ -160,8 +257,14 @@ def preserves_lines(original, candidate):
     return all(line.strip() in remaining for line in original.splitlines() if line.strip())
 
 
+def _bound_verify(folder, work, label, command, timeout, hidden, files, *, binding=None):
+    if binding is None:
+        binding = _fingerprint([folder.name, label, command, sorted(hidden), _work_hash(work)])
+    return verify(folder, work, label, command, timeout, hidden, files, binding=binding)
+
+
 def _checked(*args, **kwargs):
-    info = verify(*args, **kwargs)
+    info = _bound_verify(*args, **kwargs)
     if info["status"] == "TIMEOUT":
         raise RuntimeError("check timed out; inspect without re-dispatch")
     if info["status"] == "START_FAILED":
@@ -388,16 +491,17 @@ def _indexed_case(method, index):
     return ""
 
 
-def _python_fix_feedback(info, fix, source):
+def _python_fix_feedback(info, fix, source, *, errors=None):
     """Use only the new test snapshot for examples, never traceback text."""
     import ast
 
-    if info.get("status") != "FAILED" or info.get("targets") != [fix]:
+    if (errors is None and info.get("status")!="FAILED") or info.get("targets") != [fix]:
         return info
     try:
         tree = ast.parse(source)
     except (SyntaxError, RecursionError, ValueError):
         return info
+    lines = errors if errors is not None else info.get("diagnostics", [])
     for cls in tree.body:
         if not isinstance(cls, ast.ClassDef):
             continue
@@ -406,11 +510,13 @@ def _python_fix_feedback(info, fix, source):
                 continue
             name = method.name
             case = f"{name} ({Path(fix).stem}.{cls.name}.{name})"
-            match = next((m for line in info.get("diagnostics", []) if isinstance(line,str)
+            match = next((m for line in lines if isinstance(line,str)
                           and (m := re.fullmatch(r"(?:FAIL|ERROR): " + re.escape(case)
                                                 + r"(?: \(i=([0-9]{1,6})\))?",line))), None)
             if len(name)>80 or not match:
                 continue
+            if errors is not None:
+                return {**info, "diagnostics":[name, info["diagnostics"][0]]}
             statements = [node for node in method.body if isinstance(node, (ast.Assign, ast.Assert))
                           or (isinstance(node, ast.Expr) and isinstance(node.value, ast.Call)
                               and isinstance(node.value.func, ast.Attribute)
@@ -491,6 +597,7 @@ def execute(job, pool, files, hidden, invoke=None):
     scoped=job.get("scope")
     if scoped and (not single or job.get("language")!="python" or hidden or len(files)!=2):
         raise ValueError("scoped edits require Python SINGLE")
+    pool.return_files = list(files) + (["AH_CONTEXT.json"] if scoped else [])
     pool.second_lane = single or mixed
     slots = 1 if single else 2
     roles = ({"complex"} if single else {"complex", "review"}) | ({"plan"} if job.get("inspect") or spec else set())
@@ -550,7 +657,7 @@ def execute(job, pool, files, hidden, invoke=None):
         brief["fix_proof"] = ("新增测试须在原实现上因真实契约断言失败，在修复后通过。"
                               "保持原接口，不能靠编译或导入错误。")
         if job.get("language") == "python":
-            brief["fix_proof"] += ("用紧凑 unittest，合并重复准备，保留独立反例和边界，避免样板。"
+            brief["fix_proof"] += ("用紧凑 unittest。按原调用点核对输入类型（如二进制流用 bytes）。旧版不能有 ERROR；先断言返回类型再取值，契约禁止的异常仅在被测调用处用 self.fail 报告。"
                                    "逐例按契约手算预期，勿从被测函数推导。表驱动用 enumerate 和 self.subTest(i=i) 唯一编号，嵌套循环再加 j=j；禁止用被测结果或可能重复的值标识用例。")
         else:
             brief["fix_proof"] += ("新增测试优先紧凑表驱动，保留边界和反例，避免重复样板。用项目 EV_ASSERT_*，或断言不满足时输出 "
@@ -627,7 +734,9 @@ def execute(job, pool, files, hidden, invoke=None):
     while state["round"] <= job.get("max_repairs", 1):
         idx = state["round"]
         if state["phase"] == "build":
-            if len(pool.events) + slots > pool.limit:
+            return_pending = any(e.get("round")==idx and e["role"]=="complex" for e in pool.events)
+            used = len(pool.events) - int(return_pending)
+            if used + slots > pool.limit:
                 raise RuntimeError("native budget requires implementation and independent review")
             original = visible.copy()
             if state.get("draft"):
@@ -654,7 +763,7 @@ def execute(job, pool, files, hidden, invoke=None):
                 if scoped:
                     original_view=lean_scope.window(job,original)
                     prompt+=" 生产文件是单函数片段，仅编辑该函数，保留名称及末尾换行。完整测试由控制器运行。"
-                    if not idx and job.get("max_repairs",1) and scoped["lookup"] and len(pool.events)+2<=pool.limit:
+                    if not idx and job.get("max_repairs",1) and scoped["lookup"] and used+2<=pool.limit:
                         prompt+=' 如确有必要，可仅写 AH_CONTEXT.json 为 {"function":"名称"} 、{"references":"名称"} 或 {"interface":"名称"} 并结束本轮。消耗一次返工。可选名称：'+json.dumps(scoped["lookup"])
                 materialize(work, original_view if scoped else original)
                 partial = folder/f"partial-{idx}.json"
@@ -752,7 +861,7 @@ def execute(job, pool, files, hidden, invoke=None):
             label = f"coverage-{idx}"
             with tempfile.TemporaryDirectory() as tmp:
                 materialize(Path(tmp), {**visible, **data})
-                probe = verify(folder, Path(tmp), label, job["coverage_check"],
+                probe = _bound_verify(folder, Path(tmp), label, job["coverage_check"],
                                job.get("check_timeout",90), set(), files)
             if probe["status"]=="TIMEOUT":
                 raise RuntimeError("coverage check timed out")
@@ -797,8 +906,12 @@ def execute(job, pool, files, hidden, invoke=None):
                                          "仅修改新增测试，旧代码必须能运行并因明确的契约断言失败。"])
                 if case_match and old.get("errors"):
                     info["diagnostics"] = [
-                        "旧版出现未捕获异常。仅改新增测试，保留原断言和输入。预期异常类型不符时用 self.fail 明确报告，"
+                        "旧版出现未捕获异常。仅改新增测试，核对原调用点输入类型，保留原断言和用例。仅包围被测调用，契约外异常用 self.fail 明确报告，"
                         "禁止吞掉异常、删例或改生产代码。缺失与非法输入分别按契约判断。"]
+                    # Only echo a method name independently located in the public test AST.
+                    evidence = [line for line in old.get("diagnostics",[])
+                                if isinstance(line,str) and line.startswith("ERROR: ")]
+                    info = _python_fix_feedback(info,fix,data[fix],errors=evidence)
         if passed and regression:
             # Same verifier, only the test patch is overlaid on the original snapshot.
             with tempfile.TemporaryDirectory() as tmp:
@@ -899,7 +1012,7 @@ def execute(job, pool, files, hidden, invoke=None):
                 atomic_write_json(review_file,row)
                 answer = "PASS" if row["verdict"]=="PASS" else "FIX "+json.dumps(
                     {k:row[k] for k in ("reason","input","expected","actual") if k in row},ensure_ascii=False)
-            elif review_file.exists():
+            elif review_file.exists() and pool.events and not pool.events[-1].get("request_sha256"):
                 answer = read_json(review_file)["verdict"]
             else:
                 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:

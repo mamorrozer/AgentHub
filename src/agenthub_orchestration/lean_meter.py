@@ -10,12 +10,13 @@ Include all attempts, even failures. Count summary tokens inside phase inputs.
 One run is one task. No billing rates or inferred token estimates are used.
 """
 import argparse
+import hashlib
 from decimal import Decimal
 import json
 import math
 from pathlib import Path
 
-from agenthub_workers.storage import atomic_write_json
+from agenthub_workers.storage import atomic_write_json, path_lock, read_json
 from agenthub_orchestration.lean_economy import controller_state
 
 
@@ -45,6 +46,36 @@ def _total(rows):
     return sum(values) if None not in values else None
 
 
+def handoff(folder, events, status):
+    """Observation only. Never authorizes replay or attests to a candidate."""
+    last = events[-1] if events else {}
+    checkpoint = read_json(folder/"native.json", {})
+    returned = bool(events and (folder/f"return-{len(events)-1}.json").is_file())
+    budget = read_json(folder/"budget.json", {})
+    action = "INSPECT"
+    if any(e.get("status") in ("started","timeout") for e in events):
+        action = "VALIDATE_RETURN" if returned and last.get("status")=="started" else "UNKNOWN_HOLD"
+    elif status == "NO_SUMMARY" and (returned or checkpoint):
+        action = "VALIDATE_CHECKPOINT"
+    elif status == "CHECK_EXIT_ZERO":
+        action = "CHECK_DELIVERY_AND_REVIEW"
+    return dict(action=action, phase=checkpoint.get("phase"), round=last.get("round"),
+                ticket=last.get("ticket"), role=last.get("role"), returned=returned,
+                consumed=budget.get("consumed"), reserved=budget.get("reserved"),
+                limit=budget.get("max_launches"))
+
+
+def _persist(path, report):
+    with path_lock(path):
+        if path.is_file():
+            previous = _read(path)
+            if previous == report:
+                return
+            key = hashlib.sha256(path.read_bytes()).hexdigest()
+            atomic_write_json(path.with_name(f"prior-{path.stem}-{key}.json"), previous)
+        atomic_write_json(path, report)
+
+
 def measure(folder, usage=None):
     folder = Path(folder).resolve()
     if usage is not None and usage.get("run_id") != folder.name:
@@ -67,8 +98,12 @@ def measure(folder, usage=None):
     acceptance = _record(usage.get("acceptance", {}), currency)
     extra = dict(usage.get("workers", {}))
     seen, workers = set(), []
-    for event in events:
+    for index, event in enumerate(events):
         ticket = event.get("ticket")
+        if ticket and event.get("status")=="started" and "cli_ms" not in event:
+            progress = read_json(folder/f"progress-{index}.json", {})
+            if progress.get("ticket")==ticket:
+                event = dict(event,cli_ms=progress["cli_ms"])
         if ticket is None:
             complete = False
         elif ticket in seen:
@@ -101,6 +136,7 @@ def measure(folder, usage=None):
     if state not in ("CANDIDATE", "CHECK_EXIT_ZERO", "CANDIDATE_READY", "COMPLETED", "PASSED"):
         accepted = False
     return dict(run_id=folder.name, status=state, accepted=accepted,
+                handoff=handoff(folder,events,state),
                 planning=planning, acceptance=acceptance,
                 summary_tokens=_tokens(usage.get("summary_tokens")),
                 attempts_complete=complete, workers=workers,
@@ -157,8 +193,8 @@ def main(argv=None):
     if args.project_result:
         from .lean_result import closeout
         report["project"] = closeout(_read(args.project_result), Path.cwd())
-        atomic_write_json(args.folder / "project-result.json", report)
-    atomic_write_json(args.folder / "meter.json", report)
+        _persist(args.folder / "project-result.json", report)
+    _persist(args.folder / "meter.json", report)
     report["attempts"] = len(report.pop("workers"))
     print(json.dumps(report, ensure_ascii=False, separators=(",", ":")))
 

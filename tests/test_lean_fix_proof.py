@@ -167,10 +167,10 @@ class TestProof(unittest.TestCase):
 
     def test_timeout_is_terminal_and_does_not_spend_a_repair(self):
         real = lean_native.verify
-        def check(*args):
+        def check(*args, **kwargs):
             if args[2] == "baseline-0":
                 return dict(status="TIMEOUT", exit_code=124)
-            return real(*args)
+            return real(*args, **kwargs)
         def edit(work,*args):
             (work/"src/mod.py").write_text("def f(x): return abs(x)\n")
             (work/"tests/new.py").write_text(RED)
@@ -187,6 +187,14 @@ class TestProof(unittest.TestCase):
     def test_repair_cannot_touch_implementation(self):
         row = self.exercise([SUITE, RED], drift=True)
         self.assertIn("test-only", row["reason"])
+
+    def test_feedback_only_names_an_existing_test(self):
+        info = dict(status="REGRESSION_NOT_PROVEN",targets=["tests/new.py"],diagnostics=["hint"])
+        for name in ("test_missing","test_contract"):
+            errors = [f"ERROR: {name} (new.Case.{name})","private log"]
+            result = lean_native._python_fix_feedback(info,"tests/new.py",SUITE,errors=errors)
+            expected = ["hint"] if name=="test_missing" else [name,"hint"]
+            self.assertEqual(result["diagnostics"],expected)
 
     def test_error_on_old_is_not_assertion(self):
         row = self.exercise([RED.replace("mod.f(-2)", "2 if mod.f(-2)==2 else 1/0")])
