@@ -47,6 +47,57 @@ def job_profile(job):
                    job.get("local_checks"), job.get("ctest"))
 
 
+def _number(value):
+    return type(value) in (int,float) and -1e300 < value < 1e300
+
+
+def _eligible(row):
+    # Historical aggregate-only comparisons can inform the policy, but
+    # missing arm counters cannot justify a weighted cost claim.
+    if (not isinstance(row,dict) or type(row.get("sequence")) is not int
+            or type(row.get("accepted")) is not bool
+            or not isinstance(row.get("scope"),str) or not isinstance(row.get("mode"),str)
+            or type(row.get("independent",False)) is not bool):
+        return False
+    if (row.get("outcome", "accepted" if row["accepted"] else "rejected")
+            not in (("accepted",) if row["accepted"] else ("rejected","takeover"))
+            or (row["accepted"] and row.get("controller","CHECK_EXIT_ZERO")!="CHECK_EXIT_ZERO")):
+        return False
+    for key in ("direct","delegated"):
+        arm=row.get(key)
+        if arm is None:
+            continue
+        if not isinstance(arm,dict):
+            return False
+        cost=arm.get("uncached_plus_output")
+        first=arm.get("first_uncached_input")
+        if (type(cost) is not int or not 0<cost<10**30
+                or first is not None and (type(first) is not int or not 0<=first<=cost)
+                or any(arm.get(k) is not None and not _number(arm[k]) for k in ("seconds","tool_calls"))):
+            return False
+    if row.get("controller")=="NO_SUMMARY":
+        return not row["accepted"]
+    f=row.get("features")
+    if f is not None and not (isinstance(f,dict) and isinstance(f.get("family"),str)
+            and all(type(f.get(k)) is bool for k in ("headers","risk","gates"))
+            and type(f.get("ctest",False)) is bool
+            and all(type(f.get(k)) is int and 0<=f[k]<=3 for k in ("context","size"))):
+        return False
+    if "stage" in row and row["stage"]!=("project_ctest" if (f or {}).get("ctest") else "candidate"):
+        return False
+    return (_number(row.get("time_ratio")) and row["time_ratio"]>0
+            and all(_number(row.get(k)) and row[k]<1 for k in ("saved","equal_start_saved")
+                    if k=="saved" or k in row))
+
+
+def _ledger(root):
+    records=read_json(root/"economy.json",{})
+    if not isinstance(records,dict):
+        raise ValueError("invalid economy ledger")
+    valid={k:r for k,r in records.items() if _eligible(r)}
+    return valid,len(records)-len(valid)
+
+
 def _history(root, records):
     # Backfill pre-profile labels in memory only. Never modify historic requests.
     for name,row in sorted(records.items(),key=lambda item:item[1]["sequence"]):
@@ -56,6 +107,14 @@ def _history(root, records):
                 row=dict(row,features=job_profile(old))
             except (OSError,ValueError,KeyError,TypeError,AttributeError):
                 row=dict(row,features=None)
+        if row.get("direct") and row.get("delegated"):
+            # Old ledgers may have both counters but only the unadjusted ratio.
+            from .lean_compare import equal_start
+            a,b=row["direct"],row["delegated"]
+            row=dict(row,saved=1-b["uncached_plus_output"]/a["uncached_plus_output"])
+            adjusted=equal_start(a,b)
+            if adjusted is not None:
+                row["equal_start_saved"]=adjusted
         yield row
 
 
@@ -133,25 +192,28 @@ def _modes(scope):
     return ("TEAM", "SINGLE") if scope in ("pair", "multi") else ("SINGLE",)
 
 
+def _short(scope, features):
+    return features["size"]==0 and scope in ("one","pair","py-one","c11-one","c11-pair")
+
+
 def _select(scope, features, history, fallback):
     """Select evidence before applying a savings floor, also during forward replay."""
     candidates = {}
     available = sum(len(rows) for rows in history.values())
-    detail = dict(scope=scope, family=features["family"], available=available)
+    detail = dict(scope=scope, family=features["family"], available=available, basis="fallback")
     for mode in _modes(scope):
         rows = history.get(mode, [])
         matched = _neighbors(rows, features)
         legacy = rows and not features.get("ctest") and not any(r.get("features") for r in rows)
         if legacy and (mode == fallback or len(_modes(scope)) == 1):
             matched = rows
-            detail["legacy"] = True
         if not matched:
             if (mode == fallback or len(_modes(scope)) == 1) and any(not r["accepted"] for r in rows[-2:]):
-                return dict(detail, route="DIRECT", reason="recent quality rejection"), None
+                return dict(detail, route="DIRECT", basis="quality_guard", reason="recent quality rejection"), None
             continue
         plan = _policy(matched, mode)
         if plan.get("reason") == "recent quality rejection":
-            return dict(detail, evaluated_mode=mode, **plan), matched
+            return dict(detail, evaluated_mode=mode, basis="quality_guard", **plan), matched
         if mode == "SINGLE" and scope in ("pair", "multi"):
             if features["risk"] or (scope == "multi" and len(matched) < 2):
                 continue
@@ -167,29 +229,33 @@ def _select(scope, features, history, fallback):
     plan, matched = candidates[mode]
     if len(candidates) > 1:
         detail["margins_pct"] = {m: margin(m) for m in candidates}
-    return dict(detail, evaluated_mode=mode, **plan), matched
+    if not any(r.get("features") for r in matched):
+        detail["legacy"]=True
+    return dict(detail, evaluated_mode=mode, basis="legacy" if detail.get("legacy") else "measured", **plan), matched
 
 
 def decide(spec, fallback, root, *, gates=False, ctest=False):
     group=bucket(spec.get("headers",[])+spec.get("sources",[]),spec.get("regression"))
     if spec.get("independent"):
-        return dict(route="TEAM",reason="independent gate required")
+        return dict(route="TEAM",reason="independent gate required",basis="constraint")
     test=str(spec.get("test",""))
     py=test.endswith(".py")
-    if (group=="one" or (group=="pair" and not py)) and len(spec["goal"].strip())<60:
-        return dict(route="DIRECT",reason="short local change")
     if group=="no-baseline":
-        return dict(route=fallback,reason="no existing regression")
+        return dict(route=fallback,reason="no existing regression",basis="fallback")
     scope=("py-" if py else "c11-" if test.endswith(".c") else "")+group
     features=profile(spec["goal"],len(spec.get("context",[])),spec.get("headers"),gates,ctest)
-    records=read_json(root/"economy.json",{})
+    if _short(scope,features):
+        return dict(route="DIRECT",reason="short local change",basis="constraint")
+    records,invalid=_ledger(root)
     history = {}
     for mode in _modes(scope):
-        same = {k:r for k,r in records.items() if r.get("controller")!="NO_SUMMARY"
+        same = {k:r for k,r in records.items() if r.get("controller")!="NO_SUMMARY" and not r.get("independent")
                 and r["scope"]==scope and r["mode"]==mode}
         keys = sorted(same,key=lambda name:same[name]["sequence"])[-12:]
         history[mode] = list(_history(root,{name:same[name] for name in keys}))
     plan, neighbors = _select(scope, features, history, fallback)
+    if invalid:
+        plan["invalid_records"]=invalid
     if neighbors and "score_pct" in plan:
         plan["weighted_shadow"] = _weighted_shadow(((r,True) for r in neighbors),plan["score_pct"])
     return plan
@@ -213,7 +279,10 @@ def paired_cost(rows, *, comparable=True):
         return results
     before = results["direct"]["uncached_plus_output"]
     after = results["delegated"]["uncached_plus_output"]
-    results["observed_saved_pct"] = round(100*(1-after/before),2)
+    # Keep actual arm totals; a failed handoff can lose tokens but never earn savings.
+    penalty=sum(max(0,r["direct"]["uncached_plus_output"]-r["delegated"]["uncached_plus_output"])
+                for r in measured if not r["accepted"])
+    results["observed_saved_pct"] = round(100*(1-(after+penalty)/before),2)
     # A warm start for one arm can reverse the conclusion. Sum adjusted
     # counts per pair before taking the ratio. Never impute missing history.
     from .lean_compare import normalized_pair
@@ -221,8 +290,9 @@ def paired_cost(rows, *, comparable=True):
     usable = [p for p in adjusted if p]
     if usable:
         a, b = map(sum, zip(*usable))
+        penalty=sum(max(0,p[0]-p[1]) for r,p in zip(measured,adjusted) if p and not r["accepted"])
         results["equal_start"] = dict(pairs=len(usable), direct=a, delegated=b,
-            saved_pct=round(100*(1-b/a),2),
+            saved_pct=round(100*(1-(b+penalty)/a),2),
             reversed=sum((r["direct"]["uncached_plus_output"]-r["delegated"]["uncached_plus_output"])
                          * (p[0]-p[1]) < 0 for r,p in zip(measured,adjusted) if p))
     return results
@@ -230,7 +300,7 @@ def paired_cost(rows, *, comparable=True):
 
 def routing_stats(root):
     """Walk forward in ledger order. Only score a choice if both arms were measured."""
-    records=read_json(root/"economy.json",{})
+    records,invalid=_ledger(root)
     interrupted=[r for r in records.values() if r.get("controller")=="NO_SUMMARY"]
     history=list(_history(root,{k:r for k,r in records.items() if r.get("controller")!="NO_SUMMARY"}))
     trials=[]
@@ -238,6 +308,9 @@ def routing_stats(root):
     reasons = Counter()
     for row in history:
         scope, mode = row["scope"], row["mode"]
+        if row.get("independent"):
+            reasons["independent"]+=1
+            continue
         if mode not in _modes(scope):
             reasons["unsupported_mode"] += 1
             continue
@@ -245,7 +318,7 @@ def routing_stats(root):
         features = row.get("features")
         if not features:
             reasons["missing_features"] += 1
-        elif features["size"] == 0 and scope in ("one","pair","py-one","c11-one","c11-pair"):
+        elif _short(scope,features):
             reasons["short_local"] += 1
         else:
             fallback = "DIRECT" if scope == "one" else _modes(scope)[0]
@@ -275,7 +348,7 @@ def routing_stats(root):
     by_stage = {}
     for row in history:
         by_stage.setdefault(row.get("stage","candidate"),[]).append(row)
-    return dict(by_stage={name:paired_cost(rows) for name,rows in by_stage.items()},
+    return dict(invalid_records=invalid,by_stage={name:paired_cost(rows) for name,rows in by_stage.items()},
                 interrupted=paired_cost(interrupted,comparable=False),
                 comparisons=len(history),forward_matches=len(trials),unscored=len(history)-len(trials),
                 paired=paired_cost(history), unscored_reasons=dict(reasons), calibration="observational only",thresholds=sweep)
@@ -355,6 +428,10 @@ def learn(root, run_id, direct, delegated, result, accepted, *, takeover=False):
         adjusted = equal_start(a,b)
         if adjusted is not None:
             row["equal_start_saved"]=adjusted
+    if job.get("economy",{}).get("reason")=="independent gate required":
+        row["independent"]=True
+    if not _eligible(dict(row,sequence=0)):
+        raise ValueError("invalid comparison evidence")
     path = root/"economy.json"
     with path_lock(path):
         rows = read_json(path,{})
@@ -460,7 +537,7 @@ def run_stats(root):
         except (OSError,ValueError,TypeError,RecursionError):
             statuses["UNREADABLE"]+=1
             counts["unknown"] += 1
-    for row in read_json(root/"economy.json",{}).values():
+    for row in _ledger(root)[0].values():
         outcomes[row.get("outcome","accepted" if row["accepted"] else "rejected")]+=1
     return dict(runs=sum(statuses.values()),statuses=dict(statuses),blocked=dict(blocks),
                 decisions=[dict(stage=k[0],selection=k[1],recommended=k[2],selected=k[3],shadow=k[4],runs=n)
@@ -476,12 +553,11 @@ def shadow(spec, selected):
     if not spec.get("regression"):
         return dict(route=selected, reason="no regression for single worker")
     goal=spec["goal"]
-    sensitive=re.search(r"并发|时序|死锁|公共接口|数据竞争|溢出|concurren|atomic|overflow|public API",goal,re.I)
-    mechanical=re.search(r"批量|改名|重命名|rename|机械替换",goal,re.I)
-    if sensitive:
+    features=profile(goal,0,False,False)
+    if features["risk"]:
         if str(spec.get("test","")).endswith(".py"):
             return dict(route="DIRECT", reason="independent Python gate unavailable")
         return dict(route="TEAM",reason="interface, concurrency or numeric risk")
-    if mechanical and len(spec.get("sources",[]))+len(spec.get("headers",[]))>1:
+    if features["family"]=="mechanical" and len(spec.get("sources",[]))+len(spec.get("headers",[]))>1:
         return dict(route="SINGLE",reason="mechanical with regression")
     return dict(route=selected, reason="no additional signal")
