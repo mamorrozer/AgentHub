@@ -1,0 +1,546 @@
+{
+  "scope": "SYNTHETIC",
+  "model_requests": 0,
+  "results": [
+    {
+      "name": "adc",
+      "project": "sensor",
+      "snapshot": "981d75a832155cdd1b26c6faed3ed4d1b3bf66fa650cbb449e15e968bee02c9c",
+      "reference_sha256": "2145264a6d0fbb52ff9e6a6369682eb195be97eb84b5420135eb364ef7b84c8d",
+      "direct_session": "NOT_RUN",
+      "worker": "NOT_RUN",
+      "lead_tokens": null,
+      "worker_tokens": null,
+      "checks": [
+        {
+          "arm": "baseline",
+          "role": "public",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 5.0
+        },
+        {
+          "arm": "baseline",
+          "role": "hidden",
+          "code": 22,
+          "expected": 22,
+          "ok": true,
+          "seconds": 0.657
+        },
+        {
+          "arm": "reference",
+          "role": "public",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.625
+        },
+        {
+          "arm": "reference",
+          "role": "hidden",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.625
+        }
+      ],
+      "ok": true
+    },
+    {
+      "name": "temperature",
+      "project": "sensor",
+      "snapshot": "a2d39bfe60b24548358a0af9c459316b17af86d0ea4bdf80f01d83a96a42d29a",
+      "reference_sha256": "fafada71f9f109ca4dc5306d5790646773f952c7b2d9412143e41b3535c4d0f4",
+      "direct_session": "NOT_RUN",
+      "worker": "NOT_RUN",
+      "lead_tokens": null,
+      "worker_tokens": null,
+      "checks": [
+        {
+          "arm": "baseline",
+          "role": "public",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.61
+        },
+        {
+          "arm": "baseline",
+          "role": "hidden",
+          "code": 22,
+          "expected": 22,
+          "ok": true,
+          "seconds": 0.593
+        },
+        {
+          "arm": "reference",
+          "role": "public",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.609
+        },
+        {
+          "arm": "reference",
+          "role": "hidden",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.579
+        }
+      ],
+      "ok": true
+    },
+    {
+      "name": "encoder",
+      "project": "sensor",
+      "snapshot": "bd5bbe543fefd965ee1576ae4e9a5d1c6b8e6a429b641681a8fe3fbabb6c5939",
+      "reference_sha256": "04d398c07d9633b442fbee4eef523bcf70e9ca1022976038b3d589d0acd35da7",
+      "direct_session": "NOT_RUN",
+      "worker": "NOT_RUN",
+      "lead_tokens": null,
+      "worker_tokens": null,
+      "checks": [
+        {
+          "arm": "baseline",
+          "role": "public",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.578
+        },
+        {
+          "arm": "baseline",
+          "role": "hidden",
+          "code": 22,
+          "expected": 22,
+          "ok": true,
+          "seconds": 0.578
+        },
+        {
+          "arm": "reference",
+          "role": "public",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.563
+        },
+        {
+          "arm": "reference",
+          "role": "hidden",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.609
+        }
+      ],
+      "ok": true
+    },
+    {
+      "name": "alarm",
+      "project": "sensor",
+      "snapshot": "8cfeffbc38834f9fd6194c30fe2e1245bb83968a6b261e80eafa8f05123d6051",
+      "reference_sha256": "e9c7b5644423b0dcade7a470113db8c1c7c75095247c76c5162854451424340e",
+      "direct_session": "NOT_RUN",
+      "worker": "NOT_RUN",
+      "lead_tokens": null,
+      "worker_tokens": null,
+      "checks": [
+        {
+          "arm": "baseline",
+          "role": "public",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.562
+        },
+        {
+          "arm": "baseline",
+          "role": "hidden",
+          "code": 22,
+          "expected": 22,
+          "ok": true,
+          "seconds": 0.594
+        },
+        {
+          "arm": "reference",
+          "role": "public",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.579
+        },
+        {
+          "arm": "reference",
+          "role": "hidden",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.609
+        }
+      ],
+      "ok": true
+    },
+    {
+      "name": "stride",
+      "project": "vision",
+      "snapshot": "d6423b056038bfff72ad682286df453958d5b158ffd04501f5930003f3c25af8",
+      "reference_sha256": "e7dcc3b18a84b67e46a6be7c5fc9474659ab1e0bade4062a8f0c86bc275cb3f5",
+      "direct_session": "NOT_RUN",
+      "worker": "NOT_RUN",
+      "lead_tokens": null,
+      "worker_tokens": null,
+      "checks": [
+        {
+          "arm": "baseline",
+          "role": "public",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.64
+        },
+        {
+          "arm": "baseline",
+          "role": "hidden",
+          "code": 22,
+          "expected": 22,
+          "ok": true,
+          "seconds": 0.625
+        },
+        {
+          "arm": "reference",
+          "role": "public",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.594
+        },
+        {
+          "arm": "reference",
+          "role": "hidden",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.641
+        }
+      ],
+      "ok": true
+    },
+    {
+      "name": "crop",
+      "project": "vision",
+      "snapshot": "c4cb22e6732e19898888e441b953c8c2a986f331fde19d40debea10512ddc7d9",
+      "reference_sha256": "72804d44d980ed81753926ea155b48de4c0ff0ffcd20bc6a897ece5f869d27e7",
+      "direct_session": "NOT_RUN",
+      "worker": "NOT_RUN",
+      "lead_tokens": null,
+      "worker_tokens": null,
+      "checks": [
+        {
+          "arm": "baseline",
+          "role": "public",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.593
+        },
+        {
+          "arm": "baseline",
+          "role": "hidden",
+          "code": 22,
+          "expected": 22,
+          "ok": true,
+          "seconds": 0.578
+        },
+        {
+          "arm": "reference",
+          "role": "public",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.609
+        },
+        {
+          "arm": "reference",
+          "role": "hidden",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.672
+        }
+      ],
+      "ok": true
+    },
+    {
+      "name": "playout",
+      "project": "vision",
+      "snapshot": "8c7673de18ae406bd25646f011824be93db5b4f8bc293a7db3150cbeda02bf98",
+      "reference_sha256": "bc459551e98d2dcbb02a5571ea1d28a56fb35d5840bb5221abadbc6ef4b4e97f",
+      "direct_session": "NOT_RUN",
+      "worker": "NOT_RUN",
+      "lead_tokens": null,
+      "worker_tokens": null,
+      "checks": [
+        {
+          "arm": "baseline",
+          "role": "public",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.609
+        },
+        {
+          "arm": "baseline",
+          "role": "hidden",
+          "code": 22,
+          "expected": 22,
+          "ok": true,
+          "seconds": 0.61
+        },
+        {
+          "arm": "reference",
+          "role": "public",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.625
+        },
+        {
+          "arm": "reference",
+          "role": "hidden",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.641
+        }
+      ],
+      "ok": true
+    },
+    {
+      "name": "sequence",
+      "project": "vision",
+      "snapshot": "7082babb5c202bf6afda4ab457e4eaee0ceba6e36e35e93247be59afba0ff799",
+      "reference_sha256": "7937e8d34b839900cc2135198205bab3a7dc9cfbc6b28c13b15baab90f5654ad",
+      "direct_session": "NOT_RUN",
+      "worker": "NOT_RUN",
+      "lead_tokens": null,
+      "worker_tokens": null,
+      "checks": [
+        {
+          "arm": "baseline",
+          "role": "public",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.578
+        },
+        {
+          "arm": "baseline",
+          "role": "hidden",
+          "code": 22,
+          "expected": 22,
+          "ok": true,
+          "seconds": 0.578
+        },
+        {
+          "arm": "reference",
+          "role": "public",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.562
+        },
+        {
+          "arm": "reference",
+          "role": "hidden",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.594
+        }
+      ],
+      "ok": true
+    },
+    {
+      "name": "crc",
+      "project": "serial_frames",
+      "snapshot": "c852bb06aa19708ef93239c9a040743a8fd65851771006b44c75386f19998610",
+      "reference_sha256": "305bded27d6ccb1a270d1794644cb1b9bcf2979ba99f29a66f2d2379f5b0a6bd",
+      "direct_session": "NOT_RUN",
+      "worker": "NOT_RUN",
+      "lead_tokens": null,
+      "worker_tokens": null,
+      "checks": [
+        {
+          "arm": "baseline",
+          "role": "public",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.109
+        },
+        {
+          "arm": "baseline",
+          "role": "hidden",
+          "code": 22,
+          "expected": 22,
+          "ok": true,
+          "seconds": 0.047
+        },
+        {
+          "arm": "reference",
+          "role": "public",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.109
+        },
+        {
+          "arm": "reference",
+          "role": "hidden",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.063
+        }
+      ],
+      "ok": true
+    },
+    {
+      "name": "escape",
+      "project": "serial_frames",
+      "snapshot": "bc1add80db46eeae966cc268e9287a52f92812ac22d298299cfb042d9caf59a6",
+      "reference_sha256": "de6df689719fa74962ccd71775a867720df5bb026800b139e820f989f908707a",
+      "direct_session": "NOT_RUN",
+      "worker": "NOT_RUN",
+      "lead_tokens": null,
+      "worker_tokens": null,
+      "checks": [
+        {
+          "arm": "baseline",
+          "role": "public",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.109
+        },
+        {
+          "arm": "baseline",
+          "role": "hidden",
+          "code": 22,
+          "expected": 22,
+          "ok": true,
+          "seconds": 0.063
+        },
+        {
+          "arm": "reference",
+          "role": "public",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.109
+        },
+        {
+          "arm": "reference",
+          "role": "hidden",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.094
+        }
+      ],
+      "ok": true
+    },
+    {
+      "name": "frames",
+      "project": "serial_frames",
+      "snapshot": "1573d3f4d5e8f65a998db5ed6bbd08e9903c45a2793d7607ac8963d4699df1aa",
+      "reference_sha256": "ef9836aaeef5931605330d4ea61d7db5a1763b1a1ba5ceb4dbf52b871ac1f17e",
+      "direct_session": "NOT_RUN",
+      "worker": "NOT_RUN",
+      "lead_tokens": null,
+      "worker_tokens": null,
+      "checks": [
+        {
+          "arm": "baseline",
+          "role": "public",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.094
+        },
+        {
+          "arm": "baseline",
+          "role": "hidden",
+          "code": 22,
+          "expected": 22,
+          "ok": true,
+          "seconds": 0.063
+        },
+        {
+          "arm": "reference",
+          "role": "public",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.093
+        },
+        {
+          "arm": "reference",
+          "role": "hidden",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.063
+        }
+      ],
+      "ok": true
+    },
+    {
+      "name": "length",
+      "project": "serial_frames",
+      "snapshot": "7e2a89b371047c4f43bd2fb842fe225cc3340946d477bf3392d74cfcb33e9561",
+      "reference_sha256": "41e0ca9c6b41c814ee9bb30de06a5090a9ca79da8f427bebbbfc787b961c3767",
+      "direct_session": "NOT_RUN",
+      "worker": "NOT_RUN",
+      "lead_tokens": null,
+      "worker_tokens": null,
+      "checks": [
+        {
+          "arm": "baseline",
+          "role": "public",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.094
+        },
+        {
+          "arm": "baseline",
+          "role": "hidden",
+          "code": 22,
+          "expected": 22,
+          "ok": true,
+          "seconds": 0.062
+        },
+        {
+          "arm": "reference",
+          "role": "public",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.094
+        },
+        {
+          "arm": "reference",
+          "role": "hidden",
+          "code": 0,
+          "expected": 0,
+          "ok": true,
+          "seconds": 0.047
+        }
+      ],
+      "ok": true
+    }
+  ]
+}
