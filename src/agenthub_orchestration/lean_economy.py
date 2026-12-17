@@ -348,7 +348,7 @@ def blocked_category(reason):
     return "other"
 
 
-def _controller_mode(folder):
+def _controller_mode(folder, decisions=None):
     # Early summaries have no mode. Bound the local manifest read and keep
     # missing or unfamiliar metadata out of the native TEAM default.
     path = folder / "request.json"
@@ -361,6 +361,18 @@ def _controller_mode(folder):
         if job.get("harness") not in ("native", "doubao"):
             return "NON_NATIVE"
         mode = job.get("mode", "TEAM")
+        plan = job.get("economy")
+        if decisions is not None and isinstance(plan, dict):
+            origin, stage = plan.get("selection"), plan.get("stage")
+            recommended = plan.get("route")
+            alternative = plan.get("shadow")
+            if (origin in ("auto", "manual") and stage in ("candidate", "project_ctest")
+                    and recommended in ("DIRECT", "SINGLE", "TEAM", "MIXED")
+                    and mode in ("SINGLE", "TEAM", "MIXED", "RESOLVE")
+                    and mode == plan.get("selected") and (origin != "auto" or mode == recommended)
+                    and isinstance(alternative, dict)
+                    and alternative.get("route") in ("DIRECT", "SINGLE", "TEAM", "MIXED")):
+                decisions[(stage, origin, recommended, mode, alternative["route"])] += 1
         return mode if mode in ("TEAM", "SINGLE", "MIXED", "RESOLVE") else "UNKNOWN"
     except (OSError, ValueError, KeyError, TypeError, RecursionError):
         return "UNKNOWN"
@@ -379,12 +391,13 @@ def _controller_outcome(state, repairs):
 def run_stats(root):
     """Local controller outcomes only. Operator verdicts stay in comparisons."""
     by_mode = {}
+    decisions = Counter()
     statuses, blocks, outcomes = Counter(),Counter(),Counter()
     attempts = missing = 0
     for folder in root.glob("run-*"):
         if not folder.is_dir() or not any((folder/f).is_file() for f in ("request.json","summary.json","delivery.json")):
             continue
-        counts = by_mode.setdefault(_controller_mode(folder), Counter())
+        counts = by_mode.setdefault(_controller_mode(folder, decisions), Counter())
         try:
             row = read_json(folder/"summary.json",{})
             delivery = read_json(folder/"delivery.json",{})
@@ -408,6 +421,9 @@ def run_stats(root):
     for row in read_json(root/"economy.json",{}).values():
         outcomes[row.get("outcome","accepted" if row["accepted"] else "rejected")]+=1
     return dict(runs=sum(statuses.values()),statuses=dict(statuses),blocked=dict(blocks),
+                decisions=[dict(stage=k[0],selection=k[1],recommended=k[2],selected=k[3],shadow=k[4],runs=n)
+                           for k,n in sorted(decisions.items())],
+                unclassified_runs=sum(statuses.values())-sum(decisions.values()),
                 controller_by_mode={mode:dict(counts) for mode,counts in by_mode.items()},
                 attempts_recorded=attempts,unknown_attempt_counts=missing,comparisons=dict(outcomes))
 

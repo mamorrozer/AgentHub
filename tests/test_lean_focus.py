@@ -135,5 +135,36 @@ class FocusTests(unittest.TestCase):
         request, = (self.root/".agenthub-lean").glob("run-*/request.json")
         job = json.loads(request.read_bytes())["job"]
         self.assertEqual(job["economy"]["snapshot"],before["snapshot"])
+        for key in ("selection","selected","route","shadow","stage"):
+            self.assertEqual(job["economy"][key],before[key])
+        self.assertEqual(before["selection"],"manual")
+        self.assertEqual(before["route"],"DIRECT")
+        self.assertEqual(before["selected"],"SINGLE")
         self.assertNotIn("focus",job["economy"])
         self.assertNotIn("snippet",str(job["leader_plan"]))
+
+    def test_manual_matching_recommendation_never_counted_as_auto(self):
+        from agenthub_orchestration.lean_economy import run_stats
+        for i,origin in enumerate(("auto","manual",None)):
+            folder = self.root/f"run-{i}"
+            folder.mkdir()
+            plan = dict(route="SINGLE",selected="SINGLE",selection=origin,
+                        stage="candidate",shadow={"route":"DIRECT"})
+            job=dict(mode="SINGLE",harness="native",economy=plan)
+            (folder/"request.json").write_text(json.dumps(dict(job=job)))
+        result = run_stats(self.root)
+        self.assertEqual(result["unclassified_runs"],1)
+        self.assertEqual([(d["selection"],d["runs"]) for d in result["decisions"]],
+                         [("auto",1),("manual",1)])
+        self.assertEqual(result["statuses"],{"NO_SUMMARY":3})
+
+    def test_preview_cannot_silently_become_a_manual_run(self):
+        self.spec["goal"] = "handle a longer scenario " * 5
+        Path("brief.json").write_text(json.dumps(self.spec))
+        before = self.preview()
+        self.assertEqual(before["selection"],"auto")
+        self.assertEqual(before["selected"],"SINGLE")
+        with patch.object(submit.subprocess,"Popen") as launch,redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                submit.main(["brief.json","--mode","single","--expect",before["snapshot"],"--strategy","p"])
+            launch.assert_not_called()

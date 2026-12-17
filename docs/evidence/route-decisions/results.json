@@ -1,0 +1,59 @@
+[
+  {
+    "version": "old",
+    "label": "clients",
+    "exit": 1,
+    "passed": false,
+    "counts": {
+      "reported": false
+    },
+    "seconds": 0.125,
+    "sha256": "a9c756d45d26c8c3a9578215daf068c38e2ab2859125adc827c5d6f46876a301"
+  },
+  {
+    "version": "old",
+    "label": "antigravity",
+    "exit": 2,
+    "passed": false,
+    "counts": {
+      "reported": false
+    },
+    "seconds": 0.063,
+    "sha256": "dec85ada05f43e2bd24190e981df96a02518750663d7c504cff299dd4eb5e8bd"
+  },
+  {
+    "version": "new",
+    "label": "clients",
+    "exit": 0,
+    "passed": true,
+    "counts": {
+      "reported": true,
+      "run": 131,
+      "pass": 131,
+      "ok": true,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "expected failures": 0,
+      "unexpected successes": 0
+    },
+    "seconds": 9.375,
+    "sha256": "0c4762cc639b3633be3496e381394333662d74649e03bd11bcb1789872778758"
+  },
+  {
+    "version": "new",
+    "label": "antigravity",
+    "exit": 0,
+    "passed": true,
+    "counts": {
+      "reported": true,
+      "run": 21,
+      "pass": 21,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "seconds": 2.454,
+    "sha256": "790ea00765a47ec4e4c1d4857e3d9eb4baabe138c8bd6e7d446a746735482805"
+  }
+]

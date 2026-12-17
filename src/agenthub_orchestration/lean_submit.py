@@ -568,11 +568,14 @@ def main(argv):
             plan["fix_proof"] = "LOCAL_REQUIRED" if decision=="DIRECT" else "ASSERTION_TO_PASS"
         if args.mode == "single" and (spec.get("independent") or not spec.get("regression")):
             raise ValueError("single requires original regression and no independent requirement")
-        if args.explain:
-            from .lean_economy import shadow
-            plan["shadow"]=shadow(spec,plan["route"])
-            if args.local_headers:
-                plan["added_headers"]=added
+        from .lean_economy import shadow
+        # Compute once for preview and dispatch. A manual selection can agree
+        # with the automatic recommendation without being an automatic run.
+        plan.update(selected=decision, selection="auto" if args.mode=="auto" and not args.resolve else "manual",
+                    stage="project_ctest" if args.ctest else "candidate",
+                    shadow=shadow(spec,plan["route"]))
+        if args.explain and args.local_headers:
+            plan["added_headers"]=added
         preview = args.explain or decision=="DIRECT"
         if preview and args.focus is None and args.expect is None:
             print(json.dumps(dict(plan,status=decision,attempts=0),ensure_ascii=False,separators=(",",":")))
@@ -598,7 +601,7 @@ def main(argv):
                        dispute_test=spec["test"],dispute_source=args.resolve.read_text(encoding="utf8"))
         if args.focus is not None or args.expect is not None:
             from .lean_focus import focus, stamp
-            options = [decision,args.prove_fix,args.external_verification,args.reconcile,
+            options = [decision,plan["selection"],plan["route"],args.prove_fix,args.external_verification,args.reconcile,
                        bool(spec.get("independent")),job["max_repairs"]]
             plan["snapshot"]=stamp(job,options=options)
             if args.expect is not None and plan["snapshot"] != args.expect:
@@ -608,7 +611,7 @@ def main(argv):
             if preview:
                 print(json.dumps(dict(plan,status=decision,attempts=0),ensure_ascii=False,separators=(",",":")))
                 return 0
-        job["economy"]=dict(plan,selected=decision)
+        job["economy"]=plan
         if decision=="MIXED":
             job.update(mode="MIXED",workers=["doubao-dsflash","cn-deepseek","intl-deepseek"])
         if decision=="SINGLE":

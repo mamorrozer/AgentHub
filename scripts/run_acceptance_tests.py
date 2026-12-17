@@ -95,36 +95,72 @@ def copy_browser_vendor(app: Path, files: list) -> dict:
 
 
 def test_counts(output: str, kind: str) -> dict:
-    # AF05 runners emit a JSON summary instead of unittest's text footer.
-    for line in reversed(output.splitlines()):
-        if line.startswith("{"):
-            try:
-                summary = json.loads(line)
-            except ValueError:
-                continue
-            if "total" in summary and "passed" in summary:
-                failed = summary.get("failed", 0)
-                return {"reported": True, "run": summary["total"], "pass": summary["passed"],
-                        "failures": len(failed) if isinstance(failed, list) else failed,
-                        "errors": 0, "skipped": 0, "basis": "suite JSON summary"}
-    if kind == "unittest":
-        matches = re.findall(r"^Ran (\d+) tests? in ", output, re.M)
-        if not matches:
-            return {"reported": False}
-        total = int(matches[-1])
-        tail = output[output.rfind("\nRan "):]
-        counts = {key: int((re.search(r"(?:\(|, )" + re.escape(key) + r"=(\d+)", tail) or [None, "0"])[1])
-                  for key in ("failures", "errors", "skipped", "expected failures", "unexpected successes")}
-        return {"reported": True, "run": total,
-                "pass": total - sum(counts.values()), **counts}
+    """Read the expected runner's footer. Never infer passes from exit status."""
+    missing = {"reported": False}
+    lines = output.rstrip().splitlines()
+    if not lines:
+        return missing
+    if kind == "af05" or (kind == "unittest" and len(lines) == 1 and lines[0].startswith("{")):
+        try:
+            row = json.loads(lines[-1])
+        except ValueError:
+            return missing
+        if not isinstance(row, dict) or not {"total", "passed", "failed"} <= row.keys():
+            return missing
+        failed = row["failed"]
+        return {"reported": True, "run": row["total"], "pass": row["passed"],
+                "failures": len(failed) if isinstance(failed, list) else failed,
+                "errors": row.get("errors", 0), "skipped": row.get("skipped", 0),
+                "basis": "suite JSON summary", "ok": row.get("ok", True)}
+    if kind == "antigravity":
+        footer = re.fullmatch(r"Total (\d+) \| Passed (\d+) \| Failed (\d+) \| Errors (\d+) \| Skipped (\d+)", lines[-1])
+        if not footer:
+            return missing
+        keys = ("run", "pass", "failures", "errors", "skipped")
+        return {"reported": True, **dict(zip(keys, map(int, footer.groups())))}
+    if kind in ("unittest", "python"):
+        matches = list(re.finditer(r"^Ran (\d+) tests? in [\d.]+s[ \t]*\r?$", output, re.M))
+        if len(matches) != 1:
+            return missing
+        tail = output[matches[0].end():].strip()
+        keys = ("failures", "errors", "skipped", "expected failures", "unexpected successes")
+        counts = dict.fromkeys(keys, 0)
+        result = re.fullmatch(r"(OK|FAILED)(?: \(([^()\r\n]+)\))?", tail)
+        if not result:
+            return missing
+        seen = set()
+        if result[2]:
+            for field in result[2].split(", "):
+                name, _, value = field.partition("=")
+                if name not in counts or name in seen or not value.isdecimal():
+                    return missing
+                counts[name] = int(value)
+                seen.add(name)
+        total = int(matches[0][1])
+        return {"reported": True, "run": total, "pass": total - sum(counts.values()),
+                "ok": result[1] == "OK", **counts}
     if kind == "node":
         counts = {}
         for key in ("tests", "pass", "fail", "cancelled", "skipped", "todo"):
-            found = re.search(r"(?:ℹ|#) " + key + r" (\d+)", output)
-            if found:
-                counts[key] = int(found[1])
-        return {"reported": "tests" in counts, **counts}
-    return {"reported": False}
+            found = re.findall(r"^(?:ℹ|#) " + key + r" (\d+)\r?$", output, re.M)
+            if not found:
+                continue
+            if len(found) != 1:
+                return missing
+            counts[key] = int(found[0])
+        return {"reported": len(counts) == 6, **counts}
+    return missing
+
+
+def suite_passed(code: int, counts: dict) -> bool:
+    if code != 0 or not counts.get("reported") or counts.get("ok", True) is not True:
+        return False
+    total = counts.get("run", counts.get("tests"))
+    passed = counts.get("pass")
+    excluded = [counts.get(k, 0) for k in ("skipped", "expected failures", "todo")]
+    errors = [counts.get(k, 0) for k in ("failures", "fail", "errors", "cancelled", "unexpected successes")]
+    return (all(type(n) is int and n >= 0 for n in [total, passed, *excluded, *errors])
+            and passed > 0 and not any(errors) and passed + sum(excluded) == total)
 
 
 def snapshot_source(work: Path) -> dict:
@@ -234,15 +270,15 @@ def run(work: Path, *, temp_override: Path | None = None, external_work: bool = 
         ("focused", ROOT, py + ["-m", "unittest", "tests.test_accept_candidate_backup",
           "tests.test_n02_cli_contract", "tests.test_acceptance_runner", "tests.test_model_router_safety",
           "tests.test_model_resources_and_pin_safety",
-          "tests.test_closure_projection_grants_writeback", "-v"], "unittest"),
+          "tests.test_closure_projection_grants_writeback", "-v"], "python"),
         ("key_subset", ROOT, py + ["-m", "unittest", "tests.test_ae04_execution_history",
-          "tests.test_c3_fixes", "tests.test_af01r3_consistency", "tests.test_af01r3_console_kind", "-v"], "unittest"),
-        ("full_unit", ROOT, py + ["-m", "unittest", "discover", "-s", "tests", "-t", ".", "-v"], "unittest"),
-        ("clients", ROOT, py + ["-m", "unittest", "discover", "-s", "client_integration/tests", "-v"], "unittest"),
-        ("antigravity", ROOT, py + ["antigravity/tests/run_tests.py"], "unittest"),
-        ("af05_recovery", ROOT / "tools/af05_migration", py + ["tests/recovery_tests.py"], "unittest"),
-        ("af05_integration", ROOT / "tools/af05_migration", py + ["tests/product_integration.py", "--product", str(ROOT)], "unittest"),
-        ("af05_bypass", ROOT / "tools/af05_migration", py + ["tests/bypass_tests.py", "--product", str(ROOT)], "unittest"),
+          "tests.test_c3_fixes", "tests.test_af01r3_consistency", "tests.test_af01r3_console_kind", "-v"], "python"),
+        ("full_unit", ROOT, py + ["-m", "unittest", "discover", "-s", "tests", "-t", ".", "-v"], "python"),
+        ("clients", ROOT, py + ["-m", "unittest", "discover", "-s", "adapters/client_integration/tests", "-v"], "python"),
+        ("antigravity", ROOT, py + ["adapters/antigravity/tests/run_tests.py"], "antigravity"),
+        ("af05_recovery", ROOT / "tools/af05_migration", py + ["tests/recovery_tests.py"], "af05"),
+        ("af05_integration", ROOT / "tools/af05_migration", py + ["tests/product_integration.py", "--product", str(ROOT)], "af05"),
+        ("af05_bypass", ROOT / "tools/af05_migration", py + ["tests/bypass_tests.py", "--product", str(ROOT)], "af05"),
         ("ui_time", ROOT, [node, "--test", "tests/ui_time_contract.test.mjs"], "node"),
         ("ui_lifecycle", ROOT, [node, "--test", "tests/ui_lifecycle_contract.test.mjs"], "node"),
         ("browser_probe_contract", ROOT, [node, "--test", "tests/candidate_browser_contract.test.cjs"], "node"),
@@ -274,7 +310,7 @@ def run(work: Path, *, temp_override: Path | None = None, external_work: bool = 
                                             stdin=subprocess.DEVNULL, stdout=output,
                                             stderr=subprocess.STDOUT, timeout=600, check=False)
                     entry.update(exit_code=result.returncode,
-                                 outcome="PASS" if result.returncode == 0 else "FAIL")
+                                 outcome="FAIL")
                 except subprocess.TimeoutExpired:
                     entry.update(outcome="ERROR", reason="timeout after 600 seconds")
                 except OSError as error:
@@ -282,6 +318,11 @@ def run(work: Path, *, temp_override: Path | None = None, external_work: bool = 
             entry.update(duration_ms=round((time.monotonic() - started) * 1000),
                          log=log.name, log_sha256=hashlib.sha256(log.read_bytes()).hexdigest(),
                          counts=test_counts(log.read_text(encoding="utf-8", errors="replace"), kind))
+            if "exit_code" in entry:
+                if suite_passed(entry["exit_code"], entry["counts"]):
+                    entry["outcome"] = "PASS"
+                elif entry["exit_code"] == 0:
+                    entry["reason"] = "missing, empty, inconsistent or unsuccessful test evidence"
             print(label + ": " + entry["outcome"], flush=True)
     finally:
         report["outcome"] = ("PASS" if report["environment"]["supported_python"]
