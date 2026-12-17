@@ -57,10 +57,26 @@ def summarize(pairs, extra, metrics):
             and sums == metrics["partial_usage"], "attempt totals differ")
     if len(costs) != len(attempts):
         require(metrics["worker_tokens_total"] is None, "incomplete worker totals")
+    # R18 recorded a single DIRECT batch. No per-pair or delegated leader meter existed.
+    for key in ("delegated_leader_tokens", "subscription_cost", "worker_tokens_total", "savings"):
+        require(key in metrics and metrics[key] is None, "unknown R18 metric: " + key)
+    for pair in pairs:
+        for key in ("leader_tokens", "worker_tokens_total", "subscription_cost", "leader_wall_seconds"):
+            require(key in pair and pair[key] is None, "unknown R18 pair metric: " + key)
+    first = metrics["direct_batch"]["first"]
     counters = metrics["direct_batch"]["final"]
+    keys = ("input_tokens", "cached_input_tokens", "cache_write_input_tokens",
+            "output_tokens", "reasoning_output_tokens", "total_tokens")
+    for row in (first, counters):
+        require(all(type(row.get(k)) is int and row[k] >= 0 for k in keys), "invalid raw counter")
+        require(row["cached_input_tokens"] <= row["input_tokens"]
+                and row["reasoning_output_tokens"] <= row["output_tokens"]
+                and row["total_tokens"] == row["input_tokens"] + row["output_tokens"],
+                "inconsistent token counters")
+    require(all(first[k] <= counters[k] for k in keys), "counter reset")
+    require(type(metrics["direct_batch"]["uncached_plus_output"]) is int, "invalid derived count")
     direct = counters["input_tokens"] - counters["cached_input_tokens"] + counters["output_tokens"]
     require(direct == metrics["direct_batch"]["uncached_plus_output"], "DIRECT counter mismatch")
-    require(metrics["savings"] is None, "batch has no comparable leader metering")
     return dict(pairs=len(pairs), all_runs=dict(outcomes), attempts=len(attempts),
                 known_usage=len(costs), partial=sums, direct_batch=direct, savings=None,
                 median_controller_seconds=median(r["worker"]["seconds"] for r in pairs))
