@@ -1,0 +1,1218 @@
+{
+  "sessions": {
+    "clock_d": {
+      "interrupted": false,
+      "model": "gpt-6.3-astra",
+      "start": "2026-12-17T08:36:21.670Z",
+      "finish": "2026-12-17T08:37:29.289Z",
+      "total": {
+        "input_tokens": 173183,
+        "cached_input_tokens": 169007,
+        "output_tokens": 1768,
+        "seconds": 67.621,
+        "samples": 8,
+        "tool_calls": 7,
+        "uncached_input": 4176,
+        "uncached_plus_output": 5944,
+        "first_uncached_input": 125
+      },
+      "samples": [
+        {
+          "phase": "unknown",
+          "ms": 5972,
+          "last": {
+            "input_tokens": 19787,
+            "cached_input_tokens": 19662,
+            "output_tokens": 104
+          },
+          "cumulative": {
+            "input_tokens": 19787,
+            "cached_input_tokens": 19662,
+            "output_tokens": 104
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 4401,
+          "last": {
+            "input_tokens": 20046,
+            "cached_input_tokens": 19662,
+            "output_tokens": 37
+          },
+          "cumulative": {
+            "input_tokens": 39833,
+            "cached_input_tokens": 39324,
+            "output_tokens": 141
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 5828,
+          "last": {
+            "input_tokens": 20623,
+            "cached_input_tokens": 20043,
+            "output_tokens": 106
+          },
+          "cumulative": {
+            "input_tokens": 60456,
+            "cached_input_tokens": 59367,
+            "output_tokens": 247
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 17259,
+          "last": {
+            "input_tokens": 20867,
+            "cached_input_tokens": 20620,
+            "output_tokens": 680
+          },
+          "cumulative": {
+            "input_tokens": 81323,
+            "cached_input_tokens": 79987,
+            "output_tokens": 927
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 12976,
+          "last": {
+            "input_tokens": 21962,
+            "cached_input_tokens": 20864,
+            "output_tokens": 413
+          },
+          "cumulative": {
+            "input_tokens": 103285,
+            "cached_input_tokens": 100851,
+            "output_tokens": 1340
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 7543,
+          "last": {
+            "input_tokens": 22767,
+            "cached_input_tokens": 21959,
+            "output_tokens": 143
+          },
+          "cumulative": {
+            "input_tokens": 126052,
+            "cached_input_tokens": 122810,
+            "output_tokens": 1483
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 7703,
+          "last": {
+            "input_tokens": 23436,
+            "cached_input_tokens": 22764,
+            "output_tokens": 202
+          },
+          "cumulative": {
+            "input_tokens": 149488,
+            "cached_input_tokens": 145574,
+            "output_tokens": 1685
+          }
+        },
+        {
+          "phase": "report",
+          "ms": 5913,
+          "last": {
+            "input_tokens": 23695,
+            "cached_input_tokens": 23433,
+            "output_tokens": 83
+          },
+          "cumulative": {
+            "input_tokens": 173183,
+            "cached_input_tokens": 169007,
+            "output_tokens": 1768
+          }
+        }
+      ],
+      "phases": {
+        "plan": null,
+        "locate": null,
+        "implement": null,
+        "test": null,
+        "review": null,
+        "repair": null,
+        "takeover": null,
+        "apply": null,
+        "retest": null,
+        "report": {
+          "ms": 5913,
+          "uncached_plus_output": 345,
+          "input_tokens": 23695,
+          "cached_input_tokens": 23433,
+          "output_tokens": 83
+        },
+        "unknown": {
+          "ms": 61682,
+          "uncached_plus_output": 5599,
+          "input_tokens": 149488,
+          "cached_input_tokens": 145574,
+          "output_tokens": 1685
+        }
+      },
+      "sha256": "b97dccd5010ce5972bd281c9e804a1d5e07dcee166b4715655acb0ed40cdade2"
+    },
+    "clock_w": {
+      "interrupted": false,
+      "model": "gpt-6.3-astra",
+      "start": "2026-12-17T08:36:14.499Z",
+      "finish": "2026-12-17T08:43:34.702Z",
+      "total": {
+        "input_tokens": 218055,
+        "cached_input_tokens": 214748,
+        "output_tokens": 705,
+        "seconds": 440.204,
+        "samples": 10,
+        "tool_calls": 9,
+        "uncached_input": 3307,
+        "uncached_plus_output": 4012,
+        "first_uncached_input": 258
+      },
+      "samples": [
+        {
+          "phase": "unknown",
+          "ms": 8849,
+          "last": {
+            "input_tokens": 19920,
+            "cached_input_tokens": 19662,
+            "output_tokens": 181
+          },
+          "cumulative": {
+            "input_tokens": 19920,
+            "cached_input_tokens": 19662,
+            "output_tokens": 181
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 35936,
+          "last": {
+            "input_tokens": 20971,
+            "cached_input_tokens": 19662,
+            "output_tokens": 93
+          },
+          "cumulative": {
+            "input_tokens": 40891,
+            "cached_input_tokens": 39324,
+            "output_tokens": 274
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 33594,
+          "last": {
+            "input_tokens": 21768,
+            "cached_input_tokens": 20968,
+            "output_tokens": 33
+          },
+          "cumulative": {
+            "input_tokens": 62659,
+            "cached_input_tokens": 60292,
+            "output_tokens": 307
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 29005,
+          "last": {
+            "input_tokens": 21850,
+            "cached_input_tokens": 21749,
+            "output_tokens": 79
+          },
+          "cumulative": {
+            "input_tokens": 84509,
+            "cached_input_tokens": 82041,
+            "output_tokens": 386
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 64852,
+          "last": {
+            "input_tokens": 22004,
+            "cached_input_tokens": 21828,
+            "output_tokens": 46
+          },
+          "cumulative": {
+            "input_tokens": 106513,
+            "cached_input_tokens": 103869,
+            "output_tokens": 432
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 93480,
+          "last": {
+            "input_tokens": 22107,
+            "cached_input_tokens": 21985,
+            "output_tokens": 46
+          },
+          "cumulative": {
+            "input_tokens": 128620,
+            "cached_input_tokens": 125854,
+            "output_tokens": 478
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 3334,
+          "last": {
+            "input_tokens": 22211,
+            "cached_input_tokens": 22104,
+            "output_tokens": 50
+          },
+          "cumulative": {
+            "input_tokens": 150831,
+            "cached_input_tokens": 147958,
+            "output_tokens": 528
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 123177,
+          "last": {
+            "input_tokens": 22273,
+            "cached_input_tokens": 22208,
+            "output_tokens": 46
+          },
+          "cumulative": {
+            "input_tokens": 173104,
+            "cached_input_tokens": 170166,
+            "output_tokens": 574
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 44422,
+          "last": {
+            "input_tokens": 22377,
+            "cached_input_tokens": 22208,
+            "output_tokens": 46
+          },
+          "cumulative": {
+            "input_tokens": 195481,
+            "cached_input_tokens": 192374,
+            "output_tokens": 620
+          }
+        },
+        {
+          "phase": "report",
+          "ms": 3531,
+          "last": {
+            "input_tokens": 22574,
+            "cached_input_tokens": 22374,
+            "output_tokens": 85
+          },
+          "cumulative": {
+            "input_tokens": 218055,
+            "cached_input_tokens": 214748,
+            "output_tokens": 705
+          }
+        }
+      ],
+      "phases": {
+        "plan": null,
+        "locate": null,
+        "implement": null,
+        "test": null,
+        "review": null,
+        "repair": null,
+        "takeover": null,
+        "apply": null,
+        "retest": null,
+        "report": {
+          "ms": 3531,
+          "uncached_plus_output": 285,
+          "input_tokens": 22574,
+          "cached_input_tokens": 22374,
+          "output_tokens": 85
+        },
+        "unknown": {
+          "ms": 436649,
+          "uncached_plus_output": 3727,
+          "input_tokens": 195481,
+          "cached_input_tokens": 192374,
+          "output_tokens": 620
+        }
+      },
+      "sha256": "7f29203fc6cdb1631a3c8f9c97254cfd47b3d59bad5bb83f258dfc541126d170"
+    },
+    "clock_review": {
+      "interrupted": false,
+      "model": "gpt-6.3-astra",
+      "start": "2026-12-17T08:44:00.073Z",
+      "finish": "2026-12-17T08:44:33.559Z",
+      "total": {
+        "input_tokens": 110151,
+        "cached_input_tokens": 106048,
+        "output_tokens": 756,
+        "seconds": 33.488,
+        "samples": 5,
+        "tool_calls": 4,
+        "uncached_input": 4103,
+        "uncached_plus_output": 4859,
+        "first_uncached_input": 197
+      },
+      "samples": [
+        {
+          "phase": "unknown",
+          "ms": 8024,
+          "last": {
+            "input_tokens": 19859,
+            "cached_input_tokens": 19662,
+            "output_tokens": 178
+          },
+          "cumulative": {
+            "input_tokens": 19859,
+            "cached_input_tokens": 19662,
+            "output_tokens": 178
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 7385,
+          "last": {
+            "input_tokens": 20613,
+            "cached_input_tokens": 19662,
+            "output_tokens": 159
+          },
+          "cumulative": {
+            "input_tokens": 40472,
+            "cached_input_tokens": 39324,
+            "output_tokens": 337
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 6060,
+          "last": {
+            "input_tokens": 22758,
+            "cached_input_tokens": 20610,
+            "output_tokens": 158
+          },
+          "cumulative": {
+            "input_tokens": 63230,
+            "cached_input_tokens": 59934,
+            "output_tokens": 495
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 6660,
+          "last": {
+            "input_tokens": 23362,
+            "cached_input_tokens": 22755,
+            "output_tokens": 136
+          },
+          "cumulative": {
+            "input_tokens": 86592,
+            "cached_input_tokens": 82689,
+            "output_tokens": 631
+          }
+        },
+        {
+          "phase": "report",
+          "ms": 5334,
+          "last": {
+            "input_tokens": 23559,
+            "cached_input_tokens": 23359,
+            "output_tokens": 125
+          },
+          "cumulative": {
+            "input_tokens": 110151,
+            "cached_input_tokens": 106048,
+            "output_tokens": 756
+          }
+        }
+      ],
+      "phases": {
+        "plan": null,
+        "locate": null,
+        "implement": null,
+        "test": null,
+        "review": null,
+        "repair": null,
+        "takeover": null,
+        "apply": null,
+        "retest": null,
+        "report": {
+          "ms": 5334,
+          "uncached_plus_output": 325,
+          "input_tokens": 23559,
+          "cached_input_tokens": 23359,
+          "output_tokens": 125
+        },
+        "unknown": {
+          "ms": 28129,
+          "uncached_plus_output": 4534,
+          "input_tokens": 86592,
+          "cached_input_tokens": 82689,
+          "output_tokens": 631
+        }
+      },
+      "sha256": "1e87f6194f82393839db5d0c459574f94b84365f0619db5c31dfd97f4f5b5514"
+    },
+    "delta_d": {
+      "interrupted": false,
+      "model": "gpt-6.3-astra",
+      "start": "2026-12-17T08:37:48.400Z",
+      "finish": "2026-12-17T08:38:50.284Z",
+      "total": {
+        "input_tokens": 175237,
+        "cached_input_tokens": 171292,
+        "output_tokens": 1705,
+        "seconds": 61.886,
+        "samples": 8,
+        "tool_calls": 7,
+        "uncached_input": 3945,
+        "uncached_plus_output": 5650,
+        "first_uncached_input": 125
+      },
+      "samples": [
+        {
+          "phase": "unknown",
+          "ms": 6253,
+          "last": {
+            "input_tokens": 19787,
+            "cached_input_tokens": 19662,
+            "output_tokens": 98
+          },
+          "cumulative": {
+            "input_tokens": 19787,
+            "cached_input_tokens": 19662,
+            "output_tokens": 98
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 4314,
+          "last": {
+            "input_tokens": 20207,
+            "cached_input_tokens": 19662,
+            "output_tokens": 34
+          },
+          "cumulative": {
+            "input_tokens": 39994,
+            "cached_input_tokens": 39324,
+            "output_tokens": 132
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 16833,
+          "last": {
+            "input_tokens": 21265,
+            "cached_input_tokens": 20204,
+            "output_tokens": 690
+          },
+          "cumulative": {
+            "input_tokens": 61259,
+            "cached_input_tokens": 59528,
+            "output_tokens": 822
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 4495,
+          "last": {
+            "input_tokens": 22122,
+            "cached_input_tokens": 21262,
+            "output_tokens": 94
+          },
+          "cumulative": {
+            "input_tokens": 83381,
+            "cached_input_tokens": 80790,
+            "output_tokens": 916
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 5717,
+          "last": {
+            "input_tokens": 22505,
+            "cached_input_tokens": 22119,
+            "output_tokens": 125
+          },
+          "cumulative": {
+            "input_tokens": 105886,
+            "cached_input_tokens": 102909,
+            "output_tokens": 1041
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 12471,
+          "last": {
+            "input_tokens": 22698,
+            "cached_input_tokens": 22502,
+            "output_tokens": 445
+          },
+          "cumulative": {
+            "input_tokens": 128584,
+            "cached_input_tokens": 125411,
+            "output_tokens": 1486
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 5381,
+          "last": {
+            "input_tokens": 23189,
+            "cached_input_tokens": 22695,
+            "output_tokens": 138
+          },
+          "cumulative": {
+            "input_tokens": 151773,
+            "cached_input_tokens": 148106,
+            "output_tokens": 1624
+          }
+        },
+        {
+          "phase": "report",
+          "ms": 6390,
+          "last": {
+            "input_tokens": 23464,
+            "cached_input_tokens": 23186,
+            "output_tokens": 81
+          },
+          "cumulative": {
+            "input_tokens": 175237,
+            "cached_input_tokens": 171292,
+            "output_tokens": 1705
+          }
+        }
+      ],
+      "phases": {
+        "plan": null,
+        "locate": null,
+        "implement": null,
+        "test": null,
+        "review": null,
+        "repair": null,
+        "takeover": null,
+        "apply": null,
+        "retest": null,
+        "report": {
+          "ms": 6390,
+          "uncached_plus_output": 359,
+          "input_tokens": 23464,
+          "cached_input_tokens": 23186,
+          "output_tokens": 81
+        },
+        "unknown": {
+          "ms": 55464,
+          "uncached_plus_output": 5291,
+          "input_tokens": 151773,
+          "cached_input_tokens": 148106,
+          "output_tokens": 1624
+        }
+      },
+      "sha256": "72af9d9d211f726f77351e60749dca8dc158c2013b941d1e4180460d8e97d9a4"
+    },
+    "delta_w": {
+      "interrupted": false,
+      "model": "gpt-6.3-astra",
+      "start": "2026-12-17T08:43:50.904Z",
+      "finish": "2026-12-17T08:47:02.019Z",
+      "total": {
+        "input_tokens": 158709,
+        "cached_input_tokens": 152187,
+        "output_tokens": 656,
+        "seconds": 191.117,
+        "samples": 7,
+        "tool_calls": 6,
+        "uncached_input": 6522,
+        "uncached_plus_output": 7178,
+        "first_uncached_input": 255
+      },
+      "samples": [
+        {
+          "phase": "unknown",
+          "ms": 7412,
+          "last": {
+            "input_tokens": 19917,
+            "cached_input_tokens": 19662,
+            "output_tokens": 131
+          },
+          "cumulative": {
+            "input_tokens": 19917,
+            "cached_input_tokens": 19662,
+            "output_tokens": 131
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 4761,
+          "last": {
+            "input_tokens": 20972,
+            "cached_input_tokens": 19662,
+            "output_tokens": 66
+          },
+          "cumulative": {
+            "input_tokens": 40889,
+            "cached_input_tokens": 39324,
+            "output_tokens": 197
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 34511,
+          "last": {
+            "input_tokens": 22001,
+            "cached_input_tokens": 20969,
+            "output_tokens": 81
+          },
+          "cumulative": {
+            "input_tokens": 62890,
+            "cached_input_tokens": 60293,
+            "output_tokens": 278
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 122924,
+          "last": {
+            "input_tokens": 22156,
+            "cached_input_tokens": 21998,
+            "output_tokens": 45
+          },
+          "cumulative": {
+            "input_tokens": 85046,
+            "cached_input_tokens": 82291,
+            "output_tokens": 323
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 10184,
+          "last": {
+            "input_tokens": 22258,
+            "cached_input_tokens": 22137,
+            "output_tokens": 79
+          },
+          "cumulative": {
+            "input_tokens": 107304,
+            "cached_input_tokens": 104428,
+            "output_tokens": 402
+          }
+        },
+        {
+          "phase": "unknown",
+          "ms": 6265,
+          "last": {
+            "input_tokens": 25520,
+            "cached_input_tokens": 22255,
+            "output_tokens": 125
+          },
+          "cumulative": {
+            "input_tokens": 132824,
+            "cached_input_tokens": 126683,
+            "output_tokens": 527
+          }
+        },
+        {
+          "phase": "report",
+          "ms": 5029,
+          "last": {
+            "input_tokens": 25885,
+            "cached_input_tokens": 25504,
+            "output_tokens": 129
+          },
+          "cumulative": {
+            "input_tokens": 158709,
+            "cached_input_tokens": 152187,
+            "output_tokens": 656
+          }
+        }
+      ],
+      "phases": {
+        "plan": null,
+        "locate": null,
+        "implement": null,
+        "test": null,
+        "review": null,
+        "repair": null,
+        "takeover": null,
+        "apply": null,
+        "retest": null,
+        "report": {
+          "ms": 5029,
+          "uncached_plus_output": 510,
+          "input_tokens": 25885,
+          "cached_input_tokens": 25504,
+          "output_tokens": 129
+        },
+        "unknown": {
+          "ms": 186057,
+          "uncached_plus_output": 6668,
+          "input_tokens": 132824,
+          "cached_input_tokens": 126683,
+          "output_tokens": 527
+        }
+      },
+      "sha256": "2ef5d74488d8654e734266f7e9888b50e6732f2db958fc058a29aaa6350d66d3"
+    }
+  },
+  "cases": {
+    "clock": {
+      "base": {
+        "brief.json": "35b427257ee3ef6b1ed41a4d7cdbf6d528ea1c9141218deed6699d8feb1016e5",
+        "verify.cmd": "d8a28ab6230a2b028fd1151033fad7d3165dc9542b926e004d09dc9f765033e2",
+        "private/gates.json": "bd82044bf26de727aa75adba114acc9d056728ba10397f62ec9037ff6a157461",
+        "private/oracle.py": "cb59774803a881ffc7e159f5f7412edca3730dde195f2d0256d983f80736783e",
+        "src/lean_counters.py": "8a97d1df2cbdeb27908009721b4499c7a9bbbc0d73d4694131e4742df587e0e2",
+        "tests/test_public.py": "2181234c8d4ae48caf74218dcef5b570b2f21718a3fc7c8001a2b1b2e985ce1d"
+      },
+      "brief": {
+        "goal": "Fix lean_counters.windows timestamp handling. For compact JSON token_count lines preserve current grouping, inclusive outer endpoints and existing counters. Interpret naive ISO datetime as UTC independent of system TZ. Accept offset-aware ISO datetimes and Z. Require a date and time, reject date-only ISO strings. Skip invalid timestamps including nonstrings or overflowing dates without discarding later valid rows. Keep interface, no new dependencies. Add unittest regressions.",
+        "sources": [
+          "src/lean_counters.py"
+        ],
+        "regression": "tests/test_public.py",
+        "test": "tests/test_new.py"
+      },
+      "cross": {
+        "base-d": {
+          "exit": 1,
+          "sha256": "fd22f92ef6d2a8af95a6ef38a39a128d2fbe0c713ab5e9b1951d29445451c9a0",
+          "summary": "FAILED (failures=2)"
+        },
+        "base-w": {
+          "exit": 1,
+          "sha256": "8eb2e8b009cab1e7846416586e07591ce69fb519cecbd9e10735e2495d3cbbe1",
+          "summary": "FAILED (failures=2, errors=1)"
+        },
+        "d-d": {
+          "exit": 0,
+          "sha256": "383a12fba9b5b327054a24ce7e5739569c4f0b6621facd981f2d6a4271063b3c",
+          "summary": "OK"
+        },
+        "d-w": {
+          "exit": 0,
+          "sha256": "46a59d823d772c3809446eba836399e2612ba33924b6c71abe8e15b736b8f4b7",
+          "summary": "OK"
+        },
+        "w-d": {
+          "exit": 1,
+          "sha256": "a673868cdac040e2a01abf462aa8fc8cad01d5dd95df47b4cf126b5253d7f5e0",
+          "summary": "FAILED (failures=1)"
+        },
+        "w-w": {
+          "exit": 0,
+          "sha256": "46a59d823d772c3809446eba836399e2612ba33924b6c71abe8e15b736b8f4b7",
+          "summary": "OK"
+        }
+      },
+      "meter": {
+        "run_id": "run-z_vx7y4q",
+        "status": "BLOCKED",
+        "accepted": false,
+        "handoff": {
+          "action": "INSPECT",
+          "phase": "verify",
+          "round": 0,
+          "ticket": "1312b31f34db4c41a381fda8575038a5",
+          "role": "complex",
+          "returned": true,
+          "consumed": 1,
+          "reserved": 0,
+          "limit": 2
+        },
+        "planning": {
+          "input_tokens": null,
+          "output_tokens": null,
+          "cost": null
+        },
+        "acceptance": {
+          "input_tokens": null,
+          "output_tokens": null,
+          "cost": null
+        },
+        "summary_tokens": null,
+        "attempts_complete": true,
+        "workers": [
+          {
+            "ticket": "1312b31f34db4c41a381fda8575038a5",
+            "route": "doubao/person-deepseek-v4-1-flash-261017",
+            "status": "ok",
+            "cli_ms": {
+              "created": 78,
+              "drained": 419985,
+              "exit_observed": 419985,
+              "first_assistant": 353766,
+              "first_event": 1891,
+              "first_tool": 353766,
+              "last_tool": 413375,
+              "result": 419969
+            },
+            "input_tokens": null,
+            "output_tokens": null,
+            "cost": null
+          }
+        ],
+        "worker_tokens": null,
+        "total_tokens": null,
+        "currency": null,
+        "total_cost": null,
+        "cost_per_success": null
+      },
+      "route": {
+        "available": 2,
+        "basis": "fallback",
+        "family": "test-output",
+        "fix_proof": "ASSERTION_TO_PASS",
+        "reason": "no comparable task",
+        "route": "SINGLE",
+        "samples": 0,
+        "scope": "py-one",
+        "selected": "SINGLE",
+        "selection": "manual",
+        "shadow": {
+          "reason": "independent Python gate unavailable",
+          "route": "DIRECT"
+        },
+        "stage": "candidate"
+      },
+      "attempts": [
+        {
+          "cli_ms": {
+            "created": 78,
+            "drained": 419985,
+            "exit_observed": 419985,
+            "first_assistant": 353766,
+            "first_event": 1891,
+            "first_tool": 353766,
+            "last_tool": 413375,
+            "result": 419969
+          },
+          "input_sha256": "01efd736db3ec369de88b8d6d7ff98ecd58844aa5991ce1ca006e7952fb75486",
+          "lane": "doubao-native-single",
+          "prompt_chars": 1308,
+          "queue_seconds": 0.0,
+          "request_sha256": "eb116d4dba3a2c99c233f39bcb6e6c34ec5e2a385c7fd1e3f1f58c7179f6df19",
+          "role": "complex",
+          "round": 0,
+          "route": "doubao/person-deepseek-v4-1-flash-261017",
+          "seconds": 420.0,
+          "status": "ok",
+          "ticket": "1312b31f34db4c41a381fda8575038a5",
+          "tools": {
+            "Edit": 5,
+            "Glob": 1,
+            "Read": 2,
+            "Write": 1
+          }
+        }
+      ],
+      "candidate": {
+        "src/lean_counters.py": "3f3d716cf0c5db1c21a184998f710072b8f58e596e1f29cff53f938477b9006b",
+        "tests/test_new.py": "9ea604fa39f84c23a29b5dd5e6b2daa2f87df82ca48e5ef1285070d4a7cb7b3c"
+      },
+      "summary": {
+        "attempts": 1,
+        "failures": [],
+        "final_review": "REQUIRED",
+        "folder": "C:\\Users\\Song\\.agenthub-lean\\run-z_vx7y4q",
+        "planner": "current_chat",
+        "reason": "'bool' object is not iterable",
+        "remaining": 1,
+        "seconds": 420.5,
+        "status": "BLOCKED"
+      },
+      "apply": [],
+      "artifacts": {
+        "attempts.json": "850b74fb882da4281e92fa022705c5f0c4b27c0db0efd7f7ca926a68a8dc844d",
+        "budget.json": "57c28b9153edc91ae4cb148c35ab7e1ad3fa01ad745592d469b53f8f337701f9",
+        "delivery.json": "c7eff80b4867863e07087c7a3c29ca57150dcd4e7b31606909e5e194fcacfc5d",
+        "native.json": "5ab6ef0432bc7bf2228c05ae0845ccff190efbe26641467905f99b724510845e",
+        "request.json": "c5fbe1ef699a935d8de3875d4a68ac6ece5bb428086272c83a6f80203d9e5e22",
+        "return-0.json": "f458c7af76e6ee134afc58db137ec82ceea33178abaff92380353e3321f98c7c",
+        "summary.json": "2f6cee8501658bf76daa0ea3724b0a0cff565cc4a31f59189f04c11e47574020",
+        "verify-0.json": "26c3620d3c22faa9a7ecb25334a1e4298596d8017b34581f38350ceeaa76d92b",
+        "verify-baseline-0.json": "951378b5aacdf730e3d31d8f95958aaff80b9875638bd73f41dd86374abdf8b6",
+        "worker-0.json": "665d52c4d38f736c9cfc4b8c513ab0b1d0bc8c5c442dd564b855536653661f95"
+      }
+    },
+    "delta": {
+      "base": {
+        "brief.json": "c44c58506c552a4c9f05498c6792feee0bc0b56afc5d206c4bc08ea5ae93f35d",
+        "verify.cmd": "d8a28ab6230a2b028fd1151033fad7d3165dc9542b926e004d09dc9f765033e2",
+        "private/gates.json": "9f745064f76c8d27570be9ef2f86c9aeb1ab63a86846c67977d8e89265e9ff8e",
+        "private/oracle.py": "b0ff8a1368bd8f366c655b838fd0a1b79d48f4cb583bdbcfc6f3a2f62a4d048f",
+        "src/lean_result.py": "a23661516c5cb86edc97edf93501446573b49b8aa79b493964ee43a133229d26",
+        "tests/test_public.py": "22eb34cecf3d1280a133895c9261bdcbb187705c5fb8784e49f9665c45dd5dae"
+      },
+      "brief": {
+        "goal": "Fix lean_result.turn_delta for cross-session usage. Preserve return shape, support JSON whitespace and arbitrary key order. Baseline = last counter before latest task_started. Return None when baseline or later observation absent. Any malformed total (including bool, negative, missing key or cached > input), missing/empty nonstring timestamp on token_count, or cumulative decrease in any counter invalidates current turn even if later samples recover. A subsequent task_started starts fresh with most recent valid observation, unless latest observation malformed then no baseline. Ignore unrelated events, invalid JSON and non-object JSON. Accept identical repeats, require cached delta <= input delta. Add unittest regressions. Do not change other functions.",
+        "sources": [
+          "src/lean_result.py"
+        ],
+        "regression": "tests/test_public.py",
+        "test": "tests/test_new.py"
+      },
+      "cross": {
+        "base-d": {
+          "exit": 1,
+          "sha256": "041ac8d7cea699eaeb934f2d9bdf131bc6b9221ee1c1343489f05248f66c21dc",
+          "summary": "FAILED (failures=13)"
+        },
+        "base-w": {
+          "exit": 1,
+          "sha256": "1291644ec1d852a1e73d8d6b2b4b546b60d1f2f69048d0b43303e89b43f04da1",
+          "summary": "FAILED (failures=19)"
+        },
+        "base-bytes": {
+          "exit": 1,
+          "sha256": "aa45e3df7c51a8ac87d1fd9b000aefb549014a04b9745a032df796348faec817",
+          "summary": "FAILED (failures=12)"
+        },
+        "d-d": {
+          "exit": 0,
+          "sha256": "4a203f958ef9d765ff1f89816631e1bdf553b4acf1d56449f1d10ad92bb46ff3",
+          "summary": "OK"
+        },
+        "d-w": {
+          "exit": 0,
+          "sha256": "7fa2c3f39772ba088198b95aa567e627f67c3902377d56005c27e26c62e660a9",
+          "summary": "OK"
+        },
+        "d-bytes": {
+          "exit": 0,
+          "sha256": "7fa2c3f39772ba088198b95aa567e627f67c3902377d56005c27e26c62e660a9",
+          "summary": "OK"
+        },
+        "w-d": {
+          "exit": 0,
+          "sha256": "4a203f958ef9d765ff1f89816631e1bdf553b4acf1d56449f1d10ad92bb46ff3",
+          "summary": "OK"
+        },
+        "w-w": {
+          "exit": 0,
+          "sha256": "7fa2c3f39772ba088198b95aa567e627f67c3902377d56005c27e26c62e660a9",
+          "summary": "OK"
+        },
+        "w-bytes": {
+          "exit": 0,
+          "sha256": "7fa2c3f39772ba088198b95aa567e627f67c3902377d56005c27e26c62e660a9",
+          "summary": "OK"
+        }
+      },
+      "meter": {
+        "run_id": "run-npn9n8vr",
+        "status": "CHECK_EXIT_ZERO",
+        "accepted": null,
+        "handoff": {
+          "action": "CHECK_DELIVERY_AND_REVIEW",
+          "phase": "verify",
+          "round": 1,
+          "ticket": "de3732fa430b4a8781931d8524a59fca",
+          "role": "complex",
+          "returned": true,
+          "consumed": 2,
+          "reserved": 0,
+          "limit": 2
+        },
+        "planning": {
+          "input_tokens": null,
+          "output_tokens": null,
+          "cost": null
+        },
+        "acceptance": {
+          "input_tokens": null,
+          "output_tokens": null,
+          "cost": null
+        },
+        "summary_tokens": null,
+        "attempts_complete": true,
+        "workers": [
+          {
+            "ticket": "2fb9f077c6594920b3b574406cf7934f",
+            "route": "doubao/person-deepseek-v4-1-flash-261017",
+            "status": "ok",
+            "cli_ms": {
+              "created": 31,
+              "drained": 126218,
+              "exit_observed": 126218,
+              "first_assistant": 33703,
+              "first_event": 2718,
+              "first_tool": 33703,
+              "last_tool": 117218,
+              "result": 126203
+            },
+            "input_tokens": null,
+            "output_tokens": null,
+            "cost": null
+          },
+          {
+            "ticket": "de3732fa430b4a8781931d8524a59fca",
+            "route": "doubao/person-deepseek-v4-1-flash-261017",
+            "status": "ok",
+            "cli_ms": {
+              "created": 32,
+              "drained": 33782,
+              "exit_observed": 33782,
+              "first_assistant": 3922,
+              "first_event": 1094,
+              "first_tool": 3922,
+              "last_tool": 30219,
+              "result": 33766
+            },
+            "input_tokens": null,
+            "output_tokens": null,
+            "cost": null
+          }
+        ],
+        "worker_tokens": null,
+        "total_tokens": null,
+        "currency": null,
+        "total_cost": null,
+        "cost_per_success": null
+      },
+      "route": {
+        "available": 2,
+        "basis": "fallback",
+        "family": "test-output",
+        "fix_proof": "ASSERTION_TO_PASS",
+        "reason": "no comparable task",
+        "route": "SINGLE",
+        "samples": 0,
+        "scope": "py-one",
+        "selected": "SINGLE",
+        "selection": "manual",
+        "shadow": {
+          "reason": "no additional signal",
+          "route": "SINGLE"
+        },
+        "stage": "candidate"
+      },
+      "attempts": [
+        {
+          "cli_ms": {
+            "created": 31,
+            "drained": 126218,
+            "exit_observed": 126218,
+            "first_assistant": 33703,
+            "first_event": 2718,
+            "first_tool": 33703,
+            "last_tool": 117218,
+            "result": 126203
+          },
+          "input_sha256": "560bed9296e12aeb90c762717afb2a3932373363847484f977a240e03987c94a",
+          "lane": "doubao-native-single",
+          "prompt_chars": 1599,
+          "queue_seconds": 0.0,
+          "request_sha256": "5f42cee0c644d7f89ade07c31e54f4f407309afa84bdfb5394aaee7cebbbcff1",
+          "role": "complex",
+          "round": 0,
+          "route": "doubao/person-deepseek-v4-1-flash-261017",
+          "seconds": 126.25,
+          "status": "ok",
+          "ticket": "2fb9f077c6594920b3b574406cf7934f",
+          "tools": {
+            "Edit": 1,
+            "Glob": 1,
+            "Read": 2,
+            "Write": 1
+          }
+        },
+        {
+          "cli_ms": {
+            "created": 32,
+            "drained": 33782,
+            "exit_observed": 33782,
+            "first_assistant": 3922,
+            "first_event": 1094,
+            "first_tool": 3922,
+            "last_tool": 30219,
+            "result": 33766
+          },
+          "input_sha256": "ec3e0de8db20ef1a947bffd0a02a4134a1ad574fcee8a79d06d71c88f246c6bb",
+          "lane": "doubao-native-single",
+          "prompt_chars": 1788,
+          "queue_seconds": 0.0,
+          "request_sha256": "5f42cee0c644d7f89ade07c31e54f4f407309afa84bdfb5394aaee7cebbbcff1",
+          "role": "complex",
+          "round": 1,
+          "route": "doubao/person-deepseek-v4-1-flash-261017",
+          "seconds": 33.8,
+          "status": "ok",
+          "ticket": "de3732fa430b4a8781931d8524a59fca",
+          "tools": {
+            "Edit": 5,
+            "Read": 3,
+            "Write": 1
+          }
+        }
+      ],
+      "candidate": {
+        "src/lean_result.py": "d26098bff8293b4e70d260f55538db0a180c9e7ffc01661b99e67a18f77f1905",
+        "tests/test_new.py": "4f638af1aec725b0ce9762a80d878e242141d9441a661b0f5ab4e26a96a896d7"
+      },
+      "summary": {
+        "attempts": 2,
+        "failures": [],
+        "final_review": "REQUIRED",
+        "folder": "C:\\Users\\Song\\.agenthub-lean\\run-npn9n8vr",
+        "outputs": [
+          "src/lean_result.py",
+          "tests/test_new.py"
+        ],
+        "planner": "current_chat",
+        "remaining": 0,
+        "repairs": 1,
+        "reviewed": false,
+        "seconds": 161.81,
+        "status": "CHECK_EXIT_ZERO"
+      },
+      "apply": [
+        {
+          "check": {
+            "errors": 0,
+            "exit_code": 0,
+            "failures": 0,
+            "log": "C:\\Users\\Song\\.agenthub-lean\\check-5b_pkv0m.log",
+            "seconds": 0.17,
+            "sha256": "72d81d7267291f77f96b52fab4b70a652d9051dcc912d781978829581b031b1b",
+            "skipped": 0,
+            "status": "PASS",
+            "tests": 11
+          },
+          "command_sha256": "7bcb52cf454fd68d7dbc800d773911cee6223b2f95d92286f7ae22941773e05b",
+          "files": [
+            "src/lean_result.py",
+            "tests/test_new.py"
+          ],
+          "review_id": "9c0f6f74729b4ba4ac3e",
+          "run": "run-npn9n8vr",
+          "status": "APPLIED"
+        }
+      ],
+      "artifacts": {
+        "apply-6c4504af86ae8488.json": "d8c6aec6b9c89038908d41c02421b1d5786fa4695dd222ca2fec1c04b375492b",
+        "attempts.json": "d8dfa37b70ee0ede08ebe4284e2e5a67f5ca2ed3b9afe023306c52dc297c82ff",
+        "budget.json": "5026cf53b144cf67ce9607f50877aefaf4ce8f63b4e47112eda5dce8aeef7ea0",
+        "delivery.json": "b9cf2a7ffe0e5ac00bb5c6884b3cc81b5c745b0b973da321ae9e3e51eba2eddd",
+        "module-evidence.json": "508ca66ae93ae078697023ae1f33199462edd7dc9918d0f7015b2bfd084c60c6",
+        "native.json": "3af02726cc4a9b94bf56cb5cfa560da40212b2dc11088dd892009d376d28883b",
+        "progress-0.json": "83e8c04d382a44f859599f0ffef14b8be630a5f7cce13d897219d1aca953b8fe",
+        "progress-1.json": "34c6678cf7c755b345a1f84e4115debd7e26d2c7764566840bd3b8390ebf32a1",
+        "request.json": "89d422bf95a2d90b34e9d05857076684a70e89967e8b4b6dca0a13ebdee093ec",
+        "return-0.json": "ac1d6f18a8da81d4f8a8c2bdf357429402afb5ca77de5135d876978bca3a5abe",
+        "return-1.json": "8984f3a56aa7371145cb2b36ef71dca6cc73e35769a164eecb3a87c6c393a5cc",
+        "summary.json": "b004871dc518ea7e31cfa9e88f48f1880678e015daeb6b2885277ffaa810d951",
+        "verify-0.json": "07400c4b79c50dbcaffc1d5c57ef538d53c8c701723e8f213143ea7ef3ac032d",
+        "verify-1.json": "75b5932251b70c1b9a89f40e1437ef91cc8adfb43693db7df859aae41565eac5",
+        "verify-baseline-0.json": "ac804e38d26d5b97463fe5bd27dc4f64657718a14a439f16ad51d905c0743363",
+        "verify-baseline-1.json": "94c875d82a149c61dce417e113360b0c1164cb5e8bd77afdf48f095b8d326fe3",
+        "verify-project-1-delta.json": "0e05c28c08d53367a4c8ba65485a76ee57b066baf3fe46396708f1a56fd8b141",
+        "worker-0.json": "b7f19062ce8a5916e8d4de7ae6ed7b4d92ce235040c9c66bfcf7955a403d1403",
+        "worker-1.json": "66dabff5a888f87c89d087c3b15c8c19d84a7508de7f57faef042995bea958fb"
+      }
+    }
+  }
+}
