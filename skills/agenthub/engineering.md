@@ -2,7 +2,7 @@ C11 复用 submit 简报，headers、sources 可含待新建路径，context 中
 
 路径未知时，简报只写 goal 和可选 path，用 --focus 离线搜 Git 跟踪的 src、include、tests。LOCAL_ONLY 不会派单。draft 是候选，检查范围、依赖和回归后另存。大文件可定位，普通 submit 的大小限制保持。进阶 job.json、角色与巡检见 docs/lean-submit-reference.md。
 
-Python 新证明 matched_failures 核对旧版失败项在新版逐项通过，包括参数化子测试。仅证明用例身份和执行状态，仍要读断言。focused 保留生产差异和关键断言，full 加看完整补丁。历史记录无标记仍按原要求终审。
+Python 新证明 matched_failures 核对旧版失败项在新版逐项通过，包括参数化子测试。仅证明用例身份和执行状态，仍要读断言。focused 保留生产差异和关键断言，full 必审完整补丁。若含 review_tail，production 与 review_tail 顺序拼接就是完整 review.patch，直接读两段。否则从运行目录读取 review.patch。历史记录无标记仍按原要求终审。
 
 修复可在原接口上复现的旧行为时，Python unittest 或 C++17 SINGLE 优先加 --prove-fix。自动分流 DIRECT 由当前模型本地验证，勿强制改派。Worker 写反例，控制器用相同新增测试重跑原实现。回执 fix_proof=ASSERTION_TO_PASS 表示原版触发断言且候选通过，仍要终审契约。C++ 使用 EV_ASSERT_*，或失败时输出 [FAIL] tests/文件.cpp:行号 expected 预期 并返回 1。不能用编译失败、崩溃、超时或新增接口缺失替代断言。测试无法区分时仅在原预算内返工，控制器冻结生产代码。SINGLE 仍由主模型终审。原生豆包两路共享，满时本地有界等待，无需盯进度。C++ 的 context 可指定只读 src/*.cpp。
 

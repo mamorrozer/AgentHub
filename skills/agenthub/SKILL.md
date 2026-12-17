@@ -5,7 +5,7 @@ description: 当前聊天主导工程开发、调试、测试、压缩长日志�
 
 # AgentHub
 
-主模型定目标、关键方案、接口与终审。Worker 负责实现、设计测试、编译和返工。控制器验收。只问影响决策的问题，极小改动直接做。仅发送获准的必要文件，禁发整仓、私密数据或原始日志。副本无 OS 隔离。受管任务走原 MCP，遵守授权、指定模型和预算。Worker 禁止转派。
+主模型定目标、关键方案、接口与终审。Worker 负责实现、设计测试、编译和返工。控制器验收。小改直接做。仅发送获准的必要文件，禁发整仓、私密数据或原始日志。副本无 OS 隔离。受管任务走原 MCP，遵守授权、指定模型和预算。Worker 禁止转派。
 
 C11、C++17、Python unittest 在目标根写 brief.json，test 须新建。Python 仅写 .py，省略 headers。
 
@@ -13,6 +13,6 @@ C11、C++17、Python unittest 在目标根写 brief.json，test 须新建。Pyth
 
     AH.cmd submit brief.json --strategy "关键方案" --wait
 
-默认豆包 DS Flash。路径未知时只写 goal，加 --focus 函数名 离线定位，重名可填 path。核准建议路径后写完整简报。已有行为修复优先在 submit 加 --focus 函数名 离线预览局部和旧测试索引，避免整读。DIRECT 自己做。派单换成 --expect 回执snapshot，保留原参数。Python/C++ SINGLE 修复加 --prove-fix。C++ 获准发送依赖头加 --local-headers。独立复核 independent=true（C/C++）。--ctest 注册、--gates 验收见 engineering.md。
+默认豆包 DS Flash。路径未知时只写 goal，加 --focus 函数名 离线定位，重名可填 path。核准建议路径后写完整简报。修复优先用 --focus 函数名 预览局部及旧测试索引。DIRECT 自己做。派单换成 --expect 回执snapshot，保留原参数。Python/C++ SINGLE 修复加 --prove-fix。C++ 获准发送依赖头加 --local-headers。独立复核 independent=true（C/C++）。--ctest 注册、--gates 验收见 engineering.md。
 
-提交一次，后台保留 --wait，勿轮询。终审生产差异和 test_review，review_scope=full 或证据不足必看 ~/.agenthub-lean/run-编号/review.patch。获准且通过后在目标根用 AH.cmd apply run-编号 --reviewed 回执review_id -- 可信测试命令 应用复测。中断 AH.cmd --resume run-编号，不重开或加预算。仅上报重大歧义、方案变化、预算不足、无法解决或不可逆决策。AH.cmd check 程序 参数 压缩日志。管理模型先 AH.cmd workers list。
+提交一次，后台保留 --wait，勿轮询。终审生产差异和 test_review，full 须读完整 review.patch，有 review_tail 时即 production 拼 review_tail，否则读 ~/.agenthub-lean/run-编号/review.patch。证据不足展开核查。获准且通过后在目标根用 AH.cmd apply run-编号 --reviewed 回执review_id -- 可信测试命令 应用复测。中断 AH.cmd --resume run-编号，不重开或加预算。上报重大歧义、方案变化、预算不足、阻断或不可逆决策。AH.cmd check 程序 参数 压缩日志。管理模型先 AH.cmd workers list。

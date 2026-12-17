@@ -31,7 +31,7 @@ C11 的 independent 任务可按需加入 `"advisor":"cn-deepseek"`。该角色�
 
 ## 终审及恢复
 
-核对生产差异、失效断言及新增测试。新 Python 修复证明给出 matched_failures，要求旧版失败的测试和参数化子测试在候选上唯一匹配且实际成功。同一用例内部的条件分支仍需检查。review_scope 为 focused 时回执保留全部生产差异和关键断言。full、缺失证据或疑点需展开 review.patch。以上提示均不授权合入。
+核对生产差异、失效断言及新增测试。新 Python 修复证明给出 matched_failures，要求旧版失败的测试和参数化子测试在候选上唯一匹配且实际成功。同一用例内部的条件分支仍需检查。review_scope 为 focused 时回执保留全部生产差异和关键断言。full、缺失证据或疑点需展开 review.patch。短 C++ 修复若回执带 review_tail，production 与 review_tail 顺序拼接即完整 review.patch，须审完两段，无需再次读盘。缺字段、超长或顺序不符则按原流程查阅全文。以上提示均不授权合入。
 
     AH.cmd apply <run>
     AH.cmd apply <run> --reviewed <review_id> -- <可信项目测试命令>
