@@ -1,0 +1,294 @@
+{
+  "runtime": "4766d63",
+  "snapshot": "sha256:c73f5afb63f3cd533be66a749a3df2a12dc430e356ecbfd2ced5428bf8e37fa9",
+  "report_sha256": "8711764d1bfe8c1ccb49e31a5c5e6daab39497df57a06f6a85eb4c74707f66dd",
+  "outcome": "PASS",
+  "commands": [
+    {
+      "label": "doctor",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "doctor_passed": 5,
+        "warnings": 1
+      },
+      "log_sha256": "690140a7594f4a3bbfa8beaf469d09f35a3237c1683d5aa12c9c8dad5d88d853",
+      "duration_ms": 3797
+    },
+    {
+      "label": "focused",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "run": 50,
+        "pass": 50,
+        "ok": true,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "expected failures": 0,
+        "unexpected successes": 0
+      },
+      "log_sha256": "9572332584a6e9bf56ec18dcfdaf55043f4e73d91884041da815c417ca4bfe1b",
+      "duration_ms": 10360
+    },
+    {
+      "label": "key_subset",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "run": 38,
+        "pass": 38,
+        "ok": true,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "expected failures": 0,
+        "unexpected successes": 0
+      },
+      "log_sha256": "6f7e757d8e409ab0f21d9a91c4539c2d3b030549c6a81f8668d4226871f3d089",
+      "duration_ms": 4203
+    },
+    {
+      "label": "full_unit",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "run": 1833,
+        "pass": 1827,
+        "ok": true,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 6,
+        "expected failures": 0,
+        "unexpected successes": 0
+      },
+      "log_sha256": "298261989f1b3702f2b571893c57482591621ed91b24ae75fc603ee0c1f76c59",
+      "duration_ms": 587500
+    },
+    {
+      "label": "clients",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "run": 131,
+        "pass": 131,
+        "ok": true,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "expected failures": 0,
+        "unexpected successes": 0
+      },
+      "log_sha256": "84a361da6911e83c5b0eb6a166bb9e8eb5bb8220a007308ddc8da44c876a407a",
+      "duration_ms": 8094
+    },
+    {
+      "label": "antigravity",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "run": 21,
+        "pass": 21,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "log_sha256": "f97e8b8ffa476516c2e84a0318c9ceaf0290833f1741017d327134ffc8be55dd",
+      "duration_ms": 1859
+    },
+    {
+      "label": "af05_recovery",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "run": 22,
+        "pass": 22,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "basis": "suite JSON summary",
+        "ok": true
+      },
+      "log_sha256": "4836327083c718b4f3b3e88b92a2c4c817dd0564a01d2aba1670198ab2d06e48",
+      "duration_ms": 29719
+    },
+    {
+      "label": "af05_integration",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "run": 10,
+        "pass": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "basis": "suite JSON summary",
+        "ok": true
+      },
+      "log_sha256": "23d1a77cecac2cd225ff76ce4bd8c47393544567af606c6dd27b52cccba21b35",
+      "duration_ms": 11297
+    },
+    {
+      "label": "af05_bypass",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "run": 10,
+        "pass": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "basis": "suite JSON summary",
+        "ok": true
+      },
+      "log_sha256": "1e63888f696e258e0a78fe45de58c1a240b12253628e3aee5a95c289d8ee69a0",
+      "duration_ms": 10844
+    },
+    {
+      "label": "ui_time",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "tests": 2,
+        "pass": 2,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "log_sha256": "eb70cb9b2fb4f06b8dcead3aa416f8da6f6e67580baad546a8bd10b6f7d60705",
+      "duration_ms": 218
+    },
+    {
+      "label": "ui_lifecycle",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "log_sha256": "d66f1f568da910d7f53349c0450cdcd57f746b28f0215d817885e0f0f60feb0c",
+      "duration_ms": 203
+    },
+    {
+      "label": "browser_probe_contract",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "log_sha256": "13d7146688cd094e974064de51550ccfc5b8cc5e75e48b92877d51e8142286c5",
+      "duration_ms": 203
+    },
+    {
+      "label": "panel_browser",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "log_sha256": "6bc8d4b445ef2cdd1ba0e1ce8142a19933a7b01b8b5e8b89ee21b76a79b3f801",
+      "duration_ms": 7516
+    },
+    {
+      "label": "local_bridge",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "tests": 45,
+        "pass": 45,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "log_sha256": "57b8f5ad90d75127bcccf387f63d703d57994baad3b54b9b23ad7091a94b3e50",
+      "duration_ms": 2140
+    },
+    {
+      "label": "unified_tools",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "tests": 15,
+        "pass": 15,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "log_sha256": "990f9665a1e877923e96ba34456f618e3d8546e5b55a860348f4197bc0718c04",
+      "duration_ms": 26235
+    },
+    {
+      "label": "browser_adapter",
+      "outcome": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "reported": true,
+        "tests": 23,
+        "pass": 23,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "log_sha256": "8ef27bc20f5936d0fa86cc004004170bb7cd703606b30cc0a529900ff7de968c",
+      "duration_ms": 14156
+    }
+  ],
+  "checked_sources": {
+    "src/agenthub_orchestration/lean.py": "c9f2d3be441fcdbdbc422850d99725d57cf99076150af75ae0bcdfc7b252cc1c",
+    "src/agenthub_orchestration/lean_apply.py": "eaf05143241cccf4b3744c02492fbb60970550b33d15ed1a7ec3bc3c016f6ec5",
+    "src/agenthub_orchestration/lean_economy.py": "78a810840b086f445164ca95b1f5f4e4fb965722d40f3132e662201b4d58fb50",
+    "src/agenthub_orchestration/lean_focus.py": "8e5c2b758ff3a7e04add4326765088cb31767edd5e624abda7881e3a3d3bbaca",
+    "src/agenthub_orchestration/lean_mixed.py": "15508619acacae91cfff1e4ce269ed0f739c11f2a5ab0091f33b19a71eb782f7",
+    "src/agenthub_orchestration/lean_native.py": "e7ea4585bd2cad603ea789d561c9266577119f09d4fef36eae3871a4d98091f3",
+    "src/agenthub_orchestration/lean_schedule.py": "203d5ddf148a335868a35be5ac5ac3a36c370082d45850bbdb479e814881bcc4",
+    "src/agenthub_orchestration/lean_scope.py": "c2dae1cd55063bba89b8172e41f01b1c5939d044d31d8f4506a8e1041e24c5b2",
+    "src/agenthub_orchestration/lean_submit.py": "ded2970eceeba28c05904b30c6a767e4bee1c5a77b7a93712e8d5d4e7bb30d56",
+    "tests/test_lean_advisor.py": "98698354936c63266eb7e1afc2e8c934f3a01913e89b666ff6acf6e287fb66b7",
+    "tests/test_lean_health.py": "a41da4a76b3704ffdad11205efc5e1dfd3c0d642772ecb19fd47e008179e0c16",
+    "tests/test_lean_native.py": "3d3d196b7e865343d01b5f25776ecd47547be27bfd72b2da0e44b503ed31205e",
+    "tests/test_lean_native_lease.py": "b1a3ec62b651dcba0242db8c93747bf519088a7eb1d611de8e2f5ac45fa680c8",
+    "tests/test_lean_route_evidence.py": "87470dc948882977db661e99bdd54ac682b4234c0e3368cee9c6778b10db026f",
+    "tests/test_lean_scoped.py": "7d3671f994a5d887c66be508562a580273215c9d6d656c816d7db4374bd07d70",
+    "tests/test_lean_trials.py": "181c17065119f303895349400e081353b7860dc8bc1dcf7f4b92d3086187aefc"
+  },
+  "additional_logs": {
+    "recheck.log": "7beebbcb8f736f7a0b1815b99e4ddb039d2fa0fd54fc1a25d9318b972bf08b6c",
+    "lean-final.log": "f22749b4f8939fd57cc71b9cbab6634bd302377b5a21dff4e5ad0e02c41e6ffd",
+    "verify-complete.json": "9fec06da91b464f1020e39a27287dfce8e443cf670cdf5752119b35aae9b6ef2",
+    "replay.log": "d0a31b8df61074505c2531c2d8f7eb16aada385f4f93ca329303df73442c648c"
+  }
+}
