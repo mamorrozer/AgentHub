@@ -38,6 +38,7 @@ def compare(root, raw):
 
 
 if __name__=="__main__":
-    rows=list(compare(Path(sys.argv[1]).resolve(),json.loads(Path(sys.argv[2]).read_bytes())))
+    raw=json.loads(Path(sys.argv[2]).read_bytes())
+    rows=list(compare(Path(sys.argv[1]).resolve(),raw))
     print(json.dumps(rows,indent=2))
-    sys.exit(int(len(rows)!=12 or any(row["code"] for row in rows)))
+    sys.exit(int(len(rows)!=(16 if raw["schema"]=="r19-paired-extended-1" else 12) or any(row["code"] for row in rows)))

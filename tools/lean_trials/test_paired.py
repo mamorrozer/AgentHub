@@ -34,3 +34,14 @@ class Paired(unittest.TestCase):
                 change(data["rows"])
                 with self.assertRaises(ValueError):
                     summarize(data)
+
+    def test_extension_requires_both_new_cases_and_independent_sessions(self):
+        data=copy.deepcopy(self.data)
+        data["schema"]="r19-paired-extended-1"
+        with self.assertRaises(ValueError):
+            summarize(data)
+        for name in ("nms","ipv6"):
+            data["cases"][name]=dict(data["cases"]["box"],oracle=name)
+            data["rows"][name]=copy.deepcopy(data["rows"]["box"])
+        with self.assertRaisesRegex(ValueError,"duplicate session"):
+            summarize(data)

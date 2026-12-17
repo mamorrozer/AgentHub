@@ -48,8 +48,13 @@ def total(arm):
 
 def summarize(data):
     cases, rows = data["cases"], data["rows"]
-    if (data["schema"]!="r19-paired-1" or set(cases)!=set(rows) or len(rows)!=6
-            or len({c["oracle"] for c in cases.values()})!=6):
+    extended = data["schema"] == "r19-paired-extended-1"
+    original = {"counter", "focus", "pair", "uri", "box", "iou"}
+    extra = {"ipv6", "nms"}
+    size = 8 if extended else 6
+    if ((not extended and data["schema"]!="r19-paired-1") or set(cases)!=set(rows)
+            or len(rows)!=size or len({c["oracle"] for c in cases.values()})!=size
+            or (extended and set(rows)!=original | extra)):
         raise ValueError("incomplete or duplicate batch")
     totals, results, archives, runs = [], {}, set(), set()
     for name, case in cases.items():
@@ -92,12 +97,28 @@ def summarize(data):
                              automatic=delegated["route"]["selection"]=="auto",
                              adjusted=list(normalized_pair(d,w)),**compare(d,w))
         totals.append(dict(direct=d,delegated=w,accepted=all(success)))
-    if len(archives)<12 or len(runs)!=6:
+    if len(archives)<2*size or len(runs)!=size:
         raise ValueError("duplicate session or run")
     complete = [r for n,r in zip(results,totals) if not results[n]["lower_bound"]]
     clean = [r for n,r in zip(results,totals) if not results[n]["rollback"] and not results[n]["lower_bound"]]
     ordinary = [r for n,r in zip(results,totals) if n!="uri" and not results[n]["lower_bound"]]
     no_restart=[r for n,r in zip(results,totals) if all(len(arm["segments"])==1 for arm in rows[n].values())]
+    if extended:
+        groups = {}
+        for label, names in (("original",original),("large",extra),("all",original | extra)):
+            subset = [item for name,item in zip(results, totals) if name in names]
+            for item in subset:
+                for arm in ("direct","delegated"):
+                    first = item[arm]["first_uncached_input"]
+                    if type(first) is not int or not 0 <= first <= item[arm]["uncached_input"]:
+                        raise ValueError("missing or invalid initial input")
+            groups[label] = paired_cost(subset)
+            # Sensitivity only. Remove initial input entirely, retaining planning output.
+            for arm in ("direct","delegated"):
+                groups[label][arm]["after_initial_input"] = sum(
+                    item[arm]["uncached_plus_output"] - item[arm]["first_uncached_input"]
+                    for item in subset)
+        return dict(results=results,groups=groups)
     return dict(results=results,without_restart=paired_cost(no_restart),observed=paired_cost(totals),complete=paired_cost(complete),
                 without_fixture_error=paired_cost(ordinary),without_rollback=paired_cost(clean),
                 seconds={k:round(sum(r[k]["seconds"] for r in totals),3) for k in ("direct","delegated")})

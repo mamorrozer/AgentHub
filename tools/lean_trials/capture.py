@@ -94,7 +94,8 @@ def gather(root, sessions, prefix=""):
             row.update(route=job["economy"],limit=req["limit"],worker=totals,handoffs=handoffs,
                        candidate=candidate,receipt={k:report.get(k) for k in
                         ("status","review_id","sum_seconds","repairs","attempts","fix_proof","review_scope")})
-    return dict(schema="r19-paired-1",cases=cases,rows=rows)
+    schema = "r19-paired-extended-1" if prefix=="c_" else "r19-paired-1"
+    return dict(schema=schema,cases=cases,rows=rows)
 
 
 if __name__=="__main__":
