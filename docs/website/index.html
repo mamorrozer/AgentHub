@@ -38,7 +38,7 @@
         <path d="M16 2.8v9.4m0 0 11.4 6.6M16 12.2 4.6 18.8M16 12.2v17" fill="none" stroke="url(#cubeStroke)" stroke-width="1.2" stroke-linejoin="round" opacity=".75"/>
       </svg>
       <span class="brand-name">AgentHub</span>
-      <span class="brand-tag">v<span data-status="version.display">0.6.1-preview</span></span>
+      <span class="brand-tag" data-status="release.latest_published">0.4.0-preview</span>
     </a>
 
     <nav class="nav" id="primaryNav" data-i18n-attr="aria-label:a11y.nav" aria-label="主导航">
@@ -86,8 +86,8 @@
         <p class="hero-sub" data-i18n="hero.sub">先跑本地检查。需要模型时，再按任务授权派单，回看差异、测试和产物。</p>
 
         <div class="hero-actions">
-          <a class="btn btn-primary" href="https://github.com/mamorrozer/AgentHub#readme" target="_blank" rel="noopener" data-i18n="hero.ctaRepo">
-            查看 GitHub 仓库
+          <a class="btn btn-primary" href="https://github.com/mamorrozer/AgentHub/releases" target="_blank" rel="noopener" data-i18n="hero.ctaRepo">
+            下载 Windows 预览版
           </a>
           <a class="btn btn-ghost" href="https://github.com/mamorrozer/AgentHub/blob/main/docs/START_HERE.md" target="_blank" rel="noopener" data-i18n="hero.ctaStart">
             快速开始
@@ -140,14 +140,14 @@ FULL     FRAME_READY</pre></div>
             <span class="stage-note"><span data-i18n="aside.stage.releasedNote">GitHub Releases 上最近一次公开预览</span> · <span data-status="release.published_at">2026-12-04</span></span>
           </li>
           <li class="stage stage-current">
-            <span class="stage-key" data-i18n="aside.stage.current">当前开发</span>
-            <span class="stage-val"><code><span data-status="version.display">0.6.1-preview</span></code></span>
-            <span class="stage-note" data-i18n="aside.stage.currentNote">未发布候选：本分支源码与构建，仍需人工验收</span>
+            <span class="stage-key" data-i18n="aside.stage.current">候选版本</span>
+            <span class="stage-val"><code><span data-status="version.display">0.6.1 RC3</span></code></span>
+            <span class="stage-note" data-i18n="aside.stage.currentNote">源码可查看，仍需本人审批和完整交付验收。</span>
           </li>
           <li class="stage stage-target">
             <span class="stage-key" data-i18n="aside.stage.target">目标架构</span>
             <span class="stage-val" data-i18n="aside.stage.targetValue">双层执行 · 主控无关资源池</span>
-            <span class="stage-note" data-i18n="aside.stage.targetNote">R17 目标形态，分阶段验收中，不代表当前可用范围</span>
+            <span class="stage-note" data-i18n="aside.stage.targetNote">执行与审查分工，跨客户端能力分阶段验证。</span>
           </li>
         </ul>
 
@@ -766,10 +766,10 @@ scripts\bin\runtime_doctor.cmd</code></pre>
           </thead>
           <tbody>
             <tr class="is-current">
-              <th scope="row"><span data-i18n="road.r1.stage">当前</span> · <span data-status="version.display">0.6.1-preview</span></th>
-              <td data-label="主题" data-i18n-attr="data-label:road.th.theme" data-i18n="road.r1.theme">能力口径统一</td>
-              <td data-label="内容" data-i18n-attr="data-label:road.th.content" data-i18n="road.r1.content">MCP 工具矩阵、成本感知路由、worktree 并行派单、真实额度观测与两条熔断。</td>
-              <td data-label="进入条件" data-i18n-attr="data-label:road.th.gate" data-i18n="road.r1.gate">文档与首页表述一致，且不越过已验证边界。</td>
+              <th scope="row"><span data-i18n="road.r1.stage">当前</span> · <span data-status="version.display">0.6.1 RC3</span></th>
+              <td data-label="主题" data-i18n-attr="data-label:road.th.theme" data-i18n="road.r1.theme">任务恢复与交付验收</td>
+              <td data-label="内容" data-i18n-attr="data-label:road.th.content" data-i18n="road.r1.content">核对已保存的 Worker 结果，保留未知状态的预算，防止重复派单。</td>
+              <td data-label="进入条件" data-i18n-attr="data-label:road.th.gate" data-i18n="road.r1.gate">同一安装包通过本人审批、执行、导出和恢复检查。</td>
             </tr>
             <tr>
               <th scope="row" data-i18n="road.r2.stage">下一步 · 候选轮</th>
@@ -856,7 +856,7 @@ scripts\bin\runtime_doctor.cmd</code></pre>
 <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true"
      data-i18n-attr="aria-label:a11y.lightbox" aria-label="架构图全屏预览">
   <button class="lightbox-close" type="button" data-i18n-attr="aria-label:a11y.close" aria-label="关闭全屏预览">✕</button>
-  <img id="lightboxImg" src="" alt="">
+  <img id="lightboxImg" alt="">
 </div>
 
 <p class="sr-only" id="liveRegion" role="status" aria-live="polite"></p>

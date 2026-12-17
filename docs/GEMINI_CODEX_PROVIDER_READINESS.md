@@ -114,7 +114,7 @@ explicit-only Codex, current pins, historical preservation and fail-closed pin
 mismatch. Browser tests use real isolated browser processes and local synthetic
 sites or mocked HTTP responses: they are **SYNTHETIC**, not provider E2E tests.
 Full run counts and environment blockers are in
-[PROVIDER_ACCEPTANCE_FINAL_20261209.md](PROVIDER_ACCEPTANCE_FINAL_20261209.md).
+`PROVIDER_ACCEPTANCE_FINAL_20261209.md` (historical report, not bundled).
 
 The next safe step is to run the supplied Python 3.12 acceptance command in an
 environment that can execute its base interpreter, with the explicit local

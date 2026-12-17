@@ -57,7 +57,7 @@ Use ONLY built-in read_file and write_to_file. Do NOT call any mcp_* tools, sear
 
 ## 3. 可复用五阶段双模型协作模板（实战验证）
 
-对应模板定义：[antigravity_dual_model.workflow.json](../antigravity/workflows/antigravity_dual_model.workflow.json)
+对应模板定义：[antigravity_dual_model.workflow.json](../adapters/antigravity/workflows/antigravity_dual_model.workflow.json)
 
 | 阶段 | 执行者 | 模型 / 入口 | 输入与约束 | 产物 / 验收标准 |
 | --- | --- | --- | --- | --- |

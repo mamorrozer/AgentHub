@@ -32,7 +32,7 @@ window.AGENTHUB_STATUS = {
     "url": "https://mamorrozer.github.io/AgentHub/"
   },
   "target": {
-    "label": "R17 双层执行 + 主控无关资源池",
+    "label": "双层执行 + 主控无关资源池",
     "note": "架构目标，尚在分阶段验收，不代表当前可用范围",
     "state": "in-progress"
   },
@@ -40,7 +40,7 @@ window.AGENTHUB_STATUS = {
     "build_id": "v061-r22-rc3",
     "channel": "preview",
     "current": "0.6.1-preview-candidate",
-    "display": "0.6.1-preview",
+    "display": "0.6.1 RC3",
     "source": "VERSION.json"
   }
 };

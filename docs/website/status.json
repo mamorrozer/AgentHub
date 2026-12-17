@@ -13,7 +13,7 @@
   },
   "version": {
     "current": "0.6.1-preview-candidate",
-    "display": "0.6.1-preview",
+    "display": "0.6.1 RC3",
     "channel": "preview",
     "build_id": "v061-r22-rc3",
     "source": "VERSION.json"
@@ -25,7 +25,7 @@
     "planned": "Pro 版分级与稳定发行（未排期）"
   },
   "target": {
-    "label": "R17 双层执行 + 主控无关资源池",
+    "label": "双层执行 + 主控无关资源池",
     "state": "in-progress",
     "note": "架构目标，尚在分阶段验收，不代表当前可用范围"
   },

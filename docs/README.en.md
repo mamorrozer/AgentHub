@@ -54,6 +54,8 @@ Click either screenshot to [try the demo ↗](https://mamorrozer.github.io/Agent
 
 ## Quick start and installation
 
+For the [public Windows download](https://github.com/mamorrozer/AgentHub/releases), choose the versioned ZIP and checksum, then follow START_HERE.md inside the archive. See the [verification history](TEST_EVIDENCE.md) for candidate limitations.
+
 For a **matching candidate ZIP**, use CPython 3.12 x64 and Command Prompt. Historical releases differ. In a source checkout, secondary launchers live in `scripts/bin/`.
 
 For source checkouts, point your Worker MCP client to `scripts/bin/agenthub-mcp.cmd`. Windows packages retain the root launcher.
@@ -112,7 +114,7 @@ Both modes share permissions, budgets, and audit; lightweight dispatch does not 
 
 Three design directions act as verifiable product constraints: **Local-first** (single authoritative data root, `127.0.0.1`-only console, character-by-character local TTY approval), **Cost-aware** (0-token checks first, `dry_run` by default, hard circuit breakers), and **Evidence-driven** (task ledger as sole authority, SHA-256 artifact checks, `REAL` / `SYNTHETIC` / `NOT_RUN` reporting).
 
-| Capability | User value | Current stage (updated after R17 acceptance) |
+| Capability | User value | Source status |
 | --- | --- | --- |
 | Leader-agnostic | Codex, AGY, Claude interchangeable | Integration baseline implemented; swap scenarios pending verification |
 | Lightweight invocation | Fast dispatch via CLI, MCP, ACP, HTTP | Partially implemented; unified entry pending verification |
@@ -122,7 +124,7 @@ Three design directions act as verifiable product constraints: **Local-first** (
 | Smart routing | Match capability, quota, and cost | Implemented; policy and real calls under refinement |
 | Live quota | Observe provider quota and circuit posture | Verified for AGY; other channels pending verification |
 | Parallel collaboration | Isolated worktrees, sharding, candidate merge | Code implemented; real multi-model loop pending verification |
-| Async execution | Persistent tasks, status polling, collection | Partially implemented; cross-session recovery pending verification |
+| Async execution | Persistent tasks, status polling, collection | Saved replies can be recovered in tested cases. Unknown launches retain their budget. |
 | Task memory | History, sessions, and context reuse | Baseline implemented |
 | Independent verification | Git diff, tests, hashes, and review | Verification evidence exists |
 | Failure recovery | Cancel, reconcile, avoid unsafe task replay | Partially implemented; unified lifecycle pending verification |
