@@ -10,6 +10,8 @@ def stamp(job, *, options=None):
     payload = [job.get(k) for k in ("goal","inputs","baseline_test","ctest",
                                     "local_files","local_checks","reference","dispute_source")]
     payload += [list(job["inputs"]),list(job["tasks"]),options]
+    if job.get("scope") or job.get("advisor"):
+        payload.extend([job.get("scope"),job.get("advisor")])
     raw = json.dumps(payload,sort_keys=True,separators=(",",":")).encode()
     return hashlib.sha256(raw).hexdigest()[:24]
 

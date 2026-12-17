@@ -134,21 +134,28 @@ class NativeTest(unittest.TestCase):
         self.assertIn("REGRESSION_NOT_PROVEN",row["reason"])
         self.assertFalse((self.folder/"module-evidence.json").exists())
 
-    def test_resume_partial_timeout_once(self):
+    def test_timeout_retains_partial_and_charge_without_retry(self):
         def timeout(work, model, prompt, seconds):
-            if not self.calls:
-                self.calls.append("timeout")
-                (work/"unit").write_text("partial")
-                (work/"other").write_text("ignored")
-                raise native.NativeTimeout("test timeout")
-            if len(self.calls)==1:
-                self.assertEqual((work/"unit").read_text(),"partial")
-                self.assertFalse((work/"other").exists())
-            return self.fake(work,model,prompt,seconds)
-        with patch.object(native,"launch",timeout), patch.dict("agenthub_orchestration.lean_schedule.DELAYS",{"timeout":0}):
-            row=run(self.folder,self.job,limit=3)
-        self.assertEqual(row["status"],"CHECK_EXIT_ZERO",row)
-        self.assertEqual(row["attempts"],3)
+            (work/"unit").write_text("partial")
+            (work/"other").write_text("ignored")
+            raise native.NativeTimeout("test timeout")
+        with patch.object(native,"launch",side_effect=timeout) as worker, patch.dict(
+                "agenthub_orchestration.lean_schedule.DELAYS",{"timeout":0}):
+            for row in (run(self.folder,self.job,limit=3),run(self.folder)):
+                self.assertEqual((row["status"],row["attempts"],row["remaining"]),("BLOCKED",1,2))
+            worker.assert_called_once()
+        self.assertEqual(json.loads((self.folder/"partial-0.json").read_bytes()),{"mod":"original","unit":"partial"})
+
+    def test_active_native_still_visible_to_admission_at_899_seconds(self):
+        from agenthub_orchestration.lean_schedule import Schedule
+        self.job["native_timeout"]=900
+        def probe(work,model,prompt,timeout):
+            with patch("time.time",return_value=1899):
+                schedule=Schedule(self.folder.parent/"cooldown.sqlite")
+                self.assertIsNone(schedule.claim("doubao","another","simple"))
+            return self.fake(work,model,prompt,timeout)
+        with patch("time.time",return_value=1000), patch.object(native,"launch",probe):
+            self.assertEqual(run(self.folder,self.job,limit=3)["status"],"CHECK_EXIT_ZERO")
 
     def test_weak_regression_is_sent_back_without_leader(self):
         self.calls.append("start")

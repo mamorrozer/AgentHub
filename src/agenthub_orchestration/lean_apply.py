@@ -17,6 +17,8 @@ from .lean_verify import _run
 def review_id(job, proof):
     """Bind both patches, output bytes and frozen project inputs to one review."""
     fields = [job, proof["sha256"], proof["patch_hashes"]]
+    if "audit" in proof:
+        fields.append(proof["audit"])
     if job.get("coverage_check"):
         fields.append(proof["coverage"])
     if job.get("fix_test"):

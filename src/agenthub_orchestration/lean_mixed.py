@@ -146,13 +146,16 @@ def review(pool, brief, visible, data, suite):
              "FIX 必须有具体输入、实际和预期。不得声称自己执行过测试。")
     if suite is None:
         # A C team submits its tests alongside production changes. Keep both in review.
-        request["task"]+="这是 C11 主机验证。请检查分配、整数边界、未定义行为和测试有效性。理由限120字。"
+        request["task"]+="FIX 时另给 input、expected、actual 三个非空字符串，每个不超过160字。这是 C11 主机验证。请检查分配、整数边界、未定义行为和测试有效性。理由限120字。"
     if len(json.dumps(request,ensure_ascii=False))>23000:
         raise RuntimeError("WB review context exceeds scoped limit")
     def evaluate(worker,payload):
         return _ask(pool,"review",worker,payload,
                     lambda x:x.get("verdict") in ("PASS","FIX") and isinstance(x.get("reason"),str)
-                    and 0<len(x["reason"].strip())<=1200)
+                    and 0<len(x["reason"].strip())<=1200
+                    and (suite is not None or x["verdict"]=="PASS" or all(
+                        isinstance(x.get(k),str) and 0<len(x[k].strip())<=160
+                        for k in ("input","expected","actual"))))
     token=wb_ceiling.set(12288)
     try:
         try:

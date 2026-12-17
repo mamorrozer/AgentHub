@@ -14,7 +14,7 @@ from .lean_verify import _PROOF_SUITE
 
 def route(spec):
     if not isinstance(spec, dict) or set(spec) - {
-        "goal","headers","sources","context","regression","test","independent"
+        "goal","headers","sources","context","regression","test","independent","symbol","lookup","advisor"
     }:
         raise ValueError("local C11, C++ or Python brief only")
     if not isinstance(spec.get("goal"), str) or not spec["goal"].strip():
@@ -181,10 +181,17 @@ def local_headers(spec, root):
 def prepare(spec, strategy, root, *, resolve=False):
     if not isinstance(strategy,str) or not strategy.strip():
         raise ValueError("supply lead strategy")
+    if "advisor" in spec and (not c_brief(spec) or not spec.get("independent") or spec["advisor"]!="cn-deepseek"):
+        raise ValueError("advisor requires independent C11 and cn-deepseek")
+    if ("symbol" in spec or "lookup" in spec) and (not python_brief(spec) or "symbol" not in spec):
+        raise ValueError("symbol requires Python")
     if c_brief(spec):
         if resolve:
             raise ValueError("C11 cannot use C++ matrix resolution")
-        return prepare_c(spec,strategy,root)
+        job=prepare_c(spec,strategy,root)
+        if "advisor" in spec:
+            job["advisor"]=spec["advisor"]
+        return job
     groups = [("headers",r"include/(?:[\w-]+/)*[\w-]+\.hpp"),
               ("sources",_CPP_SOURCE), ("context",_CPP_HEADER+"|"+_CPP_SOURCE)]
     py = python_brief(spec)
@@ -213,13 +220,14 @@ def prepare(spec, strategy, root, *, resolve=False):
     inputs = {}
     for n in names:
         path = (root/n).resolve()
-        if not path.is_relative_to(root.resolve()) or path.stat().st_size>24000:
+        cap=500000 if "symbol" in spec and n in spec["sources"] else 24000
+        if not path.is_relative_to(root.resolve()) or path.stat().st_size>cap:
             raise ValueError("outside project or too large")
         inputs[n] = path.read_bytes().decode("utf8")
     if py:
         tasks = {n:"按契约最小修改" for n in spec["sources"]}
         tasks[test] = "新增独立 unittest 回归，覆盖契约和反例"
-        return dict(goal=spec["goal"],language="python",mode="SINGLE",harness="native",
+        job=dict(goal=spec["goal"],language="python",mode="SINGLE",harness="native",
                     leader_plan=dict(strategy=strategy,risks="兼容旧接口，不改旧回归",
                         acceptance="从副本根目录将 src 加入 Python 搜索路径，分别运行 "
                         + " 和 ".join("python -m unittest discover -s tests -p "+Path(n).name
@@ -227,6 +235,10 @@ def prepare(spec, strategy, root, *, resolve=False):
                     inputs=inputs,tasks=tasks,baseline_test=old,workers=["doubao-dsflash"],
                     check=[sys.executable,"-I","-B","-c",_UNITTEST,Path(old).name,Path(test).name],
                     max_repairs=1,native_timeout=720)
+        if "symbol" in spec:
+            from .lean_scope import bind
+            bind(job,spec)
+        return job
     flags = "g++ -std=c++17 -Iinclude -Itests -pthread -Wall -Wextra -Wshadow -Wpedantic -Werror -DNDEBUG "
     san = "-fsanitize=undefined -fno-sanitize-recover=all "
     support = [n for n in spec.get("context",[]) if n.endswith(".cpp")]
@@ -373,6 +385,12 @@ def receipt(folder, summary):
                 or proof["check"]["status"] not in ("PASS", "EXIT_ZERO")):
             raise ValueError("missing or invalid assertion-to-pass evidence")
         result["fix_proof"] = "ASSERTION_TO_PASS"
+    if "audit" in proof:
+        from .lean_scope import audit
+        if proof["audit"]!=audit(folder,job,proof["repairs"],proof["reviewed"]):
+            raise ValueError("candidate verification artifacts changed")
+        if job.get("advisor"):
+            result["advisor"]=job["advisor"]
     # Verify the same bytes that the lead will read, including original line endings.
     patch = (folder/"production.patch").read_bytes().decode("utf8")
     changes = None
@@ -490,6 +508,13 @@ def receipt(folder, summary):
                    and not re.search(r"(?m)^[+-]\s*(?:async |def |class |@|from |import )",patch)
                    and job.get("economy",{}).get("shadow",{}).get("route")=="SINGLE")
         result["review_scope"]="focused" if compact else "full"
+    if job.get("scope"):
+        from .lean_scope import merge, window
+        bound=window(job,data)
+        if merge(job,bound)!=proof.get("scope") or bound!=data:
+            raise ValueError("scope evidence mismatch")
+        result["scoped_symbol"]=job["scope"]["symbol"]
+        result["review_scope"]="full"
     if _inline_review(result,patch):
         result["production"] = patch
     else:
@@ -607,6 +632,10 @@ def main(argv):
             print(json.dumps(dict(plan,status=decision,attempts=0),ensure_ascii=False,separators=(",",":")))
             return 0
         job=prepare(spec,"preview" if preview else args.strategy,Path.cwd(),resolve=decision=="RESOLVE")
+        if job.get("advisor"):
+            plan["advisor"]=job["advisor"]
+        if job.get("scope"):
+            plan["edit_scope"]=job["scope"]
         if args.gates:
             bind_gates(job,args.gates,Path.cwd())
         if args.ctest:
