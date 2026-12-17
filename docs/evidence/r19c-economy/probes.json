@@ -1,0 +1,42 @@
+[
+  {
+    "task": "nms",
+    "arm": "d",
+    "count": 500,
+    "mismatches": 0,
+    "examples": [],
+    "source": "4afae7c1c0583bacdd73258a305dd78058fde1e3eb4467b3a5c731541e698be3",
+    "cases": "75863e1c787e67f985e31aa88ac7d68f6774d109ff875cc271a9ab4e498d6cb7",
+    "output": "6ea0648fc818d54ef54e10f133d8e0c2e1ae98cbcdd5eff5a114688c13a6feea"
+  },
+  {
+    "task": "nms",
+    "arm": "w",
+    "count": 500,
+    "mismatches": 0,
+    "examples": [],
+    "source": "ea798f7793823aaba0a21aacc2a65e9855921f716cefcdcd99c309e87fea6b24",
+    "cases": "75863e1c787e67f985e31aa88ac7d68f6774d109ff875cc271a9ab4e498d6cb7",
+    "output": "6ea0648fc818d54ef54e10f133d8e0c2e1ae98cbcdd5eff5a114688c13a6feea"
+  },
+  {
+    "task": "ipv6",
+    "arm": "d",
+    "count": 3000,
+    "mismatches": 0,
+    "examples": [],
+    "source": "928326d0045b36713a41601b89cc16d7afe1f742c1582c0a1380f5489264b327",
+    "cases": "2c4bbb99970b1450e6c42e7634b3f20a4e88c9b03b655ab876f8bfb13ff920e4",
+    "output": "fa3724568e43a64a4a6754002471184cf0c8f509c0f1da873d60832b579c2686"
+  },
+  {
+    "task": "ipv6",
+    "arm": "w",
+    "count": 3000,
+    "mismatches": 0,
+    "examples": [],
+    "source": "4dde099ab26a5bb6776cfc7eb3be9a31cb8f71780656a9c431dab80914985d4c",
+    "cases": "2c4bbb99970b1450e6c42e7634b3f20a4e88c9b03b655ab876f8bfb13ff920e4",
+    "output": "fa3724568e43a64a4a6754002471184cf0c8f509c0f1da873d60832b579c2686"
+  }
+]
