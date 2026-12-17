@@ -187,6 +187,17 @@ def paired_cost(rows):
     before = results["direct"]["uncached_plus_output"]
     after = results["delegated"]["uncached_plus_output"]
     results["observed_saved_pct"] = round(100*(1-after/before),2)
+    # A warm start for one arm can reverse the conclusion. Sum adjusted
+    # counts per pair before taking the ratio. Never impute missing history.
+    from .lean_compare import normalized_pair
+    adjusted = [normalized_pair(r["direct"], r["delegated"]) for r in measured]
+    usable = [p for p in adjusted if p]
+    if usable:
+        a, b = map(sum, zip(*usable))
+        results["equal_start"] = dict(pairs=len(usable), direct=a, delegated=b,
+            saved_pct=round(100*(1-b/a),2),
+            reversed=sum((r["direct"]["uncached_plus_output"]-r["delegated"]["uncached_plus_output"])
+                         * (p[0]-p[1]) < 0 for r,p in zip(measured,adjusted) if p))
     return results
 
 
@@ -320,13 +331,14 @@ def learn(root, run_id, direct, delegated, result, accepted, *, takeover=False):
 def blocked_category(reason):
     text = str(reason).lower()
     for kind, labels in (
+        ("contention", ("native lanes busy", "timed out waiting for a file lock")),
         ("check_environment", ("check command unavailable",)),
         ("dispute", ("dispute", "unresolved", "blind derivations")),
         ("route", ("available route", "routes unavailable", "cooldown")),
         ("truncated", ("truncat",)),
         ("budget", ("budget", "request cap")),
         ("uncertain", ("uncertain","checkpoint")),
-        ("timeout", ("timeout",)),
+        ("timeout", ("timeout","timed out")),
         ("scope", ("edit range","invalid path")),
         ("review", ("review",)),
         ("cli", ("native cli",)),

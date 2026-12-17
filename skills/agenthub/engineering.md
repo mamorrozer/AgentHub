@@ -2,11 +2,13 @@ C11 复用 submit 简报，headers、sources 可含待新建路径，context 中
 
 submit 附录
 
+修复可在原接口上复现的旧行为时，Python unittest 或 C++17 SINGLE 优先加 --prove-fix。自动分流 DIRECT 由当前模型本地验证，勿强制改派。Worker 写反例，控制器用相同新增测试重跑原实现。回执 fix_proof=ASSERTION_TO_PASS 表示原版触发断言且候选通过，仍要终审契约。C++ 使用 EV_ASSERT_*，或失败时输出 [FAIL] tests/文件.cpp:行号 expected 预期 并返回 1。不能用编译失败、崩溃、超时或新增接口缺失替代断言。测试无法区分时仅在原预算内返工，控制器冻结生产代码。SINGLE 仍由主模型终审。原生豆包两路共享，满时本地有界等待，无需盯进度。C++ 的 context 可指定只读 src/*.cpp。
+
 Python 仅支持现有源文件和标准库 unittest，默认 SINGLE 或 DIRECT。必须独立审查的 Python 任务用显式受控流程，不能降低要求。C++17 的 --mode mixed --reference 本地目录 适合有参考实现的独立验收。无参考且需要判定固定顺序 JSON 断言可用 --mode mixed --reconcile，已有争议矩阵用 --resolve acceptance.cpp --reconcile。仅在明确允许两路 WB 和豆包时使用，分别上限 8 / 5 次。SINGLE 的 --external-verification 仅约束提示。省略 --wait 只启动控制器，不承诺唤醒客户端。
 
 对照仅比较两个独立已完成、同起点同需求的 Codex 单轮会话。AH.cmd compare 直接线程 委派线程 --accepted-run run-编号 记录通过独立交叉验收的样本。未达标或终止的控制器用 --rejected-run，主模型接手用 --takeover-run，未完成的会话不计算额度。计数不是实际账单。
 
-在项目根写 UTF-8 job.json，Windows 执行一次 D:/AgentHub/AH.cmd job.json --limit 5，WSL 用 agenthub。默认豆包 DS Flash 实施与独立复核。只写需求和契约，验收细节交给独立 Worker。
+在项目根写 UTF-8 job.json，Windows 执行一次 AH.cmd job.json --limit 5，WSL 用 agenthub。默认豆包 DS Flash 实施与独立复核。只写需求和契约，验收细节交给独立 Worker。
 
     {"goal":"目标","leader_plan":{"strategy":"关键接口","risks":"约束","acceptance":"公开构建测试命令"},"harness":"native","workers":["doubao-dsflash"],"native_timeout":540,"max_repairs":1,"tasks":{"a.hpp":"实施","test.cpp":"测试"},"read_files":["a.hpp"],"check":["程序","参数"],"worker_acceptance":{"min_cases":10,"check":["wsl.exe","--","bash","-c","g++ -std=c++17 -DNDEBUG -Iinclude acceptance.cpp -o ac && ./ac"]}}
 
@@ -22,17 +24,17 @@ worker_acceptance 用于可独立编译的 C++ 模块。按需调整命令，不
 
 本地每批 1–12 个输出，默认总尝试 8 次，量力拆分，不自动加预算。已有文件默认精确替换，长文件用 edit_ranges 指定路径到起止行数组（从 1 开始，含两端），只回传所选段落。为可能失败的检查提供 repair_targets 和脱敏的验收约束。已有文件用 read_files 数组指定相对路径。已有测试同时列入 read_files 和 private_inputs，仅在本地检查，其他输入仅选允许外发的内容。check 在候选副本运行，只用可信命令，无系统隔离。若需受管授权，使用 managed=true 和 verify_cmd，禁止改道绕开授权。不要再启动高级模型规划。获准使用反重力时，简单后备用 Hydrogen，复杂后备用 Neon，只有明确需要的难题复核才用 Opus。
 
-在项目根运行 D:\AgentHub\AH.cmd 任务文件.json，等一次摘要。中断用 D:\AgentHub\AH.cmd --resume run-编号。不要轮询、重复开单或把失败原日志灌回对话。遇到 PLAN_REQUIRED 自己补齐计划。对重大偏差重新判断方案。按摘要中的 folder 检查 candidate 目录，仅合入已核准的输出。在真实项目复测关键行为、反例和兼容性。工作模型复核仅作参考，最终结论由你给出，报告测试、未验证项和调用次数。
+在项目根运行 AH.cmd 任务文件.json，等一次摘要。中断用 AH.cmd --resume run-编号。不要轮询、重复开单或把失败原日志灌回对话。遇到 PLAN_REQUIRED 自己补齐计划。对重大偏差重新判断方案。按摘要中的 folder 检查 candidate 目录，仅合入已核准的输出。在真实项目复测关键行为、反例和兼容性。工作模型复核仅作参考，最终结论由你给出，报告测试、未验证项和调用次数。
 
-工程结项默认记录有效文件、问题与修复证据、独立测试、主模型用量、复现命令。已有本地提交时在项目根运行 D:\AgentHub\AH.cmd meter 运行目录 --project-result 结项.json，结果保存在运行目录的 project-result.json。格式 {"base":"起点提交哈希","files":["有效变更路径"],"issues":{"问题":"修复证据或用 null 表示未修"},"tests":{"独立测试组":[通过数,总数]},"reproduce":"复现命令"}。无提交则手工记录，不为统计擅自提交。当前 Codex 轮次计数仅是截至采样时的观测，未知费用留空。
+工程结项默认记录有效文件、问题与修复证据、独立测试、主模型用量、复现命令。已有本地提交时在项目根运行 AH.cmd meter 运行目录 --project-result 结项.json，结果保存在运行目录的 project-result.json。格式 {"base":"起点提交哈希","files":["有效变更路径"],"issues":{"问题":"修复证据或用 null 表示未修"},"tests":{"独立测试组":[通过数,总数]},"reproduce":"复现命令"}。无提交则手工记录，不为统计擅自提交。当前 Codex 轮次计数仅是截至采样时的观测，未知费用留空。
 
 ## 终审与本地应用
 
 C++ 的 context 可包含不允许 Worker 修改的 src/*.cpp，原回归和新测试都链接这些源文件。--local-headers 只用于允许发送引用头文件的 C++ 项目。按相对目录、include、tests 查找双引号引用的 .hpp，最多自动补 12 个、共 48000 字节。可与 --explain 一起预览。未启用时只提供工单列出的文件。
 
-回执包含 review_id 时可在原项目根执行 D:/AgentHub/AH.cmd apply run-编号 预览，无写入。主模型先终审并选择可信验收命令。授权写入后，一次执行例如
+回执包含 review_id 时可在原项目根执行 AH.cmd apply run-编号 预览，无写入。主模型先终审并选择可信验收命令。授权写入后，一次执行例如
 
-    D:/AgentHub/AH.cmd apply run-编号 --reviewed 回执review_id -- python -m unittest discover -s tests
+    AH.cmd apply run-编号 --reviewed 回执review_id -- python -m unittest discover -s tests
 
 验收命令必须覆盖本次变更并输出可计数的 unittest、pytest 或 CTest 摘要。默认超时 600 秒，可在 -- 前用 --timeout 秒数指定。只有 APPLIED 表示本次写入并通过。ALREADY_APPLIED 是历史结果，需要复测就单独 AH.cmd check。ROLLED_BACK 已回退本次写入。CONFLICT 必须核对用户改动。PENDING 表示中断，确保测试可安全重跑后再传同一命令。只回退候选文件，构建目录等命令副作用不在回退范围。绝不从 Worker 文本粘贴命令，不自动提交。没有 review_id 时保留手动终审与复测。
 

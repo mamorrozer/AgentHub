@@ -1,0 +1,8 @@
+{
+  "goal": "修复 compact 对 CTest 实际跳过用例的统计。解析标准进度行的 ***Skipped 并按所属汇总段计数，全跳过应判 NO_TESTS_RAN，部分跳过与并行、过滤、多个 CTest 和其他框架混合日志要准确。保留现有接口、兼容仅汇总和孤立 (Skipped) 文本，不从尾部列表重复计数。请独立设计回归测试。",
+  "sources": [
+    "src/agenthub_orchestration/lean_check.py"
+  ],
+  "regression": "tests/test_lean_ctest.py",
+  "test": "tests/test_lean_ctest_skips.py"
+}

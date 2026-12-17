@@ -10,7 +10,9 @@ from agenthub_workers.storage import atomic_write_json, path_lock, read_json
 
 
 def call(folder, tool, args):
-    client = Path(os.environ.get("AGENTHUB_LEAN_CLIENT", "D:/AgentHub/.codex/ah.py"))
+    client = Path(os.environ.get("AGENTHUB_LEAN_CLIENT", ""))
+    if not client.is_absolute() or not client.is_file():
+        return dict(ok=False, status="BLOCKED", reason_code="MANAGED_CLIENT_NOT_CONFIGURED")
     with (folder / "managed.log").open("ab") as log:
         proc = subprocess.run([sys.executable, "-B", "-E", "-X", "utf8", str(client), tool],
                               input=json.dumps(args).encode(), stdout=subprocess.PIPE, stderr=log)

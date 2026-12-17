@@ -15,9 +15,9 @@ _LOCKS_GUARD = threading.Lock()
 _OS_LOCKS = {}
 
 
-def _lock_handle(handle) -> None:
-    """Cross-process exclusive lock with a bounded wait (20 s)."""
-    deadline = time.time() + 20
+def _lock_handle(handle, *, blocking=True) -> None:
+    """Cross-process exclusive lock, optionally try just once."""
+    deadline = time.monotonic() + (20 if blocking else 0)
     if os.name == "nt":
         import msvcrt
         while True:
@@ -26,7 +26,7 @@ def _lock_handle(handle) -> None:
                 msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
                 return
             except OSError:
-                if time.time() >= deadline:
+                if time.monotonic() >= deadline:
                     raise TimeoutError("timed out waiting for a file lock")
                 time.sleep(0.02)
     import fcntl
@@ -35,7 +35,7 @@ def _lock_handle(handle) -> None:
             fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
             return
         except OSError:
-            if time.time() >= deadline:
+            if time.monotonic() >= deadline:
                 raise TimeoutError("timed out waiting for a file lock")
             time.sleep(0.02)
 
@@ -128,7 +128,7 @@ def sha256_file(path):
 
 
 @contextlib.contextmanager
-def path_lock(path):
+def path_lock(path, *, blocking=True):
     """Thread + process lock for one durable JSON path.
 
     The thread RLock alone never protected two Worker/Panel processes; the
@@ -140,24 +140,31 @@ def path_lock(path):
         if state is None:
             state = {"entry": threading.RLock(), "depth": 0, "handle": None}
             _OS_LOCKS[key] = state
-    state["entry"].acquire()
+    if not state["entry"].acquire(blocking=blocking):
+        raise TimeoutError("timed out waiting for a file lock")
     try:
         if state["depth"] == 0:
             lock_path = Path(str(path) + ".lock")
             lock_path.parent.mkdir(parents=True, exist_ok=True)
             handle = lock_path.open("a+b")
-            if handle.tell() == 0:
-                handle.write(b"L")
-                handle.flush()
-                os.fsync(handle.fileno())
-            _lock_handle(handle)
+            try:
+                if handle.tell() == 0:
+                    handle.write(b"L")
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                _lock_handle(handle, blocking=blocking)
+            except BaseException:
+                handle.close()
+                raise
             state["handle"] = handle
         state["depth"] += 1
-        yield
+        try:
+            yield
+        finally:
+            state["depth"] -= 1
+            if state["depth"] == 0:
+                handle, state["handle"] = state["handle"], None
+                _unlock_handle(handle)
+                handle.close()
     finally:
-        state["depth"] -= 1
-        if state["depth"] == 0 and state["handle"] is not None:
-            _unlock_handle(state["handle"])
-            state["handle"].close()
-            state["handle"] = None
         state["entry"].release()

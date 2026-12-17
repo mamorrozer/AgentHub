@@ -75,11 +75,16 @@ class Register(unittest.TestCase):
                     LOG.replace("2/2","1/2"),LOG.replace("#2:","#1:"),
                     LOG.replace("out of 2","out of 3"),
                     LOG[:LOG.index("100%")]+"Ran 1 test in 0.1s\nOK",
-                    LOG.replace("Passed","***Skipped"),"Ran 3 tests in 0.01s\nOK",
+                    LOG.replace("Passed","***Skipped"),LOG.replace("Passed","***Skipped",1),
+                    "Ran 3 tests in 0.01s\nOK",
                     "100% tests passed, 0 tests failed out of 100"):
             result = self.handoff(key,log)
             self.assertEqual(result["status"],"ROLLED_BACK",result)
-            self.assertEqual(result["check"]["status"],"UNVERIFIED")
+            if log.count("***Skipped") == 2:
+                self.assertEqual(result["check"]["status"],"NO_TESTS_RAN")
+                self.assertEqual(result["check"]["skipped"],2)
+            else:
+                self.assertEqual(result["check"]["status"],"UNVERIFIED")
             self.assertEqual(self.build.read_bytes(),CMAKE.encode())
             self.assertFalse((self.root/"tests/test_new.cpp").exists())
             self.assertEqual((self.root/"src/sample.cpp").read_bytes(),b"//original\n")

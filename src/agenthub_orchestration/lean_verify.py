@@ -6,6 +6,7 @@ import re
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -158,6 +159,52 @@ def verify(folder: Path, work: Path, round_id: int, check: list, timeout: float,
     atomic_write_json(record, {"state":"done", "info":info, "redacted":bool(hidden),
                                "copy_seconds":round(ready-start,4), "check_seconds":round(checked-ready,4)})
     return info
+
+
+_OLD_UNITTEST = """import sys, unittest
+sys.path[:0] = ['src', '.']
+suite = unittest.TestLoader().discover('tests', pattern=sys.argv[1])
+result = unittest.TextTestRunner().run(suite)
+if result.testsRun and result.failures and not result.errors and not result.unexpectedSuccesses:
+    print('AH_TEST_ASSERTION')
+    sys.exit(42)
+sys.exit(0 if result.wasSuccessful() else 1)
+"""
+
+
+def fix_command(job):
+    """Replay only the new public suite on the immutable original inputs."""
+    test = job["fix_test"]
+    if job.get("language") == "python":
+        if not re.fullmatch(r"tests/[a-zA-Z_]\w*\.py", test, re.ASCII):
+            raise ValueError("expected new unittest")
+        return [sys.executable, "-I", "-B", "-c", _OLD_UNITTEST, Path(test).name]
+    original = [n for n in job["inputs"] if n.startswith("src/") and n.endswith(".cpp")]
+    sources = job.get("fix_sources", original)
+    if (not isinstance(sources, list) or sorted(sources) != sorted(original)
+            or not re.fullmatch(r"tests/[\w-]+\.cpp", test, re.ASCII) or
+            not all(re.fullmatch(r"src/(?:[\w-]+/)*[\w-]+\.cpp", n, re.ASCII) for n in sources)):
+        raise ValueError("invalid fix check paths")
+    # Match the project assertion macros. Neither a compiler error nor a
+    # process exit (even 42 or SIGABRT) without a located assertion counts.
+    marker = r"^\[FAIL\] " + re.escape(test) + r":[1-9][0-9]* expected "
+    # Merge inside WSL. Its Windows file handles can otherwise overwrite
+    # part of the marker with Bash's SIGABRT diagnostic at a stale offset.
+    cmd = ("exec 2>&1; ulimit -c 0; g++ -std=c++17 -Iinclude -Itests -pthread "
+           "-Wall -Wextra -Wshadow -Wpedantic -Werror -DNDEBUG "
+           + " ".join([*sources, test]) + " -o repro || exit 125; "
+           "./repro >repro.log 2>&1; rc=$?; "
+           "if [[ $rc == 134 || $rc == 1 ]] && "
+           f"grep -Eq '{marker}' repro.log; then printf '\\nAH_TEST_ASSERTION\\n'; exit 42; fi; "
+           "if [[ $rc == 0 ]]; then exit 0; fi; exit 1")
+    return ["wsl.exe", "--exec", "bash", "-c", cmd]
+
+
+def fix_asserted(folder, idx, info):
+    if info.get("exit_code") != 42 or info.get("status") != "FAILED":
+        return False
+    path = folder / f"check-baseline-{idx}.txt"
+    return path.is_file() and path.read_bytes().splitlines()[-1:] == [b"AH_TEST_ASSERTION"]
 
 
 def coverage_command(spec):

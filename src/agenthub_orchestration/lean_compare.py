@@ -55,15 +55,19 @@ def session(thread):
         return measure(stream)
 
 
-def equal_start(direct, team):
+def normalized_pair(direct, team):
     """Sensitivity only. Charge both arms the larger first uncached input."""
     a,b=direct.get("first_uncached_input"),team.get("first_uncached_input")
     if a is None or b is None:
         return None
     common=max(a,b)
-    base=direct["uncached_plus_output"]-a+common
-    if base:
-        return 1-(team["uncached_plus_output"]-b+common)/base
+    return direct["uncached_plus_output"]-a+common, team["uncached_plus_output"]-b+common
+
+
+def equal_start(direct, team):
+    costs = normalized_pair(direct, team)
+    if costs and costs[0]:
+        return 1-costs[1]/costs[0]
 
 
 def compare(direct, team):

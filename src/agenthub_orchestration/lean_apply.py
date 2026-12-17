@@ -19,6 +19,8 @@ def review_id(job, proof):
     fields = [job, proof["sha256"], proof["patch_hashes"]]
     if job.get("coverage_check"):
         fields.append(proof["coverage"])
+    if job.get("fix_test"):
+        fields.append(proof["differential"])
     raw = json.dumps(fields,
                      sort_keys=True, separators=(",", ":")).encode()
     return hashlib.sha256(raw).hexdigest()[:20]

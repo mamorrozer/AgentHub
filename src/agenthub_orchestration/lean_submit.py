@@ -306,8 +306,12 @@ def timings(folder):
     def total(rows,key):
         if rows and all(isinstance(r.get(key),(float,int)) for r in rows):
             return round(sum(r[key] for r in rows),3)
-    return dict(workers=total(attempts,"seconds"),copy=total(checks,"copy_seconds"),
-                checks=total(checks,"check_seconds"))
+    result = dict(workers=total(attempts,"seconds"),copy=total(checks,"copy_seconds"),
+                  checks=total(checks,"check_seconds"))
+    queued = total(attempts, "queue_seconds")
+    if queued is not None:
+        result["queue"] = queued
+    return result
 
 
 def _inline_review(report, patch):
@@ -335,6 +339,18 @@ def receipt(folder, summary):
     single = job.get("mode") == "SINGLE"
     if digest(data)!=proof["sha256"] or proof["check"]["exit_code"]:
         raise ValueError("invalid delivery evidence")
+    if job.get("fix_test"):
+        from .lean_verify import fix_asserted
+        idx = proof["repairs"]
+        old = read_json(folder/f"verify-baseline-{idx}.json", {})
+        green = read_json(folder/f"verify-{idx}.json", {})
+        if (not single or summary.get("repairs") != idx or
+                proof.get("differential") != dict(baseline_exit=42, candidate_exit=0, assertion_exit=42)
+                or old.get("state") != "done" or not fix_asserted(folder, idx, old.get("info", {}))
+                or green.get("state") != "done" or green.get("info") != proof["check"]
+                or proof["check"]["status"] not in ("PASS", "EXIT_ZERO")):
+            raise ValueError("missing or invalid assertion-to-pass evidence")
+        result["fix_proof"] = "ASSERTION_TO_PASS"
     # Verify the same bytes that the lead will read, including original line endings.
     patch = (folder/"production.patch").read_bytes().decode("utf8")
     changes = None
@@ -479,6 +495,7 @@ def main(argv):
     parser.add_argument("--explain",action="store_true")
     parser.add_argument("--local-headers",action="store_true")
     parser.add_argument("--ctest",action="store_true")
+    parser.add_argument("--prove-fix",action="store_true")
     parser.add_argument("--wait",action="store_true")
     args=parser.parse_args(argv)
     try:
@@ -517,6 +534,11 @@ def main(argv):
             raise ValueError("--reconcile requires mixed or resolve without reference")
         if args.external_verification and decision!="SINGLE":
             raise ValueError("external verification requires single mode")
+        if args.prove_fix:
+            if (c_brief(spec) or decision not in ("SINGLE", "DIRECT") or
+                    not spec.get("regression") or spec.get("independent")):
+                raise ValueError("--prove-fix needs C++ or Python SINGLE with original regression")
+            plan["fix_proof"] = "LOCAL_REQUIRED" if decision=="DIRECT" else "ASSERTION_TO_PASS"
         if args.mode == "single" and (spec.get("independent") or not spec.get("regression")):
             raise ValueError("single requires original regression and no independent requirement")
         if args.explain:
@@ -553,6 +575,12 @@ def main(argv):
             job["workers"]=["doubao-dsflash"]
             job.pop("worker_acceptance",None)
             job.update(mode="SINGLE",external_verification=args.external_verification)
+            if args.prove_fix:
+                job["fix_test"] = spec["test"]
+                if not python_brief(spec):
+                    # JSON persistence sorts object keys. Retain the actual link order.
+                    job["fix_sources"] = [*spec.get("sources",[]),
+                                          *(n for n in spec.get("context",[]) if n.endswith(".cpp"))]
             if not c_brief(spec) and not python_brief(spec):
                 from .lean_verify import coverage_command
                 job["coverage_check"]=coverage_command(spec)

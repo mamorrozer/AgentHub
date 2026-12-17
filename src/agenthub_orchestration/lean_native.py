@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import re
+from contextlib import contextmanager, ExitStack
 from functools import partial
 from pathlib import Path
 import tempfile
@@ -63,6 +64,33 @@ def digest(data):
     return {name: hashlib.sha256(text.encode()).hexdigest() for name, text in data.items()}
 
 
+@contextmanager
+def native_lane(root, channel, prefer_single, wait):
+    """Choose one physical slot before admission. Never retry a charged body."""
+    primary = channel + "-native"
+    if channel != "doubao":
+        with path_lock(root/primary):
+            yield primary
+        return
+    lanes = [primary, primary+"-single"]
+    if prefer_single:
+        lanes.reverse()
+    deadline = time.monotonic() + wait
+    with ExitStack() as stack:
+        while True:
+            for lane in lanes:
+                try:
+                    stack.enter_context(path_lock(root/lane, blocking=False))
+                except TimeoutError:
+                    continue
+                yield lane
+                return
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("native lanes busy; local wait timeout before charge")
+            time.sleep(min(.25, remaining))
+
+
 def turn(pool, work, role, prompt, timeout, invoke, idx):
     prior = [e for e in pool.events if e.get("round") == idx and e["role"] == role]
     if role == "plan" and idx == -1 and len(prior) == 1 and prior[0]["status"] == "started":
@@ -76,18 +104,19 @@ def turn(pool, work, role, prompt, timeout, invoke, idx):
         raise RuntimeError("uncertain native launch; inspect attempts.json")
     if len(pool.events) >= pool.limit:
         raise RuntimeError("request cap")
-    catalog = Catalog(pool.folder.parent/"workers.json")
     channel, model = pool.native_routes[role]
     if channel != "doubao":
         invoke = partial(workbuddy, channel)
-    if (channel, model) not in catalog.candidates(role, [(channel, model)], pool.allowed):
-        raise RuntimeError("native worker disabled")
-    lane = "-single" if getattr(pool,"second_lane",False) and channel=="doubao" else ""
-    with path_lock(pool.folder.parent / (channel+"-native"+lane)):
-        return charged(pool, work, role, model, prompt, timeout, invoke, idx)
+    start = time.monotonic()
+    with native_lane(pool.folder.parent, channel, getattr(pool,"second_lane",False), min(timeout,180)) as lane:
+        queued = round(time.monotonic()-start, 3)
+        catalog = Catalog(pool.folder.parent/"workers.json")
+        if (channel, model) not in catalog.candidates(role, [(channel, model)], pool.allowed):
+            raise RuntimeError("native worker disabled")
+        return charged(pool, work, role, model, prompt, timeout, invoke, idx, lane, queued)
 
 
-def charged(pool, work, role, model, prompt, timeout, invoke, idx):
+def charged(pool, work, role, model, prompt, timeout, invoke, idx, lane, queued):
     channel = pool.native_routes[role][0]
     ticket = (pool.schedule.claim(channel, model, role, second_lane=True)
               if channel=="doubao" else pool.schedule.claim(channel,model,role))
@@ -96,7 +125,7 @@ def charged(pool, work, role, model, prompt, timeout, invoke, idx):
     task = dict(task_id=pool.folder.name, plan_id="native", step_id=str(len(pool.events)),
                 run_id=pool.folder.name, attempt_id=ticket)
     event = dict(role=role, round=idx, route=channel+"/"+model, ticket=ticket, status="started",
-                 prompt_chars=len(prompt))
+                 prompt_chars=len(prompt), lane=lane, queue_seconds=queued)
     start = time.monotonic()
     try:
         pool.ledger.reserve(task)
@@ -384,6 +413,14 @@ def execute(job, pool, files, hidden, invoke=None):
     visible = {k:v for k,v in inputs.items() if k not in hidden}
     private = {k:inputs[k] for k in hidden}
     regression = job.get("regression")
+    fix = job.get("fix_test")
+    if fix is not None:
+        from .lean_verify import fix_command, fix_asserted
+        if (not single or c11 or hidden or not isinstance(fix, str) or
+                set(files) - set(visible) != {fix} or len(files) < 2 or
+                job["baseline_test"] not in visible):
+            raise ValueError("fix proof requires SINGLE, frozen sources and one new test")
+        replay = fix_command(job)
     if regression is not None:
         if not isinstance(regression, dict):
             raise ValueError("invalid regression spec")
@@ -402,6 +439,12 @@ def execute(job, pool, files, hidden, invoke=None):
     if job.get("coverage_check") and (not single or c11 or job.get("language")=="python"):
         raise ValueError("changed lines require C++ SINGLE")
     brief = {k:job[k] for k in ("goal","leader_plan","tasks")}
+    if fix:
+        brief["fix_proof"] = ("新增测试须在原实现上因真实契约断言失败，在修复后通过。"
+                              "保持原接口，不能靠编译或导入错误。")
+        if job.get("language") != "python":
+            brief["fix_proof"] += ("用项目 EV_ASSERT_*，或断言不满足时输出 "
+                                    "'[FAIL] " + fix + ":行号 expected 预期' 并返回 1。")
     if dispute:
         from .lean_dispute import repair
         return repair(pool,job,brief,visible,files,invoke)
@@ -587,6 +630,22 @@ def execute(job, pool, files, hidden, invoke=None):
                             diagnostics=["新增测试没有执行改动行，仅修改新增测试以直接检验新行为，不改生产代码。",
                                          *coverage["locations"]])
         differential = None
+        if passed and fix:
+            with tempfile.TemporaryDirectory() as tmp:
+                materialize(Path(tmp), {**visible, fix:data[fix]})
+                old = _checked(folder, Path(tmp), f"baseline-{idx}", replay,
+                               job.get("check_timeout",90), set(), files)
+            if old["status"] == "TIMEOUT":
+                raise RuntimeError("fix proof timed out on original code")
+            passed = fix_asserted(folder, idx, old) and any(
+                data[n] != visible[n] for n in files if n != fix)
+            if passed:
+                differential = dict(baseline_exit=42, candidate_exit=0, assertion_exit=42)
+            else:
+                info = dict(status="REGRESSION_NOT_PROVEN", exit_code=old["exit_code"], targets=[fix],
+                            diagnostics=["仅修改新增测试，不改生产代码。旧代码也通过，需构造实际反例。"
+                                         if not old["exit_code"] else
+                                         "仅修改新增测试，旧代码必须能运行并因明确的契约断言失败。"])
         if passed and regression:
             # Same verifier, only the test patch is overlaid on the original snapshot.
             with tempfile.TemporaryDirectory() as tmp:
@@ -711,7 +770,8 @@ def execute(job, pool, files, hidden, invoke=None):
                 raise RuntimeError("independent review inconclusive")
             problem = answer[:850]
         state = dict(round=idx+1, phase="build", feedback=problem, hashes=digest(data),
-                     test_only=info["status"] == "UNEXERCISED_CHANGE",
+                     test_only=info["status"] == "UNEXERCISED_CHANGE" or
+                               (bool(fix) and info["status"] == "REGRESSION_NOT_PROVEN"),
                      revision=state.get("revision"))
         atomic_write_json(state_file, state)
     return dict(status="FAILED", reason=state["feedback"][:240])

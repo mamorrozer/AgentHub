@@ -1,0 +1,8 @@
+--- a/include/edge_vision/ring_buffer.hpp
++++ b/include/edge_vision/ring_buffer.hpp
+@@ -47 +47,2 @@
+-        if (queue_.size() >= capacity_) {
++        queue_.push_back(std::move(item));
++        if (queue_.size() > capacity_) {
+@@ -54 +54,0 @@
+-        queue_.push_back(std::move(item));

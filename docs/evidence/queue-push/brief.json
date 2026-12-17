@@ -1,0 +1,8 @@
+{
+  "goal": "修复 edge_vision::BoundedDropOldestQueue<T>::push 的异常安全问题。元素在队列内部构造时若抛出，须传播原异常，保留原有队列内容、顺序和所有快照统计，已传入的 evicted_out 置 false。保留现有并发、正常满队列、关闭和重置语义，兼容只移动类型，保持均摊常数复杂度及现有公共接口。独立设计断言回归，旧版应明确失败。",
+  "headers": [
+    "include/edge_vision/ring_buffer.hpp"
+  ],
+  "regression": "tests/test_snapshot.cpp",
+  "test": "tests/test_push_exception.cpp"
+}

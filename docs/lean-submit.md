@@ -18,7 +18,11 @@ final review responsibility. Python and C++ keep separate calibration groups.
 
 ## C++17
 
-Use this for independent WSL-buildable modules. The Windows launcher must forward
+Use this for independent WSL-buildable modules. Commands below assume AH.cmd is
+on PATH or replaced with the full path to the local launcher. For managed
+jobs configure AGENTHUB_LEAN_CLIENT as the absolute path to the installed
+ah.py in the local launcher. A missing client blocks without invoking a worker.
+The Windows launcher must forward
 `if /i "%~1"=="submit" goto lean` before its MCP fallback. The Python entry point
 is `python -m agenthub_orchestration.lean submit brief.json --strategy "plan" --wait`
 with this checkout's src directory on PYTHONPATH.
@@ -83,9 +87,15 @@ blocks. AH.cmd stats alone shows recent channel protocol and check results.
  --mode single and --mode team are
 controlled overrides for comparisons. SINGLE requires an existing regression
 and cannot replace independent=true. Review remains with the lead in SINGLE.
-TEAM and SINGLE can occupy separate Doubao lanes for independent inputs. Each
-has its own run lock and candidate folder. Never merge overlapping outputs
-without reconciling the baseline. Same-lane contention can return BLOCKED.
+Two independent Doubao native jobs can run concurrently, including two SINGLE
+jobs. Each prefers its original slot and can take the other slot when free.
+If both slots are busy, the local controller waits for at most the smaller
+of the native timeout and 180 seconds. A queue timeout blocks before admission.
+The controller rechecks the enabled worker and uses the same shared quota,
+cooldown and per-run budget after acquiring the slot. It never retries a
+charged session to resolve contention. Other channels retain their own locks.
+Queue time for all-native jobs appears separately in sum_seconds.queue.
+Keep separate candidate directories and reconcile overlapping edits before applying.
 
 After independent comparison the lead runs
 `AH.cmd compare DIRECT_UUID WORKER_UUID --accepted-run run-ID` or
@@ -185,8 +195,8 @@ From the target root, submit once and wait for the receipt. For an existing
 WB matrix use the first command. For a new mixed job use the second.
 
 ```powershell
-D:/AgentHub/AH.cmd submit brief.json --resolve acceptance.cpp --reconcile --strategy "Keep all inputs and old regression" --wait
-D:/AgentHub/AH.cmd submit brief.json --mode mixed --reconcile --strategy "Preserve old APIs" --wait
+AH.cmd submit brief.json --resolve acceptance.cpp --reconcile --strategy "Keep all inputs and old regression" --wait
+AH.cmd submit brief.json --mode mixed --reconcile --strategy "Preserve old APIs" --wait
 ```
 
 Use a trusted local matrix with numbered AH_CASE lines, exit 1 on assertion
@@ -388,8 +398,8 @@ a trusted local test argv after the separator. Do not reuse shell commands
 from model output. An example for a Python project is
 
 ```powershell
-D:/AgentHub/AH.cmd apply run-EXAMPLE
-D:/AgentHub/AH.cmd apply run-EXAMPLE --reviewed REVIEW_ID --timeout 300 -- python -m unittest discover -s tests
+AH.cmd apply run-EXAMPLE
+AH.cmd apply run-EXAMPLE --reviewed REVIEW_ID --timeout 300 -- python -m unittest discover -s tests
 ```
 
 The first form is an optional preview. The response to submit already
@@ -434,6 +444,37 @@ indicate inconclusive coverage and do not certify test relevance.
 They leave the original check and lead review requirements in effect.
 The probe uses the existing WSL toolchain. No new dependency is installed.
 See [queue validation](evidence/queue/README.md).
+
+## Regression evidence on a frozen implementation
+
+Use `--prove-fix` for an existing behavior that can be exercised on the
+same public interface before and after a repair. This is an acceptance
+option on Python unittest and C++17 SINGLE jobs. It does not turn a DIRECT
+decision into a launch. The lead must run the comparison locally for DIRECT.
+New APIs and independent review jobs use their normal checks.
+
+The candidate must pass the new and original suites. The controller then
+overlays only the new test on the original input bytes in a separate copy.
+Python requires a unittest failure without test errors or unexpected successes.
+C++ requires a clean Werror build, then exit 1 or SIGABRT with
+`[FAIL] tests/name.cpp:line expected ...` from the new suite. The project's
+EV_ASSERT macros work with NDEBUG. The wrapper emits a dedicated marker
+and exit 42. Raw exit codes, crashes, build errors and zero tests do not
+prove a regression. The marker is evidence of a test result, not a security
+boundary or an independent judgment of the expected behavior.
+
+If the new suite fails to distinguish the original, a repair can only
+change that suite within the existing budget. A timeout on the original
+blocks without charging for a repair. On success the short receipt includes
+fix_proof=ASSERTION_TO_PASS. Application checks the saved results for the same
+round and review ID. See [offline replay](evidence/fix-proof/README.md).
+
+`AH.cmd stats --routing` also reports equal_start for each stage with
+complete initial cache counters. Each comparison uses the larger initial
+uncached input for both arms. The percentage uses summed adjusted totals.
+The reversed field counts pairs where that adjustment flips the sign.
+These are sensitivity estimates. They do not measure subscription consumption.
+See [full project comparison](evidence/queue-push/README.md).
 
 ## Named CTest integration
 
