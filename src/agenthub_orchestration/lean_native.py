@@ -332,6 +332,37 @@ def project_checks(folder,job,visible,data,idx,files):
     return passed,None
 
 
+def _indexed_case(method, index):
+    """Identify only a simple zero-based enumerate over a test-local table."""
+    import ast
+    tables = {}
+    if sum(isinstance(n, ast.For) for n in ast.walk(method)) != 1:
+        return ""
+    for node in method.body:
+        if isinstance(node, ast.Assign) and len(node.targets)==1 and isinstance(node.targets[0], ast.Name):
+            tables[node.targets[0].id] = node.value
+        if not isinstance(node, ast.For):
+            continue
+        call = node.iter
+        if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
+                and call.func.id=="enumerate" and len(call.args)==1 and not call.keywords
+                and isinstance(node.target, ast.Tuple) and isinstance(node.target.elts[0], ast.Name)
+                and node.target.elts[0].id=="i"):
+            continue
+        if not any(isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                   and n.func.attr=="subTest" and len(n.keywords)==1
+                   and n.keywords[0].arg=="i" and isinstance(n.keywords[0].value, ast.Name)
+                   and n.keywords[0].value.id=="i" for n in ast.walk(node)):
+            continue
+        table = call.args[0]
+        if isinstance(table, ast.Name):
+            table = tables.get(table.id)
+        if (isinstance(table, (ast.List,ast.Tuple)) and index < len(table.elts)
+                and not any(isinstance(e, ast.Starred) for e in table.elts)):
+            return ast.unparse(table.elts[index])[:240]
+    return ""
+
+
 def _python_fix_feedback(info, fix, source):
     """Use only the new test snapshot for examples, never traceback text."""
     import ast
@@ -350,15 +381,23 @@ def _python_fix_feedback(info, fix, source):
                 continue
             name = method.name
             case = f"{name} ({Path(fix).stem}.{cls.name}.{name})"
-            if len(name) > 80 or not any(line in ("FAIL: " + case, "ERROR: " + case)
-                                        for line in info.get("diagnostics", [])):
+            match = next((m for line in info.get("diagnostics", []) if isinstance(line,str)
+                          and (m := re.fullmatch(r"(?:FAIL|ERROR): " + re.escape(case)
+                                                + r"(?: \(i=([0-9]{1,6})\))?",line))), None)
+            if len(name)>80 or not match:
                 continue
             statements = [node for node in method.body if isinstance(node, (ast.Assign, ast.Assert))
                           or (isinstance(node, ast.Expr) and isinstance(node.value, ast.Call)
                               and isinstance(node.value.func, ast.Attribute)
                               and node.value.func.attr.startswith("assert"))]
             try:
-                sample = " / ".join(ast.unparse(node) for node in statements[:5])[:360]
+                if match[1]:
+                    item = _indexed_case(method, int(match[1]))
+                    if not item:
+                        continue
+                    sample = f"核对 enumerate 表项 i={match[1]}: {item}"
+                else:
+                    sample = " / ".join(ast.unparse(node) for node in statements[:5])[:360]
             except RecursionError:
                 return info
             if sample:
@@ -724,6 +763,10 @@ def execute(job, pool, files, hidden, invoke=None):
                                          if mismatch else "仅修改新增测试，不改生产代码。旧代码也通过，需构造实际反例。"
                                          if not old["exit_code"] else
                                          "仅修改新增测试，旧代码必须能运行并因明确的契约断言失败。"])
+                if case_match and old.get("errors"):
+                    info["diagnostics"] = [
+                        "旧版出现未捕获异常。仅改新增测试，保留原断言和输入。预期异常类型不符时用 self.fail 明确报告，"
+                        "禁止吞掉异常、删例或改生产代码。缺失与非法输入分别按契约判断。"]
         if passed and regression:
             # Same verifier, only the test patch is overlaid on the original snapshot.
             with tempfile.TemporaryDirectory() as tmp:

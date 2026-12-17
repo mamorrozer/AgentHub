@@ -38,6 +38,7 @@ class Lead(unittest.TestCase):
         failed=dict(run=self.folder.name,status="FAILED")
         result=json.loads(lean_lead.render(failed,self.root))
         self.assertIn("takeover",result)
+        self.assertEqual(Path(result["takeover"]["folder"]),self.folder/"candidate")
         self.assertNotIn("review_id",result)
         file.write_bytes(b"changed")
         self.assertNotIn("takeover",lean_lead.render(failed,self.root))

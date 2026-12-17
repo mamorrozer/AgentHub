@@ -20,7 +20,7 @@ def _takeover(folder):
         if (not re.fullmatch(r"(?:src|tests|include)/(?:[\w-]+/)*[\w-]+\.(?:py|c|cpp|hpp|h)",name)
                 or path.resolve()!=path or hashlib.sha256(path.read_bytes()).hexdigest()!=expected):
             return None
-    return dict(unapproved_files=list(hashes),folder="candidate",action="review and repair locally, rerun all checks")
+    return dict(unapproved_files=list(hashes),folder=str(candidate),action="review and repair locally, rerun all checks")
 
 
 def render(report, root=None):

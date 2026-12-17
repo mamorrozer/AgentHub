@@ -37,3 +37,18 @@ class PythonFixFeedback(unittest.TestCase):
         source = self.source.replace("a = 0", "a = '" + "x"*10000 + "'")
         result = _python_fix_feedback(self.info, self.fix, source)
         self.assertLess(len(str(result)), 600)
+
+    def test_indexed_subtest_uses_only_local_item(self):
+        source = """class T(unittest.TestCase):
+    def test_pair(self):
+        cases = [UNRELATED, ({"total": 5}, ok)]
+        for i, pair in enumerate(cases):
+            with self.subTest(i=i): self.check(pair)
+"""
+        info = dict(self.info,diagnostics=[self.info["diagnostics"][0]+" (i=1)", "SECRET"])
+        result = _python_fix_feedback(info,self.fix,source)
+        self.assertIn("total",str(result))
+        self.assertNotRegex(str(result),"SECRET|UNRELATED")
+        for changed in (source.replace("enumerate(cases)", "enumerate(cases, 1)"),
+                        source.replace("UNRELATED, ", "")):
+            self.assertIs(_python_fix_feedback(info,self.fix,changed),info)

@@ -43,4 +43,4 @@ C11 的 independent 任务可按需加入 `"advisor":"cn-deepseek"`。该角色�
 
 新 Python 任务绑定本机解释器、版本、prefix 和 base_prefix。控制器在启动前及合入复测前核对。用 python 或 python.exe 直接启动复测时沿用绑定解释器，显式不同的 Python 路径在写入前拒绝。项目包装脚本自行调用的解释器及依赖版本仍需另行验证。历史任务保持原行为。
 
-仅供终端人工审查时，可在单次 submit --wait 的进程环境设置 AGENTHUB_LEAN_VIEW=lead。默认 JSON 不变。complete_review 表示后接完整已核验补丁，required_read 列出必须打开的路径。失败时 takeover 仅列已核对检查点哈希的候选路径。保留同一会话核对候选、修正并从头验收，不给失败候选签发通过标识。中断或未知扣费状态不重复提交。
+仅供终端人工审查时，可在 submit --wait 和 apply 的进程环境设置 AGENTHUB_LEAN_VIEW=lead。默认 JSON 不变。apply 仅在 APPLIED 且复测有通过项、无失败错误及跳过时显示单行，完整证据保留在运行目录 apply-*.json。complete_review 表示后接完整已核验补丁，required_read 列出必须打开的路径。失败时 takeover 仅列已核对检查点哈希的候选路径。保留同一会话核对候选、修正并从头验收，不给失败候选签发通过标识。中断或未知扣费状态不重复提交。
