@@ -100,3 +100,28 @@ print('{"type":"result","subtype":"success","result":"OK"}')
             self.assertEqual(row["status"],"CHECK_EXIT_ZERO",row)
             self.assertEqual(run(self.folder),row)
             self.assertEqual(mock.call_count,1)
+
+        from agenthub_orchestration.lean_meter import measure
+        times = measure(self.folder)["workers"][0]["cli_ms"]
+        self.assertIsNone(times["first_tool"])
+        self.assertLessEqual(times["created"],times["result"])
+        self.assertLessEqual(times["exit_observed"],times["drained"])
+        self.assertIsNone(lean_cli.timing_sink.get())
+
+    def test_timeline_contains_only_observed_offsets(self):
+        marks={}
+        token=lean_cli.timing_sink.set(marks)
+        try:
+            self.child("""print('{"type":"system","subtype":"init"}')
+print('{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":"secret"}]}}')
+print('{"type":"result","subtype":"success","result":"OK"}')""")
+            self.assertEqual(set(marks),set(lean_cli.MARKS))
+            self.assertTrue(all(type(x) is int for x in marks.values()))
+            self.assertLessEqual(marks["first_tool"],marks["last_tool"])
+            with self.assertRaises(lean_cli.NativeTimeout):
+                self.child("import time; time.sleep(20)",timeout=.3)
+            self.assertIsNone(marks["drained"])
+            self.assertIsNone(marks["first_event"])
+            self.assertIsNone(marks["exit_observed"])
+        finally:
+            lean_cli.timing_sink.reset(token)

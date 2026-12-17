@@ -75,7 +75,19 @@ def measure(folder, usage=None):
             raise ValueError("duplicate attempt ticket")
         seen.add(ticket)
         raw = {**(event.get("usage") or {}), **extra.pop(ticket, {})}
+        if "cli_ms" in event:
+            from .lean_cli import MARKS
+            marks = event["cli_ms"]
+            if (not isinstance(marks,dict) or set(marks)!=set(MARKS)
+                    or any(v is not None and (type(v) is not int or v<0) for v in marks.values())):
+                raise ValueError("invalid CLI timeline")
+            for chain in (MARKS[:5],("created","first_event","result","drained"),
+                          ("created","exit_observed","drained"),("last_tool","drained")):
+                values=[marks[k] for k in chain if marks[k] is not None]
+                if values!=sorted(values):
+                    raise ValueError("unordered CLI timeline")
         workers.append(dict(ticket=ticket, route=event.get("route"), status=event.get("status"),
+                            **({"cli_ms":event["cli_ms"]} if "cli_ms" in event else {}),
                             **_record(raw, currency)))
     if extra:
         raise ValueError("unmatched worker ticket")

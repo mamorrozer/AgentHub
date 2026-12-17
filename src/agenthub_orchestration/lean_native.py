@@ -126,7 +126,15 @@ def charged(pool, work, role, model, prompt, timeout, invoke, idx, lane, queued)
         pool.events.append(event)
         pool.save()
         pool.ledger.consume(task, reason="LOCAL_ATTEMPT_CHARGED_BEFORE_CALL")
-        answer, tools = invoke(work, model, prompt, timeout)
+        from .lean_cli import timing_sink
+        timings = {}
+        token = timing_sink.set(timings)
+        try:
+            answer, tools = invoke(work, model, prompt, timeout)
+        finally:
+            timing_sink.reset(token)
+            if timings:
+                event["cli_ms"] = timings
         event.update(status="ok", tools=tools)
         return answer
     except NativeFailure as exc:

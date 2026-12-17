@@ -1,5 +1,6 @@
 """Drain CLI pipes concurrently with bounded event storage and closed diagnostics."""
 from collections import Counter
+from contextvars import ContextVar
 import json
 import re
 import subprocess
@@ -8,6 +9,11 @@ import threading
 import time
 
 from .lean_verify import _stop
+
+# Set only for the lifetime of a charged invocation, never shared between tasks.
+timing_sink = ContextVar("lean_cli_timing", default=None)
+MARKS = ("created", "first_event", "first_assistant", "first_tool", "last_tool",
+         "result", "exit_observed", "drained")
 
 MAX_LINE = 1024 * 1024
 SUBTYPES = {"init","success","error_during_execution","error_max_turns",
@@ -82,6 +88,7 @@ class Events:
                         self.counts[name if isinstance(name,str) and name in TOOLS else "other"]+=1
         if kind=="result":
             self.result=row
+        return kind
 
     def diagnostic(self,code):
         return dict(exit_code=code,events=self.events,subtype=self.subtype,error_code=self.error,
@@ -112,12 +119,28 @@ def summarize(stream,code,requested=None):
 
 
 def process(work,args,payload,timeout,requested=None):
+    # Millisecond offsets from before Popen. Pipe reads can lag process exit.
+    start=time.monotonic()
+    marks={}
+    def mark(key):
+        marks[key]=round((time.monotonic()-start)*1000)
+    try:
+        return _process(work,args,payload,timeout,requested,mark)
+    finally:
+        sink=timing_sink.get()
+        if sink is not None:
+            sink.update({key:marks.get(key) for key in MARKS})
+
+
+def _process(work,args,payload,timeout,requested,mark):
     state=Events(requested)
     proc=subprocess.Popen(args,cwd=work,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE,start_new_session=sys.platform!="win32")
     deadline=time.monotonic()+timeout
+    mark("created")
 
     def pump(pipe,kind):
+        assistant_seen = tool_seen = False
         try:
             with pipe:
                 if kind=="write":
@@ -130,7 +153,21 @@ def process(work,args,payload,timeout,requested=None):
                         if len(line)>MAX_LINE:
                             state.oversize=True
                         if not state.oversize:
-                            state.accept(line)
+                            before = state.events
+                            count = sum(state.counts.values())
+                            event = state.accept(line)
+                            if not before and state.events:
+                                mark("first_event")
+                            if event == "assistant" and not assistant_seen:
+                                mark("first_assistant")
+                                assistant_seen = True
+                            if sum(state.counts.values()) > count:
+                                if not tool_seen:
+                                    mark("first_tool")
+                                    tool_seen = True
+                                mark("last_tool")
+                            if event == "result":
+                                mark("result")
         except (OSError,ValueError,RecursionError):
             if kind!="write":
                 state.io_error=True
@@ -141,6 +178,7 @@ def process(work,args,payload,timeout,requested=None):
         thread.start()
     try:
         proc.wait(timeout=max(0,deadline-time.monotonic()))
+        mark("exit_observed")
     except subprocess.TimeoutExpired:
         _stop(proc)
         for thread in threads:
@@ -150,4 +188,6 @@ def process(work,args,payload,timeout,requested=None):
         thread.join(max(0,deadline-time.monotonic()))
     if any(t.is_alive() for t in threads):
         raise NativeTimeout("native CLI drain timeout",state.diagnostic(proc.returncode))
+    if not state.io_error:
+        mark("drained")
     return state.finish(proc.returncode)
