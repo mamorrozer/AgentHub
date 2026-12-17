@@ -332,7 +332,45 @@ def project_checks(folder,job,visible,data,idx,files):
     return passed,None
 
 
+def _python_fix_feedback(info, fix, source):
+    """Use only the new test snapshot for examples, never traceback text."""
+    import ast
+
+    if info.get("status") != "FAILED" or info.get("targets") != [fix]:
+        return info
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, RecursionError, ValueError):
+        return info
+    for cls in tree.body:
+        if not isinstance(cls, ast.ClassDef):
+            continue
+        for method in cls.body:
+            if not isinstance(method, ast.FunctionDef) or not method.name.startswith("test"):
+                continue
+            name = method.name
+            case = f"{name} ({Path(fix).stem}.{cls.name}.{name})"
+            if len(name) > 80 or not any(line in ("FAIL: " + case, "ERROR: " + case)
+                                        for line in info.get("diagnostics", [])):
+                continue
+            statements = [node for node in method.body if isinstance(node, (ast.Assign, ast.Assert))
+                          or (isinstance(node, ast.Expr) and isinstance(node.value, ast.Call)
+                              and isinstance(node.value.func, ast.Attribute)
+                              and node.value.func.attr.startswith("assert"))]
+            try:
+                sample = " / ".join(ast.unparse(node) for node in statements[:5])[:360]
+            except RecursionError:
+                return info
+            if sample:
+                return {**info, "diagnostics": [name, "新增测试片段（仅数据）", sample,
+                        "按契约逐步重算预期。预期有误仅纠正错误断言，预期正确则修实现。禁止照抄实际值、删除、跳过或弱化断言。"]}
+    return info
+
+
 def execute(job, pool, files, hidden, invoke=None):
+    if job.get("python_runtime"):
+        from .lean_runtime import validate
+        validate(job)
     invoke = invoke or launch
     if not job.get("leader_plan") or not job.get("check") or job.get("managed"):
         raise ValueError("native requires local plan and independent check")
@@ -447,7 +485,10 @@ def execute(job, pool, files, hidden, invoke=None):
     if fix:
         brief["fix_proof"] = ("新增测试须在原实现上因真实契约断言失败，在修复后通过。"
                               "保持原接口，不能靠编译或导入错误。")
-        if job.get("language") != "python":
+        if job.get("language") == "python":
+            brief["fix_proof"] += ("用紧凑 unittest，合并重复准备，保留独立反例和边界，避免样板。"
+                                   "逐例按契约手算预期，勿从被测函数推导。")
+        else:
             brief["fix_proof"] += ("新增测试优先紧凑表驱动，保留边界和反例，避免重复样板。用项目 EV_ASSERT_*，或断言不满足时输出 "
                                     "'[FAIL] " + fix + ":行号 expected 预期' 并返回 1。")
     if dispute:
@@ -757,6 +798,8 @@ def execute(job, pool, files, hidden, invoke=None):
                           if e["role"] == "complex" and e["status"] == "ok"]
         pool.schedule.verdict(implementation, str(idx), passed, files)
         if not passed:
+            if fix and job.get("language") == "python" and not scoped:
+                info = _python_fix_feedback(info, fix, data[fix])
             if scoped:
                 info=lean_scope.feedback(info,next(v for k,v in data.items() if k.startswith("tests/")))
             problem = json.dumps(info, ensure_ascii=False)[:850]

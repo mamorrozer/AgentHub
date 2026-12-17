@@ -12,6 +12,7 @@ import time
 from agenthub_workers.storage import atomic_write_json, path_lock, read_json
 from .lean_check import compact, _decode
 from .lean_verify import _run
+from .lean_runtime import retest
 
 
 def review_id(job, proof):
@@ -205,6 +206,7 @@ def handoff(folder, project, reviewed=None, command=(), timeout=600):
         result = dict(run=folder.name, review_id=key, files=changes)
         if required:
             result["ctest"] = plan
+        command = retest(job, command)
         command_hash = hashlib.sha256(json.dumps(list(command)).encode()).hexdigest()
         previous = read_json(record,{})
         resuming = previous.get("status") == "PENDING" and previous.get("review_id") == key

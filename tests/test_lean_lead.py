@@ -1,0 +1,43 @@
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from agenthub_orchestration import lean_lead, lean_submit
+
+
+class Lead(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.folder = self.root/"run-abc"
+        self.folder.mkdir()
+        (self.folder/"summary.json").write_text("{}")
+        self.patch=self.folder/"review.patch"
+        self.patch.write_bytes(b"prod\r\ntest\n")
+        self.report=dict(run=self.folder.name,status="CHECK_EXIT_ZERO",mode="SINGLE",
+                         patches_verified=True,review_scope="full",final_review="REQUIRED",
+                         review_id="abc",fix_proof="ASSERTION_TO_PASS")
+
+    def test_recheck_and_no_partial_diff(self):
+        with patch.object(lean_submit,"receipt",return_value=self.report):
+            view=lean_lead.render(self.report,self.root)
+            self.assertEqual(view.split("\n",1)[1].encode(),self.patch.read_bytes())
+            self.patch.write_bytes(b"x"*7001)
+            self.assertIn("required_read",lean_lead.render(self.report,self.root))
+            altered=dict(self.report,review_id="old")
+            self.assertEqual(json.loads(lean_lead.render(altered,self.root))["status"],"BLOCKED")
+
+    def test_takeover_never_grants_approval(self):
+        import hashlib
+        file=self.folder/"candidate/src/f.py"
+        file.parent.mkdir(parents=True)
+        file.write_bytes(b"broken")
+        (self.folder/"request.json").write_text(json.dumps({"job":{"mode":"SINGLE","tasks":{"src/f.py":"x"}}}))
+        (self.folder/"native.json").write_text(json.dumps({"hashes":{"src/f.py":hashlib.sha256(b"broken").hexdigest()}}))
+        failed=dict(run=self.folder.name,status="FAILED")
+        result=json.loads(lean_lead.render(failed,self.root))
+        self.assertIn("takeover",result)
+        self.assertNotIn("review_id",result)
+        file.write_bytes(b"changed")
+        self.assertNotIn("takeover",lean_lead.render(failed,self.root))

@@ -12,6 +12,8 @@ def stamp(job, *, options=None):
     payload += [list(job["inputs"]),list(job["tasks"]),options]
     if job.get("scope") or job.get("advisor"):
         payload.extend([job.get("scope"),job.get("advisor")])
+    if "python_runtime" in job:
+        payload.append(job["python_runtime"])
     raw = json.dumps(payload,sort_keys=True,separators=(",",":")).encode()
     return hashlib.sha256(raw).hexdigest()[:24]
 

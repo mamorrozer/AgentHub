@@ -235,6 +235,8 @@ def prepare(spec, strategy, root, *, resolve=False):
                     inputs=inputs,tasks=tasks,baseline_test=old,workers=["doubao-dsflash"],
                     check=[sys.executable,"-I","-B","-c",_UNITTEST,Path(old).name,Path(test).name],
                     max_repairs=1,native_timeout=720)
+        from . import lean_runtime
+        lean_runtime.bind(job)
         if "symbol" in spec:
             from .lean_scope import bind
             bind(job,spec)
@@ -730,7 +732,11 @@ def main(argv):
     result=wait_receipt(folder,code)
     line=json.dumps(result, ensure_ascii=False, separators=(",",":"))
     (folder/"last-response.txt").write_text(line,encoding="utf8")
-    print(line)
+    if os.environ.get("AGENTHUB_LEAN_VIEW") == "lead":
+        from .lean_lead import render
+        print(render(result))
+    else:
+        print(line)
     return code if code else (0 if result["status"] == "CHECK_EXIT_ZERO" else 2)
 
 
