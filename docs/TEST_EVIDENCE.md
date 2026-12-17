@@ -4,7 +4,7 @@
 
 | 范围 | 结果与证据 |
 | --- | --- |
-| RC3 | [安装包自动验收](https://github.com/mamorrozer/AgentHub/actions/runs/50042540810)覆盖离线安装及虚拟 Worker 回归。自动检查无法替代本人终端审批。 |
+| RC3 | [安装包自动验收](https://github.com/mamorrozer/AgentHub/actions/runs/50042540810)覆盖离线安装及虚拟 Worker 回归。同一 ZIP 已通过本人终端审批、单次执行、导出及恢复。包内 MCP 自检路径有误，使用独立补丁验证 Controller 30 项，Worker 19 项。 |
 | RC2 | [自动检查通过](https://github.com/mamorrozer/AgentHub/actions/runs/50037074286)。随后本人审批通过，执行阶段因旧模块路径失败，未发行。修复见 [PR #5](https://github.com/mamorrozer/AgentHub/pull/5)。 |
 | 恢复与成本 | [恢复矩阵](https://github.com/mamorrozer/AgentHub/blob/main/docs/evidence/r21-recovery/README.md)区分模拟故障和真实任务。[R22 对照](https://github.com/mamorrozer/AgentHub/blob/main/docs/evidence/r22-closeout/README.md)未证明稳定节省。 |
 

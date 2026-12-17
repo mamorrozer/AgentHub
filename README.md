@@ -49,16 +49,18 @@
 
 <!-- SHOWCASE:STATUS:BEGIN -->
 **源码候选** `0.6.1-preview-candidate` · `v061-r22-rc3`<br>
-**GitHub 公开预览** [v0.4.0-preview](https://github.com/mamorrozer/AgentHub/releases/tag/v0.4.0-preview) · 2026-12-04
+**GitHub 公开预览** [v0.6.1-rc.3](https://github.com/mamorrozer/AgentHub/releases/tag/v0.6.1-rc.3) · 2026-12-17
 <!-- SHOWCASE:STATUS:END -->
 
 ## 快速开始与安装
 
-**第一次安装**请打开 [Windows 公开预览版下载页](https://github.com/mamorrozer/AgentHub/releases)，选择带版本号的 ZIP 和同名 `.sha256`。完整解压后按包内 `START_HERE.md` 操作。GitHub 自动生成的 Source code 压缩包不含完整安装依赖。
+**第一次安装**请打开 [Windows RC3 下载页](https://github.com/mamorrozer/AgentHub/releases/tag/v0.6.1-rc.3)，选择 `AgentHub-windows-preview-candidate.zip` 和同名 `.sha256`。完整解压后按包内 `START_HERE.md` 操作。GitHub 自动生成的 Source code 压缩包不含完整安装依赖。
 
 **查看开发进度**请读[验收记录](docs/TEST_EVIDENCE.md)。当前候选支持在控制器中断后核对已保存的 Worker 结果。执行结果未知时会保留预算，避免重复派单。真实工程对照尚未证明稳定节省主模型额度。
 
-### 候选包安装示例
+RC3 包内 MCP 自检脚本使用旧目录。请按下载页说明运行独立补丁，主分支已修正自检和配置生成器。
+
+### RC3 安装示例
 
 以下命令适用于**对应版本的候选 ZIP**，需要 CPython 3.12 x64 和 Windows 命令提示符。历史下载版本有差异。源码仓库的辅助命令位于 `scripts/bin/`。
 

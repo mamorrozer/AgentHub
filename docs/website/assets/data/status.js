@@ -3,7 +3,7 @@
 window.AGENTHUB_STATUS = {
   "counts": {
     "console_views": 8,
-    "controller_tools": 21,
+    "controller_tools": 30,
     "migration_cases": "21/21",
     "test_files": 194,
     "test_functions": 1880,
@@ -20,10 +20,10 @@ window.AGENTHUB_STATUS = {
     "tests/"
   ],
   "release": {
-    "latest_published": "0.4.0-preview",
+    "latest_published": "0.6.1-rc.3",
     "note": "GitHub Releases 公开预览，开发分支另计",
     "planned": "Pro 版分级与稳定发行（未排期）",
-    "published_at": "2026-12-04"
+    "published_at": "2026-12-17"
   },
   "schema": "agenthub.showcase.status/1",
   "site": {

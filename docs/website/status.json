@@ -19,8 +19,8 @@
     "source": "VERSION.json"
   },
   "release": {
-    "latest_published": "0.4.0-preview",
-    "published_at": "2026-12-04",
+    "latest_published": "0.6.1-rc.3",
+    "published_at": "2026-12-17",
     "note": "GitHub Releases 公开预览，开发分支另计",
     "planned": "Pro 版分级与稳定发行（未排期）"
   },
@@ -32,7 +32,7 @@
   "counts": {
     "console_views": 8,
     "worker_tools": 19,
-    "controller_tools": 21,
+    "controller_tools": 30,
     "migration_cases": "21/21",
     "test_files": 194,
     "test_functions": 1880

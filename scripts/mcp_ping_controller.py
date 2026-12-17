@@ -33,18 +33,18 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     root = Path(args.root).resolve()
-    server = root / "personal" / "controller" / "mcp_server.py"
+    server = root / "src" / "personal" / "controller" / "mcp_server.py"
     if not server.is_file():
         print("[MCP][ERROR] 找不到 Controller MCP：%s" % server)
         return 2
 
     started = time.time()
     proc = subprocess.Popen(
-        [sys.executable, "-u", str(server)],
+        [sys.executable, "-B", "-u", str(server)],
         cwd=str(root),
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         text=True, encoding="utf-8", errors="replace",
-        env={**os.environ, "PYTHONUTF8": "1", "PYTHONPATH": str(root)},
+        env={**os.environ, "PYTHONUTF8": "1", "PYTHONPATH": os.pathsep.join((str(root / "src"), str(root)))},
     )
     doc = {"ok": False, "root": str(root), "server": str(server)}
     try:
